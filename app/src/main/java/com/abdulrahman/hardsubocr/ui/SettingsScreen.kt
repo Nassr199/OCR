@@ -418,7 +418,14 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 "مفاتيح API محفوظة مشفّرة على جهازك، ولا تُرسل إلا إلى الخدمة التي تختارها.",
                 style = MaterialTheme.typography.bodySmall
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
+            Text(
+                swashTitle("مُهدى إلى مجتمع «استخراج الترجمة» على تيليجرام"),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(12.dp))
             val context = LocalContext.current
             if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
                 Hint("خط التطبيق: ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")

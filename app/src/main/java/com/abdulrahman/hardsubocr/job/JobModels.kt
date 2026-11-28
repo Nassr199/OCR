@@ -89,7 +89,7 @@ data class Progress(
     val frames: Int = 0,
     val framesPerSec: Double = 0.0,
     val subtitlesFound: Int = 0,
-    /** Video «الصور ثم النص»: 1 = extracting the images, 2 = reading them; 0 = not staged. */
+    /** Video «استخراج كامل»: 1 = extracting the images, 2 = reading them; 0 = not staged. */
     val stage: Int = 0
 ) {
     companion object {

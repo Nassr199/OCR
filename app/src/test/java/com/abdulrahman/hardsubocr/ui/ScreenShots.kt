@@ -59,7 +59,7 @@ class ScreenShots {
         "✓ 0_12_19_500__0_12_21_200  ←  هوليا. استيقظي"
     ).mapIndexed { i, t -> LogLine(100L - i, t) }
 
-    /** Video «الصور ثم النص», stage 2: every image is out, the engine reads them. */
+    /** Video «استخراج كامل», stage 2: every image is out, the engine reads them. */
     private val running = JobState.Running(
         Progress(
             title = "الحلقة 12", phase = "المرحلة 2 من 2 · قراءة النصوص بـ Gemini (gemini-3.5-flash-lite)", fraction = 0.77f,
@@ -214,7 +214,7 @@ class ScreenShots {
     // phone held upright (1080 × 2340, dark)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_1_extract() = shot("phone_1_extract", Tab.EXTRACT)
 
-    /** Video source: «الصور ثم النص» (two stages, the engine named) next to «حفظ الصور فقط». */
+    /** Video source: «استخراج كامل» (two stages, the engine named) next to «حفظ الصور فقط». */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12_video_stages() {
         shot("phone_12_video_stages", Tab.EXTRACT) {
             // its own click action: a touch there may land on the floating start button
@@ -244,6 +244,12 @@ class ScreenShots {
     }
 
     /** A settings page: options, segmented control, switches. */
+    /** About: the dedication to «استخراج الترجمة» above the credits. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_13_about() = shot("phone_13_about", Tab.SETTINGS) {
+        rule.onNodeWithText("حول التطبيق").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_9_settings_video() = shot("phone_9_settings_video", Tab.SETTINGS) {
         rule.onNodeWithText("الفيديو").performClick()
         rule.mainClock.advanceTimeBy(1_500)

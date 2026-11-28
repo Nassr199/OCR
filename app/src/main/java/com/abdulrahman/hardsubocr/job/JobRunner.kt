@@ -90,7 +90,7 @@ class JobRunner(
             }
         }
     private val discoveredSegments = AtomicInteger(0)
-    /** Video «الصور ثم النص»: 1 = extracting the images, 2 = reading them; 0 = not a staged job. */
+    /** Video «استخراج كامل»: 1 = extracting the images, 2 = reading them; 0 = not a staged job. */
     @Volatile private var stage = 0
 
     private fun addLog(line: String) {
@@ -526,7 +526,7 @@ class JobRunner(
     }
 
     /**
-     * Video «الصور ثم النص»: one real reading before the long image stage, the same way stage 2 reads,
+     * Video «استخراج كامل»: one real reading before the long image stage, the same way stage 2 reads,
      * so a wrong key or model, no credit or no network stops the job now and not after every image is
      * out. A line of Arabic text is drawn and read. Only what stops every reading stops the job (a
      * fatal error, or no answer 3 times); an empty or odd reading of the sample is fine.
@@ -587,7 +587,7 @@ class JobRunner(
     private suspend fun runVideo(u: Source.Video, engine: OcrEngine): JobOutput {
         unitTitle = u.name
         val imagesOnly = req.videoMode == VideoMode.FRAMES_ONLY
-        // «الصور ثم النص»: the engine reads once before the long image stage starts
+        // «استخراج كامل»: the engine reads once before the long image stage starts
         if (!imagesOnly) checkEngine(engine)
         phase = "تحليل الفيديو"
         val base = unitName(u)

@@ -530,7 +530,7 @@ private fun SourceCard(
                 Spacer(Modifier.height(10.dp))
                 SectionLabel("بعد تحليل الفيديو")
                 Segmented(
-                    listOf(VideoMode.FRAMES_AND_TEXT to "الصور ثم النص", VideoMode.FRAMES_ONLY to "حفظ الصور فقط"),
+                    listOf(VideoMode.FRAMES_AND_TEXT to "استخراج كامل", VideoMode.FRAMES_ONLY to "حفظ الصور فقط"),
                     vm.videoMode,
                     enabled
                 ) { vm.chooseVideoMode(it) }
