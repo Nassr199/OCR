@@ -62,6 +62,13 @@ import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.video.VideoEngine
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
 enum class SettingsPage(val title: String, val emoji: String) {
@@ -419,12 +426,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(12.dp))
-            Text(
-                swashTitle("مُهدى إلى مجتمع «استخراج الترجمة» على تيليجرام"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
+            CommunityLink()
             Spacer(Modifier.height(12.dp))
             val context = LocalContext.current
             if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
@@ -434,3 +436,39 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         }
     }
 }
+
+/** The Telegram community the app is dedicated to. */
+private const val COMMUNITY_URL = "https://t.me/+VmmcTEGcuRwlUc-X"
+
+/**
+ * The dedication, as a quiet link: a soft box in the app's colour with a small ↖ (an outward arrow,
+ * mirrored for Arabic). A tap opens the community in Telegram, or in the browser without it.
+ */
+@Composable
+private fun CommunityLink() {
+    val uri = LocalUriHandler.current
+    val primary = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(primary.copy(alpha = 0.10f), shape)
+            .clickable(onClickLabel = "فتح مجتمع «استخراج الترجمة» على تيليجرام", role = Role.Button) {
+                runCatching { uri.openUri(COMMUNITY_URL) }
+            }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            swashTitle("مُهدى إلى مجتمع «استخراج الترجمة» على تيليجرام"),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = primary
+        )
+        Spacer(Modifier.width(10.dp))
+        Text("↖", color = primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+    }
+}
+

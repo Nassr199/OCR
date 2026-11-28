@@ -248,6 +248,12 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_13_about() = shot("phone_13_about", Tab.SETTINGS) {
         rule.onNodeWithText("حول التطبيق").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(1_500)
+        // the dedication opens the community's Telegram link
+        rule.onNodeWithText("مُهدى إلى مجتمع «استخراج الترجمة» على تيليجرام").performSemanticsAction(SemanticsActions.OnClick)
+        val opened = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
+        org.junit.Assert.assertEquals(android.content.Intent.ACTION_VIEW, opened?.action)
+        org.junit.Assert.assertEquals("https://t.me/+VmmcTEGcuRwlUc-X", opened?.dataString)
+        rule.mainClock.advanceTimeBy(500)
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_9_settings_video() = shot("phone_9_settings_video", Tab.SETTINGS) {
