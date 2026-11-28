@@ -1,4 +1,4 @@
-# OCR bench — commit 62e85e0bb85e18b649a0c2b871fdb218c7612281 — 2026-11-27T20:16:44.119056322Z
+# OCR bench — commit 623d7ea564b8e18c6a4bb28cbfce01889d136686 — 2026-11-28T19:57:19.362583284Z
 
 Vision: no VISION_API_KEY secret — Lens only
 AI: not run (needs the secrets and [bench-ai] in the commit message) — versions of the reading: 2.8.0 · 2.9.0 one reading · 2.9.0 cross-check (each 3 times)
@@ -20,7 +20,7 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.791,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.056,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.754,0.597,0.083,0.169 «Bayoğlu»@0.871,0.597,0.121,0.169
-- Lens format: png ✓ 188KB 359ms; jpeg95 ✓ 48KB 334ms; jpeg85 ✓ 26KB 736ms; jpeg70 ✓ 19KB 346ms; jpeg40 ✓ 14KB 340ms;
+- Lens format: png ✓ 188KB 648ms; jpeg95 ✓ 48KB 359ms; jpeg85 ✓ 26KB 369ms; jpeg70 ✓ 19KB 326ms; jpeg40 ✓ 14KB 349ms;
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
 
 ## 01_habibi_credits_bg1.jpg — credits both sides, background variant 1
@@ -40,7 +40,7 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.790,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.057,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.755,0.595,0.084,0.184 «Bayoğlu»@0.871,0.595,0.122,0.184
-- Lens format: png ✓ 174KB 573ms; jpeg95 ✓ 46KB 498ms; jpeg85 ✓ 24KB 310ms; jpeg70 ✓ 18KB 359ms; jpeg40 ✓ 13KB 397ms;
+- Lens format: png ✓ 174KB 560ms; jpeg95 ✓ 46KB 371ms; jpeg85 ✓ 24KB 341ms; jpeg70 ✓ 18KB 292ms; jpeg40 ✓ 13KB 355ms;
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
 
 ## 01_habibi_credits_bg2.jpg — credits both sides, background variant 2
@@ -60,7 +60,7 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.789,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.055,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.754,0.595,0.085,0.174 «Bayoğlu»@0.871,0.595,0.123,0.174
-- Lens format: png ✓ 190KB 563ms; jpeg95 ✓ 48KB 349ms; jpeg85 ✓ 26KB 320ms; jpeg70 ✓ 19KB 306ms; jpeg40 ✓ 14KB 410ms;
+- Lens format: png ✓ 190KB 596ms; jpeg95 ✓ 48KB 390ms; jpeg85 ✓ 26KB 346ms; jpeg70 ✓ 19KB 329ms; jpeg40 ✓ 14KB 322ms;
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
 
 ## 02_habibi_alone.jpg — no credits
@@ -72,7 +72,7 @@ truth: «حبيبي، هل أنت بخير؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «حبيبي»@0.622,0.667,0.092,0.239 «،»+sep« »@0.567,0.667,0.007,0.239 «هل»+sep« »@0.523,0.667,0.051,0.239 «أنت»+sep« »@0.458,0.667,0.055,0.239 «بخير»@0.380,0.667,0.069,0.239 «؟»@0.339,0.667,0.015,0.239
-- Lens format: png ✓ 155KB 495ms; jpeg95 ✓ 34KB 284ms; jpeg85 ✓ 17KB 397ms; jpeg70 ✓ 12KB 286ms; jpeg40 ✓ 9KB 299ms;
+- Lens format: png ✓ 155KB 513ms; jpeg95 ✓ 34KB 333ms; jpeg85 ✓ 17KB 332ms; jpeg70 ✓ 12KB 292ms; jpeg40 ✓ 9KB 288ms;
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
 
 ## 03_abi_over_credit_a255.jpg — box covers the middle of a credit name, credit alpha 255
@@ -92,7 +92,7 @@ truth: «أبي»
       line: «2.»+sep« »@0.720,0.403,0.011,0.100 «Ekip»+sep« »@0.747,0.400,0.032,0.095 «Görüntü»+sep« »@0.796,0.400,0.058,0.095 «Yönetmeni»+sep« »@0.865,0.400,0.074,0.095
     p4 dir=null lang=null
       line: «Tuğberk»+sep« »@0.771,0.589,0.127,0.184 «Süel»@0.878,0.587,0.066,0.179
-- Lens format: png ✗ (3) 214KB 331ms; jpeg95 ✗ (3) 49KB 274ms; jpeg85 ✗ (3) 25KB 350ms; jpeg70 ✗ (3) 18KB 304ms; jpeg40 ✗ (3) 13KB 315ms;
+- Lens format: png ✗ (3) 214KB 648ms; jpeg95 ✗ (3) 49KB 398ms; jpeg85 ✗ (3) 25KB 399ms; jpeg70 ✗ (3) 18KB 322ms; jpeg40 ✗ (3) 13KB 342ms;
 - Lens app ✓ shape ✓ «أبي»
     looks: الصورة «Yardımcı Yönetmen ⏎ Yapım Koordinatörü ⏎ 2. Ekip Görüntü Yönetmeni ⏎ Gökhan Yılm» | ×2 «Yardımcı Yönetmen ⏎ Yapım Koordinatörü ⏎ 2. Ekip Görüntü Yönetmeni ⏎ Gökhan Yılm» | الوسط «en ⏎ Yapım Koordinatörü ⏎ 2. Ek ⏎ maz Dan أبي ines ⏎ Tu» → ×2
 
@@ -115,7 +115,7 @@ truth: «أبي»
       line: «2.»+sep« »@0.720,0.408,0.011,0.100 «Ekip»+sep« »@0.746,0.405,0.033,0.095 «Görüntü»+sep« »@0.795,0.405,0.057,0.095 «Yönetmeni»+sep« »@0.866,0.405,0.075,0.095
     p5 dir=null lang=null
       line: «Tuğberk»+sep« »@0.770,0.587,0.125,0.169 «Süel»@0.877,0.584,0.066,0.164
-- Lens format: png ✗ (1) 218KB 337ms; jpeg95 ✗ (1) 42KB 293ms; jpeg85 ✗ (1) 20KB 285ms; jpeg70 ✗ (1) 14KB 269ms; jpeg40 ✗ (1) 10KB 288ms;
+- Lens format: png ✗ (1) 218KB 794ms; jpeg95 ✗ (1) 42KB 385ms; jpeg85 ✗ (1) 20KB 359ms; jpeg70 ✗ (1) 14KB 312ms; jpeg40 ✗ (1) 10KB 313ms;
 - Lens app ✓ shape ✓ «أبي»
     looks: الصورة «Yardımcı Yönetmen ⏎ Yapım Koordinatörü ⏎ 2. Ekip Görüntü Yönetmeni ⏎ Gökhan Yılm» | ×2 «Yardımcı Yönetmen ⏎ Yapım Koordinatörü ⏎ 2. Ekip Görüntü Yönetmeni ⏎ Gökhan Yılm» | حول الترجمة «Yapım Koordinat ⏎ أبي ⏎ n» | شريط الترجمة «3:» → حول الترجمة
 
@@ -129,7 +129,7 @@ truth: «أجل، أنا بخير. ⏎ لا تقلق عليّ.»
     p0 dir=1 lang=null
       line: «أجل»@0.564,0.426,0.050,0.219 «،»+sep« »@0.532,0.430,0.006,0.214 «أنا»+sep« »@0.502,0.429,0.027,0.214 «بخير»@0.445,0.433,0.058,0.214 «.»+sep« »@0.412,0.440,0.005,0.214
       line: «لا»+sep« »@0.577,0.738,0.020,0.174 «تقلق»+sep« »@0.520,0.743,0.070,0.174 «علي»@0.448,0.743,0.062,0.174 «.»@0.418,0.749,0.007,0.174
-- Lens format: png ✓ 144KB 355ms; jpeg95 ✓ 34KB 310ms; jpeg85 ✓ 16KB 344ms; jpeg70 ✓ 12KB 414ms; jpeg40 ✓ 9KB 306ms;
+- Lens format: png ✓ 144KB 520ms; jpeg95 ✓ 34KB 420ms; jpeg85 ✓ 16KB 323ms; jpeg70 ✓ 12KB 312ms; jpeg40 ✓ 9KB 293ms;
 - Lens app ✓ shape ✗ «أجل، أنا بخير. ⏎ لا تقلق علي.» «أجل، أنا بخير. لا تقلق علي.»
 
 ## 05_long_line_credits.jpg — long line, short credits at the edges
@@ -149,7 +149,7 @@ truth: «لا أعرف ماذا سأفعل الآن، كل شيء تغيّر»
       line: «Müzik»+sep« »@0.876,0.403,0.049,0.090
     p4 dir=1 lang=null
       line: «Can»+sep« »@0.828,0.655,0.060,0.244 «Ercan»@0.912,0.655,0.091,0.244
-- Lens format: png ✓ 176KB 596ms; jpeg95 ✓ 44KB 396ms; jpeg85 ✓ 24KB 312ms; jpeg70 ✓ 18KB 334ms; jpeg40 ✓ 13KB 320ms;
+- Lens format: png ✓ 176KB 593ms; jpeg95 ✓ 44KB 371ms; jpeg85 ✓ 24KB 348ms; jpeg70 ✓ 18KB 450ms; jpeg40 ✓ 13KB 323ms;
 - Lens app ✓ shape ✓ «لا أعرف ماذا سأفعل الآن، كل شيء تغير»
 
 ## 06_short_words.jpg — short words, one credit
@@ -165,7 +165,7 @@ truth: «لا، لم يحدث شيء»
       line: «Aslı»+sep« »@0.138,0.607,0.057,0.229 «Çolak»+sep« »@0.223,0.607,0.085,0.229
     p2 dir=1 lang=null
       line: «لا»@0.628,0.654,0.020,0.204 «،»+sep« »@0.607,0.654,0.007,0.204 «لم»+sep« »@0.571,0.654,0.035,0.204 «يحدث»+sep« »@0.497,0.654,0.082,0.204 «شيء»@0.402,0.657,0.076,0.209
-- Lens format: png ✓ 164KB 527ms; jpeg95 ✓ 35KB 359ms; jpeg85 ✓ 16KB 318ms; jpeg70 ✓ 12KB 295ms; jpeg40 ✓ 9KB 289ms;
+- Lens format: png ✓ 164KB 577ms; jpeg95 ✓ 35KB 367ms; jpeg85 ✓ 16KB 296ms; jpeg70 ✓ 12KB 314ms; jpeg40 ✓ 9KB 323ms;
 - Lens app ✓ shape ✓ «لا، لم يحدث شيء»
 
 ## 07_short_0_a255.jpg — short word in a small box over a credit name, alpha 255
@@ -191,7 +191,7 @@ truth: «نعم»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p7 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.579,0.100,0.149 «Can»@0.867,0.581,0.057,0.144
-- Lens format: png ✓ 194KB 376ms; jpeg95 ✓ 44KB 331ms; jpeg85 ✓ 22KB 311ms; jpeg70 ✓ 15KB 349ms; jpeg40 ✓ 11KB 373ms;
+- Lens format: png ✓ 194KB 671ms; jpeg95 ✓ 44KB 454ms; jpeg85 ✓ 22KB 343ms; jpeg70 ✓ 15KB 337ms; jpeg40 ✓ 11KB 416ms;
 - Lens app ✓ shape ✓ «نعم»
     looks: الصورة «Sanat Yönetmeni ⏎ Görüntü Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Sel ⏎ d» | ×2 «Sanat Yönetmeni ⏎ Görüntü Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Sel ⏎ d» | حول الترجمة «Görüntü Yönetmeni ⏎ نعم ⏎ el» | شريط الترجمة «Ismall urmaz ⏎ icen Can» → الصورة
 
@@ -218,7 +218,7 @@ truth: «نعم»
       line: «Kostüm»+sep« »@0.772,0.401,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.401,0.071,0.075
     p7 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.576,0.100,0.144 «Can»@0.867,0.581,0.057,0.144
-- Lens format: png ✓ 194KB 749ms; jpeg95 ✓ 39KB 419ms; jpeg85 ✓ 18KB 439ms; jpeg70 ✓ 13KB 457ms; jpeg40 ✓ 9KB 436ms;
+- Lens format: png ✓ 194KB 629ms; jpeg95 ✓ 39KB 373ms; jpeg85 ✓ 18KB 356ms; jpeg70 ✓ 13KB 333ms; jpeg40 ✓ 9KB 379ms;
 - Lens app ✓ shape ✓ «نعم»
     looks: الصورة «Sanat Yönetmeni ⏎ runtü Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Sel ⏎ dın» | ×2 «Sanat Yönetmeni ⏎ Görtintü Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Hilcen» | حول الترجمة «tintu Yönetmeni ⏎ din ⏎ نعم ⏎ sel» | شريط الترجمة «Ismall Durmaz ⏎ Se ⏎ hin نعم ⏎ Hlicen Can» → الصورة
 
@@ -241,7 +241,7 @@ truth: «أمي»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.581,0.100,0.144 «Can»@0.867,0.580,0.057,0.144
-- Lens format: png ✓ 217KB 547ms; jpeg95 ✓ 46KB 324ms; jpeg85 ✓ 23KB 409ms; jpeg70 ✓ 16KB 271ms; jpeg40 ✓ 12KB 287ms;
+- Lens format: png ✓ 217KB 675ms; jpeg95 ✓ 46KB 362ms; jpeg85 ✓ 23KB 443ms; jpeg70 ✓ 16KB 310ms; jpeg40 ✓ 12KB 306ms;
 - Lens app ✓ shape ✓ «أمي»
     looks: الصورة «Sanat Yönetmeni ⏎ Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz İsma أمي ma» | ×2 «Sanat Yönetmeni ⏎ Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz İsmaأمى maz» | حول الترجمة «Sanat Yönetmeni ⏎ Z İsma ⏎ أمي ⏎ maz» | شريط الترجمة «İsmail Durmaz ⏎ maz ⏎ Hilcen Can» → الصورة
 
@@ -266,7 +266,7 @@ truth: «أمي»
       line: «Kostüm»+sep« »@0.771,0.401,0.058,0.095 «Sorumlusu»+sep« »@0.838,0.401,0.072,0.095
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.584,0.102,0.179 «Can»@0.867,0.585,0.057,0.174
-- Lens format: png ✗ (2) 217KB 344ms; jpeg95 ✗ (2) 41KB 282ms; jpeg85 ✗ (1) 19KB 308ms; jpeg70 ✗ (1) 14KB 284ms; jpeg40 ✗ (1) 10KB 334ms;
+- Lens format: png ✗ (2) 217KB 755ms; jpeg95 ✗ (2) 41KB 384ms; jpeg85 ✗ (1) 19KB 303ms; jpeg70 ✗ (1) 14KB 324ms; jpeg40 ✗ (1) 10KB 314ms;
 - Lens app ✗ (1) shape ✗ «امي» «امي»
     looks: الصورة «Sanat Yönetmeni ⏎ Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ maz ⏎ Hil» | ×2 «Sanat Yönetmeni ⏎ Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Hilcen Ca» | الوسط «Sanat Yönetmeni ⏎ maz ⏎ H ⏎ امي» → الوسط
 
@@ -289,7 +289,7 @@ truth: «ماذا؟»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.581,0.099,0.144 «Can»@0.867,0.580,0.056,0.144
-- Lens format: png ✓ 195KB 295ms; jpeg95 ✓ 43KB 327ms; jpeg85 ✓ 22KB 292ms; jpeg70 ✓ 15KB 305ms; jpeg40 ✓ 11KB 313ms;
+- Lens format: png ✓ 195KB 516ms; jpeg95 ✓ 43KB 323ms; jpeg85 ✓ 22KB 375ms; jpeg70 ✓ 15KB 306ms; jpeg40 ✓ 11KB 326ms;
 - Lens app ✓ shape ✓ «ماذا؟»
     looks: الصورة «Sanat Yönetmeni ⏎ Kostüm ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ an ماذا؟ Hi ⏎ Hilc» | ×2 «Sanat Yönetmeni ⏎ Kostüm ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ an ماذا؟ Hi ⏎ Hilc» | حول الترجمة «Kostüm ⏎ an ماذا؟ Hi» | شريط الترجمة «İsmail Durmaz ⏎ Hi ⏎ an ماذا؟ ⏎ Hilcen Can» → الصورة
 
@@ -301,18 +301,18 @@ truth: «ماذا؟»
     lines Sanat Yönetmeni[0.191,0.401,0.115,0.075 p0] İsmail Durmaz[0.192,0.570,0.226,0.159 p1] Kostüm[0.499,0.401,0.058,0.065 p2] an ماذا؟ Hi[0.500,0.605,0.173,0.164 p3] Kostüm Sorumlusu[0.809,0.399,0.131,0.070 p4] Hilcen Can[0.811,0.580,0.168,0.139 p5]
     words (Lens's own lines, word by word with its box)
     p0 dir=null lang=null
-      line: «Sanat»+sep« »@0.152,0.396,0.037,0.075 «Yönetmeni»+sep« »@0.211,0.396,0.073,0.075
+      line: «Sanat»+sep« »@0.152,0.401,0.037,0.075 «Yönetmeni»+sep« »@0.211,0.401,0.073,0.075
     p1 dir=null lang=null
-      line: «İsmail»+sep« »@0.126,0.568,0.095,0.149 «Durmaz»+sep« »@0.245,0.571,0.119,0.154
+      line: «İsmail»+sep« »@0.126,0.571,0.095,0.154 «Durmaz»+sep« »@0.245,0.574,0.119,0.159
     p2 dir=null lang=null
       line: «Kostüm»+sep« »@0.499,0.401,0.058,0.065
     p3 dir=1 lang=null
       line: «an»+sep« »@0.568,0.605,0.036,0.164 «ماذا»@0.511,0.605,0.060,0.164 «؟»+sep« »@0.472,0.604,0.017,0.164 «Hi»+sep« »@0.433,0.605,0.039,0.164
     p4 dir=null lang=null
-      line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
+      line: «Kostüm»+sep« »@0.772,0.398,0.055,0.070 «Sorumlusu»+sep« »@0.839,0.398,0.072,0.070
     p5 dir=null lang=null
-      line: «Hilcen»+sep« »@0.776,0.574,0.099,0.149 «Can»@0.867,0.573,0.056,0.149
-- Lens format: png ✓ 193KB 841ms; jpeg95 ✓ 40KB 378ms; jpeg85 ✓ 19KB 322ms; jpeg70 ✓ 13KB 329ms; jpeg40 ✓ 10KB 313ms;
+      line: «Hilcen»+sep« »@0.776,0.581,0.099,0.134 «Can»@0.867,0.580,0.056,0.134
+- Lens format: png ✓ 193KB 606ms; jpeg95 ✓ 40KB 385ms; jpeg85 ✓ 19KB 317ms; jpeg70 ✓ 13KB 323ms; jpeg40 ✓ 10KB 315ms;
 - Lens app ✓ shape ✓ «ماذا؟»
     looks: الصورة «Sanat Yönetmeni ⏎ Kostüm ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ an ماذا؟ Hi ⏎ Hilc» | ×2 «Sanat Yönetmeni ⏎ Kostüm ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ an ماذا؟ Hi ⏎ Hilc» | حول الترجمة «Kostüm ⏎ an ماذا؟ Hi» | شريط الترجمة «İsmail Durmaz ⏎ Hi ⏎ an ماذا؟ ⏎ Hilcen Can» → الصورة
 
@@ -335,9 +335,9 @@ truth: «حسنًا»
       line: «Kostüm»+sep« »@0.772,0.398,0.055,0.090 «Sorumlusu»+sep« »@0.839,0.398,0.071,0.090
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.581,0.099,0.204 «Can»@0.867,0.580,0.057,0.204
-- Lens format: png ✗ (4) 189KB 601ms; jpeg95 ✗ (4) 42KB 390ms; jpeg85 ✗ (4) 20KB 307ms; jpeg70 ✗ (4) 14KB 304ms; jpeg40 ✗ (4) 10KB 314ms;
-- Lens app ✓ shape ✓ «حسنا»
-    looks: الصورة «Sanat Yönetmeni ⏎ Yapımcı ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Ketay ⏎ Hilcen Ca» | ×2 «Sanat Yönetmeni ⏎ Yapımcı ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Ker ⏎ tay حسنًا ⏎» | الوسط «Yapımcı ⏎ maz ⏎ Kei ⏎ tay ⏎ H» → ×2
+- Lens format: png ✗ (4) 189KB 531ms; jpeg95 ✗ (4) 42KB 332ms; jpeg85 ✗ (4) 20KB 293ms; jpeg70 ✗ (4) 14KB 283ms; jpeg40 ✗ (4) 10KB 377ms;
+- Lens app ✗ (4) shape ✗ «» «»
+    looks: الصورة «Sanat Yönetmeni ⏎ Yapımcı ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Ketay ⏎ Hilcen Ca» | ×2 «Sanat Yönetmeni ⏎ Yapımcı ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ Ker ⏎ tay حسنًا ⏎» | الوسط «Yapımcı ⏎ maz ⏎ Kei ⏎ tay ⏎ H» → لا ترجمة (قراءة قصيرة لم تؤكدها نظرة أخرى: ×2)
 
 ## 07_short_3_a170.jpg — short word in a small box over a credit name, alpha 170
 truth: «حسنًا»
@@ -356,7 +356,7 @@ truth: «حسنًا»
       line: «Ketay»+sep« »@0.501,0.584,0.199,0.209
     p4 dir=null lang=null
       line: «Hilcen»+sep« »@0.774,0.587,0.105,0.149 «Can»@0.867,0.587,0.059,0.149
-- Lens format: png ✗ (4) 186KB 309ms; jpeg95 ✗ (4) 37KB 266ms; jpeg85 ✗ (4) 16KB 337ms; jpeg70 ✗ (4) 12KB 285ms; jpeg40 ✗ (4) 8KB 289ms;
+- Lens format: png ✗ (4) 186KB 533ms; jpeg95 ✗ (4) 37KB 267ms; jpeg85 ✗ (4) 16KB 346ms; jpeg70 ✗ (4) 12KB 294ms; jpeg40 ✗ (4) 8KB 376ms;
 - Lens app ✗ (4) shape ✗ «» «»
     looks: الصورة «Sanat Yönetmeni ⏎ Yapımcı ⏎ İsmail Durmaz ⏎ Ketay ⏎ Hilcen Can» | ×2 «Sanat Yönetmeni ⏎ Yapımcı ⏎ İsmail Durmaz ⏎ Ketay ⏎ Hilcen Can» | الوسط «Yapımcı ⏎ maz ⏎ Ketay ⏎ H» → لا ترجمة
 
@@ -381,7 +381,7 @@ truth: «لماذا؟»
       line: «Kostüm»+sep« »@0.772,0.401,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.401,0.071,0.075
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.578,0.098,0.139 «Can»@0.867,0.578,0.056,0.139
-- Lens format: png ✓ 186KB 663ms; jpeg95 ✓ 42KB 379ms; jpeg85 ✓ 21KB 363ms; jpeg70 ✓ 15KB 376ms; jpeg40 ✓ 11KB 329ms;
+- Lens format: png ✓ 186KB 705ms; jpeg95 ✓ 42KB 382ms; jpeg85 ✓ 21KB 305ms; jpeg70 ✓ 15KB 372ms; jpeg40 ✓ 11KB 306ms;
 - Lens app ✓ shape ✓ «لماذا؟»
 
 ## 07_short_4_a170.jpg — short word in a small box over a credit name, alpha 170
@@ -405,7 +405,7 @@ truth: «لماذا؟»
       line: «Kostüm»+sep« »@0.772,0.393,0.055,0.080 «Sorumlusu»+sep« »@0.839,0.393,0.072,0.080
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.569,0.098,0.159 «Can»@0.867,0.568,0.056,0.159
-- Lens format: png ✓ 187KB 627ms; jpeg95 ✓ 39KB 432ms; jpeg85 ✓ 18KB 376ms; jpeg70 ✓ 13KB 310ms; jpeg40 ✓ 10KB 297ms;
+- Lens format: png ✓ 187KB 536ms; jpeg95 ✓ 39KB 396ms; jpeg85 ✓ 18KB 371ms; jpeg70 ✓ 13KB 332ms; jpeg40 ✓ 10KB 304ms;
 - Lens app ✓ shape ✓ «لماذا؟»
     looks: الصورة «Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ لماذا ؟ ⏎ Hilcen Can» | ×2 «Sanat Yönetmeni ⏎ Kostüm Sorumlusu ⏎ İsmail Durmaz ⏎ لماذا ؟ ⏎ Hilcen Can» | حول الترجمة «لماذا ؟» | شريط الترجمة «İsmail Durmaz ⏎ لماذا ؟ ⏎ Hilcen Can» → الصورة
 
@@ -420,7 +420,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «-»+sep« »@0.551,0.420,0.017,0.196 «هوليا»+sep« »@0.488,0.420,0.089,0.196
     p1 dir=1 lang=null
       line: «-»+sep« »@0.657,0.702,0.019,0.213 «ابتعدي»+sep« »@0.577,0.702,0.110,0.213 «يا»+sep« »@0.496,0.702,0.024,0.213 «جوليزار»@0.400,0.702,0.133,0.213
-- Lens format: png ✓ 181KB 344ms; jpeg95 ✓ 35KB 388ms; jpeg85 ✓ 21KB 442ms; jpeg70 ✓ 15KB 392ms; jpeg40 ✓ 12KB 378ms;
+- Lens format: png ✓ 181KB 522ms; jpeg95 ✓ 35KB 333ms; jpeg85 ✓ 21KB 314ms; jpeg70 ✓ 15KB 403ms; jpeg40 ✓ 12KB 325ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
 
 ## 09_two_lines_period.jpg — outlined white text, the shape (lines, dashes, punctuation) must be kept
@@ -433,7 +433,7 @@ truth: «هوليا. ساعدوني ⏎ ماذا حدث؟»
     p0 dir=1 lang=null
       line: «هوليا»@0.596,0.403,0.087,0.209 «.»+sep« »@0.545,0.406,0.010,0.204 «ساعدوني»+sep« »@0.440,0.408,0.163,0.213
       line: «ماذا»+sep« »@0.556,0.669,0.067,0.165 «حدث»@0.467,0.669,0.085,0.165 «؟»@0.420,0.674,0.020,0.165
-- Lens format: png ✓ 215KB 574ms; jpeg95 ✓ 39KB 323ms; jpeg85 ✓ 23KB 303ms; jpeg70 ✓ 17KB 308ms; jpeg40 ✓ 12KB 333ms;
+- Lens format: png ✓ 215KB 584ms; jpeg95 ✓ 39KB 347ms; jpeg85 ✓ 23KB 363ms; jpeg70 ✓ 17KB 319ms; jpeg40 ✓ 12KB 342ms;
 - Lens app ✓ shape ✓ «هوليا. ساعدوني ماذا حدث؟»
 
 ## 10_dash_one_line.jpg — outlined white text, the shape (lines, dashes, punctuation) must be kept
@@ -445,7 +445,7 @@ truth: «- لا أعرف»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «-»+sep« »@0.575,0.534,0.015,0.235 «لا»+sep« »@0.543,0.534,0.025,0.235 «أعرف»@0.465,0.537,0.102,0.243
-- Lens format: png ✓ 214KB 626ms; jpeg95 ✓ 31KB 287ms; jpeg85 ✓ 18KB 303ms; jpeg70 ✓ 13KB 270ms; jpeg40 ✓ 10KB 469ms;
+- Lens format: png ✓ 214KB 661ms; jpeg95 ✓ 31KB 271ms; jpeg85 ✓ 18KB 331ms; jpeg70 ✓ 13KB 309ms; jpeg40 ✓ 10KB 269ms;
 - Lens app ✓ shape ✓ «لا أعرف»
 
 ## 11_ellipsis.jpg — outlined white text, the shape (lines, dashes, punctuation) must be kept
@@ -457,7 +457,7 @@ truth: «انتظر... لا تذهب!»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «انتظر»@0.595,0.556,0.107,0.217 «...»+sep« »@0.539,0.556,0.050,0.217 «لا»+sep« »@0.487,0.556,0.024,0.217 «تذهب»@0.411,0.556,0.100,0.217 «!»@0.359,0.561,0.010,0.217
-- Lens format: png ✓ 166KB 357ms; jpeg95 ✓ 31KB 311ms; jpeg85 ✓ 18KB 321ms; jpeg70 ✓ 14KB 288ms; jpeg40 ✓ 10KB 376ms;
+- Lens format: png ✓ 166KB 557ms; jpeg95 ✓ 31KB 325ms; jpeg85 ✓ 18KB 321ms; jpeg70 ✓ 14KB 330ms; jpeg40 ✓ 10KB 309ms;
 - Lens app ✓ shape ✓ «انتظر... لا تذهب!»
 
 ## 12_dialogue_question.jpg — outlined white text, the shape (lines, dashes, punctuation) must be kept
@@ -471,7 +471,7 @@ truth: «- هل أنت بخير؟ ⏎ - نعم، أنا بخير»
       line: «-»+sep« »@0.627,0.396,0.014,0.235 «هل»+sep« »@0.576,0.395,0.059,0.235 «أنت»+sep« »@0.504,0.395,0.063,0.235 «بخير»@0.420,0.395,0.078,0.235 «؟»+sep« »@0.375,0.400,0.019,0.235
     p1 dir=1 lang=null
       line: «-»+sep« »@0.613,0.678,0.015,0.252 «نعم»@0.561,0.678,0.059,0.252 «،»+sep« »@0.525,0.678,0.009,0.252 «أنا»+sep« »@0.487,0.678,0.035,0.252 «بخير»@0.413,0.680,0.079,0.257
-- Lens format: png ✓ 196KB 639ms; jpeg95 ✓ 36KB 301ms; jpeg85 ✓ 21KB 282ms; jpeg70 ✓ 16KB 292ms; jpeg40 ✓ 12KB 294ms;
+- Lens format: png ✓ 196KB 635ms; jpeg95 ✓ 36KB 625ms; jpeg85 ✓ 21KB 346ms; jpeg70 ✓ 16KB 318ms; jpeg40 ✓ 12KB 585ms;
 - Lens app ✓ shape ✓ «هل أنت بخير؟ نعم، أنا بخير»
 
 ## 13_dialogue_box.jpg — two-line subtitle in the box, second line wider
@@ -485,7 +485,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «هوليا»+sep« »@0.491,0.530,0.069,0.154
     p1 dir=1 lang=null
       line: «-»+sep« »@0.619,0.774,0.008,0.174 «ابتعدي»+sep« »@0.560,0.773,0.081,0.174 «يا»+sep« »@0.496,0.774,0.015,0.174 «جوليزار»@0.422,0.776,0.102,0.179
-- Lens format: png ✓ 144KB 290ms; jpeg95 ✓ 33KB 454ms; jpeg85 ✓ 16KB 321ms; jpeg70 ✓ 11KB 388ms; jpeg40 ✓ 9KB 357ms;
+- Lens format: png ✓ 144KB 465ms; jpeg95 ✓ 33KB 363ms; jpeg85 ✓ 16KB 334ms; jpeg70 ✓ 11KB 584ms; jpeg40 ✓ 9KB 496ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
     looks: الصورة «هوليا ⏎ - ابتعدي يا جوليزار» | ×2 «- هوليا ⏎ - ابتعدي يا جوليزار» | حول الترجمة «- هوليا ⏎ - ابتعدي يا جوليزار» | شريط الترجمة «- هوليا ⏎ - ابتعدي يا جوليزار» → الصورة + شرطة حوار من قراءة أخرى «- هوليا ⏎ - ابتعدي يا جوليزار»
 
@@ -508,7 +508,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.860,0.407,0.048,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.594,0.043,0.159 «Kaya»@0.887,0.600,0.073,0.159
-- Lens format: png ✓ 186KB 928ms; jpeg95 ✓ 44KB 347ms; jpeg85 ✓ 23KB 333ms; jpeg70 ✓ 17KB 397ms; jpeg40 ✓ 12KB 304ms;
+- Lens format: png ✓ 186KB 602ms; jpeg95 ✓ 44KB 352ms; jpeg85 ✓ 23KB 372ms; jpeg70 ✓ 17KB 346ms; jpeg40 ✓ 12KB 359ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
     looks: الصورة «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليزار» | ×2 «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز» | حول الترجمة «- هوليا ⏎ - ابتعدي يا جوليزار» | شريط الترجمة «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز» → الصورة + شرطة حوار من قراءة أخرى «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز»
 
@@ -531,7 +531,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.859,0.412,0.047,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.818,0.591,0.042,0.164 «Kaya»@0.887,0.592,0.072,0.164
-- Lens format: png ✓ 184KB 307ms; jpeg95 ✓ 42KB 285ms; jpeg85 ✓ 21KB 401ms; jpeg70 ✓ 15KB 338ms; jpeg40 ✓ 11KB 349ms;
+- Lens format: png ✓ 184KB 546ms; jpeg95 ✓ 42KB 383ms; jpeg85 ✓ 21KB 441ms; jpeg70 ✓ 15KB 318ms; jpeg40 ✓ 11KB 334ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
     looks: الصورة «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليزار» | ×2 «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز» | حول الترجمة «- هوليا ⏎ - ابتعدي يا جوليزار» | شريط الترجمة «Goruntu Yonetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز» → الصورة + شرطة حوار من قراءة أخرى «Görüntü Yönetmeni ⏎ Kurgu ⏎ Selin Aydın ⏎ - هوليا ⏎ Ali Kaya ⏎ - ابتعدي يا جوليز»
 
@@ -554,7 +554,7 @@ truth: «- ماذا؟ ⏎ - لا شيء، عودي إلى البيت الآن»
       line: «Kurgu»+sep« »@0.860,0.406,0.048,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.595,0.041,0.164 «Kaya»@0.887,0.595,0.072,0.164
-- Lens format: png ✓ 166KB 316ms; jpeg95 ✓ 44KB 363ms; jpeg85 ✓ 24KB 262ms; jpeg70 ✓ 18KB 275ms; jpeg40 ✓ 13KB 284ms;
+- Lens format: png ✓ 166KB 511ms; jpeg95 ✓ 44KB 333ms; jpeg85 ✓ 24KB 357ms; jpeg70 ✓ 18KB 331ms; jpeg40 ✓ 13KB 320ms;
 - Lens app ✓ shape ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن»
 
 ## 17_dialogue_box_nospace_credits.jpg — two-line subtitle in the box, second line wider, credits on its rows
@@ -575,7 +575,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.860,0.407,0.048,0.095
     p4 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.591,0.041,0.164 «Kaya»@0.888,0.594,0.072,0.169
-- Lens format: png ✓ 163KB 322ms; jpeg95 ✓ 43KB 314ms; jpeg85 ✓ 22KB 247ms; jpeg70 ✓ 16KB 349ms; jpeg40 ✓ 12KB 247ms;
+- Lens format: png ✓ 163KB 530ms; jpeg95 ✓ 43KB 310ms; jpeg85 ✓ 22KB 322ms; jpeg70 ✓ 16KB 310ms; jpeg40 ✓ 12KB 336ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
 
 ## 18_one_speaker_wrap_credits.jpg — two-line subtitle in the box, second line wider, credits on its rows
@@ -596,7 +596,7 @@ truth: «- لا أعرف ماذا سأفعل ⏎ بعد كل ما حدث»
       line: «Kurgu»+sep« »@0.860,0.409,0.048,0.100
     p4 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.596,0.041,0.164 «Kaya»@0.888,0.596,0.072,0.164
-- Lens format: png ✓ 184KB 600ms; jpeg95 ✓ 45KB 377ms; jpeg85 ✓ 24KB 373ms; jpeg70 ✓ 17KB 309ms; jpeg40 ✓ 13KB 319ms;
+- Lens format: png ✓ 184KB 661ms; jpeg95 ✓ 45KB 321ms; jpeg85 ✓ 24KB 313ms; jpeg70 ✓ 17KB 297ms; jpeg40 ✓ 13KB 301ms;
 - Lens app ✓ shape ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث»
     looks: الصورة «Kurgu ⏎ - لا أعرف ماذا سأفعل ⏎ Görüntü Yönetmeni ⏎ Selin Aydın ⏎ Ali Kaya ⏎ بعد » | ×2 «Kurgu ⏎ - لا أعرف ماذا سأفعل ⏎ Görüntü Yönetmeni ⏎ Selin Aydın ⏎ Ali Kaya ⏎ بعد » | حول الترجمة «- لا أعرف ماذا سأفعل ⏎ eni ⏎ Lin ⏎ بعد كل ما حدث» | شريط الترجمة «Kurgu ⏎ - لا أعرف ماذا سأفعل ⏎ Görüntü Yönetmeni ⏎ Selin Aydın ⏎ Ali Kaya ⏎ بعد » → الصورة
 
@@ -609,7 +609,7 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.841,0.517,0.059,0.217 «تسمعينني»@0.715,0.518,0.172,0.217 «؟»+sep« »@0.619,0.517,0.016,0.217 «هل»+sep« »@0.563,0.517,0.057,0.217 «تسمعينني»@0.439,0.518,0.170,0.217 «؟»+sep« »@0.341,0.517,0.018,0.217 «انظري»+sep« »@0.259,0.518,0.115,0.217 «إلي»@0.158,0.517,0.066,0.217
-- Lens format: png ✓ 198KB 581ms; jpeg95 ✓ 41KB 322ms; jpeg85 ✓ 25KB 290ms; jpeg70 ✓ 19KB 318ms; jpeg40 ✓ 14KB 483ms;
+- Lens format: png ✓ 198KB 622ms; jpeg95 ✓ 41KB 282ms; jpeg85 ✓ 25KB 300ms; jpeg70 ✓ 19KB 294ms; jpeg40 ✓ 14KB 283ms;
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
 
 ## 20_shadow_hear_me_serif.jpg — white text, thin outline, soft drop shadow, no box (bright scene, dark suit)
@@ -621,7 +621,7 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.792,0.520,0.047,0.248 «تسمعينني»+sep« »@0.688,0.520,0.146,0.248 «؟»+sep« »@0.600,0.520,0.015,0.248 «هل»+sep« »@0.555,0.520,0.044,0.248 «تسمعينني»@0.450,0.520,0.142,0.248 «؟»+sep« »@0.364,0.520,0.016,0.248 «انظري»+sep« »@0.295,0.520,0.090,0.248 «إلي»@0.210,0.520,0.049,0.248
-- Lens format: png ✓ 236KB 966ms; jpeg95 ✓ 45KB 502ms; jpeg85 ✓ 27KB 370ms; jpeg70 ✓ 20KB 329ms; jpeg40 ✓ 14KB 347ms;
+- Lens format: png ✓ 236KB 609ms; jpeg95 ✓ 45KB 349ms; jpeg85 ✓ 27KB 303ms; jpeg70 ✓ 20KB 258ms; jpeg40 ✓ 14KB 294ms;
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
 
 ## 21_shadow_wound.jpg — white text, thin outline, soft drop shadow, no box (bright scene, dark suit)
@@ -633,7 +633,7 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.744,0.508,0.089,0.209 «بالضغط»+sep« »@0.623,0.510,0.128,0.213 «المباشر»+sep« »@0.472,0.512,0.138,0.209 «على»+sep« »@0.356,0.513,0.076,0.209 «الجرح»@0.259,0.515,0.093,0.213
-- Lens format: png ✓ 198KB 693ms; jpeg95 ✓ 37KB 316ms; jpeg85 ✓ 23KB 518ms; jpeg70 ✓ 17KB 311ms; jpeg40 ✓ 13KB 293ms;
+- Lens format: png ✓ 198KB 604ms; jpeg95 ✓ 37KB 391ms; jpeg85 ✓ 23KB 298ms; jpeg70 ✓ 17KB 325ms; jpeg40 ✓ 13KB 312ms;
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
 
 ## 22_shadow_wound_serif.jpg — white text, thin outline, soft drop shadow, no box (bright scene, dark suit)
@@ -645,7 +645,7 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.707,0.512,0.076,0.226 «بالضغط»+sep« »@0.604,0.512,0.115,0.226 «المباشر»+sep« »@0.481,0.514,0.111,0.230 «على»+sep« »@0.384,0.517,0.064,0.226 «الجرح»@0.299,0.519,0.090,0.230
-- Lens format: png ✓ 227KB 379ms; jpeg95 ✓ 39KB 274ms; jpeg85 ✓ 24KB 258ms; jpeg70 ✓ 18KB 256ms; jpeg40 ✓ 13KB 247ms;
+- Lens format: png ✓ 227KB 648ms; jpeg95 ✓ 39KB 286ms; jpeg85 ✓ 24KB 336ms; jpeg70 ✓ 18KB 289ms; jpeg40 ✓ 13KB 302ms;
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
 
 ## 23_frame_hear_me.jpg — whole frame 1500×844, shadowed subtitle at the bottom
@@ -657,7 +657,7 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.738,0.887,0.039,0.070 «تسمعينني»@0.653,0.887,0.119,0.071 «؟»+sep« »@0.582,0.888,0.013,0.070 «هل»+sep« »@0.545,0.888,0.034,0.070 «تسمعينني»@0.458,0.888,0.119,0.070 «؟»+sep« »@0.388,0.888,0.015,0.070 «انظري»+sep« »@0.332,0.888,0.080,0.070 «إلي»@0.262,0.889,0.041,0.071
-- Lens format: png ✓ 587KB 446ms; jpeg95 ✓ 100KB 302ms; jpeg85 ✓ 62KB 318ms; jpeg70 ✓ 48KB 282ms; jpeg40 ✓ 36KB 356ms;
+- Lens format: png ✓ 587KB 1245ms; jpeg95 ✓ 100KB 461ms; jpeg85 ✓ 62KB 382ms; jpeg70 ✓ 48KB 331ms; jpeg40 ✓ 36KB 402ms;
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
 
 ## 24_frame_wound.jpg — whole frame 1500×844, shadowed subtitle at the bottom
@@ -669,7 +669,7 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.669,0.886,0.062,0.059 «بالضغط»+sep« »@0.585,0.887,0.095,0.060 «المباشر»+sep« »@0.483,0.887,0.093,0.059 «على»+sep« »@0.404,0.887,0.055,0.059 «الجرح»@0.336,0.888,0.074,0.060
-- Lens format: png ✓ 497KB 439ms; jpeg95 ✓ 86KB 340ms; jpeg85 ✓ 54KB 295ms; jpeg70 ✓ 42KB 330ms; jpeg40 ✓ 33KB 314ms;
+- Lens format: png ✓ 497KB 1137ms; jpeg95 ✓ 86KB 384ms; jpeg85 ✓ 54KB 277ms; jpeg70 ✓ 42KB 319ms; jpeg40 ✓ 33KB 314ms;
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
 
 ## 25_frame_dialogue.jpg — whole frame 1500×844, shadowed subtitle at the bottom
@@ -682,7 +682,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
     p0 dir=1 lang=null
       line: «-»+sep« »@0.532,0.802,0.011,0.058 «هوليا»+sep« »@0.489,0.802,0.055,0.059
       line: «-»+sep« »@0.608,0.890,0.013,0.060 «ابتعدي»+sep« »@0.555,0.890,0.093,0.060 «يا»+sep« »@0.492,0.890,0.019,0.060 «جوليزار»@0.428,0.891,0.089,0.062
-- Lens format: png ✓ 472KB 1473ms; jpeg95 ✓ 83KB 461ms; jpeg85 ✓ 52KB 427ms; jpeg70 ✓ 41KB 430ms; jpeg40 ✓ 32KB 304ms;
+- Lens format: png ✓ 472KB 974ms; jpeg95 ✓ 83KB 410ms; jpeg85 ✓ 52KB 363ms; jpeg70 ✓ 41KB 343ms; jpeg40 ✓ 32KB 277ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
 
 ## 26_roi_wake_tiles.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (tiles)
@@ -694,7 +694,7 @@ truth: «هوليا. استيقظي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هوليا»@0.579,0.834,0.068,0.132 «.»+sep« »@0.538,0.834,0.007,0.132 «استيقظي»@0.452,0.836,0.138,0.134
-- Lens format: png ✓ 169KB 560ms; jpeg95 ✓ 59KB 372ms; jpeg85 ✓ 39KB 379ms; jpeg70 ✓ 31KB 305ms; jpeg40 ✓ 24KB 378ms;
+- Lens format: png ✓ 169KB 470ms; jpeg95 ✓ 59KB 314ms; jpeg85 ✓ 39KB 334ms; jpeg70 ✓ 31KB 308ms; jpeg40 ✓ 24KB 338ms;
 - Lens app ✓ shape ✓ «هوليا. استيقظي»
 
 ## 27_roi_last_worry_lace.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (lace)
@@ -706,7 +706,7 @@ truth: «هوليا هي آخر همي الآن»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هوليا»+sep« »@0.628,0.820,0.069,0.171 «هي»+sep« »@0.558,0.819,0.046,0.171 «آخر»+sep« »@0.501,0.819,0.051,0.171 «همي»+sep« »@0.433,0.820,0.064,0.171 «الآن»@0.364,0.819,0.052,0.171
-- Lens format: png ✓ 132KB 635ms; jpeg95 ✓ 48KB 373ms; jpeg85 ✓ 34KB 267ms; jpeg70 ✓ 27KB 358ms; jpeg40 ✓ 22KB 269ms;
+- Lens format: png ✓ 132KB 503ms; jpeg95 ✓ 48KB 347ms; jpeg85 ✓ 34KB 329ms; jpeg70 ✓ 27KB 408ms; jpeg40 ✓ 22KB 353ms;
 - Lens app ✓ shape ✓ «هوليا هي آخر همي الآن»
 
 ## 28_roi_dialogue_red.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (red_skin)
@@ -720,7 +720,7 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «-»+sep« »@0.540,0.661,0.009,0.118 «هوليا»+sep« »@0.490,0.661,0.068,0.118
     p1 dir=1 lang=null
       line: «-»+sep« »@0.621,0.833,0.010,0.130 «ابتعدي»+sep« »@0.561,0.833,0.083,0.130 «يا»+sep« »@0.496,0.833,0.017,0.130 «جوليزار»@0.422,0.834,0.104,0.132
-- Lens format: png ✓ 238KB 339ms; jpeg95 ✓ 51KB 331ms; jpeg85 ✓ 34KB 400ms; jpeg70 ✓ 28KB 339ms; jpeg40 ✓ 22KB 424ms;
+- Lens format: png ✓ 238KB 642ms; jpeg95 ✓ 51KB 345ms; jpeg85 ✓ 34KB 301ms; jpeg70 ✓ 28KB 298ms; jpeg40 ✓ 22KB 359ms;
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
 
 ## 29_roi_help_garden.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (garden)
@@ -733,7 +733,7 @@ truth: «هوليا. ساعدوني ⏎ ماذا حدث؟»
     p0 dir=1 lang=null
       line: «هوليا»@0.577,0.662,0.068,0.125 «.»+sep« »@0.534,0.663,0.005,0.123 «ساعدوني»+sep« »@0.453,0.663,0.127,0.125
       line: «ماذا»+sep« »@0.545,0.818,0.050,0.104 «حدث»@0.475,0.818,0.066,0.104 «؟»@0.437,0.821,0.016,0.104
-- Lens format: png ✓ 396KB 1146ms; jpeg95 ✓ 78KB 441ms; jpeg85 ✓ 50KB 389ms; jpeg70 ✓ 38KB 401ms; jpeg40 ✓ 29KB 318ms;
+- Lens format: png ✓ 396KB 858ms; jpeg95 ✓ 78KB 377ms; jpeg85 ✓ 50KB 310ms; jpeg70 ✓ 38KB 354ms; jpeg40 ✓ 29KB 345ms;
 - Lens app ✓ shape ✓ «هوليا. ساعدوني ماذا حدث؟»
 
 ## 30_roi_fine_tiles.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (tiles)
@@ -745,7 +745,7 @@ truth: «بخير بخير أجل أنا بخير»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «بخير»+sep« »@0.621,0.836,0.059,0.201 «بخير»+sep« »@0.550,0.837,0.062,0.204 «أجل»+sep« »@0.484,0.839,0.053,0.201 «أنا»+sep« »@0.433,0.840,0.029,0.204 «بخير»+sep« »@0.375,0.841,0.061,0.201 «.»@0.321,0.844,0.020,0.201
-- Lens format: png ✗ (1) 163KB 675ms; jpeg95 ✗ (1) 61KB 381ms; jpeg85 ✗ (1) 41KB 327ms; jpeg70 ✗ (1) 32KB 448ms; jpeg40 ✗ (1) 25KB 388ms;
+- Lens format: png ✗ (1) 163KB 529ms; jpeg95 ✗ (1) 61KB 373ms; jpeg85 ✗ (1) 41KB 352ms; jpeg70 ✗ (1) 32KB 326ms; jpeg40 ✗ (1) 25KB 347ms;
 - Lens app ✗ (1) shape ✗ «بخير بخير أجل أنا بخير.» «بخير بخير أجل أنا بخير.»
 
 ## 31_roi_mom_lace.jpg — video mode area 1920×432, outlined white subtitle on a bright scene (lace)
@@ -757,18 +757,18 @@ truth: «أريد أمي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «أريد»+sep« »@0.534,0.814,0.056,0.174 «أمي»@0.467,0.815,0.055,0.176
-- Lens format: png ✓ 99KB 522ms; jpeg95 ✓ 35KB 295ms; jpeg85 ✓ 25KB 302ms; jpeg70 ✓ 22KB 330ms; jpeg40 ✓ 18KB 321ms;
+- Lens format: png ✓ 99KB 424ms; jpeg95 ✓ 35KB 317ms; jpeg85 ✓ 25KB 320ms; jpeg70 ✓ 22KB 312ms; jpeg40 ✓ 18KB 343ms;
 - Lens app ✓ shape ✓ «أريد أمي»
 
 ## Lens upload format (same picture, same size; one look each)
 
 | format | avg size | median ms | p90 ms | failed |
 |---|---|---|---|---|
-| png | 214 KB | 547 | 841 | 0 |
-| jpeg95 | 46 KB | 334 | 441 | 0 |
-| jpeg85 | 26 KB | 321 | 427 | 0 |
-| jpeg70 | 19 KB | 318 | 401 | 0 |
-| jpeg40 | 15 KB | 319 | 410 | 0 |
+| png | 214 KB | 602 | 794 | 0 |
+| jpeg95 | 46 KB | 363 | 410 | 0 |
+| jpeg85 | 26 KB | 334 | 375 | 0 |
+| jpeg70 | 19 KB | 319 | 372 | 0 |
+| jpeg40 | 15 KB | 325 | 379 | 0 |
 
 ## Summary (after the app's classic cleaning; errors = edit distance to the truth)
 
@@ -780,7 +780,7 @@ truth: «أريد أمي»
 | lens format jpeg85 | 37/43 | 14 | 1.8% |
 | lens format jpeg70 | 37/43 | 14 | 1.8% |
 | lens format jpeg40 | 37/43 | 14 | 1.8% |
-| lens app (multi-view) | 40/43 | 6 | 0.8% |
+| lens app (multi-view) | 39/43 | 10 | 1.3% |
 
 ## Shape kept (lines, dialogue dashes, punctuation — after the app's Lens/Vision cleaning)
 
@@ -792,4 +792,4 @@ truth: «أريد أمي»
 | lens format jpeg85 | 33/43 |
 | lens format jpeg70 | 33/43 |
 | lens format jpeg40 | 33/43 |
-| lens app (multi-view) | 39/43 |
+| lens app (multi-view) | 38/43 |
