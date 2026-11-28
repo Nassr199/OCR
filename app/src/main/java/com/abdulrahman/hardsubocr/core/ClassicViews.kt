@@ -96,6 +96,34 @@ object ClassicViews {
      * picture first); a reading that [extends] the winner — the letters the others lost at a word's
      * edge — wins over it.
      */
+    /** A reading this short (Arabic letters) is what Lens drops or clips — or invents from a texture. */
+    const val SHORT = 4
+
+    /**
+     * How many readings back [readings][i]: the same words, or the same with 1–2 letters lost or added
+     * at a word's edge (what the vote already treats as one reading: «بي» backs «أبي»).
+     */
+    fun support(readings: List<String>, i: Int): Int {
+        val k = key(readings[i])
+        if (k.isEmpty()) return 0
+        return readings.count { r -> key(r).let { o -> o.isNotEmpty() && (o == k || extends(k, o) || extends(o, k)) } }
+    }
+
+    /**
+     * 3.0.12: is the reading the vote chose ([i]) a subtitle? A short one (≤ [SHORT] letters) only when
+     * a second look backs it. The looks exist to rescue the short subtitles Lens misses at first
+     * («حسنًا», «أبي»), and a real subtitle reads the same at another size and crop; the letters Lens
+     * makes out of a texture or of foreign (Turkish, Latin) text — «شي», «ني», «عارة» on pictures with
+     * no Arabic subtitle — do not repeat. And when the whole picture ([firstHadArabic] = false) read
+     * no Arabic at all, two letters are not a subtitle even when two looks agree on them.
+     */
+    fun confirmed(readings: List<String>, i: Int, firstHadArabic: Boolean): Boolean {
+        if (i !in readings.indices) return false
+        val n = arabicLetters(key(readings[i]))
+        if (!firstHadArabic && n < 3) return false
+        return n > SHORT || support(readings, i) >= 2
+    }
+
     fun vote(readings: List<String>): Int {
         val keys = readings.map { k -> key(k).let { if (arabicLetters(it) < 2) "" else it } }
         val nonEmpty = keys.indices.filter { keys[it].isNotEmpty() }

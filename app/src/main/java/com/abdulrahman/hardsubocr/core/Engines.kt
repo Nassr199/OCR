@@ -47,9 +47,10 @@ class LensEngine(
     /**
      * Resume-memory identity. ":w2" (2.7.9): words Lens gives twice on one place are left out
      * (LensProtocol.withoutRepeats), so readings an interrupted 2.7.8 job kept are read again; Vision's
-     * identity, and memory, are untouched.
+     * identity, and memory, are untouched. ":mv2" (3.0.12): with the extra looks a short reading needs
+     * a second look (ClassicViews.confirmed), so their kept readings are read again.
      */
-    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null) ":mv" else "")
+    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null) ":mv2" else "")
 
     /**
      * One look at the whole picture; when its reading is suspicious (no Arabic, a short subtitle,
@@ -81,13 +82,17 @@ class LensEngine(
             }
             readings.add(r.readingText(img.width, img.height)); names.add(v.name)
         }
-        val i = ClassicViews.vote(readings)
+        val voted = ClassicViews.vote(readings)
+        // 3.0.12: a short reading no second look backs is not a subtitle («شي», «ني», «عارة» on pictures
+        // without Arabic) — the merge then no longer meets these phantom lines either
+        val firstHadArabic = ClassicViews.arabicLetters(ClassicViews.key(text1)) > 0
+        val i = if (voted >= 0 && ClassicViews.confirmed(readings, voted, firstHadArabic)) voted else -1
         // a dialogue line whose dash only another look read, on the same line, gets it back
         val chosen = if (i < 0) "" else readings[i]
         val shaped = if (i < 0 || !ClassicShape.dashMissing(chosen)) chosen
         else ClassicShape.restoreDashes(chosen, readings.filterIndexed { j, _ -> j != i })
         val line = names.indices.joinToString(" | ") { "${names[it]} «${readings[it].replace("\n", " ⏎ ").take(80)}»" } +
-            " → " + (if (i < 0) "لا ترجمة" else names[i]) +
+            " → " + (if (i >= 0) names[i] else if (voted >= 0) "لا ترجمة (قراءة قصيرة لم تؤكدها نظرة أخرى: ${names[voted]})" else "لا ترجمة") +
             (if (shaped != chosen) " + شرطة حوار من قراءة أخرى «${shaped.replace("\n", " ⏎ ").take(80)}»" else "")
         DiagLog.i("lens", "${image.name} looks: $line")
         looks?.invoke(line)
