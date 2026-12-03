@@ -59,6 +59,26 @@ object Notifications {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
+    /** 3.0.14: the screen-off test (a foreground service, as a job). */
+    fun probe(context: Context, text: String): Notification =
+        NotificationCompat.Builder(context, CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_stat_ocr)
+            .setContentTitle("اختبار العمل والشاشة مطفأة")
+            .setContentText(text)
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setContentIntent(openApp(context))
+            .addAction(
+                0, "إيقاف الاختبار",
+                PendingIntent.getService(
+                    context, 2, Intent(context, ExtractionService::class.java).setAction(ExtractionService.ACTION_PROBE_STOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
     fun done(context: Context, title: String, text: String) {
         val n = NotificationCompat.Builder(context, CH_DONE)
             .setSmallIcon(R.drawable.ic_stat_ocr)

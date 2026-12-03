@@ -96,6 +96,21 @@ class ScreenShots {
         stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
     )
 
+    /** «استخراج كامل» done: its images can be deleted from the result (3.0.14, «اسألني»). */
+    private val doneImages = JobState.Done(
+        outputs = listOf(
+            JobOutput(
+                "الحلقة 12", Uri.parse("content://sample/episode12.srt"),
+                listOf(SubEntry(724310, 726120, "رون لديها الكثير من الأصدقاء الذكون"), SubEntry(726900, 728400, "ايه؟ أهاذا؟")),
+                savedIn = "Movies/Subtitles", folderForSave = null,
+                info = "صور الترجمة محفوظة في: Subtitles/الحلقة 12_RGBImages (612 صورة)",
+                images = listOf(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:rgb", "الحلقة 12_RGBImages")),
+                imageCount = 612
+            )
+        ),
+        stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
+    )
+
     private fun shot(
         name: String, tab: Tab, state: JobState = JobState.Idle, bgCard: Boolean = false, fontScale: Float = 1f,
         setup: ((MainViewModel) -> Unit)? = null, before: (() -> Unit)? = null
@@ -273,6 +288,15 @@ class ScreenShots {
         org.junit.Assert.assertEquals(android.content.Intent.ACTION_VIEW, opened?.action)
         org.junit.Assert.assertEquals("https://t.me/+VmmcTEGcuRwlUc-X", opened?.dataString)
         rule.mainClock.advanceTimeBy(500)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_17_done_images() = shot("phone_17_done_images", Tab.PROCESS, doneImages)
+
+    /** «حذف» turns the row into its confirmation. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_17b_done_images_confirm() = shot("phone_17b_done_images_confirm", Tab.PROCESS, doneImages) {
+        rule.onNodeWithText("صور الترجمة").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("حذف 612 صورة نهائيًا؟").assertExists()
     }
 
     /** First run (3.0.13): the card that asks for what keeps a job running with the screen off. */

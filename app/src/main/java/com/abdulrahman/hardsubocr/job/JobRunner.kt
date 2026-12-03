@@ -827,9 +827,13 @@ class JobRunner(
                 addLog("🗑 $note")
                 DiagLog.i("Video", note)
             }
+            val gone = info?.startsWith("حُذفت") == true
             return JobOutput(
                 base, uri, entries, savedIn, req.output, p.failures.toList(),
-                info = info
+                info = info,
+                images = if (gone || uri == null) emptyList() else listOfNotNull(rgbFolder, txtFolder),
+                imageCount = saved,
+                imagesDeleted = gone
             )
         } catch (e: OcrError.Fatal) {
             // stage 2 stopped (key, credit, model): every image of stage 1 is saved — say where

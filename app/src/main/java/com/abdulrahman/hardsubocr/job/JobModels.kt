@@ -121,7 +121,12 @@ data class JobOutput(
     /** Extra line for the result card (e.g. where the subtitle images were saved). */
     val info: String? = null,
     /** Video "images only" mode: number of subtitle images written. */
-    val imagesSaved: Int = 0
+    val imagesSaved: Int = 0,
+    /** 3.0.14: «استخراج كامل»: its subtitle images (RGBImages, TXTImages), offered for deleting on the result. */
+    val images: List<FolderRef> = emptyList(),
+    val imageCount: Int = 0,
+    /** The images are gone (deleted by the setting or from the result). */
+    val imagesDeleted: Boolean = false
 )
 
 sealed class JobState {
