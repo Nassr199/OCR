@@ -124,38 +124,38 @@ class ClassicViewsTest {
         assertEquals(1f, ClassicViews.isolateScale(1920, 1080))
     }
 
-    private fun prefer(normal: String, alone: String) = ClassicViews.preferLetters(normal, alone).first
-
     @Test
-    fun the_letters_alone_win_where_the_scene_misled_lens() {
-        // the reports (3.0.13 users): a stroke of the scene read as a letter, «!» read as «ا», a guessed
-        // word, a word cut in two — the letters alone read what is written
-        assertEquals("رون لديها الكثير من الأصدقاء الذكون", prefer("ارون لديها الكثير من الأصدقاء الذكون", "رون لديها الكثير من الأصدقاء الذكون"))
-        assertEquals("اه !عود السنجاب ذلك إنه لطيف", prefer("اه اعود السنجاب ذلك إنه لطيف", "اه !عود السنجاب ذلك إنه لطيف"))
-        assertEquals("ايه؟ أهاذا؟", prefer("ايه؟ ألماذا؟", "ايه؟ أهاذا؟"))
-        assertEquals("أأيقظك سقوطك القريب من خلال النافذه؟", prefer("ا أيقظك سقوطك القريب من خلال النافذه؟", "أأيقظك سقوطك القريب من خلال النافذه؟"))
-        // a short line the picture did not give
-        assertEquals("ماذا؟", prefer("", "ماذا؟"))
-        // the picture's dialogue dashes stay
-        assertEquals("- هل أنت بخير؟\n- نعم", prefer("- اهل أنت بخير؟\n- نعم", "هل أنت بخير؟\nنعم"))
+    fun the_letters_alone_are_kept_when_they_read_a_real_word() {
+        assertTrue(ClassicViews.lettersEnough("رون لديها الكثير من الأصدقاء الذكون"))
+        assertTrue(ClassicViews.lettersEnough("ماذا ؟"))
+        assertTrue(ClassicViews.lettersEnough("لا!"))
+        assertFalse(ClassicViews.lettersEnough("سامي!"))   // short, uncommon: the picture and its closer look
+        assertFalse(ClassicViews.lettersEnough(""))
+        assertFalse(ClassicViews.lettersEnough("ا ل"))
+    }
+
+    /** A 1230×216 area with outlined letters, as the anime frames: pink fill, very dark outline, a scene. */
+    private fun outlined(scene: Int, boxed: Boolean): IntArray {
+        val w = 1230; val h = 216
+        val px = IntArray(w * h) { scene }
+        val brown = 0xFF23120D.toInt(); val pink = 0xFFE2CAC5.toInt()
+        if (boxed) for (y in 120 until 212) for (x in 480 until 760) px[y * w + x] = brown
+        for (sx in listOf(540, 580, 620, 660, 700)) {
+            for (y in 136 until 204) for (x in sx - 4 until sx + 12) px[y * w + x] = brown
+            for (y in 140 until 200) for (x in sx until sx + 8) px[y * w + x] = pink
+        }
+        return px
     }
 
     @Test
-    fun the_picture_wins_where_the_letters_alone_lose_something() {
-        // dots only (a box subtitle's small dots): the picture
-        assertEquals("- هوليا\n- ابتعدي يا جوليزار", prefer("- هوليا\n- ابتعدي يا جوليزار", "هولبا\nابتعدي با جولبزار"))
-        assertEquals("أجل، أنا بخير.", prefer("أجل، أنا بخير.", "أجل، أنا بخبر."))
-        // a dark coloured name the letters alone cannot see, lines in another order
-        assertEquals(
-            "وقع سكاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات",
-            prefer("وقع سكاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات", "”فينيكس-أريزونا“ قبل ٨ ساعات.\nفي واقع")
-        )
-        // a word lost
-        assertEquals("لا أعرف ماذا سأفعل الآن", prefer("لا أعرف ماذا سأفعل الآن", "لا أعرف سأفعل الآن"))
-        // nothing alone, or the same words
-        assertEquals("نعم", prefer("نعم", ""))
-        assertEquals("نعم!", prefer("نعم!", "نعم"))
-        assertEquals("", prefer("", "ا ل"))
+    fun a_box_is_told_from_an_outline() {
+        val skin = 0xFFF7D8C2.toInt()
+        val free = ClassicViews.letters(outlined(skin, boxed = false), 1230, 216)
+        assertNotNull(free); free!!
+        assertFalse(free.boxed); assertTrue(free.trusted)
+        val box = ClassicViews.letters(outlined(skin, boxed = true), 1230, 216)
+        assertNotNull(box); box!!
+        assertTrue(box.boxed); assertFalse(box.trusted)
     }
 
     @Test

@@ -86,12 +86,14 @@ fun interface ImageResampler {
     fun view(image: PreparedImage, x0: Int, y0: Int, x1: Int, y1: Int, scale: Float): PreparedImage?
 
     /**
-     * 3.0.13: the picture's subtitle letters alone, black on white ([ClassicViews.isolate]), enlarged by
-     * [scale] — Lens's last look. Null when the platform cannot draw it or the picture has no outlined
-     * letters.
+     * The picture's subtitle letters alone, black on white ([ClassicViews.letters]), enlarged by [scale].
+     * Null when the platform cannot draw it or the picture has no outlined letters.
      */
-    fun isolate(image: PreparedImage, scale: Float): PreparedImage? = null
+    fun isolate(image: PreparedImage, scale: Float): Isolated? = null
 }
+
+/** 3.0.14: the letters alone, and whether Lens may read them instead of the picture (ClassicViews.Letters). */
+class Isolated(val image: PreparedImage, val trusted: Boolean)
 
 interface OcrEngine {
     val kind: EngineKind

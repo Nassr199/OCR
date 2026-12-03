@@ -208,7 +208,24 @@ object ClassicViews {
      * shade: a fill that darkens downwards is one colour) — light bits of the scene that dark lines close in
      * (line art) mostly have another. Null when the picture has no such letters.
      */
-    fun isolate(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK): IntArray? {
+    fun isolate(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK): IntArray? =
+        letters(argb, w, h, byColour, outline, speck)?.mask
+
+    /**
+     * 3.0.14: the subtitle's letters ([isolate]) and whether Lens may read them instead of the picture.
+     * [boxed]: the letters sit in a dark box (a drama's subtitle box), where Lens reads the picture well
+     * and small dots can merge in the letters alone. [incomplete]: patches of another colour, or darker,
+     * lie in the subtitle's line — a coloured name the letters alone would lose.
+     */
+    class Letters(val mask: IntArray, val boxed: Boolean, val incomplete: Boolean, val lines: Int) {
+        val trusted: Boolean get() = !boxed && !incomplete
+    }
+
+    private class Patch(val start: Int, val size: Int, val top: Int, val bottom: Int, val left: Int, val right: Int) {
+        var kept = true
+    }
+
+    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK): Letters? {
         val n = w * h
         if (w < 16 || h < 16 || argb.size < n) return null
         val lum = ByteArray(n)
@@ -220,20 +237,26 @@ object ClassicViews {
         // a subtitle area (wide) holds a line or two; in a whole frame a line is about an eighth of its height
         val tallest = if (w >= 3 * h) h * 45 / 100 else h / 8
         val largest = tallest * tallest * 4
-        val letter = BooleanArray(n)
         val seen = BooleanArray(n)
         var queue = IntArray(4096)
-        var count = 0
+        // every patch of letter shape: its pixels go to [pix], light ones in a row
+        var pix = IntArray(4096)
+        var used = 0
+        val patches = ArrayList<Patch>()
+        // closed patches of letter shape that are no letter by light: too dark (a dark-coloured name?)
+        val dim = ArrayList<Patch>()
         for (s0 in 0 until n) {
             if (seen[s0] || l(s0) <= outline) continue
             var qh = 0; var qt = 0
             queue[qt++] = s0; seen[s0] = true
-            var edge = false; var top = h; var bottom = -1; var sum = 0L
+            var edge = false; var top = h; var bottom = -1; var left = w; var right = -1; var sum = 0L
             while (qh < qt) {
                 val i = queue[qh++]; val x = i % w; val y = i / w
                 sum += l(i)
                 if (y < top) top = y
                 if (y > bottom) bottom = y
+                if (x < left) left = x
+                if (x > right) right = x
                 if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
                 for (d in 0 until 4) {
                     val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
@@ -243,51 +266,92 @@ object ClassicViews {
                     queue[qt++] = j
                 }
             }
-            if (edge || qt < speck || qt > largest || bottom - top + 1 > tallest || sum / qt < FILL) continue
-            for (q in 0 until qt) letter[queue[q]] = true
-            count += qt
+            if (edge || qt < speck || qt > largest || bottom - top + 1 > tallest) continue
+            val mean = sum / qt
+            if (mean < FILL) {
+                if (mean >= outline + 25 && qt >= speck * 2) dim.add(Patch(0, qt, top, bottom, left, right))
+                continue
+            }
+            if (used + qt > pix.size) pix = pix.copyOf(maxOf(pix.size * 2, used + qt))
+            System.arraycopy(queue, 0, pix, used, qt)
+            patches.add(Patch(used, qt, top, bottom, left, right))
+            used += qt
         }
-        if (count < MIN_INK) return null
+        if (patches.sumOf { it.size } < MIN_INK) return null
+        // the letters' own colour: the most common hue of the patches' light pixels (r − g, g − b in steps
+        // of 8: a shade and its tint are one); a patch is kept or left out whole
+        val other = ArrayList<Patch>()
         if (byColour) {
-            // hue as two differences (r − g, g − b), in steps of 8: the same for a shade and its tint
-            val bins = IntArray(64 * 64)
             fun hue(c: Int): Int {
                 val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
                 return ((r - g + 256) / 8).coerceIn(0, 63) * 64 + ((g - b + 256) / 8).coerceIn(0, 63)
             }
-            // the letters' own colour: the light middle of each patch, not its blended rim
-            for (i in 0 until n) if (letter[i] && l(i) >= FILL) bins[hue(argb[i])]++
+            val bins = IntArray(64 * 64)
+            for (p in patches) for (q in p.start until p.start + p.size) if (l(pix[q]) >= FILL) bins[hue(argb[pix[q]])]++
             var best = 0
             for (b in 1 until bins.size) if (bins[b] > bins[best]) best = b
             val rg0 = (best / 64) * 8 - 256 + 4; val gb0 = (best % 64) * 8 - 256 + 4
-            // a patch is kept or left out whole: most of its light pixels must have the letters' colour
-            seen.fill(false)
-            count = 0
-            for (s0 in 0 until n) {
-                if (!letter[s0] || seen[s0]) continue
-                var qh = 0; var qt = 0; var light = 0; var same = 0
-                queue[qt++] = s0; seen[s0] = true
-                while (qh < qt) {
-                    val i = queue[qh++]; val x = i % w; val y = i / w
-                    if (l(i) >= FILL) {
-                        light++
-                        val c = argb[i]
-                        val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
-                        if (Math.abs(r - g - rg0) + Math.abs(g - b - gb0) <= HUE) same++
-                    }
-                    for (d in 0 until 4) {
-                        val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
-                        if (j < 0 || seen[j] || !letter[j]) continue
-                        seen[j] = true
-                        if (qt == queue.size) queue = queue.copyOf(queue.size * 2)
-                        queue[qt++] = j
-                    }
+            for (p in patches) {
+                var light = 0; var same = 0
+                for (q in p.start until p.start + p.size) {
+                    val i = pix[q]
+                    if (l(i) < FILL) continue
+                    light++
+                    val c = argb[i]
+                    val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                    if (Math.abs(r - g - rg0) + Math.abs(g - b - gb0) <= HUE) same++
                 }
-                if (same * 2 < light) for (q in 0 until qt) letter[queue[q]] = false else count += qt
+                if (same * 2 < light) { p.kept = false; other.add(p) }
             }
-            if (count < MIN_INK) return null
         }
-        return IntArray(n) { if (letter[it]) 0xFF000000.toInt() else -1 }
+        // the subtitle's lines: the vertical spans of its tall letters (alef, lam, kaf…), merged; dots and
+        // hamzas lie just above or below them, marks of the scene further away
+        val kept = patches.filter { it.kept }
+        if (kept.sumOf { it.size } < MIN_INK) return null
+        val tallestLetter = kept.maxOf { it.bottom - it.top + 1 }
+        val spans = kept.filter { (it.bottom - it.top + 1) * 10 >= tallestLetter * 4 }
+            .map { intArrayOf(it.top, it.bottom) }.sortedBy { it[0] }
+        val bands = ArrayList<IntArray>()
+        for (sp in spans) {
+            val last = bands.lastOrNull()
+            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
+        }
+        fun inBand(p: Patch, grow: Float): Boolean = bands.any { b ->
+            val g = ((b[1] - b[0] + 1) * grow).toInt()
+            p.bottom >= b[0] - g && p.top <= b[1] + g
+        }
+        var ink = 0
+        for (p in kept) if (!inBand(p, 0.35f)) p.kept = false else ink += p.size
+        if (ink < MIN_INK) return null
+        val inLine = patches.filter { it.kept }
+        val x0 = inLine.minOf { it.left }; val x1 = inLine.maxOf { it.right }
+        val lineH = bands.maxOf { it[1] - it[0] + 1 }
+        // patches of another colour or darker inside the lines, beside the letters: letters too
+        val missed = (other + dim).filter { p ->
+            inBand(p, 0f) && p.right >= x0 - 3 * lineH && p.left <= x1 + 3 * lineH
+        }
+        val incomplete = missed.size >= 2 && missed.sumOf { it.size } * 100 >= ink * 15
+        val mask = IntArray(n) { -1 }
+        for (p in inLine) for (q in p.start until p.start + p.size) mask[pix[q]] = 0xFF000000.toInt()
+        // a dark box around the letters: beside the line that holds most of them, past where an outline
+        // ends (a sixth of the line's height), the box is still dark; beside outlined letters is the scene
+        var boxed = false
+        var most = -1
+        for (b in bands) {
+            val own = inLine.filter { it.bottom >= b[0] && it.top <= b[1] }
+            val inkHere = own.sumOf { it.size }
+            if (own.isEmpty() || inkHere <= most) continue
+            most = inkHere
+            val bh = b[1] - b[0] + 1
+            val lx = own.minOf { it.left }; val rx = own.maxOf { it.right }
+            var dark = 0; var all = 0
+            for (y in b[0]..b[1]) {
+                for (x in (lx - bh / 2).coerceAtLeast(0)..(lx - bh / 6 - 1)) { all++; if (l(y * w + x) <= outline) dark++ }
+                for (x in (rx + bh / 6 + 1)..(rx + bh / 2).coerceAtMost(w - 1)) { all++; if (l(y * w + x) <= outline) dark++ }
+            }
+            boxed = all > 0 && dark * 100 >= all * 85
+        }
+        return Letters(mask, boxed, incomplete, bands.size)
     }
 
     /**
@@ -308,67 +372,13 @@ object ClassicViews {
     }
 
     /**
-     * 3.0.14: which reading to keep, the picture's ([normal], after the extra looks) or the letters alone
-     * ([alone], [isolate] read by Lens). On an outlined subtitle over a cartoon scene Lens reads the
-     * picture's strokes into the letters («رون» → «ارون»), takes a glued «!» for «ا», and its language
-     * guesses a word the letters do not show («أهاذا» → «ألماذا»); on the letters alone none of that is
-     * there. But the letters alone can lose what is not a light letter in a dark outline — a dark
-     * coloured name, tiny dots — so they are kept only when they say the same line with other letters:
-     * - no Arabic alone → the picture; no reading of the picture → the letters, if a real word;
-     * - the same lines, each much like the picture's (a line read elsewhere is another picture);
-     * - not much shorter (a word the letters alone lost: the picture);
-     * - not only dots or hamzas apart (the picture shows the dots as drawn).
-     * The picture's dialogue dashes stay. Returns the text and why, for the log.
+     * 3.0.14: what the letters alone read is the subtitle when it is a real word: longer than a short one,
+     * or a common word («لا»، «ماذا»). A short uncommon reading goes to the picture's reading and its
+     * checks (the closer look).
      */
-    fun preferLetters(normal: String, alone: String): Pair<String, String> {
-        val kn = key(normal)
-        val ka = key(alone)
-        val la = arabicLetters(ka)
-        val ln = arabicLetters(kn)
-        if (la == 0) return normal to "الصورة (لا عربية في الحروف وحدها)"
-        if (ln == 0) return if (rescued(alone)) alone to "الحروف وحدها (لم تقرأها الصورة)" else normal to "لا ترجمة"
-        if (ka == kn) return normal to "متطابقتان"
-        val linesN = lines(normal)
-        val linesA = lines(alone)
-        if (linesN.size != linesA.size) return normal to "الصورة (عدد الأسطر مختلف)"
-        for (j in linesN.indices) {
-            if (SequenceMatcher.ratio(key(linesN[j]), key(linesA[j])) < 0.6) return normal to "الصورة (سطر مختلف)"
-        }
-        if (la * 100 < ln * 85) return normal to "الصورة (الحروف وحدها ناقصة)"
-        if (skeleton(kn) == skeleton(ka)) return normal to "الصورة (الفرق في النقاط فقط)"
-        return withDashes(linesA, linesN) to "الحروف وحدها"
-    }
-
-    private fun lines(t: String): List<String> = t.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
-
-    private fun dashed(l: String): Boolean = l.firstOrNull()?.let { it == '-' || it == '–' || it == '—' } == true
-
-    /** The letters' lines, with the dialogue dash the picture read at the start of a line. */
-    private fun withDashes(alone: List<String>, normal: List<String>): String =
-        alone.indices.joinToString("\n") { j -> if (dashed(normal[j]) && !dashed(alone[j])) "- " + alone[j] else alone[j] }
-
-    /**
-     * The letters without their dots and hamzas (rasm): ب ت ث ن ي ى ئ one shape, ج ح خ one, د ذ, ر ز,
-     * س ش, ص ض, ط ظ, ع غ, ف ق, ه ة, the alefs, و ؤ. Spaces stay: a word cut in two is no dot.
-     */
-    fun skeleton(text: String): String = buildString(text.length) {
-        for (c in text) append(
-            when (c) {
-                'ب', 'ت', 'ث', 'ن', 'ي', 'ى', 'ئ', 'ٮ' -> 'ٮ'
-                'ج', 'خ' -> 'ح'
-                'ذ' -> 'د'
-                'ز' -> 'ر'
-                'ش' -> 'س'
-                'ض' -> 'ص'
-                'ظ' -> 'ط'
-                'غ' -> 'ع'
-                'ق' -> 'ف'
-                'ة' -> 'ه'
-                'أ', 'إ', 'آ', 'ٱ' -> 'ا'
-                'ؤ' -> 'و'
-                else -> c
-            }
-        )
+    fun lettersEnough(text: String): Boolean {
+        val k = key(text)
+        return arabicLetters(k) > SHORT || common(k)
     }
 
     /** The last look's size: twice when it fits Lens's comfortable size (as «×2»), else as it is. */
