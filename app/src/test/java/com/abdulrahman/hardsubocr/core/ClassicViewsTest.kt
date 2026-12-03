@@ -175,6 +175,26 @@ class ClassicViewsTest {
     private fun still(a: IntArray, b: IntArray): Boolean =
         ClassicViews.stillOnScreen(a, ClassicViews.letters(a, 1230, 216)?.mask, b, ClassicViews.letters(b, 1230, 216)?.mask, 1230, 216)
 
+    /** 3.0.18: a short word (three letters' ink) in a tall area: still a proof; and a line added above is not the same letters. */
+    @Test
+    fun a_short_word_in_a_tall_area_stays_and_a_line_added_above_is_not_the_same() {
+        val skin = 0xFFF7D8C2.toInt(); val dusk = 0xFF8A7A9A.toInt()
+        val word = listOf(600, 630, 660)
+        val a = line(skin, 200, word); val b = line(dusk, 260, word)
+        fun m(px: IntArray) = ClassicViews.letters(px, 1230, 216)?.mask
+        assertTrue(ClassicViews.stillOnScreen(a, m(a), b, m(b), 1230, 216))
+        assertTrue(ClassicViews.sameLetters(a, m(a), b, m(b), 1230, 216))
+        // the same word with a second line above it
+        val c = line(dusk, 1000, word)
+        val brown = 0xFF23120D.toInt(); val pink = 0xFFE2CAC5.toInt()
+        for (sx in listOf(560, 590, 620, 650, 680, 710)) {
+            for (y in 66 until 126) for (x in sx - 4 until sx + 12) c[y * 1230 + x] = brown
+            for (y in 70 until 122) for (x in sx until sx + 8) c[y * 1230 + x] = pink
+        }
+        assertTrue(ClassicViews.stillOnScreen(a, m(a), c, m(c), 1230, 216))
+        assertFalse(ClassicViews.sameLetters(a, m(a), c, m(c), 1230, 216))
+    }
+
     @Test
     fun letters_that_stayed_while_the_scene_moved_are_still_on_screen() {
         val xs = listOf(540, 580, 620, 660, 700)

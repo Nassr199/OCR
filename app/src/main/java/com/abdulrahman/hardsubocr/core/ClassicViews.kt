@@ -389,18 +389,26 @@ object ClassicViews {
      * a car and a plate passing behind «أخي», credits changing behind «أبي», a girl's hair behind «ماذا ؟»:
      * what stayed was the subtitle's ink alone). [ma]/[mb]: the masks of [letters], when known.
      */
-    fun stayedInk(a: IntArray, ma: IntArray, b: IntArray, mb: IntArray, w: Int, h: Int): Int {
+    fun stayedInk(a: IntArray, ma: IntArray, b: IntArray, mb: IntArray, w: Int, h: Int): Int = stayed(a, ma, b, mb, w, h).ink
+
+    /** [stayedInk] with its patches: those of [a] that [b] shows (boxes x0, y0, x1, y1, ink) and those it does not. */
+    class Stayed(val ink: Int, val kept: List<IntArray>, val left: List<IntArray>)
+
+    fun stayed(a: IntArray, ma: IntArray, b: IntArray, mb: IntArray, w: Int, h: Int): Stayed {
         val seen = BooleanArray(w * h)
         val stack = IntArray(w * h)
         val patch = IntArray(w * h)
         var stayed = 0
+        val kept = ArrayList<IntArray>(); val left = ArrayList<IntArray>()
         for (s in 0 until w * h) {
             if (seen[s] || ma[s] == -1) continue
             var sp = 0; var n = 0
             stack[sp++] = s; seen[s] = true
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0
             while (sp > 0) {
                 val i = stack[--sp]; patch[n++] = i
                 val x = i % w; val y = i / w
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
                 if (x > 0 && !seen[i - 1] && ma[i - 1] != -1) { seen[i - 1] = true; stack[sp++] = i - 1 }
                 if (x < w - 1 && !seen[i + 1] && ma[i + 1] != -1) { seen[i + 1] = true; stack[sp++] = i + 1 }
                 if (y > 0 && !seen[i - w] && ma[i - w] != -1) { seen[i - w] = true; stack[sp++] = i - w }
@@ -418,9 +426,10 @@ object ClassicViews {
                 }
                 if (hit > best) best = hit
             }
-            if (best * 10 >= n * 8) stayed += n
+            val box = intArrayOf(x0, y0, x1 + 1, y1 + 1, n)
+            if (best * 10 >= n * 8) { stayed += n; kept.add(box) } else left.add(box)
         }
-        return stayed
+        return Stayed(stayed, kept, left)
     }
 
     private fun sameColour(p: Int, q: Int): Boolean =
@@ -435,8 +444,30 @@ object ClassicViews {
      */
     fun stillOnScreen(a: IntArray, ma: IntArray?, b: IntArray, mb: IntArray?, w: Int, h: Int): Boolean {
         if (ma == null || mb == null) return false
-        val need = maxOf(MIN_STAYED, h * h / 150)
-        return stayedInk(a, ma, b, mb, w, h) >= need && stayedInk(b, mb, a, ma, w, h) >= need
+        // 3.0.18: a letter's ink at least, whatever the area's height (it was the area's height squared /
+        // 150: a taller area asked more ink than a short word has — «أخي», «ماذا ؟» lost their proof)
+        return stayedInk(a, ma, b, mb, w, h) >= MIN_STAYED && stayedInk(b, mb, a, ma, w, h) >= MIN_STAYED
+    }
+
+    /**
+     * 3.0.18: the same letters on screen in both pictures and nothing else of the kind beside them: what
+     * stayed is a line ([stillOnScreen]), and neither picture has other letter ink near it (a line added
+     * above or below, a word added at its side) — at most a quarter of the line's ink, near meaning within
+     * three of its letters' heights above or below it (a second line's place) and two at its sides. Proof enough that a picture Lens read
+     * nothing from shows the line its neighbour read.
+     */
+    fun sameLetters(a: IntArray, ma: IntArray?, b: IntArray, mb: IntArray?, w: Int, h: Int): Boolean {
+        if (ma == null || mb == null) return false
+        for (p in listOf(stayed(a, ma, b, mb, w, h), stayed(b, mb, a, ma, w, h))) {
+            if (p.ink < MIN_STAYED || p.kept.isEmpty()) return false
+            val x0 = p.kept.minOf { it[0] }; val y0 = p.kept.minOf { it[1] }
+            val x1 = p.kept.maxOf { it[2] }; val y1 = p.kept.maxOf { it[3] }
+            val lh = (y1 - y0).coerceAtLeast(1)
+            // a second line sits a line's pitch away (about three of its letters' heights)
+            val near = p.left.filter { it[2] > x0 - 2 * lh && it[0] < x1 + 2 * lh && it[3] > y0 - 3 * lh && it[1] < y1 + 3 * lh }.sumOf { it[4] }
+            if (near * 4 > p.ink) return false
+        }
+        return true
     }
 
     /**

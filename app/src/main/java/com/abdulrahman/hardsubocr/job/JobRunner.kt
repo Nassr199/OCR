@@ -576,7 +576,8 @@ class JobRunner(
      * make them one line; with the other engines the line replaces its pieces here.
      */
     private fun oneLineThroughPieces(
-        p: OcrPipeline, sc: VideoScanner.Result, engine: VideoEngine, times: List<LongArray>, stayedFrom: Map<Long, Long>
+        p: OcrPipeline, sc: VideoScanner.Result, engine: VideoEngine, times: List<LongArray>, stayedFrom: Map<Long, Long>,
+        twinOf: Map<Long, Long> = emptyMap()
     ) {
         val order = times.sortedBy { it[0] }
         if (order.size < 2) return
@@ -589,7 +590,7 @@ class JobRunner(
             if (tagged) baseAt[t[0]]?.let { p.tagged["b:$it"] } else read[t[0] / 1000]?.text
         val pieces = order.mapIndexed { i, t ->
             val proven = baseAt[t[0]]?.let { sc.base[it].getOrNull(2) == 1L } == true
-            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven))
+            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven), i > 0 && twinOf[t[0]] == order[i - 1][0])
         }
         val lines = LineChains.lines(pieces)
         if (lines.isEmpty()) return
@@ -678,6 +679,8 @@ class JobRunner(
         }
         var lastPicture: Picture? = null
         val stayedFrom = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+        // 3.0.18: ...and those that show the same letters as it with nothing else beside them
+        val twinOf = java.util.concurrent.ConcurrentHashMap<Long, Long>()
         // 3.0.15: every subtitle piece (start, end µs), in order — the line through them (LineChains)
         val pieceTimes = java.util.Collections.synchronizedList(ArrayList<LongArray>())
         val sent = AtomicInteger(0)
@@ -754,7 +757,10 @@ class JobRunner(
                                     lastPicture = now
                                     if (last != null && segStartUs - last.endUs <= STAYED_GAP_US && last.image.width == img.width && last.image.height == img.height &&
                                         ClassicViews.stillOnScreen(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)
-                                    ) stayedFrom[segStartUs] = last.startUs
+                                    ) {
+                                        stayedFrom[segStartUs] = last.startUs
+                                        if (ClassicViews.sameLetters(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)) twinOf[segStartUs] = last.startUs
+                                    }
                                 }
                                 if (!imagesOnly) {
                                     // OCR input: Lens / Vision get <= 1500 px
@@ -830,7 +836,7 @@ class JobRunner(
             var report = (scan?.report ?: "") + evidenceReport
             val sc = scan
             // (the letters engine knows each line itself: its lines are not joined again)
-            if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom) }
+            if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom, twinOf) }
                 .onFailure { DiagLog.e("Video", "السطر عبر قطعه: " + stackTraceOf(it)) }
             if (!imagesOnly && sc != null && req.videoEngine == VideoEngine.ENSEMBLE) {
                 phase = "مطابقة المحركات بالقراءة"

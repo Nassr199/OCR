@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LineChainsTest {
-    private fun p(s: Long, e: Long, t: String?, linked: Boolean = true) = LineChains.Piece(s * 1000, e * 1000, t, linked)
+    private fun p(s: Long, e: Long, t: String?, linked: Boolean = true, twin: Boolean = false) = LineChains.Piece(s * 1000, e * 1000, t, linked, twin)
 
     /** The second report: one line cut in four where a girl walked behind it, one piece misread «؟» as «ن». */
     @Test
@@ -44,5 +44,30 @@ class LineChainsTest {
         assertEquals(0, LineChains.lines(listOf(p(0, 150, "نعم", linked = false), p(160, 300, "نعم", linked = false))).size)
         // another sentence on the same place is not a misread
         assertEquals(0, LineChains.lines(listOf(p(0, 150, "هل أنت بخير؟", linked = false), p(160, 300, "أنا بخير، شكرًا"))).size)
+    }
+
+    /** 3.0.18: short words — one letter is a lot of a three-letter word, and Lens often reads nothing. */
+    @Test
+    fun a_short_word_read_a_letter_apart_is_still_one_line() {
+        val lines = LineChains.lines(listOf(p(0, 150, "أخي", linked = false), p(170, 300, "اخي"), p(310, 500, "أخى"), p(520, 700, "أخي")))
+        assertEquals(1, lines.size); assertEquals(0, lines[0].from); assertEquals(3, lines[0].to)
+        assertEquals(1, LineChains.lines(listOf(p(0, 150, "ماذا ؟", linked = false), p(170, 300, "ماذ ؟"))).size)
+        // two different short words stay apart
+        assertEquals(0, LineChains.lines(listOf(p(0, 150, "نعم", linked = false), p(170, 300, "لا"))).size)
+        assertEquals(0, LineChains.lines(listOf(p(0, 150, "هذا", linked = false), p(170, 300, "هنا ؟"))).size)
+        // a letter read as another: one word only when the pictures show the same letters and nothing beside
+        assertEquals(1, LineChains.lines(listOf(p(0, 150, "أخي", linked = false), p(170, 300, "أحي", twin = true))).size)
+    }
+
+    @Test
+    fun a_piece_read_as_nothing_at_the_lines_edge_is_the_line_when_it_shows_the_same_letters() {
+        // the line's end
+        val end = LineChains.lines(listOf(p(0, 150, "ماذا ؟", linked = false), p(170, 300, "", twin = true)))
+        assertEquals(1, end.size); assertEquals(0, end[0].from); assertEquals(1, end[0].to); assertEquals("ماذا ؟", end[0].text)
+        // its start
+        val start = LineChains.lines(listOf(p(0, 150, "", linked = false), p(170, 300, "أخي", twin = true), p(320, 500, "أخي")))
+        assertEquals(1, start.size); assertEquals(0, start[0].from); assertEquals(2, start[0].to)
+        // its letters stayed but something else is beside them (a line added): not that line
+        assertEquals(0, LineChains.lines(listOf(p(0, 150, "ماذا ؟", linked = false), p(170, 300, "", twin = false))).size)
     }
 }

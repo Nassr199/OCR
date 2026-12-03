@@ -148,6 +148,9 @@ object Arbiter {
 
     @JvmField var TRIM = true
 
+    /** Two lines this close (a frame and a little) touch. */
+    private const val TOUCH_US = 50_000L
+
     private const val NONE = 0
     private const val EMPTY = 1      // evidence read nothing here (outside a base line)
     private const val EMPTY_IN = 2   // evidence read nothing here, inside base line [b]
@@ -179,6 +182,14 @@ object Arbiter {
         var count = 1
         for (l in lines) {
             val last = out.lastOrNull()
+            // 3.0.18: the frames between two pieces of one unbroken line, where another engine read the same
+            // line, are that line (they broke the chain: a short line came out as three entries)
+            if (last != null && last.engine == -1 && l.engine != -1 && lastRef + 1 < base.size && base[lastRef + 1].continues &&
+                l.startUs >= last.startUs && l.startUs <= last.endUs + TOUCH_US && sameLine(last.text, l.text)
+            ) {
+                out[out.size - 1] = Line(last.startUs, maxOf(last.endUs, l.endUs), last.text, -1, last.ref, last.note)
+                continue
+            }
             if (last != null && last.engine == -1 && l.engine == -1 && l.ref > lastRef && l.startUs >= last.endUs &&
                 (lastRef + 1..l.ref).all { base[it].continues } && sameLine(last.text, l.text)
             ) {
