@@ -125,6 +125,72 @@ class ClassicViewsTest {
     }
 
     @Test
+    fun the_letters_alone_are_kept_when_they_read_a_real_word() {
+        assertTrue(ClassicViews.lettersEnough("رون لديها الكثير من الأصدقاء الذكون"))
+        assertTrue(ClassicViews.lettersEnough("ماذا ؟"))
+        assertTrue(ClassicViews.lettersEnough("لا!"))
+        assertFalse(ClassicViews.lettersEnough("سامي!"))   // short, uncommon: the picture and its closer look
+        assertFalse(ClassicViews.lettersEnough(""))
+        assertFalse(ClassicViews.lettersEnough("ا ل"))
+    }
+
+    /** A 1230×216 area with outlined letters, as the anime frames: pink fill, very dark outline, a scene. */
+    private fun outlined(scene: Int, boxed: Boolean): IntArray {
+        val w = 1230; val h = 216
+        val px = IntArray(w * h) { scene }
+        val brown = 0xFF23120D.toInt(); val pink = 0xFFE2CAC5.toInt()
+        if (boxed) for (y in 120 until 212) for (x in 480 until 760) px[y * w + x] = brown
+        for (sx in listOf(540, 580, 620, 660, 700)) {
+            for (y in 136 until 204) for (x in sx - 4 until sx + 12) px[y * w + x] = brown
+            for (y in 140 until 200) for (x in sx until sx + 8) px[y * w + x] = pink
+        }
+        return px
+    }
+
+    @Test
+    fun a_box_is_told_from_an_outline() {
+        val skin = 0xFFF7D8C2.toInt()
+        val free = ClassicViews.letters(outlined(skin, boxed = false), 1230, 216)
+        assertNotNull(free); free!!
+        assertFalse(free.boxed); assertTrue(free.trusted)
+        val box = ClassicViews.letters(outlined(skin, boxed = true), 1230, 216)
+        assertNotNull(box); box!!
+        assertTrue(box.boxed); assertFalse(box.trusted)
+    }
+
+    /** Outlined strokes at [xs] over a scene of [scene], with a light outlined thing of the scene at [thing]. */
+    private fun line(scene: Int, thing: Int, xs: List<Int>): IntArray {
+        val w = 1230; val h = 216
+        val px = IntArray(w * h) { scene }
+        val brown = 0xFF23120D.toInt(); val pink = 0xFFE2CAC5.toInt(); val grey = 0xFFE4E4E4.toInt()
+        for (y in 20 until 96) for (x in thing - 6 until thing + 66) px[y * w + x] = brown
+        for (y in 26 until 90) for (x in thing until thing + 60) px[y * w + x] = grey
+        for (sx in xs) {
+            for (y in 136 until 204) for (x in sx - 4 until sx + 12) px[y * w + x] = brown
+            for (y in 140 until 200) for (x in sx until sx + 8) px[y * w + x] = pink
+        }
+        return px
+    }
+
+    private fun still(a: IntArray, b: IntArray): Boolean =
+        ClassicViews.stillOnScreen(a, ClassicViews.letters(a, 1230, 216)?.mask, b, ClassicViews.letters(b, 1230, 216)?.mask, 1230, 216)
+
+    @Test
+    fun letters_that_stayed_while_the_scene_moved_are_still_on_screen() {
+        val xs = listOf(540, 580, 620, 660, 700)
+        val skin = 0xFFF7D8C2.toInt(); val dusk = 0xFF8A7A9A.toInt()
+        val first = line(skin, 200, xs)
+        // the scene changed and its thing moved: the letters stayed pixel for pixel
+        assertTrue(still(first, line(dusk, 260, xs)))
+        // a pixel's shake of the whole picture
+        assertTrue(still(first, line(skin, 201, xs.map { it + 1 })))
+        // other letters while the scene moved: nothing stayed
+        assertFalse(still(first, line(dusk, 260, listOf(545, 600, 690, 780))))
+        // no letters known: no proof
+        assertFalse(ClassicViews.stillOnScreen(first, null, first, null, 1230, 216))
+    }
+
+    @Test
     fun support_counts_edge_letters_as_the_same_reading() {
         assertEquals(3, ClassicViews.support(listOf("بي", "أبي", "بي"), 1))
         assertEquals(1, ClassicViews.support(listOf("", "شي", ""), 1))

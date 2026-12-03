@@ -33,8 +33,10 @@ import com.abdulrahman.hardsubocr.img.AndroidResampler
 import com.abdulrahman.hardsubocr.net.Net
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
+import com.abdulrahman.hardsubocr.video.SubImage
 import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.core.Arbiter
+import com.abdulrahman.hardsubocr.core.ClassicViews
 import com.abdulrahman.hardsubocr.core.FrameComposite
 import com.abdulrahman.hardsubocr.data.VideoMode
 import android.graphics.Bitmap
@@ -107,7 +109,7 @@ class JobRunner(
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
             EngineKind.OPENROUTER -> append(" • ").append(req.openRouterModel).append(" • تفكير ").append(req.thinking)
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
-            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView)
+            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView).append(" • الحروف وحدها ").append(req.lensLetters)
             EngineKind.VISION -> append(if (req.visionDocument) " • DOCUMENT_TEXT_DETECTION" else " • TEXT_DETECTION")
                 .append(" • نموذج ").append(req.visionModel.ifEmpty { "builtin/stable" })
         }
@@ -134,7 +136,9 @@ class JobRunner(
     private fun buildEngine(): OcrEngine = when (req.engine) {
         EngineKind.LENS -> LensEngine(
             Net.transport, req.lang.code, req.lensRegion,
-            views = if (req.lensMultiView) AndroidResampler else null
+            views = if (req.lensMultiView || req.lensLetters) AndroidResampler else null,
+            multiView = req.lensMultiView,
+            letters = req.lensLetters
         )
         // Gemini and OpenRouter: the same request recipe, style and thinking level (AiRecipe)
         EngineKind.GEMINI -> GeminiEngine(
@@ -613,6 +617,13 @@ class JobRunner(
         // evidence images (ENSEMBLE): kept until the arbiter has decided which become lines
         class AltImg(val file: File, val roiX: Int, val roiY: Int, val roiW: Int, val roiH: Int, val frameW: Int, val frameH: Int)
         val altImgs = java.util.concurrent.ConcurrentHashMap<String, AltImg>()
+        // 3.0.14: the previous subtitle image (start, end, its letters once needed), and the pieces (by
+        // start) whose letters stayed on screen from the piece before them (by its start)
+        class Picture(val startUs: Long, val endUs: Long, val image: SubImage) {
+            val letters by lazy { ClassicViews.letters(image.argb, image.width, image.height)?.mask }
+        }
+        var lastPicture: Picture? = null
+        val stayedFrom = java.util.concurrent.ConcurrentHashMap<Long, Long>()
         val sent = AtomicInteger(0)
         var scanner: VideoScanner? = null
         try {
@@ -679,6 +690,15 @@ class JobRunner(
                                     runCatching { Saf.createFile(context, txtFolder, name.substringBeforeLast('.') + ".png", "image/png", png) }
                                 }
                                 discoveredSegments.incrementAndGet()
+                                if (!imagesOnly && !isAlt && (req.videoEngine == VideoEngine.V21 || req.videoEngine == VideoEngine.ENSEMBLE)) runCatching {
+                                    // 2.1's pieces: only one that starts at once after the last (a cut, not a new line)
+                                    val last = lastPicture
+                                    val now = Picture(segStartUs, segEndUs, img)
+                                    lastPicture = now
+                                    if (last != null && segStartUs - last.endUs <= 200_000 && last.image.width == img.width && last.image.height == img.height &&
+                                        ClassicViews.stillOnScreen(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)
+                                    ) stayedFrom[segStartUs] = last.startUs
+                                }
                                 if (!imagesOnly) {
                                     // OCR input: Lens / Vision get <= 1500 px
                                     val ocrBytes = if (img.width > maxCrop) {
@@ -703,6 +723,18 @@ class JobRunner(
                         scanner = sc
                         val r = sc.run(isActive = { isActive })
                         scan = r
+                        lastPicture = null
+                        // 3.0.14: a line the detector cut where the scene moved behind it: the next piece starts
+                        // at once and its letters stayed on screen pixel for pixel — the proof the detector gives
+                        // when it sees the text never left; the joins below still need both pieces to read the same
+                        var stayed = 0
+                        for (n in 1 until r.base.size) {
+                            val a = r.base[n - 1]; val b = r.base[n]
+                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > 3 * r.frameUs || stayedFrom[b[0]] != a[0]) continue
+                            b[2] = 1L
+                            stayed++
+                        }
+                        if (stayed > 0) DiagLog.i("Video", "$stayed قطعة بقيت حروفها على الشاشة من القطعة قبلها (تُوصل إن قُرئتا نفس السطر)")
                         videoEndedAt = System.currentTimeMillis()
                         addLog("🎬 تم تحليل ${r.analysed} إطار — ${r.segments} ترجمة")
                         if (!imagesOnly && isActive) {
@@ -825,9 +857,13 @@ class JobRunner(
                 addLog("🗑 $note")
                 DiagLog.i("Video", note)
             }
+            val gone = info?.startsWith("حُذفت") == true
             return JobOutput(
                 base, uri, entries, savedIn, req.output, p.failures.toList(),
-                info = info
+                info = info,
+                images = if (gone || uri == null) emptyList() else listOfNotNull(rgbFolder, txtFolder),
+                imageCount = saved,
+                imagesDeleted = gone
             )
         } catch (e: OcrError.Fatal) {
             // stage 2 stopped (key, credit, model): every image of stage 1 is saved — say where

@@ -114,6 +114,12 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
                             vm.lensMultiView,
                             enabled
                         ) { vm.chooseLensMultiView(it) }
+                        SwitchRow(
+                            "قراءة الحروف وحدها",
+                            "قبل الإرسال تُعزل حروف الترجمة المحددة بإطار داكن أسود على أبيض، ويُحذف المشهد خلفها، فيقرؤها Lens بلا خطوط تُقرأ حروفًا وبلا تخمين. طلب واحد كما كان. الترجمة في صندوق أسود أو فيها كلمة ملوّنة تُرسل صورتها كما هي.",
+                            vm.lensLetters,
+                            enabled
+                        ) { vm.chooseLensLetters(it) }
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)

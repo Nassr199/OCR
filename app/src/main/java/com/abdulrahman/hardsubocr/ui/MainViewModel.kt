@@ -99,6 +99,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lensMultiView = v; s.lensMultiView = v
     }
 
+    var lensLetters by mutableStateOf(s.lensLetters)
+        private set
+
+    fun chooseLensLetters(v: Boolean) {
+        lensLetters = v; s.lensLetters = v
+    }
+
     fun chooseVisionModel(v: String) {
         visionModel = v; s.visionModel = v
     }
@@ -592,11 +599,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         videoMode = m; s.videoMode = m
     }
 
-    var deleteImagesAfter by mutableStateOf(s.deleteImagesAfter)
+    var imagesAfter by mutableStateOf(s.imagesAfter)
         private set
 
-    fun setDeleteImages(on: Boolean) {
-        deleteImagesAfter = on; s.deleteImagesAfter = on
+    fun chooseImagesAfter(v: com.abdulrahman.hardsubocr.data.ImagesAfter) {
+        imagesAfter = v; s.imagesAfter = v
+    }
+
+    /** Outputs whose images are being deleted from the result card (their index). */
+    val deletingImages = androidx.compose.runtime.mutableStateListOf<Int>()
+
+    /** The result card's «حذف الصور»: the job's image folders, then the output says so. */
+    fun deleteImages(index: Int) {
+        val st = job.value
+        val out = (st as? JobState.Done)?.outputs?.getOrNull(index) ?: (st as? JobState.Error)?.outputs?.getOrNull(index) ?: return
+        if (out.images.isEmpty() || index in deletingImages) return
+        deletingImages.add(index)
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { out.images.all { Saf.deleteFolder(ctx, it) } }
+            deletingImages.remove(index)
+            if (ok) {
+                DiagLog.i("Video", "حُذفت صور الترجمة (${out.imageCount} صورة) من نتيجة «${out.name}»")
+                JobManager.replaceOutput(index, out.copy(images = emptyList(), imagesDeleted = true, info = "حُذفت صور الترجمة (${out.imageCount} صورة)"))
+            } else message = "تعذر حذف صور الترجمة"
+        }
     }
 
     fun setMaskParams(bright: Int = brightThreshold, contrast: Int = contrastDelta, dark: Boolean = darkText) {
@@ -695,6 +721,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             visionDocument = visionDocument,
             visionModel = visionModel,
             lensMultiView = lensMultiView,
+            lensLetters = lensLetters,
             geminiModel = geminiModel.trim(),
             openRouterModel = openRouterModel.trim(),
             thinking = thinking,
@@ -716,7 +743,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videoEngine = s.videoEngine,
             gpu = s.gpu,
             saveClean = s.saveClean,
-            deleteImagesAfter = s.deleteImagesAfter,
+            deleteImagesAfter = s.imagesAfter == com.abdulrahman.hardsubocr.data.ImagesAfter.DELETE,
             lang = s.subLang,
             profile = s.profileFor(e),
             enhance = s.enhanceFor(e),
@@ -811,11 +838,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (b < 1024 * 1024) "${(b + 1023) / 1024} KB" else "%.1f MB".format(java.util.Locale.US, b / 1048576.0)
 
     // ================================================================== working with the screen off
-    var keepScreenOn by mutableStateOf(s.keepScreenOn)
+    /** 3.0.14: the last job the phone froze or put to sleep with the screen off (BackgroundWatch). */
+    var backgroundStall by mutableStateOf(com.abdulrahman.hardsubocr.job.BackgroundWatch.Report.decode(s.backgroundStall))
         private set
 
-    fun setKeepScreen(on: Boolean) {
-        keepScreenOn = on; s.keepScreenOn = on
+    /** The extraction tab comes back: what the service noted while the app was away. */
+    fun refreshBackground() {
+        backgroundStall = com.abdulrahman.hardsubocr.job.BackgroundWatch.Report.decode(s.backgroundStall)
+        backgroundCardOff = s.backgroundCardOff
     }
 
     /** The extraction tab's card about the screen off: shown until it is put away or all is set. */
@@ -824,6 +854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun hideBackgroundCard() {
         backgroundCardOff = true; s.backgroundCardOff = true
+        backgroundStall = null; s.backgroundStall = ""
     }
 
     /** Tests only: the first-run card shown or not, whatever an earlier test left in the settings. */

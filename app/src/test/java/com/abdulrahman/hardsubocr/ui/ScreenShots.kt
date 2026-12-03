@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
@@ -91,6 +93,21 @@ class ScreenShots {
                 "الحلقة 12", Uri.parse("content://sample/episode12.srt"),
                 listOf(SubEntry(724310, 726120, "هوليا هي آخر همي الآن"), SubEntry(726900, 728400, "- هوليا\n- ابتعدي يا جوليزار")),
                 savedIn = "Movies/Subtitles", folderForSave = null
+            )
+        ),
+        stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
+    )
+
+    /** «استخراج كامل» done: its images can be deleted from the result (3.0.14, «اسألني»). */
+    private val doneImages = JobState.Done(
+        outputs = listOf(
+            JobOutput(
+                "الحلقة 12", Uri.parse("content://sample/episode12.srt"),
+                listOf(SubEntry(724310, 726120, "رون لديها الكثير من الأصدقاء الذكون"), SubEntry(726900, 728400, "ايه؟ أهاذا؟")),
+                savedIn = "Movies/Subtitles", folderForSave = null,
+                info = "صور الترجمة محفوظة في: Subtitles/الحلقة 12_RGBImages (612 صورة)",
+                images = listOf(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:rgb", "الحلقة 12_RGBImages")),
+                imageCount = 612
             )
         ),
         stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
@@ -236,7 +253,10 @@ class ScreenShots {
     /** Video source: «استخراج كامل» (two stages, the engine named) next to «حفظ الصور فقط». */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12_video_stages() {
         shot("phone_12_video_stages", Tab.EXTRACT) {
+            // the tile is further down the lazy list since 3.0.14's Lens panel grew: bring it in first;
             // its own click action: a touch there may land on the floating start button
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("اكتشاف تلقائي للترجمة"))
+            rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("اكتشاف تلقائي للترجمة").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
             rule.mainClock.advanceTimeBy(1_000)
             // the option is at the end of the extract tab (a lazy list): scroll it to its end
@@ -273,6 +293,15 @@ class ScreenShots {
         org.junit.Assert.assertEquals(android.content.Intent.ACTION_VIEW, opened?.action)
         org.junit.Assert.assertEquals("https://t.me/+VmmcTEGcuRwlUc-X", opened?.dataString)
         rule.mainClock.advanceTimeBy(500)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_17_done_images() = shot("phone_17_done_images", Tab.PROCESS, doneImages)
+
+    /** «حذف» turns the row into its confirmation. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_17b_done_images_confirm() = shot("phone_17b_done_images_confirm", Tab.PROCESS, doneImages) {
+        rule.onNodeWithText("صور الترجمة").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("حذف 612 صورة نهائيًا؟").assertExists()
     }
 
     /** First run (3.0.13): the card that asks for what keeps a job running with the screen off. */

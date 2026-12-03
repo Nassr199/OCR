@@ -165,14 +165,20 @@ fun ExtractTab(
             }
         }
         item(key = "background") {
-            // 3.0.13: once, until set or put away — what keeps a job running with the screen off
+            // 3.0.13: until set or put away — what keeps a job running with the screen off; 3.0.14: and again
+            // after a job the phone froze or put to sleep with the screen off (measured by the service)
             val bg = rememberBackgroundStatus()
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                vm.refreshBackground()
+                onPauseOrDispose { }
+            }
+            LaunchedEffect(running) { if (!running) vm.refreshBackground() }
             AnimatedVisibility(
-                visible = !vm.backgroundCardOff && !bg.ready,
+                visible = !vm.backgroundCardOff && (!bg.ready || vm.backgroundStall != null),
                 enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
                 exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
             ) {
-                BackgroundCard(bg, onLater = { vm.hideBackgroundCard() }, modifier = cardPad.reveal(1))
+                BackgroundCard(vm, bg, modifier = cardPad.reveal(1))
             }
         }
         item(key = "ready") {
@@ -554,15 +560,7 @@ private fun SourceCard(
                             "وقبل البدء يُختبر ${engineName(vm.engine)} بقراءة واحدة، فلا يبدأ استخراج الصور إن كان المحرك لا يعمل.",
                     Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
                 )
-                if (vm.videoMode == VideoMode.FRAMES_AND_TEXT) {
-                    Spacer(Modifier.height(4.dp))
-                    SwitchRow(
-                        "حذف صور الترجمة بعد حفظ ملف SRT",
-                        "حين يُحفظ الملف وتُقرأ كل الصور فقط؛ إن تعذرت قراءة صورة بقيت الصور لإعادة قراءتها.",
-                        vm.deleteImagesAfter,
-                        enabled
-                    ) { vm.setDeleteImages(it) }
-                }
+
             }
         }
     }
@@ -598,7 +596,11 @@ internal fun ResultCard(
     onSave: (Int, String) -> Unit,
     onClose: () -> Unit,
     diag: DiagActions?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** 3.0.14: offer to delete each output's subtitle images («اسألني» or images the setting had to keep). */
+    offerImages: Boolean = false,
+    deleting: List<Int> = emptyList(),
+    onDeleteImages: (Int) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     SectionCard(
@@ -634,7 +636,13 @@ internal fun ResultCard(
                     )
                     Text(if (o.imagesSaved > 0 && o.entries.isEmpty()) "${o.imagesSaved} صورة" else "${o.entries.size} مقطع", style = MaterialTheme.typography.bodySmall)
                 }
-                o.info?.let { Hint(it, Modifier.padding(top = 4.dp)) }
+                if (o.imagesDeleted && o.info != null) {
+                    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = Good, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Hint(o.info)
+                    }
+                } else o.info?.let { Hint(it, Modifier.padding(top = 4.dp)) }
                 val info = buildList {
                     if (o.uri != null) add("محفوظ في: ${o.savedIn ?: "الملف المختار"}")
                     else if (o.plainText == null && o.entries.isNotEmpty()) add(if (o.partial) "جزئي — غير محفوظ" else "غير محفوظ")
@@ -652,6 +660,9 @@ internal fun ResultCard(
                 if (o.failures.isNotEmpty()) {
                     for ((name, err) in o.failures.take(3)) Hint("✖ $name: $err")
                 }
+                if (offerImages && o.images.isNotEmpty() && o.uri != null) {
+                    ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
+                }
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     RowSpaced {
@@ -666,6 +677,75 @@ internal fun ResultCard(
                         } else {
                             OutlinedButton(onClick = { onSave(i, o.name) }, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 3.0.14: the subtitle images of a finished full extraction, on its result: a quiet row that asks once —
+ * «حذف» turns it into a confirmation in place (with a word when some images were not read), then a
+ * short «جارٍ الحذف» while the folders go. «إبقاء» puts it away.
+ */
+@Composable
+private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: () -> Unit) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    var kept by rememberSaveable { mutableStateOf(false) }
+    val danger = MaterialTheme.colorScheme.error
+    AnimatedVisibility(
+        visible = !kept,
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+    ) {
+        Box(
+            Modifier
+                .padding(top = 10.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(danger.copy(alpha = if (confirm) 0.14f else 0.07f))
+                .border(1.dp, danger.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                .animateContentSize(Motion.soft())
+        ) {
+            AnimatedContent(
+                targetState = if (deleting) 2 else if (confirm) 1 else 0,
+                transitionSpec = { Motion.fadeThrough() },
+                label = "images"
+            ) { st ->
+                when (st) {
+                    0 -> Row(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = "حذف صور الترجمة") { confirm = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(34.dp).background(danger.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Delete, null, tint = danger, modifier = Modifier.size(18.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Hint("$count صورة • لم تعد لازمة بعد حفظ الملف")
+                        }
+                        Text("حذف", color = danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                    }
+                    1 -> Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                        Text("حذف $count صورة نهائيًا؟", fontWeight = FontWeight.SemiBold)
+                        if (failures > 0) Hint("$failures صورة لم تُقرأ: بعد الحذف لا تمكن إعادة قراءتها.", Modifier.padding(top = 2.dp))
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FilledTonalButton(
+                                onClick = onDelete,
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = danger.copy(alpha = 0.22f), contentColor = danger)
+                            ) {
+                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("حذف")
+                            }
+                            TextButton(onClick = { confirm = false; kept = true }) { Text("إبقاء") }
+                        }
+                    }
+                    else -> Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = danger)
+                        Spacer(Modifier.width(10.dp))
+                        Text("جارٍ حذف الصور…", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

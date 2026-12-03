@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.EnhanceChoice
+import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.video.VideoEngine
 import kotlin.math.roundToInt
@@ -177,8 +178,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
-                (if (bg.ready) "التطبيق مستثنى من تحسين البطارية" else "يحتاج ضبطًا ليكمل والشاشة مطفأة") +
-                    (if (vm.keepScreenOn) " • الشاشة مضاءة" else ""), last = true)
+                if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج ضبطًا ليكمل والشاشة مطفأة", last = true)
         }
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
             Entry(SettingsPage.CLEAN, onOpen, selected, (if (u.classicOneLine) "Lens وVision: سطر واحد" else "Lens وVision: كما في الصورة") + (if (u.strip) " • التشكيل محذوف" else ""))
@@ -321,6 +321,16 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                     "إذا انقسمت نفس الترجمة إلى صورتين بسبب ومضة تُعاد صورة واحدة.",
                     u.repair
                 ) { u.repair = it; s.repairSplits = it }
+            }
+            SettingsCard("صور الترجمة بعد «استخراج كامل»") {
+                ChoiceList(
+                    listOf(
+                        ChoiceItem(ImagesAfter.ASK, "اسألني بعد كل استخراج", "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
+                        ChoiceItem(ImagesAfter.KEEP, "احتفظ بها", "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
+                        ChoiceItem(ImagesAfter.DELETE, "احذفها تلقائيًا", "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
+                    ),
+                    vm.imagesAfter
+                ) { vm.chooseImagesAfter(it) }
             }
             SettingsCard("المعالج الرسومي") {
                 SwitchRow(

@@ -39,6 +39,9 @@ data class RoiRect(val left: Float, val top: Float, val right: Float, val bottom
     }
 }
 
+/** 3.0.14: what becomes of a full extraction's subtitle images once its SRT is saved. */
+enum class ImagesAfter { ASK, KEEP, DELETE }
+
 class Settings(context: Context) {
     private val sp = context.getSharedPreferences("hardsubocr_settings", Context.MODE_PRIVATE)
 
@@ -84,6 +87,11 @@ class Settings(context: Context) {
     var lensMultiView: Boolean
         get() = sp.getBoolean("lens_multiview", true)
         set(v) = putBool("lens_multiview", v)
+
+    /** 3.0.14: Google Lens also reads each picture's subtitle letters alone (a second request). */
+    var lensLetters: Boolean
+        get() = sp.getBoolean("lens_letters", true)
+        set(v) = putBool("lens_letters", v)
 
     /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
     var visionModel: String
@@ -166,10 +174,15 @@ class Settings(context: Context) {
         get() = sp.getBoolean("resume", true)
         set(v) = putBool("resume", v)
 
-    /** 3.0.13: keep the screen on while a job runs and the app is open. */
-    var keepScreenOn: Boolean
-        get() = sp.getBoolean("keep_screen_on", false)
-        set(v) = putBool("keep_screen_on", v)
+    /** 3.0.14: the last screen-off test (BackgroundWatch.Report.encode), "" for none. */
+    var backgroundProbe: String
+        get() = str("bg_probe", "")
+        set(v) = put("bg_probe", v)
+
+    /** 3.0.14: the last job the phone froze or put to sleep with the screen off (encoded report), "" for none. */
+    var backgroundStall: String
+        get() = str("bg_stall", "")
+        set(v) = put("bg_stall", v)
 
     /** 3.0.13: the extraction tab's card about working with the screen off was put away. */
     var backgroundCardOff: Boolean
@@ -274,10 +287,14 @@ class Settings(context: Context) {
         get() = sp.getBoolean("v_clean", false)
         set(v) = putBool("v_clean", v)
 
-    /** 3.0.13: «استخراج كامل» deletes its subtitle images once the SRT is saved and every image was read. */
-    var deleteImagesAfter: Boolean
-        get() = sp.getBoolean("v_delete_images", false)
-        set(v) = putBool("v_delete_images", v)
+    /**
+     * 3.0.14: the subtitle images of «استخراج كامل» once its SRT is saved: ask on the result (default),
+     * keep, or delete by themselves (only when every image was read). 3.0.13's switch carries over.
+     */
+    var imagesAfter: ImagesAfter
+        get() = if (!sp.contains("v_images_after") && sp.getBoolean("v_delete_images", false)) ImagesAfter.DELETE
+        else enumOf("v_images_after", ImagesAfter.ASK)
+        set(v) = put("v_images_after", v.name)
 
     fun scanParams(): ScanParams = ScanParams.preset(
         // composite = false: every subtitle image is ONE real frame (merging frames erased lines)
