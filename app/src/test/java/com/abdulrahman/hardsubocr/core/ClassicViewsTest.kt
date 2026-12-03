@@ -190,6 +190,26 @@ class ClassicViewsTest {
         assertFalse(ClassicViews.stillOnScreen(first, null, first, null, 1230, 216))
     }
 
+    /** 3.0.15: the picture's reading and the letters' reading of one request, fused. */
+    @Test
+    fun the_two_views_give_each_what_it_reads_best() {
+        // dots and marks only the picture read
+        assertEquals("هل من الممكن أن تكون رون قد ضايقتها...", ClassicViews.fuse("هل من الممكن أن تكون رون قد ضايقتها...", "هل من الممكن أن تكون رون قد ضايقتها"))
+        assertEquals("معلمتنا لهذه السنه مهمله جدا ..", ClassicViews.fuse("معلمتنا لهذه السنه مهمله جدا ..", "معلمتنا لهذه السنه مهمله جدا"))
+        assertEquals("- نعم\n- لا", ClassicViews.fuse("- نعم\n- لا", "نعم\nلا"))
+        // a mark the letters' view took for a letter at a word's end
+        assertEquals("لماذا ملابسك وسخه جدا؟", ClassicViews.fuse("لماذا ملابسك وسخه جدا؟", "لماذا ملابسك وسخه جدان"))
+        // letters: the letters' view (a stroke of the scene read as «ا»; a hamza)
+        assertEquals("رون لديها الكثير", ClassicViews.fuse("ارون لديها الكثير", "رون لديها الكثير"))
+        assertEquals("أأيقظك سقوطك القريب", ClassicViews.fuse("ا أيقظك سقوطك القريب", "أأيقظك سقوطك القريب"))
+        assertEquals("وقع سكاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات.", ClassicViews.fuse("وقع صحاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات.", "وقع سكاب بورست في\nفينيكس أريزونا قبل ٨ ساعات"))
+        // one side read nothing
+        assertEquals("ماذا ؟", ClassicViews.fuse("", "ماذا ؟"))
+        assertEquals("ماذا؟", ClassicViews.fuse("ماذا؟", ""))
+        // the scene's own text and its marks stay out
+        assertEquals("هل أنت بخير", ClassicViews.fuse("SALE! هل أنت بخير", "هل أنت بخير"))
+    }
+
     @Test
     fun support_counts_edge_letters_as_the_same_reading() {
         assertEquals(3, ClassicViews.support(listOf("بي", "أبي", "بي"), 1))

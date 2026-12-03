@@ -108,10 +108,43 @@ object JvmResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
     }
 
     /** As AndroidResampler.isolate: the letters alone (ClassicViews.isolate), scaled bilinear, PNG. */
-    override fun isolate(image: com.abdulrahman.hardsubocr.core.PreparedImage, scale: Float): com.abdulrahman.hardsubocr.core.Isolated? {
+    override fun isolate(image: com.abdulrahman.hardsubocr.core.PreparedImage, scale: Float, withPicture: Boolean): com.abdulrahman.hardsubocr.core.Isolated? {
         val (p, trusted) = isolated(image.bytes, scale.toDouble()) ?: return null
-        return com.abdulrahman.hardsubocr.core.Isolated(com.abdulrahman.hardsubocr.core.PreparedImage(p.bytes, "image/png", p.w, p.h, image.name), trusted)
+        val alone = com.abdulrahman.hardsubocr.core.PreparedImage(p.bytes, "image/png", p.w, p.h, image.name)
+        if (!withPicture) return com.abdulrahman.hardsubocr.core.Isolated(alone, trusted)
+        val b = bothViews(image.bytes, p.bytes, scale)
+        return com.abdulrahman.hardsubocr.core.Isolated(
+            alone, trusted, com.abdulrahman.hardsubocr.core.PreparedImage(b.png.bytes, "image/jpeg", b.png.w, b.png.h, image.name), b.lettersEnd, b.pictureStart,
+            glyphsOf(image.bytes, b.png.w)
+        )
     }
+}
+
+/** The subtitle's patches (the app's ClassicViews.glyphs), in the pixels of a view [width] wide. */
+private fun glyphsOf(src: ByteArray, width: Int): List<IntArray> {
+    val img = ImageIO.read(src.inputStream())
+    val px = img.getRGB(0, 0, img.width, img.height, null, 0, img.width)
+    val l = com.abdulrahman.hardsubocr.core.ClassicViews.letters(px, img.width, img.height) ?: return emptyList()
+    return com.abdulrahman.hardsubocr.core.ClassicViews.glyphs(l.mask, img.width, img.height, width.toFloat() / img.width)
+}
+
+/** 3.0.15: the app's two views in one picture — the letters alone above the picture, a white band between. */
+private class Both(val png: Png, val lettersEnd: Float, val pictureStart: Float)
+
+private fun bothViews(src: ByteArray, letters: ByteArray, scale: Float): Both {
+    val img = ImageIO.read(src.inputStream())
+    val iso = ImageIO.read(letters.inputStream())
+    val g = com.abdulrahman.hardsubocr.core.twoViews(img.width, img.height, scale)
+    val out = java.awt.image.BufferedImage(g[0], g[3], java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val gr = out.createGraphics()
+    gr.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+    gr.color = java.awt.Color.WHITE; gr.fillRect(0, 0, g[0], g[3])
+    gr.drawImage(iso, 0, 0, g[0], g[1], null)
+    gr.drawImage(img, 0, g[1] + g[2], g[0], g[1], null)
+    gr.dispose()
+    val bos = ByteArrayOutputStream(); ImageIO.write(out, "png", bos)
+    val jpeg = toJpeg(bos.toByteArray(), 90)
+    return Both(Png(jpeg.bytes, g[0], g[3]), g[1].toFloat() / g[3], (g[1] + g[2]).toFloat() / g[3])
 }
 
 /** The picture's subtitle letters alone (the app's ClassicViews.isolate), black on white, PNG. */
@@ -396,6 +429,34 @@ fun main(args: Array<String>) = runBlocking {
                 val text = rr?.readingText(iso.w, iso.h)
                 if (text == null) sb.append("- Lens letters alone: failed\n")
                 else sb.append("- Lens letters alone ").append(score("lens letters alone (diagnostic)", text, truth)).append(" «").append(one(norm(text))).append("» ${iso.w}×${iso.h}\n")
+                // 3.0.15: the two views in one picture, each half's reading and words (where «!» and «..» went)
+                val sc = com.abdulrahman.hardsubocr.core.ClassicViews.isolateScale(png.w, png.h)
+                val both = bothViews(src, iso.bytes, sc)
+                val (body2, ms2) = timedLens(http, both.png)
+                val r2 = body2?.let { LensProtocol.parseResponse(it) }
+                if (r2 == null) sb.append("- Lens two views: failed\n")
+                else {
+                    val lh = Math.round(both.png.h * both.lettersEnd)
+                    val two = com.abdulrahman.hardsubocr.core.Marks.read(r2, both.lettersEnd, both.pictureStart, both.png.w, both.png.h, png.w, png.h, glyphsOf(src, both.png.w))
+                    val lt = two.letters
+                    val pt = two.picture
+                    val fused = two.fused
+                    if (two.marks.isNotEmpty()) sb.append("    marks by the ink: ").append(two.marks.joinToString(" ") { "«${it.mark}»@${it.x0}-${it.x1}" }).append('\n')
+                    sb.append("- Lens two views (one request ${both.png.bytes.size / 1024}KB ${ms2}ms): letters ").append(score("lens two views: letters half (diagnostic)", lt, truth))
+                        .append(" «").append(one(norm(lt))).append("» picture ").append(score("lens two views: picture half (diagnostic)", pt, truth))
+                        .append(" «").append(one(norm(pt))).append("» fused ").append(score("lens two views: fused (diagnostic)", fused, truth))
+                        .append(" «").append(one(norm(fused))).append("»\n")
+                    for ((nm, part, ph) in listOf(Triple("letters", r2.part(0f, both.lettersEnd), lh), Triple("picture", r2.part(both.pictureStart, 1f), lh))) {
+                        sb.append("    ").append(nm).append(" words:")
+                        for (l in part.lines) for (w in l.words) {
+                            val bx = w.box
+                            sb.append(" «").append(w.text).append("»")
+                            if (bx != null) sb.append("@").append(Math.round((bx.cx - bx.w / 2) * both.png.w)).append("-").append(Math.round((bx.cx + bx.w / 2) * both.png.w))
+                                .append(",").append(Math.round((bx.cy - bx.h / 2) * ph)).append("-").append(Math.round((bx.cy + bx.h / 2) * ph))
+                        }
+                        sb.append('\n')
+                    }
+                }
             }
         }
         // ---------------------------------------------------------------- Google Lens: the app (multi-view)

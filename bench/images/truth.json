@@ -1001,5 +1001,73 @@
    728,
    196
   ]
+ },
+ {
+  "file": "48_anime_matha_short_green.jpg",
+  "truth": "ماذا ؟",
+  "note": "anime style 1230×216, pink shaded, a short «ماذا ؟» low over uniforms (Lens ignored it?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   556,
+   139,
+   674,
+   188
+  ]
+ },
+ {
+  "file": "49_anime_dots2_stripes.jpg",
+  "truth": "معلمتنا لهذه السنه مهمله جدا ..",
+  "note": "anime style 1230×216, pink shaded, two dots at the end (the letters alone dropped them?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   339,
+   139,
+   891,
+   196
+  ]
+ },
+ {
+  "file": "50_anime_dots3_classroom.jpg",
+  "truth": "هل من الممكن أن تكون رون قد ضايقتها ...",
+  "note": "anime style 1230×216, pink shaded, three dots at the end (the letters alone dropped them?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   233,
+   129,
+   996,
+   198
+  ]
+ },
+ {
+  "file": "51_anime_shine_q_shoes.jpg",
+  "truth": "لماذا ملابسك وسخه جدا؟",
+  "note": "anime style 1230×216, pink shaded, a shoe's white shine above «جدا؟» (Lens: «جدان»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   389,
+   139,
+   842,
+   198
+  ]
  }
 ]

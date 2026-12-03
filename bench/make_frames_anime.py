@@ -91,6 +91,28 @@ def scene(kind, seed):
             d.rectangle([x, 0, x + 70, AH], fill=(36, 36, 48))
             d.line([(x + 35, 0), (x + 35, AH)], fill=(70, 70, 90), width=2)
         return img.filter(ImageFilter.GaussianBlur(0.8))
+    if kind == 'shoes':  # a wooden floor, legs walking, black shoes with a white shine by the subtitle's end
+        img = Image.new('RGB', (AW, AH), (150, 92, 112))
+        d = ImageDraw.Draw(img)
+        for x in range(-100, AW, 70):
+            d.line([(x, 0), (x + 120, AH)], fill=(120, 70, 92), width=3)
+        for x in (300, 420):
+            d.rectangle([x, 0, x + 50, 140], fill=(20, 20, 26))
+        d.rectangle([560, 0, 610, 150], fill=(246, 244, 240))
+        d.rectangle([980, 0, 1180, AH], fill=(60, 30, 70))
+        # a black shoe just above the line's left end, with a small white shine on it
+        x0 = SHOE_X
+        d.ellipse([x0 - 40, 112, x0 + 46, 160], fill=(16, 14, 18))
+        d.line([(x0, 136), (x0 + 3, 148)], fill=(250, 250, 250), width=4)
+        return img.filter(ImageFilter.GaussianBlur(0.8))
+    if kind == 'stripes':  # pale blue with cream stripes, a brown head and shoulders at the left
+        img = Image.new('RGB', (AW, AH), (130, 140, 220))
+        d = ImageDraw.Draw(img)
+        for y in range(10, AH, 30):
+            d.rectangle([0, y, AW, y + 12], fill=(250, 240, 170))
+        d.ellipse([-80, -200, 420, 200], fill=(140, 84, 70))
+        d.polygon([(0, 150), (380, 150), (420, AH), (0, AH)], fill=(36, 120, 120))
+        return img.filter(ImageFilter.GaussianBlur(0.8))
     # 'green': a flat bright green wall, a cream floor with a pink line, uniforms
     img = Image.new('RGB', (AW, AH), (122, 222, 124))
     d = ImageDraw.Draw(img)
@@ -195,6 +217,15 @@ CASES = [
      'pink shaded, «!» glued to the next word (Lens: «اعود»?)'),
     ('47_anime_ahatha_shaded_green', 'ايه ؟ أهاذا ؟', 'green', 615, 'pink',
      'pink shaded, «أهاذا» (Lens: «ألماذا»?)'),
+    # 3.0.15: the second report — a short line Lens ignored, and the dots and marks the letters alone lost
+    ('48_anime_matha_short_green', 'ماذا ؟', 'green', 616, 'pink',
+     'pink shaded, a short «ماذا ؟» low over uniforms (Lens ignored it?)'),
+    ('49_anime_dots2_stripes', 'معلمتنا لهذه السنه مهمله جدا ..', 'stripes', 617, 'pink',
+     'pink shaded, two dots at the end (the letters alone dropped them?)'),
+    ('50_anime_dots3_classroom', 'هل من الممكن أن تكون رون قد ضايقتها ...', 'classroom', 618, 'pink',
+     'pink shaded, three dots at the end (the letters alone dropped them?)'),
+    ('51_anime_shine_q_shoes', 'لماذا ملابسك وسخه جدا؟', 'shoes', 619, 'pink',
+     'pink shaded, a shoe\'s white shine above «جدا؟» (Lens: «جدان»?)'),
 ]
 
 path = os.path.join(OUT, 'truth.json')
@@ -202,10 +233,14 @@ truth = json.load(open(path, encoding='utf-8'))
 names = {c[0] + '.jpg' for c in CASES}
 truth = [t for t in truth if t['file'] not in names]
 BAG_EDGE = 1060
+SHOE_X = 400
 for name, line, kind, seed, colours, note in CASES:
-    if kind == 'bag':
+    if kind in ('bag', 'shoes'):
         probe = ImageDraw.Draw(Image.new('RGB', (AW, AH)))
-        BAG_EDGE = probe.textbbox((AW // 2, AH - 52), line, font=SERIF_LINE, anchor='mm', direction='rtl', language='ar', stroke_width=5)[2]
+        tb = probe.textbbox((AW // 2, AH - 52), line, font=SERIF_LINE, anchor='mm', direction='rtl', language='ar', stroke_width=5)
+        BAG_EDGE = tb[2]
+        # the shine sits just above the line's left end (its last word)
+        SHOE_X = tb[0] + 34
     img = scene(kind, seed)
     if colours == 'shaded':
         box = shaded(img, line)

@@ -207,28 +207,45 @@ object AndroidResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
     }
 
     /** 3.0.13: Lens's last look — the subtitle's letters alone, black on white (PNG: two colours). */
-    override fun isolate(image: PreparedImage, scale: Float): com.abdulrahman.hardsubocr.core.Isolated? {
+    override fun isolate(image: PreparedImage, scale: Float, withPicture: Boolean): com.abdulrahman.hardsubocr.core.Isolated? {
         val src = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size) ?: return null
-        val w = src.width
-        val h = src.height
-        val letters = (try {
+        try {
+            val w = src.width
+            val h = src.height
             val px = IntArray(w * h)
             src.getPixels(px, 0, w, 0, 0, w, h)
-            com.abdulrahman.hardsubocr.core.ClassicViews.letters(px, w, h)
+            val letters = com.abdulrahman.hardsubocr.core.ClassicViews.letters(px, w, h) ?: return null
+            val bw = Bitmap.createBitmap(letters.mask, w, h, Bitmap.Config.ARGB_8888)
+            val nw = maxOf(1, Math.round(w * scale))
+            val nh = maxOf(1, Math.round(h * scale))
+            val out = if (nw == w && nh == h) bw else Bitmap.createScaledBitmap(bw, nw, nh, true)
+            try {
+                val alone = PreparedImage(AndroidImagePreparer.toPng(out), "image/png", out.width, out.height, image.name)
+                if (!withPicture) return com.abdulrahman.hardsubocr.core.Isolated(alone, letters.trusted)
+                // 3.0.15: the letters above the picture, one request for both views
+                val g = com.abdulrahman.hardsubocr.core.twoViews(w, h, scale)
+                val both = Bitmap.createBitmap(g[0], g[3], Bitmap.Config.ARGB_8888)
+                try {
+                    val c = android.graphics.Canvas(both)
+                    c.drawColor(android.graphics.Color.WHITE)
+                    val paint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+                    c.drawBitmap(bw, null, android.graphics.Rect(0, 0, g[0], g[1]), paint)
+                    c.drawBitmap(src, null, android.graphics.Rect(0, g[1] + g[2], g[0], g[3]), paint)
+                    return com.abdulrahman.hardsubocr.core.Isolated(
+                        alone, letters.trusted,
+                        PreparedImage(AndroidImagePreparer.toJpeg(both), "image/jpeg", g[0], g[3], image.name),
+                        g[1].toFloat() / g[3], (g[1] + g[2]).toFloat() / g[3],
+                        com.abdulrahman.hardsubocr.core.ClassicViews.glyphs(letters.mask, w, h, g[0].toFloat() / w)
+                    )
+                } finally {
+                    both.recycle()
+                }
+            } finally {
+                if (out !== bw) out.recycle()
+                bw.recycle()
+            }
         } finally {
             src.recycle()
-        }) ?: return null
-        val bw = Bitmap.createBitmap(letters.mask, w, h, Bitmap.Config.ARGB_8888)
-        val nw = maxOf(1, Math.round(w * scale))
-        val nh = maxOf(1, Math.round(h * scale))
-        val out = if (nw == w && nh == h) bw else Bitmap.createScaledBitmap(bw, nw, nh, true)
-        try {
-            return com.abdulrahman.hardsubocr.core.Isolated(
-                PreparedImage(AndroidImagePreparer.toPng(out), "image/png", out.width, out.height, image.name), letters.trusted
-            )
-        } finally {
-            if (out !== bw) out.recycle()
-            bw.recycle()
         }
     }
 }

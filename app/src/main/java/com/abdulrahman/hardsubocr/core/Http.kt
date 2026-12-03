@@ -87,13 +87,34 @@ fun interface ImageResampler {
 
     /**
      * The picture's subtitle letters alone, black on white ([ClassicViews.letters]), enlarged by [scale].
-     * Null when the platform cannot draw it or the picture has no outlined letters.
+     * Null when the platform cannot draw it or the picture has no outlined letters. [withPicture]
+     * (3.0.15): also both views in one picture ([Isolated.both]).
      */
-    fun isolate(image: PreparedImage, scale: Float): Isolated? = null
+    fun isolate(image: PreparedImage, scale: Float, withPicture: Boolean = false): Isolated? = null
 }
 
-/** 3.0.14: the letters alone, and whether Lens may read them instead of the picture (ClassicViews.Letters). */
-class Isolated(val image: PreparedImage, val trusted: Boolean)
+/**
+ * 3.0.14: the letters alone, and whether Lens may read them instead of the picture (ClassicViews.Letters).
+ * 3.0.15: [both] — the letters alone above the picture itself, both enlarged by the same scale, with a
+ * white band between them ([lettersEnd] and [pictureStart]: fractions of its height), for one request
+ * that reads both views ([ClassicViews.fuse]).
+ */
+class Isolated(
+    val image: PreparedImage,
+    val trusted: Boolean,
+    val both: PreparedImage? = null,
+    val lettersEnd: Float = 0f,
+    val pictureStart: Float = 0f,
+    /** The letters' patches as boxes in the pixels of each view of [both] ([ClassicViews.glyphs]). */
+    val glyphs: List<IntArray> = emptyList()
+)
+
+/** 3.0.15: the layout of [Isolated.both] for a picture [w]×[h] drawn at [scale]: heights of the letters, the gap, the whole. */
+fun twoViews(w: Int, h: Int, scale: Float): IntArray {
+    val hs = maxOf(1, Math.round(h * scale))
+    val gap = maxOf(8, hs / 4)
+    return intArrayOf(maxOf(1, Math.round(w * scale)), hs, gap, hs * 2 + gap)
+}
 
 interface OcrEngine {
     val kind: EngineKind

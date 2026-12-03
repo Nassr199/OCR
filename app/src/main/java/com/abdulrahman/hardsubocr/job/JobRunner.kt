@@ -37,6 +37,7 @@ import com.abdulrahman.hardsubocr.video.SubImage
 import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.core.Arbiter
 import com.abdulrahman.hardsubocr.core.ClassicViews
+import com.abdulrahman.hardsubocr.core.LineChains
 import com.abdulrahman.hardsubocr.core.FrameComposite
 import com.abdulrahman.hardsubocr.data.VideoMode
 import android.graphics.Bitmap
@@ -57,6 +58,9 @@ import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val LOG_KEEP = 400
+
+/** 3.0.15: the longest gap between two pieces whose letters may still be one line on screen (a few lost frames). */
+private const val STAYED_GAP_US = 300_000L
 
 class JobRunner(
     private val context: Context,
@@ -565,6 +569,56 @@ class JobRunner(
         addLog("✓ $name جاهز — المرحلة 1: استخراج صور الترجمة كلها، ثم المرحلة 2: قراءتها تلقائيًا")
     }
 
+    /**
+     * 3.0.15: one line through the pieces the detector cut it into ([LineChains]), for every engine. A piece
+     * is linked to the one before when its letters stayed on screen ([stayedFrom]) or the detector proved its
+     * text never left. With ENSEMBLE / 2.1 the agreed reading goes to each piece and the joins of [Arbiter]
+     * make them one line; with the other engines the line replaces its pieces here.
+     */
+    private fun oneLineThroughPieces(
+        p: OcrPipeline, sc: VideoScanner.Result, engine: VideoEngine, times: List<LongArray>, stayedFrom: Map<Long, Long>
+    ) {
+        val order = times.sortedBy { it[0] }
+        if (order.size < 2) return
+        val baseAt = HashMap<Long, Int>()
+        for ((n, b) in sc.base.withIndex()) baseAt[b[0]] = n
+        val tagged = engine == VideoEngine.ENSEMBLE
+        val read = HashMap<Long, SubEntry>()
+        if (!tagged) for (e in p.results) read[e.startMs] = e
+        fun textOf(t: LongArray): String? =
+            if (tagged) baseAt[t[0]]?.let { p.tagged["b:$it"] } else read[t[0] / 1000]?.text
+        val pieces = order.mapIndexed { i, t ->
+            val proven = baseAt[t[0]]?.let { sc.base[it].getOrNull(2) == 1L } == true
+            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven))
+        }
+        val lines = LineChains.lines(pieces)
+        if (lines.isEmpty()) return
+        for (l in lines) {
+            DiagLog.i(
+                "Video", "سطر واحد عبر ${l.to - l.from + 1} قطع ${Timestamps.srt(order[l.from][0] / 1000)} → ${Timestamps.srt(order[l.to][1] / 1000)}: " +
+                    l.readings.joinToString(" | ") { "«${it.replace("\n", " ⏎ ")}»" } + " → «${l.text.replace("\n", " ⏎ ")}»"
+            )
+            if (tagged) {
+                for (i in l.from..l.to) {
+                    val n = baseAt[order[i][0]] ?: continue
+                    p.tagged["b:$n"] = l.text
+                    if (i > l.from) sc.base[n].let { if (it.size >= 3) it[2] = 1L }
+                }
+            } else {
+                val starts = (l.from..l.to).map { order[it][0] / 1000 }.toHashSet()
+                val rest = p.results.filter { it.startMs !in starts }
+                p.results.clear()
+                p.results.addAll(rest)
+                val sMs = order[l.from][0] / 1000
+                p.results.add(SubEntry(sMs, maxOf(sMs, order[l.to][1] / 1000 - 1), l.text))
+                // 2.1 alone joins again below by the same proof: its pieces carry it
+                if (engine == VideoEngine.V21) for (i in l.from + 1..l.to) baseAt[order[i][0]]?.let { n -> sc.base[n].let { if (it.size >= 3) it[2] = 1L } }
+            }
+        }
+        val pieceCount = lines.sumOf { it.to - it.from + 1 }
+        addLog("🔗 ${lines.size} سطر جُمع من $pieceCount قطعة: حروفه بقيت على الشاشة بين القطع، والقراءة التي اتفق عليها أغلب وقته")
+    }
+
     private fun cannotRead(name: String, why: String) =
         "تعذر بدء القراءة بـ $name: $why\nلم يبدأ استخراج الصور، حتى لا تُستخرج كلها ثم تتوقف القراءة. " +
             "أصلح السبب (الاتصال، المفتاح، الرصيد، النموذج) ثم أعد المحاولة، أو اختر «حفظ الصور فقط» لحفظ الصور الآن وقراءتها لاحقًا."
@@ -624,6 +678,8 @@ class JobRunner(
         }
         var lastPicture: Picture? = null
         val stayedFrom = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+        // 3.0.15: every subtitle piece (start, end µs), in order — the line through them (LineChains)
+        val pieceTimes = java.util.Collections.synchronizedList(ArrayList<LongArray>())
         val sent = AtomicInteger(0)
         var scanner: VideoScanner? = null
         try {
@@ -690,12 +746,13 @@ class JobRunner(
                                     runCatching { Saf.createFile(context, txtFolder, name.substringBeforeLast('.') + ".png", "image/png", png) }
                                 }
                                 discoveredSegments.incrementAndGet()
-                                if (!imagesOnly && !isAlt && (req.videoEngine == VideoEngine.V21 || req.videoEngine == VideoEngine.ENSEMBLE)) runCatching {
-                                    // 2.1's pieces: only one that starts at once after the last (a cut, not a new line)
+                                if (!imagesOnly && !isAlt) runCatching {
+                                    pieceTimes.add(longArrayOf(segStartUs, segEndUs))
+                                    // only a piece that starts soon after the last (a cut or a few lost frames, not a new line)
                                     val last = lastPicture
                                     val now = Picture(segStartUs, segEndUs, img)
                                     lastPicture = now
-                                    if (last != null && segStartUs - last.endUs <= 200_000 && last.image.width == img.width && last.image.height == img.height &&
+                                    if (last != null && segStartUs - last.endUs <= STAYED_GAP_US && last.image.width == img.width && last.image.height == img.height &&
                                         ClassicViews.stillOnScreen(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)
                                     ) stayedFrom[segStartUs] = last.startUs
                                 }
@@ -730,7 +787,7 @@ class JobRunner(
                         var stayed = 0
                         for (n in 1 until r.base.size) {
                             val a = r.base[n - 1]; val b = r.base[n]
-                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > 3 * r.frameUs || stayedFrom[b[0]] != a[0]) continue
+                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > STAYED_GAP_US || stayedFrom[b[0]] != a[0]) continue
                             b[2] = 1L
                             stayed++
                         }
@@ -772,6 +829,8 @@ class JobRunner(
             // ENSEMBLE: the text read decides (2.1 kept unless what the other engines read proves it wrong)
             var report = (scan?.report ?: "") + evidenceReport
             val sc = scan
+            if (!imagesOnly && sc != null) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom) }
+                .onFailure { DiagLog.e("Video", "السطر عبر قطعه: " + stackTraceOf(it)) }
             if (!imagesOnly && sc != null && req.videoEngine == VideoEngine.ENSEMBLE) {
                 phase = "مطابقة المحركات بالقراءة"
                 // with the detector's proof that a line never left the screen between two of its pieces

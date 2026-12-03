@@ -355,6 +355,33 @@ object ClassicViews {
     }
 
     /**
+     * 3.0.15: the letters' patches (each a piece of letter ink: a letter, a dot, a bar of «!») of a [letters]
+     * mask as boxes x0, y0, x1, y1 (exclusive), multiplied by [scale] — for the marks Lens left out ([Marks]).
+     */
+    fun glyphs(mask: IntArray, w: Int, h: Int, scale: Float = 1f): List<IntArray> {
+        val seen = BooleanArray(w * h)
+        val stack = IntArray(w * h)
+        val out = ArrayList<IntArray>()
+        for (s in 0 until w * h) {
+            if (seen[s] || mask[s] == -1) continue
+            var sp = 0
+            stack[sp++] = s; seen[s] = true
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0
+            while (sp > 0) {
+                val i = stack[--sp]
+                val x = i % w; val y = i / w
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+                if (x > 0 && !seen[i - 1] && mask[i - 1] != -1) { seen[i - 1] = true; stack[sp++] = i - 1 }
+                if (x < w - 1 && !seen[i + 1] && mask[i + 1] != -1) { seen[i + 1] = true; stack[sp++] = i + 1 }
+                if (y > 0 && !seen[i - w] && mask[i - w] != -1) { seen[i - w] = true; stack[sp++] = i - w }
+                if (y < h - 1 && !seen[i + w] && mask[i + w] != -1) { seen[i + w] = true; stack[sp++] = i + w }
+            }
+            out.add(intArrayOf(Math.round(x0 * scale), Math.round(y0 * scale), Math.round((x1 + 1) * scale), Math.round((y1 + 1) * scale)))
+        }
+        return out
+    }
+
+    /**
      * 3.0.14: what stayed on screen from one picture of the subtitle area to the next: the ink of [a]'s
      * letter patches ([letters]) that [b] shows pixel for pixel — the same shape at the same place (a
      * pixel's shake allowed) in the same colours. A subtitle is drawn the same on every frame, so while
@@ -437,6 +464,93 @@ object ClassicViews {
     fun lettersEnough(text: String): Boolean {
         val k = key(text)
         return arabicLetters(k) > SHORT || common(k)
+    }
+
+    /**
+     * 3.0.15: one reading of the subtitle from the two views Lens read in one request — [picture] (the
+     * picture as it is: Lens reads its punctuation, «..» «!» «؟», and sees the whole line) and [letters]
+     * (the letters alone: no stroke of the scene becomes a letter, «ارون» → «رون»). The two are aligned
+     * character by character, and each side gives what it reads best:
+     * - letters, spaces and line breaks: the letters' reading;
+     * - a punctuation mark only the picture read (the letters' reading dropped «..» and «...»): kept,
+     *   with the picture's space before it;
+     * - a mark the picture read where the letters' reading put a letter at a word's end («جدا؟» against
+     *   «جدان»: a speck of the scene above the «؟»): the mark;
+     * - a letter only the picture read (a hair strand read as «ا»): left out.
+     */
+    fun fuse(picture: String, letters: String): String {
+        val p = picture.trim(); val l = letters.trim()
+        if (l.isEmpty()) return p
+        if (p.isEmpty() || p == l) return l
+        val n = p.length; val m = l.length
+        // edit distance with costs that keep marks, letters and spaces apart
+        fun cls(c: Char): Int = when {
+            c == ' ' || c == '\n' -> 0
+            Character.isLetterOrDigit(c) || c in '\u064B'..'\u065F' || c == '\u0670' || c == 'ـ' -> 1
+            else -> 2
+        }
+        fun sub(a: Char, b: Char): Double {
+            if (a == b) return 0.0
+            val ca = cls(a); val cb = cls(b)
+            return when {
+                ca == 0 && cb == 0 -> 0.2
+                ca == 1 && cb == 1 -> if (alefBase(a) == alefBase(b)) 0.5 else 1.0
+                ca == 0 || cb == 0 -> 3.0
+                else -> 1.2
+            }
+        }
+        val d = Array(n + 1) { DoubleArray(m + 1) }
+        for (i in 1..n) d[i][0] = i.toDouble()
+        for (j in 1..m) d[0][j] = j.toDouble()
+        for (i in 1..n) for (j in 1..m) {
+            d[i][j] = minOf(d[i - 1][j] + 1.0, d[i][j - 1] + 1.0, d[i - 1][j - 1] + sub(p[i - 1], l[j - 1]))
+        }
+        // the alignment, from the start: (picture char or null, letters char or null)
+        val ops = ArrayList<Pair<Char?, Char?>>(n + m)
+        var i = n; var j = m
+        while (i > 0 || j > 0) {
+            if (i > 0 && j > 0 && d[i][j] == d[i - 1][j - 1] + sub(p[i - 1], l[j - 1])) { ops.add(p[i - 1] to l[j - 1]); i--; j-- }
+            else if (i > 0 && d[i][j] == d[i - 1][j] + 1.0) { ops.add(p[i - 1] to null); i-- }
+            else { ops.add(null to l[j - 1]); j-- }
+        }
+        ops.reverse()
+        fun mark(c: Char?) = c != null && c in MARKS
+        // a letter only the picture read (text of the scene, a stroke): marks touching it are its own
+        fun pictureOnlyLetter(k: Int): Boolean = k in ops.indices && ops[k].second == null && ops[k].first?.let { cls(it) == 1 } == true
+        fun beside(k: Int, step: Int): Int {
+            var q = k + step
+            while (q in ops.indices && (ops[q].first == ' ' || ops[q].first == '\n') && ops[q].second.let { it == null || it == ' ' || it == '\n' }) q += step
+            return q
+        }
+        fun ownMark(k: Int) = !pictureOnlyLetter(beside(k, -1)) && !pictureOnlyLetter(beside(k, 1))
+        fun pictureMark(k: Int): Boolean = k in ops.indices && ops[k].second == null && mark(ops[k].first) && ownMark(k)
+        val out = StringBuilder(m + 4)
+        for ((k, op) in ops.withIndex()) {
+            val (a, b) = op
+            when {
+                a != null && b != null && a == b -> out.append(b)
+                a != null && b != null -> {
+                    // a mark read as a letter at a word's end in the letters' view
+                    val wordEnd = ops.drop(k + 1).firstOrNull { it.second != null }?.second.let { it == null || cls(it) != 1 }
+                    out.append(if (mark(a) && cls(b) == 1 && wordEnd) a else b)
+                }
+                b != null -> out.append(b)
+                a != null && mark(a) && ownMark(k) -> out.append(a)
+                // the picture's space next to a mark it alone read («جدا ..»)
+                a == ' ' && (pictureMark(k + 1) || pictureMark(k - 1)) && out.isNotEmpty() && out.last() != ' ' -> out.append(a)
+            }
+        }
+        return out.toString().trim()
+    }
+
+    /** Subtitle punctuation [fuse] takes from the picture's reading. */
+    private const val MARKS = ".…!؟?،,:؛\"«»“”'\u2013\u2014-"
+
+    private fun alefBase(c: Char): Char = when (c) {
+        'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+        'ى' -> 'ي'
+        'ة' -> 'ه'
+        else -> c
     }
 
     /** The last look's size: twice when it fits Lens's comfortable size (as «×2»), else as it is. */

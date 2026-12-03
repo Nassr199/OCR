@@ -54,10 +54,11 @@ class LensEngine(
      * identity, and memory, are untouched. ":mv3" (3.0.13): with the extra looks a short reading is
      * judged anew (ClassicViews.verdict — 3.0.12's ":mv2" dropped real ones) and a picture no look read
      * gets a last look at its letters alone, so kept readings are read again. ":L2" (3.0.14): an outlined
-     * subtitle is read as its letters alone instead of the picture (ClassicViews.letters).
+     * subtitle is read as its letters alone instead of the picture (ClassicViews.letters). ":L3" (3.0.15): as
+     * its letters and the picture in one request, the two readings fused (ClassicViews.fuse).
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && letters && language == "ar") ":L2" else "")
+        (if (views != null && letters && language == "ar") ":L3" else "")
 
     /**
      * One look at the whole picture; when its reading is suspicious (no Arabic, a short subtitle,
@@ -67,29 +68,40 @@ class LensEngine(
      */
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
-        // 3.0.14: an outlined subtitle is read as its letters alone — one request, nothing of the scene
-        // for Lens to read into the letters or to guess from
+        // 3.0.15: an outlined subtitle is read in ONE request as two views — its letters alone above the
+        // picture itself — and the two readings are fused (ClassicViews.fuse): the letters' view gives the
+        // letters (no stroke of the scene becomes one), the picture's view the punctuation it reads
         var lettersRead = false
+        var first: LensProtocol.Result? = null
+        var text1 = ""
         if (vr != null && letters && language == "ar") {
-            val iso = runCatching { vr.isolate(image, ClassicViews.isolateScale(image.width, image.height)) }.getOrNull()
-            if (iso != null && iso.trusted) {
+            val scale = ClassicViews.isolateScale(image.width, image.height)
+            val iso = runCatching { vr.isolate(image, scale, withPicture = true) }.getOrNull()
+            val both = iso?.both
+            if (iso != null && iso.trusted && both != null) {
                 lettersRead = true
-                val d = iso.image
-                val got = read(PreparedImage(d.bytes, d.mime, d.width, d.height, image.name + " [الحروف وحدها]"))
-                val text = ClassicViews.arabicForms(got.readingText(d.width, d.height))
-                if (ClassicViews.lettersEnough(text)) {
-                    DiagLog.i("lens", "${image.name} letters: «${text.replace("\n", " ⏎ ").take(120)}»")
-                    looks?.invoke("الحروف وحدها «${text.replace("\n", " ⏎ ").take(80)}»")
-                    return text
+                val got = read(PreparedImage(both.bytes, both.mime, both.width, both.height, image.name + " [الحروف والصورة]"))
+                val two = Marks.read(got, iso.lettersEnd, iso.pictureStart, both.width, both.height, image.width, image.height, iso.glyphs)
+                val lettersText = two.letters
+                val pictureText = two.picture
+                val seen = two.picturePart
+                val fused = two.fused
+                val line = "الحروف «${lettersText.replace("\n", " ⏎ ").take(80)}» | الصورة «${pictureText.replace("\n", " ⏎ ").take(80)}»"
+                if (ClassicViews.lettersEnough(lettersText)) {
+                    DiagLog.i("lens", "${image.name} two views: $line → «${fused.replace("\n", " ⏎ ").take(120)}»")
+                    looks?.invoke("$line → «${fused.replace("\n", " ⏎ ").take(80)}»")
+                    return fused
                 }
-                looks?.invoke("الحروف وحدها «${text.replace("\n", " ⏎ ").take(80)}» → الصورة")
+                looks?.invoke("$line → الصورة")
+                // the letters read nothing sure: the picture's own reading, as if read alone
+                first = seen; text1 = pictureText
             }
         }
-        val first = read(image)
-        val text1 = first.readingText(image.width, image.height)
+        val firstRead = first ?: read(image)
+        if (first == null) text1 = firstRead.readingText(image.width, image.height)
         if (vr == null || language != "ar") return text1
-        if (!multiView || (!ClassicViews.suspicious(text1, first.strays(image.width, image.height)) && !ClassicShape.dashMissing(text1))) return text1
-        return lookAgain(image, first, text1, vr, lettersRead)
+        if (!multiView || (!ClassicViews.suspicious(text1, firstRead.strays(image.width, image.height)) && !ClassicShape.dashMissing(text1))) return text1
+        return lookAgain(image, firstRead, text1, vr, lettersRead)
     }
 
     /** The extra looks at a suspicious first reading, and the reading they keep ("" for none). */
