@@ -40,7 +40,7 @@ class SubImage(
 )
 
 /** Which detector(s) run over the video. */
-enum class VideoEngine { ENSEMBLE, CLASSIC, V21, V22 }
+enum class VideoEngine { ENSEMBLE, CLASSIC, V21, V22, GLYPHS }
 
 /**
  * Decodes the whole video once (every frame, hardware MediaCodec), computes the text masks of the
@@ -86,8 +86,8 @@ class VideoScanner(
         val minFrames: Int = 1
     )
 
-    /** What the workers compute for one frame. */
-    private class Analysed(val mask: TextMask)
+    /** What the workers compute for one frame (GLYPHS: the area's pixels and their closed light patches). */
+    private class Analysed(val mask: TextMask?, val argb: IntArray? = null, val glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack.Frame? = null)
 
     private class Store {
         var best: IntArray? = null
@@ -105,13 +105,17 @@ class VideoScanner(
         val useClassic = engine == VideoEngine.CLASSIC || engine == VideoEngine.ENSEMBLE
         val use21 = engine == VideoEngine.V21 || engine == VideoEngine.ENSEMBLE
         val use22 = engine == VideoEngine.V22 || engine == VideoEngine.ENSEMBLE
+        // 3.0.16: the engine that follows the subtitle's letters themselves (GlyphTrack), made on the first frame
+        val useGlyphs = engine == VideoEngine.GLYPHS
+        var glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack? = null
+        var glyphLines = 0
         // 2.2 is evidence only: the proof that a line never left the screen is needed on 2.1's pieces
         val t22 = if (use22) SubtitleTracker(params.copy(joinUnbroken = false)) else null
         val t21 = if (use21) SubtitleTracker(params.legacy21()) else null
         val classic = if (useClassic) SubtitleSegmenter(
             SegmenterParams(mask = MaskParams(175, 60, 1, params.style == SubStyle.DARK))
         ) else null
-        val engines = listOfNotNull(t22?.let { "2.2" }, t21?.let { "2.1" }, classic?.let { "2.0" })
+        val engines = listOfNotNull(t22?.let { "2.2" }, t21?.let { "2.1" }, classic?.let { "2.0" }, if (useGlyphs) "glyphs" else null)
         val stores = Array(3) { HashMap<Int, Store>() }
         val baseList = ArrayList<LongArray>()
         if (engine == VideoEngine.ENSEMBLE) parkDir.mkdirs()
@@ -235,9 +239,41 @@ class VideoScanner(
             }
         }
 
+        /** A line the letters engine found: one subtitle, its picture (its own band when another line shared its time). */
+        fun glyphLine(l: com.abdulrahman.hardsubocr.core.GlyphTrack.Line) {
+            val r = rect ?: return
+            val endUs = l.endUs + info.frameUs * every
+            if (endUs - l.startUs < params.minDurationMs * 1000) return
+            var argb = l.bestArgb
+            var top = 0
+            var hh = capH
+            if (l.overlapped) {
+                val lh = l.y1 - l.y0 + 1
+                top = (l.y0 - lh).coerceAtLeast(0)
+                hh = (minOf(capH, l.y1 + lh + 1) - top).coerceAtLeast(1)
+                argb = argb.copyOfRange(top * capW, (top + hh) * capW)
+            }
+            glyphLines++
+            segments++
+            onSegment(
+                l.startUs, endUs,
+                SubImage(argb, capW, hh, null, r.left, r.top + top * capStep, r.width(), hh * capStep, frameW, frameH, 1), null
+            )
+        }
+
         fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid) {
             analysed++
-            val raw = an.mask
+            if (useGlyphs) {
+                val g = glyphs ?: com.abdulrahman.hardsubocr.core.GlyphTrack(capW, capH).also { glyphs = it }
+                for (l in g.push(fr.ptsUs, an.glyphs!!, an.argb!!)) glyphLine(l)
+                val now = System.currentTimeMillis()
+                if (now - lastProgressAt > 250) {
+                    lastProgressAt = now
+                    onProgress((fr.ptsUs.toFloat() / duration).coerceIn(0f, 1f), analysed, segments)
+                }
+                return
+            }
+            val raw = an.mask!!
             t22?.let { t ->
                 val d = t.pushRaw(fr.ptsUs, raw)
                 for (c in d.captures) capture(0, c.segId, c.kind, fr)
@@ -313,7 +349,13 @@ class VideoScanner(
                     fr.ptsUs = t
                     val grid = fr.grid(gridStep)
                     grids.addLast(grid)
-                    inflight.addLast(fr to pool.submit<Analysed> { Analysed(mask(grid)) })
+                    inflight.addLast(fr to pool.submit<Analysed> {
+                        if (useGlyphs) {
+                            // the area's pixels and their patches, on the workers; followed in order in process()
+                            val a = fr.toArgb(capStep)
+                            Analysed(null, a, com.abdulrahman.hardsubocr.core.GlyphTrack.extract(a, capW, capH))
+                        } else Analysed(mask(grid))
+                    })
                     while (inflight.size > workers + 1) drainOne()
                     isActive()
                 }
@@ -323,6 +365,7 @@ class VideoScanner(
                 val endUs = lastNormPts + info.frameUs * every
                 t22?.let { t -> closeScan(0, t.finish(endUs).closed) }
                 t21?.let { t -> closeScan(1, t.finish(endUs).closed) }
+                glyphs?.let { g -> for (l in g.finish()) glyphLine(l) }
                 classic?.let { sg ->
                     for (c in sg.finish(endUs).closed) {
                         val st = stores[2].remove(c.id) ?: continue
@@ -337,6 +380,7 @@ class VideoScanner(
                     report = rep
                     segments += extra
                 } else report = "engine ${engines.joinToString()}: $segments subtitles\n"
+                if (useGlyphs) onLog("🔤 محرك الحروف: $glyphLines سطر — كل سطر من أول إطار ظهرت فيه حروفه إلى آخر إطار بقيت فيه")
                 // 3.0.5: how often 2.1 kept a line whole that moving scenery had cut (for the report)
                 t21?.let { t ->
                     if (t.linkOk + t.linkNoLine + t.linkGone + t.linkNew > 0) {

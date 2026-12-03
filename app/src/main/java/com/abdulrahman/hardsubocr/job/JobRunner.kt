@@ -746,7 +746,7 @@ class JobRunner(
                                     runCatching { Saf.createFile(context, txtFolder, name.substringBeforeLast('.') + ".png", "image/png", png) }
                                 }
                                 discoveredSegments.incrementAndGet()
-                                if (!imagesOnly && !isAlt) runCatching {
+                                if (!imagesOnly && !isAlt && req.videoEngine != VideoEngine.GLYPHS) runCatching {
                                     pieceTimes.add(longArrayOf(segStartUs, segEndUs))
                                     // only a piece that starts soon after the last (a cut or a few lost frames, not a new line)
                                     val last = lastPicture
@@ -829,7 +829,8 @@ class JobRunner(
             // ENSEMBLE: the text read decides (2.1 kept unless what the other engines read proves it wrong)
             var report = (scan?.report ?: "") + evidenceReport
             val sc = scan
-            if (!imagesOnly && sc != null) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom) }
+            // (the letters engine knows each line itself: its lines are not joined again)
+            if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom) }
                 .onFailure { DiagLog.e("Video", "السطر عبر قطعه: " + stackTraceOf(it)) }
             if (!imagesOnly && sc != null && req.videoEngine == VideoEngine.ENSEMBLE) {
                 phase = "مطابقة المحركات بالقراءة"

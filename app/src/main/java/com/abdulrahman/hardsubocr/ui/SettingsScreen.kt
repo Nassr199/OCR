@@ -209,6 +209,7 @@ private fun videoEngineLabel(e: VideoEngine) = when (e) {
     VideoEngine.ENSEMBLE -> "الأدق"
     VideoEngine.V21, VideoEngine.V22 -> "سريع"
     VideoEngine.CLASSIC -> "حساس لكل تغيير"
+    VideoEngine.GLYPHS -> "حروف الترجمة"
 }
 
 /**
@@ -294,6 +295,10 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                         ChoiceItem(
                             VideoEngine.ENSEMBLE, "الأدق (موصى به)",
                             "ثلاث طرق كشف معًا، وحيث تختلف تُقرأ صورها ويُحسم بالنص المقروء. أبطأ قليلًا."
+                        ),
+                        ChoiceItem(
+                            VideoEngine.GLYPHS, "حروف الترجمة (جديد)",
+                            "يتتبع حروف الترجمة نفسها إطارًا إطارًا: السطر لا ينقسم مهما تحرك المشهد خلفه، ووقته من أول إطار ظهر فيه إلى آخر إطار، وسطر يُضاف فوق آخر يبقى سطرًا مستقلًا. للترجمة ذات الإطار الداكن حول الحروف."
                         ),
                         ChoiceItem(VideoEngine.V21, "سريع", "طريقة كشف واحدة."),
                         ChoiceItem(VideoEngine.CLASSIC, "حساس لكل تغيير", "يقطع عند أي تغيّر في الشريط: لا يفوّت شيئًا لكن الصور المكررة أكثر.")
