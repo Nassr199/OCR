@@ -157,9 +157,24 @@ class Settings(context: Context) {
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)
 
+    /** 3.0.13: an invisible right-to-left mark (U+202B) before each Arabic line of the SRT. */
+    var rtlMarks: Boolean
+        get() = sp.getBoolean("srt_rtl", false)
+        set(v) = putBool("srt_rtl", v)
+
     var resume: Boolean
         get() = sp.getBoolean("resume", true)
         set(v) = putBool("resume", v)
+
+    /** 3.0.13: keep the screen on while a job runs and the app is open. */
+    var keepScreenOn: Boolean
+        get() = sp.getBoolean("keep_screen_on", false)
+        set(v) = putBool("keep_screen_on", v)
+
+    /** 3.0.13: the extraction tab's card about working with the screen off was put away. */
+    var backgroundCardOff: Boolean
+        get() = sp.getBoolean("bg_card_off", false)
+        set(v) = putBool("bg_card_off", v)
 
     var lensLanguage: String
         get() = str("lens_lang", "ar")
@@ -258,6 +273,11 @@ class Settings(context: Context) {
     var saveClean: Boolean
         get() = sp.getBoolean("v_clean", false)
         set(v) = putBool("v_clean", v)
+
+    /** 3.0.13: «استخراج كامل» deletes its subtitle images once the SRT is saved and every image was read. */
+    var deleteImagesAfter: Boolean
+        get() = sp.getBoolean("v_delete_images", false)
+        set(v) = putBool("v_delete_images", v)
 
     fun scanParams(): ScanParams = ScanParams.preset(
         // composite = false: every subtitle image is ONE real frame (merging frames erased lines)

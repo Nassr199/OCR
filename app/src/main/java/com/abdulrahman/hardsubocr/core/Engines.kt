@@ -47,10 +47,11 @@ class LensEngine(
     /**
      * Resume-memory identity. ":w2" (2.7.9): words Lens gives twice on one place are left out
      * (LensProtocol.withoutRepeats), so readings an interrupted 2.7.8 job kept are read again; Vision's
-     * identity, and memory, are untouched. ":mv2" (3.0.12): with the extra looks a short reading needs
-     * a second look (ClassicViews.confirmed), so their kept readings are read again.
+     * identity, and memory, are untouched. ":mv3" (3.0.13): with the extra looks a short reading is
+     * judged anew (ClassicViews.verdict — 3.0.12's ":mv2" dropped real ones) and a picture no look read
+     * gets a last look at its letters alone, so kept readings are read again.
      */
-    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null) ":mv2" else "")
+    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null) ":mv3" else "")
 
     /**
      * One look at the whole picture; when its reading is suspicious (no Arabic, a short subtitle,
@@ -68,31 +69,77 @@ class LensEngine(
         val plan = ClassicViews.plan(image.width, image.height, first.arabicBoxes(image.width, image.height))
         val readings = arrayListOf(text1)
         val names = arrayListOf("الصورة")
-        for (v in plan) {
-            val img = runCatching { vr.view(image, v.x0, v.y0, v.x1, v.y1, v.scale) }.getOrNull() ?: continue
+        // each look's answer and where it lies on the picture, for the closer look at a short reading
+        val answers = arrayListOf(first)
+        val frames = arrayListOf(ClassicViews.View("الصورة", 0, 0, image.width, image.height, 1f))
+        val sizes = arrayListOf(intArrayOf(image.width, image.height))
+        suspend fun look(v: ClassicViews.View, drawn: PreparedImage? = null): Boolean {
+            val img = drawn ?: runCatching { vr.view(image, v.x0, v.y0, v.x1, v.y1, v.scale) }.getOrNull() ?: return false
             val named = PreparedImage(img.bytes, img.mime, img.width, img.height, image.name + " [" + v.name + "]")
             val r = try {
                 read(named)
             } catch (e: OcrError.Fatal) {
                 throw e
             } catch (e: OcrError) {
-                continue // this look is lost; the others stand
+                return false // this look is lost; the others stand
             } catch (e: java.io.IOException) {
-                continue
+                return false
             }
             readings.add(r.readingText(img.width, img.height)); names.add(v.name)
+            answers.add(r); frames.add(v); sizes.add(intArrayOf(img.width, img.height))
+            return true
         }
+        for (v in plan) look(v)
         val voted = ClassicViews.vote(readings)
-        // 3.0.12: a short reading no second look backs is not a subtitle («شي», «ني», «عارة» on pictures
-        // without Arabic) — the merge then no longer meets these phantom lines either
-        val firstHadArabic = ClassicViews.arabicLetters(ClassicViews.key(text1)) > 0
-        val i = if (voted >= 0 && ClassicViews.confirmed(readings, voted, firstHadArabic)) voted else -1
+        var i = voted
+        var verdict = ""
+        // 3.0.13: a short reading only one look made is read once more, closer, at its own place; kept
+        // when that look reads it again («حسنًا», a name) — the letters Lens makes of a texture or of
+        // foreign text («شي», «ني», «عارة») are not read again. Common short words need no closer look.
+        if (voted >= 0 && ClassicViews.verdict(readings, voted) == ClassicViews.Verdict.CONFIRM) {
+            val f = frames[voted]; val sz = sizes[voted]
+            val boxes = answers[voted].arabicWordBoxes(sz[0], sz[1]).map { b ->
+                intArrayOf(
+                    f.x0 + Math.round(b[0] / f.scale), f.y0 + Math.round(b[1] / f.scale),
+                    f.x0 + Math.round(b[2] / f.scale), f.y0 + Math.round(b[3] / f.scale)
+                )
+            }
+            val close = if (boxes.isEmpty()) null else ClassicViews.focus(
+                image.width, image.height,
+                intArrayOf(boxes.minOf { it[0] }, boxes.minOf { it[1] }, boxes.maxOf { it[2] }, boxes.maxOf { it[3] })
+            )
+            val candidate = readings[voted]
+            if (close != null && look(close) && ClassicViews.confirms(candidate, readings.last())) {
+                // the closer look read the letters the other lost at an edge: its reading is the fuller one
+                val k = ClassicViews.key(candidate); val c = ClassicViews.key(readings.last())
+                if (ClassicViews.extends(c, k)) i = readings.lastIndex
+                verdict = " (أكدتها النظرة المقرّبة)"
+            } else {
+                i = -1
+                verdict = "لا ترجمة (قراءة قصيرة لم تؤكدها النظرة المقرّبة: ${names[voted]})"
+            }
+        }
+        // 3.0.13: no look kept a subtitle — one last look at the letters alone, black on white
+        // (ClassicViews.isolate: the light patches their dark outline closes in), where a light, busy
+        // scene no longer hides a short line («وجدته» on a hand); kept only when it reads a real word
+        if (i < 0) {
+            val scale = ClassicViews.isolateScale(image.width, image.height)
+            val drawn = runCatching { vr.isolate(image, scale) }.getOrNull()
+            val v = ClassicViews.View("الحروف وحدها", 0, 0, image.width, image.height, scale)
+            if (drawn != null && look(v, drawn)) {
+                readings[readings.lastIndex] = ClassicViews.arabicForms(readings.last())
+                if (ClassicViews.rescued(readings.last())) {
+                    i = readings.lastIndex
+                    verdict = " (لم تقرأها النظرات الأخرى)"
+                } else if (verdict.isEmpty()) verdict = "لا ترجمة"
+            }
+        }
         // a dialogue line whose dash only another look read, on the same line, gets it back
         val chosen = if (i < 0) "" else readings[i]
         val shaped = if (i < 0 || !ClassicShape.dashMissing(chosen)) chosen
         else ClassicShape.restoreDashes(chosen, readings.filterIndexed { j, _ -> j != i })
         val line = names.indices.joinToString(" | ") { "${names[it]} «${readings[it].replace("\n", " ⏎ ").take(80)}»" } +
-            " → " + (if (i >= 0) names[i] else if (voted >= 0) "لا ترجمة (قراءة قصيرة لم تؤكدها نظرة أخرى: ${names[voted]})" else "لا ترجمة") +
+            " → " + (if (i >= 0) names[i] + verdict else if (verdict.isNotEmpty()) verdict else "لا ترجمة") +
             (if (shaped != chosen) " + شرطة حوار من قراءة أخرى «${shaped.replace("\n", " ⏎ ").take(80)}»" else "")
         DiagLog.i("lens", "${image.name} looks: $line")
         looks?.invoke(line)

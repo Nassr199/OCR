@@ -115,6 +115,7 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.R
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.FitLabel
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 // ============================================================================ motion
@@ -734,11 +735,12 @@ fun <T> Segmented(
                         .padding(horizontal = 4.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        swashTitle(label),
+                    // never broken inside a word («منخف/ض»): the swash goes, then the size steps down
+                    FitLabel(
+                        label,
                         color = fg,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         fontSize = 12.5.sp,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 2,
                         textAlign = TextAlign.Center
                     )

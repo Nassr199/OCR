@@ -3,6 +3,7 @@ package com.abdulrahman.hardsubocr.job
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -18,6 +19,7 @@ class ExtractionService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var started = false
     private var lastNotify = 0L
 
@@ -77,6 +79,19 @@ class ExtractionService : Service() {
             setReferenceCounted(false)
             acquire(6 * 60 * 60 * 1000L)
         }
+        // 3.0.13: Wi-Fi out of power save with the screen off (Lens, Vision and the AI engines read over
+        // the network). Android 14 turned this lock into a low-latency one that works only with the
+        // screen on and the app in front — there it does nothing, so it is not taken.
+        if (Build.VERSION.SDK_INT < 34) {
+            runCatching {
+                val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
+                @Suppress("DEPRECATION")
+                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HardSubOCR:extract").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        }
     }
 
     private fun finish(final: JobState) {
@@ -100,6 +115,7 @@ class ExtractionService : Service() {
 
     override fun onDestroy() {
         runCatching { wakeLock?.let { if (it.isHeld) it.release() } }
+        runCatching { wifiLock?.let { if (it.isHeld) it.release() } }
         scope.cancel()
         super.onDestroy()
     }

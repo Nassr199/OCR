@@ -127,6 +127,7 @@ class JobRunner(
             append('\n').append("الفيديو: ").append(req.videoEngine).append(" • ").append(req.videoMode)
                 .append(" • كل ").append(req.analyzeEvery).append(" إطار • Vulkan ").append(req.gpu)
                 .append(" • ").append(req.scan)
+            if (req.deleteImagesAfter) append(" • حذف الصور بعد SRT")
         }
     }
 
@@ -413,7 +414,7 @@ class JobRunner(
     private fun save(folder: FolderRef?, baseName: String, entries: List<SubEntry>): Pair<android.net.Uri?, String?> {
         if (folder == null) return null to null
         val name = "$baseName.srt"
-        val uri = Saf.writeFile(context, folder, name, Saf.SRT_MIME, Srt.bytes(entries, req.bom, req.crlf), req.overwrite)
+        val uri = Saf.writeFile(context, folder, name, Saf.SRT_MIME, Srt.bytes(entries, req.bom, req.crlf, req.rtlMarks), req.overwrite)
         writeVisionReport(folder, baseName)
         return uri to folder.name
     }
@@ -809,9 +810,24 @@ class JobRunner(
             val entries = p.mergedResult(req.mergeMode, req.stabilize)
             val (uri, savedIn) = withContext(Dispatchers.IO) { save(req.output, base, entries) }
             if (uri != null) forgetFinished(cache, p)
+            // 3.0.13: «حذف صور الترجمة بعد حفظ ملف SRT» — only once the file is saved and every image
+            // was read; an image that could not be read keeps them all, to read again («مجلد صور»)
+            var info = where?.let { "صور الترجمة محفوظة في: $it ($saved صورة)" }
+            if (req.deleteImagesAfter && rgbFolder != null && where != null && uri != null) {
+                val failed = p.failures.size
+                val note = when {
+                    failed > 0 -> "لم تُحذف صور الترجمة: $failed صورة لم تُقرأ، فبقيت كلها لإعادة قراءتها في: $where"
+                    withContext(Dispatchers.IO) { listOfNotNull(rgbFolder, txtFolder).all { Saf.deleteFolder(context, it) } } ->
+                        "حُذفت صور الترجمة ($saved صورة) بعد حفظ ملف SRT"
+                    else -> "تعذر حذف صور الترجمة من: $where"
+                }
+                info = note
+                addLog("🗑 $note")
+                DiagLog.i("Video", note)
+            }
             return JobOutput(
                 base, uri, entries, savedIn, req.output, p.failures.toList(),
-                info = where?.let { "صور الترجمة محفوظة في: $it ($saved صورة)" }
+                info = info
             )
         } catch (e: OcrError.Fatal) {
             // stage 2 stopped (key, credit, model): every image of stage 1 is saved — say where

@@ -592,6 +592,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         videoMode = m; s.videoMode = m
     }
 
+    var deleteImagesAfter by mutableStateOf(s.deleteImagesAfter)
+        private set
+
+    fun setDeleteImages(on: Boolean) {
+        deleteImagesAfter = on; s.deleteImagesAfter = on
+    }
+
     fun setMaskParams(bright: Int = brightThreshold, contrast: Int = contrastDelta, dark: Boolean = darkText) {
         brightThreshold = bright; contrastDelta = contrast; darkText = dark
         s.brightThreshold = bright; s.contrastDelta = contrast; s.darkText = dark
@@ -699,6 +706,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             bom = s.bom,
             crlf = s.crlf,
             overwrite = s.overwrite,
+            rtlMarks = s.rtlMarks,
             resume = s.resume,
             lensLanguage = s.lensLanguage,
             lensRegion = s.lensRegion,
@@ -708,6 +716,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videoEngine = s.videoEngine,
             gpu = s.gpu,
             saveClean = s.saveClean,
+            deleteImagesAfter = s.deleteImagesAfter,
             lang = s.subLang,
             profile = s.profileFor(e),
             enhance = s.enhanceFor(e),
@@ -749,7 +758,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         editEntries.removeAt(i); editDirty = true
     }
 
-    private fun srtBytes(entries: List<SubEntry>) = Srt.bytes(entries, s.bom, s.crlf)
+    private fun srtBytes(entries: List<SubEntry>) = Srt.bytes(entries, s.bom, s.crlf, s.rtlMarks)
 
     /** Saves [index] (edited entries if the editor is open on it). Returns false when a "save as" is needed. */
     fun saveOutput(index: Int): Boolean {
@@ -800,6 +809,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun sizeLabel(b: Long): String =
         if (b < 1024 * 1024) "${(b + 1023) / 1024} KB" else "%.1f MB".format(java.util.Locale.US, b / 1048576.0)
+
+    // ================================================================== working with the screen off
+    var keepScreenOn by mutableStateOf(s.keepScreenOn)
+        private set
+
+    fun setKeepScreen(on: Boolean) {
+        keepScreenOn = on; s.keepScreenOn = on
+    }
+
+    /** The extraction tab's card about the screen off: shown until it is put away or all is set. */
+    var backgroundCardOff by mutableStateOf(s.backgroundCardOff)
+        private set
+
+    fun hideBackgroundCard() {
+        backgroundCardOff = true; s.backgroundCardOff = true
+    }
+
+    /** Tests only: the first-run card shown or not, whatever an earlier test left in the settings. */
+    @androidx.annotation.VisibleForTesting
+    internal fun setBackgroundCardForTest(off: Boolean) {
+        backgroundCardOff = off; s.backgroundCardOff = off
+    }
 
     // ================================================================== diagnostic log
     var diagnostics by mutableStateOf(s.diagnostics)

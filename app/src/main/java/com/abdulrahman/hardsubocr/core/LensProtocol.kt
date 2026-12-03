@@ -110,6 +110,22 @@ object LensProtocol {
          * Pixel boxes (x0, y0, x1, y1) of the Arabic lines kept by [readingText] — where the subtitle
          * is, for a closer second look. Empty when Lens found no Arabic or gave no boxes.
          */
+        /**
+         * 3.0.13: pixel boxes (x0, y0, x1, y1) of the Arabic words alone — a line's Latin neighbours left
+         * out («tay حسنًا» over a credit) — or of the line when Lens gave no word boxes. Where a short
+         * reading lies, for the closer look that confirms it (ClassicViews.focus).
+         */
+        fun arabicWordBoxes(width: Int, height: Int): List<IntArray> = withoutStrays(lines, width, height).flatMap { l ->
+            val words = l.words.mapNotNull { w -> w.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(w.text) > 0 } }
+            val boxes = words.ifEmpty { listOfNotNull(l.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(l.text) >= 2 }) }
+            boxes.map { b ->
+                intArrayOf(
+                    Math.round((b.cx - b.w / 2) * width), Math.round((b.cy - b.h / 2) * height),
+                    Math.round((b.cx + b.w / 2) * width), Math.round((b.cy + b.h / 2) * height)
+                )
+            }
+        }
+
         fun arabicBoxes(width: Int, height: Int): List<IntArray> = withoutStrays(lines, width, height).mapNotNull { l ->
             val b = l.box ?: return@mapNotNull null
             if (b.w <= 0f || b.h <= 0f || ClassicViews.arabicLetters(l.text) < 2) return@mapNotNull null

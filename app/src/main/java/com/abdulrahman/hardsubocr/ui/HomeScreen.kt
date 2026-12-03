@@ -164,6 +164,17 @@ fun ExtractTab(
                 CrashBanner(vm.lastErrorReport ?: "", diag, onDismiss = { vm.dismissErrorReport() }, modifier = cardPad)
             }
         }
+        item(key = "background") {
+            // 3.0.13: once, until set or put away — what keeps a job running with the screen off
+            val bg = rememberBackgroundStatus()
+            AnimatedVisibility(
+                visible = !vm.backgroundCardOff && !bg.ready,
+                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
+                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+            ) {
+                BackgroundCard(bg, onLater = { vm.hideBackgroundCard() }, modifier = cardPad.reveal(1))
+            }
+        }
         item(key = "ready") {
             AnimatedContent(running, transitionSpec = { Motion.fadeThrough() }, label = "ready") { busy ->
                 if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
@@ -543,6 +554,15 @@ private fun SourceCard(
                             "وقبل البدء يُختبر ${engineName(vm.engine)} بقراءة واحدة، فلا يبدأ استخراج الصور إن كان المحرك لا يعمل.",
                     Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
                 )
+                if (vm.videoMode == VideoMode.FRAMES_AND_TEXT) {
+                    Spacer(Modifier.height(4.dp))
+                    SwitchRow(
+                        "حذف صور الترجمة بعد حفظ ملف SRT",
+                        "حين يُحفظ الملف وتُقرأ كل الصور فقط؛ إن تعذرت قراءة صورة بقيت الصور لإعادة قراءتها.",
+                        vm.deleteImagesAfter,
+                        enabled
+                    ) { vm.setDeleteImages(it) }
+                }
             }
         }
     }

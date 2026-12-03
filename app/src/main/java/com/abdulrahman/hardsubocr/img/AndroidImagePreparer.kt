@@ -205,6 +205,30 @@ object AndroidResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
             src.recycle()
         }
     }
+
+    /** 3.0.13: Lens's last look — the subtitle's letters alone, black on white (PNG: two colours). */
+    override fun isolate(image: PreparedImage, scale: Float): PreparedImage? {
+        val src = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size) ?: return null
+        val w = src.width
+        val h = src.height
+        val letters = (try {
+            val px = IntArray(w * h)
+            src.getPixels(px, 0, w, 0, 0, w, h)
+            com.abdulrahman.hardsubocr.core.ClassicViews.isolate(px, w, h)
+        } finally {
+            src.recycle()
+        }) ?: return null
+        val bw = Bitmap.createBitmap(letters, w, h, Bitmap.Config.ARGB_8888)
+        val nw = maxOf(1, Math.round(w * scale))
+        val nh = maxOf(1, Math.round(h * scale))
+        val out = if (nw == w && nh == h) bw else Bitmap.createScaledBitmap(bw, nw, nh, true)
+        try {
+            return PreparedImage(AndroidImagePreparer.toPng(out), "image/png", out.width, out.height, image.name)
+        } finally {
+            if (out !== bw) out.recycle()
+            bw.recycle()
+        }
+    }
 }
 
 /**

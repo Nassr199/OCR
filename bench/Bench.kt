@@ -106,6 +106,29 @@ object JvmResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
         val j = toJpegBytes(p.bytes, 90)
         return com.abdulrahman.hardsubocr.core.PreparedImage(j, "image/jpeg", p.w, p.h, image.name)
     }
+
+    /** As AndroidResampler.isolate: the letters alone (ClassicViews.isolate), scaled bilinear, PNG. */
+    override fun isolate(image: com.abdulrahman.hardsubocr.core.PreparedImage, scale: Float): com.abdulrahman.hardsubocr.core.PreparedImage? {
+        val p = isolated(image.bytes, scale.toDouble()) ?: return null
+        return com.abdulrahman.hardsubocr.core.PreparedImage(p.bytes, "image/png", p.w, p.h, image.name)
+    }
+}
+
+/** The picture's subtitle letters alone (the app's ClassicViews.isolate), black on white, PNG. */
+private fun isolated(src: ByteArray, scale: Double): Png? {
+    val img = ImageIO.read(src.inputStream())
+    val w = img.width; val h = img.height
+    val px = img.getRGB(0, 0, w, h, null, 0, w)
+    val letters = com.abdulrahman.hardsubocr.core.ClassicViews.isolate(px, w, h) ?: return null
+    val bw = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    bw.setRGB(0, 0, w, h, letters, 0, w)
+    val nw = (w * scale).toInt(); val nh = (h * scale).toInt()
+    val out = java.awt.image.BufferedImage(nw, nh, java.awt.image.BufferedImage.TYPE_INT_RGB)
+    val g = out.createGraphics()
+    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+    g.drawImage(bw, 0, 0, nw, nh, null); g.dispose()
+    val bos = ByteArrayOutputStream(); ImageIO.write(out, "png", bos)
+    return Png(bos.toByteArray(), nw, nh)
 }
 
 /** The app's ImageCropper (Vision's focused second look), on the JVM: the same pixels, cropped. */
@@ -358,6 +381,19 @@ fun main(args: Array<String>) = runBlocking {
                 shape("lens format $fmt", text, truth)
             }
             sb.append(line).append('\n')
+        }
+        // ---------------------------------------------------------------- Google Lens: the letters alone (3.0.13)
+        // what Lens reads from the app's last look on every picture — not only where the app needs it
+        run {
+            val src = File(dir, file).readBytes()
+            val iso = isolated(src, com.abdulrahman.hardsubocr.core.ClassicViews.isolateScale(png.w, png.h).toDouble())
+            if (iso == null) sb.append("- Lens letters alone: no outlined letters\n")
+            else {
+                val rr = lens(http, iso)
+                val text = rr?.readingText(iso.w, iso.h)
+                if (text == null) sb.append("- Lens letters alone: failed\n")
+                else sb.append("- Lens letters alone ").append(score("lens letters alone (diagnostic)", text, truth)).append(" «").append(one(norm(text))).append("» ${iso.w}×${iso.h}\n")
+            }
         }
         // ---------------------------------------------------------------- Google Lens: the app (multi-view)
         run {

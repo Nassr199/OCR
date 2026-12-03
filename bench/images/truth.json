@@ -729,5 +729,209 @@
    1076,
    391
   ]
+ },
+ {
+  "file": "32_anime_found_hand.jpg",
+  "truth": "وجدته",
+  "note": "anime style 1230×216, a short white line on a light hand (Lens missed it)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   544,
+   155,
+   685,
+   198
+  ]
+ },
+ {
+  "file": "33_anime_really_hand.jpg",
+  "truth": "حقا",
+  "note": "anime style 1230×216, a three-letter white line on a light hand (Lens missed it)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   569,
+   143,
+   661,
+   186
+  ]
+ },
+ {
+  "file": "34_anime_really_q_green.jpg",
+  "truth": "حقًا؟",
+  "note": "anime style 1230×216, a short pink question on a flat green wall",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   556,
+   136,
+   674,
+   186
+  ]
+ },
+ {
+  "file": "35_anime_excl_glued_bento.jpg",
+  "truth": "اه !عود السنجاب ذلك إنه لطيف",
+  "note": "anime style 1230×216, pink, «!» glued to the next word (read as «ا»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   259,
+   143,
+   970,
+   198
+  ]
+ },
+ {
+  "file": "36_anime_q_apart_green.jpg",
+  "truth": "ايه ؟ أهاذا ؟",
+  "note": "anime style 1230×216, pink, «؟» set apart from its word",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   478,
+   132,
+   753,
+   194
+  ]
+ },
+ {
+  "file": "37_anime_typo_classroom.jpg",
+  "truth": "بصراحه ، بجب عليكي أن تكوني أكثر حذرا",
+  "note": "anime style 1230×216, pink, the translator's typo «بجب» (kept as written?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   150,
+   132,
+   1081,
+   198
+  ]
+ },
+ {
+  "file": "38_anime_name_classroom.jpg",
+  "truth": "سامي!",
+  "note": "anime style 1230×216, a short pink name — no common word: the closer look decides",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   532,
+   143,
+   699,
+   197
+  ]
+ },
+ {
+  "file": "39_anime_none_bento.jpg",
+  "truth": "",
+  "note": "anime style 1230×216, no subtitle at all (flowers, food): no letters may come out",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "file": "40_anime_none_hand.jpg",
+  "truth": "",
+  "note": "anime style 1230×216, no subtitle at all (hand, cutter, paper): no letters may come out",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "file": "41_anime_teal_name_city.jpg",
+  "truth": "وقع سكاب بورست في\n”فينيكس-أريزونا“ قبل ٨ ساعات.",
+  "note": "anime style 1230×216, two lines, a teal name in a cream line on a busy town, quotes and «٨» (Lens: «صحاب»? quotes moved?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   335.0859375,
+   103,
+   895.1953125,
+   194
+  ]
+ },
+ {
+  "file": "42_anime_found_shaded_hand.jpg",
+  "truth": "وجدته",
+  "note": "anime style 1230×216, the report's «وجدته» style: calligraphic, shaded fill, drop shadow",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   547,
+   141,
+   682,
+   203
+  ]
+ },
+ {
+  "file": "43_anime_really_shaded_hand.jpg",
+  "truth": "حقا",
+  "note": "anime style 1230×216, three letters in the shaded calligraphic style",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   572,
+   135,
+   658,
+   187
+  ]
  }
 ]

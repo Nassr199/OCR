@@ -74,6 +74,7 @@ import androidx.compose.foundation.layout.width
 enum class SettingsPage(val title: String, val emoji: String) {
     READING("القراءة والأداء", "⚡"),
     VIDEO("الفيديو", "🎬"),
+    BACKGROUND("العمل في الخلفية", "🔋"),
     CLEAN("الأسطر والتشكيل", "🧹"),
     MERGE("دمج المقاطع", "🔗"),
     SRT("ملف SRT", "📄"),
@@ -95,6 +96,7 @@ class SettingsUi(s: Settings) {
     var bom by mutableStateOf(s.bom)
     var crlf by mutableStateOf(s.crlf)
     var overwrite by mutableStateOf(s.overwrite)
+    var rtl by mutableStateOf(s.rtlMarks)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
     var every by mutableIntStateOf(s.analyzeEvery)
@@ -172,7 +174,11 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
                 videoEngineLabel(u.vEngine),
                 if (u.every == 1) "كل إطار" else "كل ${u.every} إطارات",
                 if (u.gpu) "Vulkan" else "المعالج المركزي"
-            ).joinToString(" • "), last = true)
+            ).joinToString(" • "))
+            val bg = rememberBackgroundStatus()
+            Entry(SettingsPage.BACKGROUND, onOpen, selected,
+                (if (bg.ready) "التطبيق مستثنى من تحسين البطارية" else "يحتاج ضبطًا ليكمل والشاشة مطفأة") +
+                    (if (vm.keepScreenOn) " • الشاشة مضاءة" else ""), last = true)
         }
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
             Entry(SettingsPage.CLEAN, onOpen, selected, (if (u.classicOneLine) "Lens وVision: سطر واحد" else "Lens وVision: كما في الصورة") + (if (u.strip) " • التشكيل محذوف" else ""))
@@ -181,7 +187,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
                 if (u.bom) "UTF-8 مع BOM" else "UTF-8",
                 if (u.crlf) "CRLF" else "LF",
                 if (u.overwrite) "استبدال الملف" else "اسم جديد"
-            ).joinToString(" • "), last = true)
+            ).joinToString(" • ") + (if (u.rtl) " • علامة RTL" else ""), last = true)
         }
         SettingsGroup("الخدمات والبيانات", Modifier.reveal(3)) {
             Entry(SettingsPage.LENS, onOpen, selected, "رمز الدولة ${u.region.ifBlank { "US" }}")
@@ -331,6 +337,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             }
         }
 
+        SettingsPage.BACKGROUND -> BackgroundPage(vm)
+
         SettingsPage.CLEAN -> {
             SettingsCard("Google Lens وGoogle Vision") {
                 ChoiceList(
@@ -363,6 +371,11 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SwitchRow("UTF-8 مع BOM", "تحتاجه بعض برامج ويندوز لتظهر العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
             SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
             SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+            SwitchRow(
+                "علامة اتجاه عربي لكل سطر (RLE)",
+                "لمشغّل يعرض النقطة أو علامة التنصيص في غير مكانها (أول السطر بدل آخره): حرف غير مرئي قبل كل سطر عربي يُلزمه بالاتجاه من اليمين، كخيار «Fix RTL» في Subtitle Edit.",
+                u.rtl
+            ) { u.rtl = it; s.rtlMarks = it }
         }
 
         SettingsPage.LENS -> SettingsCard(null) {

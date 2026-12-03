@@ -96,13 +96,32 @@ class ScreenShots {
         stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
     )
 
-    private fun shot(name: String, tab: Tab, state: JobState = JobState.Idle, before: (() -> Unit)? = null) {
+    private fun shot(
+        name: String, tab: Tab, state: JobState = JobState.Idle, bgCard: Boolean = false, fontScale: Float = 1f,
+        setup: ((MainViewModel) -> Unit)? = null, before: (() -> Unit)? = null
+    ) {
         JobManager.preview(state)
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
-                    Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {})
+                    // Robolectric keeps the first test's Application in the view-model factory, so the
+                    // settings of this test's Application never reach it: set the view model itself.
+                    // The first-run card about the screen off (3.0.13) only in its own pictures.
+                    androidx.compose.runtime.remember(vm) {
+                        vm.setBackgroundCardForTest(!bgCard)
+                        // that shared Application also keeps what a test chose: Lens unless the test says
+                        vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS)
+                        setup?.invoke(vm)
+                        true
+                    }
+                    // the phone's text size (Settings → Display → Font size) as Compose sees it
+                    val d = androidx.compose.ui.platform.LocalDensity.current
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * fontScale)
+                    ) {
+                        Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {})
+                    }
                 }
             }
         }
@@ -253,6 +272,41 @@ class ScreenShots {
         val opened = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
         org.junit.Assert.assertEquals(android.content.Intent.ACTION_VIEW, opened?.action)
         org.junit.Assert.assertEquals("https://t.me/+VmmcTEGcuRwlUc-X", opened?.dataString)
+        rule.mainClock.advanceTimeBy(500)
+    }
+
+    /** First run (3.0.13): the card that asks for what keeps a job running with the screen off. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_14_background_card() = shot("phone_14_background_card", Tab.EXTRACT, bgCard = true) {
+        rule.onNodeWithText("الاستخراج والشاشة مطفأة").assertExists()
+        // «لاحقًا» puts it away for good
+        rule.onNodeWithText("لاحقًا").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("الاستخراج والشاشة مطفأة").assertDoesNotExist()
+    }
+
+    /** The card before «لاحقًا», for the picture. */
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_14b_background_card_small() = shot("phone_14b_background_card_small", Tab.EXTRACT, bgCard = true)
+
+    /**
+     * «منخفض» in the thinking-level segment on a narrow phone with large text: it broke «منخف/ض» on
+     * some phones (3.0.13 FitLabel: no swash, then a smaller size, never a broken word).
+     */
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_16_thinking_large_text() =
+        shot("phone_16_thinking_large_text", Tab.EXTRACT, fontScale = 1.3f, setup = { it.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI) }) {
+            rule.onNodeWithText("مستوى التفكير").performScrollTo()
+            // past the floating bar: the segment and its hint in the middle of the screen
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 900f) }
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    /** Settings → العمل في الخلفية: the two checks, the maker's own switch, keeping the screen on. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_15_settings_background() = shot("phone_15_settings_background", Tab.SETTINGS) {
+        rule.onNodeWithText("العمل في الخلفية").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        // «استثناء» asks the system to exempt the app from battery optimisation
+        rule.onNodeWithText("استثناء").performClick()
+        val asked = org.robolectric.Shadows.shadowOf(rule.activity).nextStartedActivity
+        org.junit.Assert.assertEquals(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, asked?.action)
         rule.mainClock.advanceTimeBy(500)
     }
 

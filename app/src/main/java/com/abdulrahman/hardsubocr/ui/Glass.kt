@@ -83,7 +83,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.FitLabel
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -272,8 +272,8 @@ fun GlassTabs(
                         Icon(item.icon, null, Modifier.size(if (item.progress != null) 18.dp else 24.dp), tint = tint)
                     }
                     Spacer(Modifier.height(2.dp))
-                    Text(
-                        swashTitle(item.label), fontSize = 11.sp, color = tint, maxLines = 1,
+                    FitLabel(
+                        item.label, color = tint, fontSize = 11.sp,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium
                     )
                 }

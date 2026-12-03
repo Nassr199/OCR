@@ -84,6 +84,13 @@ fun interface ImageCropper {
 /** A part of a prepared image (its own pixels, end exclusive) scaled by [scale]; platform side. */
 fun interface ImageResampler {
     fun view(image: PreparedImage, x0: Int, y0: Int, x1: Int, y1: Int, scale: Float): PreparedImage?
+
+    /**
+     * 3.0.13: the picture's subtitle letters alone, black on white ([ClassicViews.isolate]), enlarged by
+     * [scale] — Lens's last look. Null when the platform cannot draw it or the picture has no outlined
+     * letters.
+     */
+    fun isolate(image: PreparedImage, scale: Float): PreparedImage? = null
 }
 
 interface OcrEngine {

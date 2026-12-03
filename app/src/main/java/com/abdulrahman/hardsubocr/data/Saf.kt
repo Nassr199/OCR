@@ -187,6 +187,10 @@ object Saf {
         return subFolder(context, parent, name)
     }
 
+    /** Deletes a folder this app made, with everything in it (3.0.13: the images of a finished job). */
+    fun deleteFolder(context: Context, folder: FolderRef): Boolean =
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, folder.documentUri) }.getOrDefault(false)
+
     /** Creates a new file without listing the folder first (fast path for hundreds of exported images). */
     fun createFile(context: Context, folder: FolderRef, name: String, mime: String, data: ByteArray): Uri {
         val cr = context.contentResolver

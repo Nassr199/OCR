@@ -45,6 +45,8 @@ data class JobRequest(
     val bom: Boolean,
     val crlf: Boolean,
     val overwrite: Boolean,
+    /** 3.0.13: U+202B before each Arabic line (players that lay lines out left to right). */
+    val rtlMarks: Boolean = false,
     val resume: Boolean,
     val lensLanguage: String,
     val lensRegion: String,
@@ -54,6 +56,8 @@ data class JobRequest(
     val videoEngine: VideoEngine,
     val gpu: Boolean,
     val saveClean: Boolean,
+    /** «استخراج كامل»: delete the subtitle images once the SRT is saved and every image was read (3.0.13). */
+    val deleteImagesAfter: Boolean = false,
     val lang: SubLang,
     val profile: AiProfile?,
     val enhance: Boolean,
