@@ -256,9 +256,14 @@ class Settings(context: Context) {
         get() = sp.getInt("v_every", 1)
         set(v) = putInt("v_every", v)
 
+    /**
+     * 3.0.19: back to 80 for everyone once (a new key). A flicker shorter than this is dropped before it is
+     * read; a hole it leaves in a line is the line (the pieces either side are linked by their letters), so
+     * "no limit" no longer keeps anything a line needs — it only sends one-frame flickers to be read.
+     */
     var minDurationMs: Int
-        get() = sp.getInt("v_min_ms2", 80)
-        set(v) = putInt("v_min_ms2", v)
+        get() = sp.getInt("v_min_ms3", 80)
+        set(v) = putInt("v_min_ms3", v)
 
     var videoMode: VideoMode
         get() = enumOf("v_mode", VideoMode.FRAMES_AND_TEXT)

@@ -308,14 +308,14 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                     u.every,
                     modifier = Modifier.padding(vertical = 4.dp)
                 ) { u.every = it; s.analyzeEvery = it }
-                Hint("«كل إطار» = أدق توقيت. الباقي أسرع على الأجهزة الضعيفة.")
+                Hint("«كل إطار» = أدق توقيت، وبه تُعرف قطع السطر الواحد بحروفها. الباقي أسرع على الأجهزة الضعيفة.")
                 Spacer(Modifier.height(12.dp))
                 SliderRow(
                     "أقل مدة للترجمة", if (u.minMs == 0) "بلا حد" else "${u.minMs} مللي ثانية", u.minMs.toFloat(), 0f..1000f, 0,
                     onChange = { u.minMs = (it / 10).roundToInt() * 10 }, onDone = { s.minDurationMs = u.minMs },
                     startLabel = "0", endLabel = "1000"
                 )
-                Hint("أي ترجمة أقصر من هذا تُحذف. الافتراضي 80.")
+                Hint("أي قطعة أقصر من هذا تُحذف قبل قراءتها: ومضة لا ترجمة. الافتراضي 80. ما يُحذف من داخل سطر لا يقسمه، فالسطر يُعرف بحروفه.")
                 Spacer(Modifier.height(4.dp))
                 SwitchRow(
                     "إصلاح انقسام السطر الواحد",

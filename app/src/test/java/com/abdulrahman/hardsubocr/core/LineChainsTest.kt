@@ -59,6 +59,32 @@ class LineChainsTest {
         assertEquals(1, LineChains.lines(listOf(p(0, 150, "أخي", linked = false), p(170, 300, "أحي", twin = true))).size)
     }
 
+    /**
+     * 3.0.19, the fourth report: «لماذا ملابسك وسخه جدا ؟» cut at a scene cut, its two pictures show the same
+     * letters 293 ms apart; what the detector cut out of that hole (blurred frames) read something else or
+     * nothing and was linked to neither. The piece after the hole links back over it: one line.
+     */
+    @Test
+    fun a_piece_cut_out_of_the_hole_between_two_pieces_with_the_same_letters_is_the_line() {
+        val a = "لماذا ملابسك وسخه جدا ؟"
+        val c = "لماذا ملابسك وسخه جدا؟"
+        fun q(s: Long, e: Long, t: String?, n: Int, twin: Boolean = true) = LineChains.Piece(s * 1000, e * 1000, t, false, false, listOf(LineChains.Back(n, twin)))
+        val misread = LineChains.lines(listOf(p(215_131, 215_422, a, linked = false), p(215_506, 215_703, "جدان ن", linked = false), q(215_715, 217_466, c, 2)))
+        assertEquals(1, misread.size)
+        assertEquals(0, misread[0].from); assertEquals(2, misread[0].to)
+        assertEquals(c, misread[0].text) // the reading of most of its time
+        // read as nothing, two pieces in the hole
+        val blank = LineChains.lines(listOf(p(0, 300, a, linked = false), p(340, 380, "", linked = false), p(420, 500, "ن"), q(600, 2000, c, 3)))
+        assertEquals(1, blank.size); assertEquals(0, blank[0].from); assertEquals(3, blank[0].to)
+        // a link back is the pictures' proof, not the reading's: another sentence is not the line
+        assertEquals(0, LineChains.lines(listOf(p(0, 300, "نعم", linked = false), p(340, 420, "", linked = false), q(600, 900, "لا", 2))).size)
+        // and with no link back the pieces stay apart
+        assertEquals(0, LineChains.lines(listOf(p(0, 300, a, linked = false), p(340, 420, "جدان ن", linked = false), p(600, 2000, c, linked = false))).size)
+        // a line after the hole's line is its own: the link back reaches only into the line before
+        val next = LineChains.lines(listOf(p(0, 300, a, linked = false), p(340, 420, "ن", linked = false), q(600, 2000, c, 2), p(2000, 3000, "هل سقطتي ؟", linked = false), p(3000, 3500, "هل سقطتي؟")))
+        assertEquals(2, next.size); assertEquals(2, next[0].to); assertEquals(3, next[1].from); assertEquals(4, next[1].to)
+    }
+
     @Test
     fun a_piece_read_as_nothing_at_the_lines_edge_is_the_line_when_it_shows_the_same_letters() {
         // the line's end

@@ -59,9 +59,6 @@ import java.util.concurrent.atomic.AtomicInteger
 
 private const val LOG_KEEP = 400
 
-/** 3.0.15: the longest gap between two pieces whose letters may still be one line on screen (a few lost frames). */
-private const val STAYED_GAP_US = 300_000L
-
 class JobRunner(
     private val context: Context,
     private val req: JobRequest,
@@ -577,10 +574,12 @@ class JobRunner(
      */
     private fun oneLineThroughPieces(
         p: OcrPipeline, sc: VideoScanner.Result, engine: VideoEngine, times: List<LongArray>, stayedFrom: Map<Long, Long>,
-        twinOf: Map<Long, Long> = emptyMap()
+        twinOf: Map<Long, Long> = emptyMap(), stayedBack: Map<Long, List<LongArray>> = emptyMap()
     ) {
         val order = times.sortedBy { it[0] }
         if (order.size < 2) return
+        val at = HashMap<Long, Int>()
+        for ((i, t) in order.withIndex()) at[t[0]] = i
         val baseAt = HashMap<Long, Int>()
         for ((n, b) in sc.base.withIndex()) baseAt[b[0]] = n
         val tagged = engine == VideoEngine.ENSEMBLE
@@ -590,7 +589,9 @@ class JobRunner(
             if (tagged) baseAt[t[0]]?.let { p.tagged["b:$it"] } else read[t[0] / 1000]?.text
         val pieces = order.mapIndexed { i, t ->
             val proven = baseAt[t[0]]?.let { sc.base[it].getOrNull(2) == 1L } == true
-            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven), i > 0 && twinOf[t[0]] == order[i - 1][0])
+            val back = stayedBack[t[0]]?.let { l -> synchronized(l) { l.toList() } }.orEmpty()
+                .mapNotNull { b -> at[b[0]]?.let { m -> if (i - m >= 2) LineChains.Back(i - m, b[1] == 1L) else null } }
+            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven), i > 0 && twinOf[t[0]] == order[i - 1][0], back)
         }
         val lines = LineChains.lines(pieces)
         if (lines.isEmpty()) return
@@ -672,15 +673,21 @@ class JobRunner(
         // evidence images (ENSEMBLE): kept until the arbiter has decided which become lines
         class AltImg(val file: File, val roiX: Int, val roiY: Int, val roiW: Int, val roiH: Int, val frameW: Int, val frameH: Int)
         val altImgs = java.util.concurrent.ConcurrentHashMap<String, AltImg>()
-        // 3.0.14: the previous subtitle image (start, end, its letters once needed), and the pieces (by
-        // start) whose letters stayed on screen from the piece before them (by its start)
+        // 3.0.14: a subtitle image (start, end, its letters once needed), and the pieces (by start) whose
+        // letters stayed on screen from the piece before them (by its start)
         class Picture(val startUs: Long, val endUs: Long, val image: SubImage) {
             val letters by lazy { ClassicViews.letters(image.argb, image.width, image.height)?.mask }
         }
-        var lastPicture: Picture? = null
+        // 3.0.19: the pictures a later piece may still link to — those that ended less than the hole before it
+        val recent = ArrayDeque<Picture>()
         val stayedFrom = java.util.concurrent.ConcurrentHashMap<Long, Long>()
         // 3.0.18: ...and those that show the same letters as it with nothing else beside them
         val twinOf = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+        // 3.0.19: ...and the earlier pieces, past the one before, whose letters stayed into it: (start, twin 1/0)
+        val stayedBack = java.util.concurrent.ConcurrentHashMap<Long, MutableList<LongArray>>()
+        // the longest hole one line may have between two of its pieces: the detector's own bridge (the
+        // time it gives a line to come back after a flash), longer when only every n-th frame is looked at
+        val holeUs = req.scan.bridgeMs * 1000L * req.analyzeEvery.coerceAtLeast(1)
         // 3.0.15: every subtitle piece (start, end µs), in order — the line through them (LineChains)
         val pieceTimes = java.util.Collections.synchronizedList(ArrayList<LongArray>())
         val sent = AtomicInteger(0)
@@ -751,16 +758,23 @@ class JobRunner(
                                 discoveredSegments.incrementAndGet()
                                 if (!imagesOnly && !isAlt && req.videoEngine != VideoEngine.GLYPHS) runCatching {
                                     pieceTimes.add(longArrayOf(segStartUs, segEndUs))
-                                    // only a piece that starts soon after the last (a cut or a few lost frames, not a new line)
-                                    val last = lastPicture
+                                    // only pieces that ended soon before this one (a cut or a few lost frames, not a new
+                                    // line): the one before it, and (3.0.19) any earlier one in that hole — a scene cut
+                                    // can leave a blurred piece between two pieces that show the same letters
                                     val now = Picture(segStartUs, segEndUs, img)
-                                    lastPicture = now
-                                    if (last != null && segStartUs - last.endUs <= STAYED_GAP_US && last.image.width == img.width && last.image.height == img.height &&
-                                        ClassicViews.stillOnScreen(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)
-                                    ) {
-                                        stayedFrom[segStartUs] = last.startUs
-                                        if (ClassicViews.sameLetters(last.image.argb, last.letters, img.argb, now.letters, img.width, img.height)) twinOf[segStartUs] = last.startUs
+                                    for ((n, prev) in recent.reversed().withIndex()) {
+                                        if (segStartUs - prev.endUs > holeUs) break
+                                        if (prev.image.width != img.width || prev.image.height != img.height) continue
+                                        if (!ClassicViews.stillOnScreen(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)) continue
+                                        val twin = ClassicViews.sameLetters(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)
+                                        if (n == 0) {
+                                            stayedFrom[segStartUs] = prev.startUs
+                                            if (twin) twinOf[segStartUs] = prev.startUs
+                                        } else stayedBack.getOrPut(segStartUs) { java.util.Collections.synchronizedList(ArrayList()) }
+                                            .add(longArrayOf(prev.startUs, if (twin) 1L else 0L))
                                     }
+                                    recent.addLast(now)
+                                    while (recent.size > 1 && segStartUs - recent.first().endUs > holeUs) recent.removeFirst()
                                 }
                                 if (!imagesOnly) {
                                     // OCR input: Lens / Vision get <= 1500 px
@@ -786,14 +800,14 @@ class JobRunner(
                         scanner = sc
                         val r = sc.run(isActive = { isActive })
                         scan = r
-                        lastPicture = null
+                        recent.clear()
                         // 3.0.14: a line the detector cut where the scene moved behind it: the next piece starts
                         // at once and its letters stayed on screen pixel for pixel — the proof the detector gives
                         // when it sees the text never left; the joins below still need both pieces to read the same
                         var stayed = 0
                         for (n in 1 until r.base.size) {
                             val a = r.base[n - 1]; val b = r.base[n]
-                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > STAYED_GAP_US || stayedFrom[b[0]] != a[0]) continue
+                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > holeUs || stayedFrom[b[0]] != a[0]) continue
                             b[2] = 1L
                             stayed++
                         }
@@ -836,14 +850,14 @@ class JobRunner(
             var report = (scan?.report ?: "") + evidenceReport
             val sc = scan
             // (the letters engine knows each line itself: its lines are not joined again)
-            if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom, twinOf) }
+            if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching { oneLineThroughPieces(p, sc, req.videoEngine, pieceTimes.toList(), stayedFrom, twinOf, stayedBack) }
                 .onFailure { DiagLog.e("Video", "السطر عبر قطعه: " + stackTraceOf(it)) }
             if (!imagesOnly && sc != null && req.videoEngine == VideoEngine.ENSEMBLE) {
                 phase = "مطابقة المحركات بالقراءة"
                 // with the detector's proof that a line never left the screen between two of its pieces
                 val basePieces = sc.base.mapIndexed { n, b -> Arbiter.Piece(b[0], b[1], p.tagged["b:$n"], b.getOrNull(2) == 1L) }
                 val altPieces = sc.alts.mapIndexed { e, l -> l.mapIndexed { i, a -> Arbiter.Piece(a[0], a[1], p.tagged["a:$e:$i"]) } }
-                val lines = Arbiter.resolve(basePieces, altPieces, sc.frameUs, sc.minFrames)
+                val lines = Arbiter.resolve(basePieces, altPieces, sc.frameUs, sc.minFrames, holeUs)
                 for (l in lines) {
                     val sMs = l.startUs / 1000
                     p.results.add(SubEntry(sMs, maxOf(sMs, l.endUs / 1000 - 1), l.text))
