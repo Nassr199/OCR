@@ -1,0 +1,28 @@
+package com.abdulrahman.hardsubocr.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+/** 3.0.13: the optional right-to-left mark before each Arabic line of the SRT. */
+class SrtRtlTest {
+    private val e = listOf(
+        SubEntry(1000, 2000, "\"فينيكس - أريزونا\" قبل ٨ ساعات.\n- نعم"),
+        SubEntry(3000, 4000, "Hello")
+    )
+
+    @Test
+    fun every_arabic_line_gets_the_mark_and_nothing_else_changes() {
+        val on = Srt.build(e, bom = false, rtl = true)
+        assertEquals(
+            "1\n00:00:01,000 --> 00:00:02,000\n‫\"فينيكس - أريزونا\" قبل ٨ ساعات.\n‫- نعم\n\n" +
+                "2\n00:00:03,000 --> 00:00:04,000\nHello\n\n",
+            on
+        )
+        // off (the default): the file is as before
+        assertFalse(Srt.build(e, bom = false).contains("‫"))
+        // never twice, and with Windows line endings too
+        val twice = Srt.build(listOf(SubEntry(0, 500, "‫لا")), bom = false, crlf = true, rtl = true)
+        assertEquals("1\r\n00:00:00,000 --> 00:00:00,500\r\n‫لا\r\n\r\n", twice)
+    }
+}
