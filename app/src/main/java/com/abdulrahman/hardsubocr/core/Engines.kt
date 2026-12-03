@@ -41,7 +41,11 @@ class LensEngine(
     /** Extra looks at a suspicious picture (ClassicViews); null = one look only. */
     private val views: ImageResampler? = null,
     /** Receives one line per picture that got extra looks (what each look read and the choice). */
-    private val looks: ((String) -> Unit)? = null
+    private val looks: ((String) -> Unit)? = null,
+    /** 3.0.14: every picture is also read as its letters alone (ClassicViews.isolate / preferLetters). */
+    private val letters: Boolean = true,
+    /** The extra looks at a suspicious first reading (with [views]); off: the first reading as it is. */
+    private val multiView: Boolean = true
 ) : OcrEngine {
     override val kind = EngineKind.LENS
     /**
@@ -49,9 +53,11 @@ class LensEngine(
      * (LensProtocol.withoutRepeats), so readings an interrupted 2.7.8 job kept are read again; Vision's
      * identity, and memory, are untouched. ":mv3" (3.0.13): with the extra looks a short reading is
      * judged anew (ClassicViews.verdict — 3.0.12's ":mv2" dropped real ones) and a picture no look read
-     * gets a last look at its letters alone, so kept readings are read again.
+     * gets a last look at its letters alone, so kept readings are read again. ":L1" (3.0.14): every
+     * picture is read twice, as it is and as its letters alone (ClassicViews.preferLetters).
      */
-    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null) ":mv3" else "")
+    override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
+        (if (views != null && letters && language == "ar") ":L1" else "")
 
     /**
      * One look at the whole picture; when its reading is suspicious (no Arabic, a short subtitle,
@@ -65,7 +71,39 @@ class LensEngine(
         val vr = views ?: return text1
         // the looks and the vote are made for Arabic subtitles
         if (language != "ar") return text1
-        if (!ClassicViews.suspicious(text1, first.strays(image.width, image.height)) && !ClassicShape.dashMissing(text1)) return text1
+        val normal = if (!multiView || (!ClassicViews.suspicious(text1, first.strays(image.width, image.height)) && !ClassicShape.dashMissing(text1))) text1
+        else lookAgain(image, first, text1, vr)
+        return if (letters) withLetters(image, normal, vr) else normal
+    }
+
+    /**
+     * 3.0.14: the picture's subtitle letters alone, black on white (ClassicViews.isolate), read beside the
+     * picture; ClassicViews.preferLetters keeps one of the two readings. No outlined letters, or the look
+     * lost: the picture's reading as it was.
+     */
+    private suspend fun withLetters(image: PreparedImage, normal: String, vr: ImageResampler): String {
+        val scale = ClassicViews.isolateScale(image.width, image.height)
+        val drawn = runCatching { vr.isolate(image, scale) }.getOrNull() ?: return normal
+        val named = PreparedImage(drawn.bytes, drawn.mime, drawn.width, drawn.height, image.name + " [الحروف وحدها]")
+        val got = try {
+            read(named)
+        } catch (e: OcrError.Fatal) {
+            throw e
+        } catch (e: OcrError) {
+            return normal
+        } catch (e: java.io.IOException) {
+            return normal
+        }
+        val alone = ClassicViews.arabicForms(got.readingText(drawn.width, drawn.height))
+        val (chosen, why) = ClassicViews.preferLetters(normal, alone)
+        val line = "الصورة «${normal.replace("\n", " ⏎ ").take(80)}» | الحروف وحدها «${alone.replace("\n", " ⏎ ").take(80)}» → $why"
+        DiagLog.i("lens", "${image.name} letters: $line")
+        looks?.invoke(line)
+        return chosen
+    }
+
+    /** The extra looks at a suspicious first reading, and the reading they keep ("" for none). */
+    private suspend fun lookAgain(image: PreparedImage, first: LensProtocol.Result, text1: String, vr: ImageResampler): String {
         val plan = ClassicViews.plan(image.width, image.height, first.arabicBoxes(image.width, image.height))
         val readings = arrayListOf(text1)
         val names = arrayListOf("الصورة")
@@ -119,10 +157,9 @@ class LensEngine(
                 verdict = "لا ترجمة (قراءة قصيرة لم تؤكدها النظرة المقرّبة: ${names[voted]})"
             }
         }
-        // 3.0.13: no look kept a subtitle — one last look at the letters alone, black on white
-        // (ClassicViews.isolate: the light patches their dark outline closes in), where a light, busy
-        // scene no longer hides a short line («وجدته» on a hand); kept only when it reads a real word
-        if (i < 0) {
+        // no look kept a subtitle: the letters alone may still read it (withLetters); without them, the
+        // 3.0.13 last look at the letters alone
+        if (i < 0 && !letters) {
             val scale = ClassicViews.isolateScale(image.width, image.height)
             val drawn = runCatching { vr.isolate(image, scale) }.getOrNull()
             val v = ClassicViews.View("الحروف وحدها", 0, 0, image.width, image.height, scale)

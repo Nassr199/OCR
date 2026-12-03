@@ -933,5 +933,73 @@
    658,
    187
   ]
+ },
+ {
+  "file": "44_anime_roon_hair_bag.jpg",
+  "truth": "رون لديها الكثير من الأصدقاء الذكون",
+  "note": "anime style 1230×216, pink shaded, dark hair strokes by the first word (Lens: «ارون»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   295,
+   128,
+   935,
+   198
+  ]
+ },
+ {
+  "file": "45_anime_double_hamza_classroom.jpg",
+  "truth": "أأيقظك سقوطك القريب من خلال النافذه ؟",
+  "note": "anime style 1230×216, pink shaded over desks, «أأيقظك» (Lens: «ا أيقظك»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   235,
+   129,
+   995,
+   198
+  ]
+ },
+ {
+  "file": "46_anime_excl_shaded_bento.jpg",
+  "truth": "اه !عود السنجاب ذلك إنه لطيف",
+  "note": "anime style 1230×216, pink shaded, «!» glued to the next word (Lens: «اعود»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   332,
+   138,
+   899,
+   199
+  ]
+ },
+ {
+  "file": "47_anime_ahatha_shaded_green.jpg",
+  "truth": "ايه ؟ أهاذا ؟",
+  "note": "anime style 1230×216, pink shaded, «أهاذا» (Lens: «ألماذا»?)",
+  "box": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "text": [
+   501,
+   129,
+   728,
+   196
+  ]
  }
 ]

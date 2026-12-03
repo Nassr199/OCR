@@ -208,7 +208,7 @@ object ClassicViews {
      * shade: a fill that darkens downwards is one colour) — light bits of the scene that dark lines close in
      * (line art) mostly have another. Null when the picture has no such letters.
      */
-    fun isolate(argb: IntArray, w: Int, h: Int, byColour: Boolean = true): IntArray? {
+    fun isolate(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK): IntArray? {
         val n = w * h
         if (w < 16 || h < 16 || argb.size < n) return null
         val lum = ByteArray(n)
@@ -225,7 +225,7 @@ object ClassicViews {
         var queue = IntArray(4096)
         var count = 0
         for (s0 in 0 until n) {
-            if (seen[s0] || l(s0) <= OUTLINE) continue
+            if (seen[s0] || l(s0) <= outline) continue
             var qh = 0; var qt = 0
             queue[qt++] = s0; seen[s0] = true
             var edge = false; var top = h; var bottom = -1; var sum = 0L
@@ -237,13 +237,13 @@ object ClassicViews {
                 if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
                 for (d in 0 until 4) {
                     val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
-                    if (j < 0 || seen[j] || l(j) <= OUTLINE) continue
+                    if (j < 0 || seen[j] || l(j) <= outline) continue
                     seen[j] = true
                     if (qt == queue.size) queue = queue.copyOf(queue.size * 2)
                     queue[qt++] = j
                 }
             }
-            if (edge || qt < SPECK || qt > largest || bottom - top + 1 > tallest || sum / qt < FILL) continue
+            if (edge || qt < speck || qt > largest || bottom - top + 1 > tallest || sum / qt < FILL) continue
             for (q in 0 until qt) letter[queue[q]] = true
             count += qt
         }
@@ -305,6 +305,70 @@ object ClassicViews {
             }
         )
         return sb.toString()
+    }
+
+    /**
+     * 3.0.14: which reading to keep, the picture's ([normal], after the extra looks) or the letters alone
+     * ([alone], [isolate] read by Lens). On an outlined subtitle over a cartoon scene Lens reads the
+     * picture's strokes into the letters («رون» → «ارون»), takes a glued «!» for «ا», and its language
+     * guesses a word the letters do not show («أهاذا» → «ألماذا»); on the letters alone none of that is
+     * there. But the letters alone can lose what is not a light letter in a dark outline — a dark
+     * coloured name, tiny dots — so they are kept only when they say the same line with other letters:
+     * - no Arabic alone → the picture; no reading of the picture → the letters, if a real word;
+     * - the same lines, each much like the picture's (a line read elsewhere is another picture);
+     * - not much shorter (a word the letters alone lost: the picture);
+     * - not only dots or hamzas apart (the picture shows the dots as drawn).
+     * The picture's dialogue dashes stay. Returns the text and why, for the log.
+     */
+    fun preferLetters(normal: String, alone: String): Pair<String, String> {
+        val kn = key(normal)
+        val ka = key(alone)
+        val la = arabicLetters(ka)
+        val ln = arabicLetters(kn)
+        if (la == 0) return normal to "الصورة (لا عربية في الحروف وحدها)"
+        if (ln == 0) return if (rescued(alone)) alone to "الحروف وحدها (لم تقرأها الصورة)" else normal to "لا ترجمة"
+        if (ka == kn) return normal to "متطابقتان"
+        val linesN = lines(normal)
+        val linesA = lines(alone)
+        if (linesN.size != linesA.size) return normal to "الصورة (عدد الأسطر مختلف)"
+        for (j in linesN.indices) {
+            if (SequenceMatcher.ratio(key(linesN[j]), key(linesA[j])) < 0.6) return normal to "الصورة (سطر مختلف)"
+        }
+        if (la * 100 < ln * 85) return normal to "الصورة (الحروف وحدها ناقصة)"
+        if (skeleton(kn) == skeleton(ka)) return normal to "الصورة (الفرق في النقاط فقط)"
+        return withDashes(linesA, linesN) to "الحروف وحدها"
+    }
+
+    private fun lines(t: String): List<String> = t.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun dashed(l: String): Boolean = l.firstOrNull()?.let { it == '-' || it == '–' || it == '—' } == true
+
+    /** The letters' lines, with the dialogue dash the picture read at the start of a line. */
+    private fun withDashes(alone: List<String>, normal: List<String>): String =
+        alone.indices.joinToString("\n") { j -> if (dashed(normal[j]) && !dashed(alone[j])) "- " + alone[j] else alone[j] }
+
+    /**
+     * The letters without their dots and hamzas (rasm): ب ت ث ن ي ى ئ one shape, ج ح خ one, د ذ, ر ز,
+     * س ش, ص ض, ط ظ, ع غ, ف ق, ه ة, the alefs, و ؤ. Spaces stay: a word cut in two is no dot.
+     */
+    fun skeleton(text: String): String = buildString(text.length) {
+        for (c in text) append(
+            when (c) {
+                'ب', 'ت', 'ث', 'ن', 'ي', 'ى', 'ئ', 'ٮ' -> 'ٮ'
+                'ج', 'خ' -> 'ح'
+                'ذ' -> 'د'
+                'ز' -> 'ر'
+                'ش' -> 'س'
+                'ض' -> 'ص'
+                'ظ' -> 'ط'
+                'غ' -> 'ع'
+                'ق' -> 'ف'
+                'ة' -> 'ه'
+                'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+                'ؤ' -> 'و'
+                else -> c
+            }
+        )
     }
 
     /** The last look's size: twice when it fits Lens's comfortable size (as «×2»), else as it is. */

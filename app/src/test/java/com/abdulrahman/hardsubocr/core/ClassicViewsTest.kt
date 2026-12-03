@@ -124,6 +124,40 @@ class ClassicViewsTest {
         assertEquals(1f, ClassicViews.isolateScale(1920, 1080))
     }
 
+    private fun prefer(normal: String, alone: String) = ClassicViews.preferLetters(normal, alone).first
+
+    @Test
+    fun the_letters_alone_win_where_the_scene_misled_lens() {
+        // the reports (3.0.13 users): a stroke of the scene read as a letter, «!» read as «ا», a guessed
+        // word, a word cut in two — the letters alone read what is written
+        assertEquals("رون لديها الكثير من الأصدقاء الذكون", prefer("ارون لديها الكثير من الأصدقاء الذكون", "رون لديها الكثير من الأصدقاء الذكون"))
+        assertEquals("اه !عود السنجاب ذلك إنه لطيف", prefer("اه اعود السنجاب ذلك إنه لطيف", "اه !عود السنجاب ذلك إنه لطيف"))
+        assertEquals("ايه؟ أهاذا؟", prefer("ايه؟ ألماذا؟", "ايه؟ أهاذا؟"))
+        assertEquals("أأيقظك سقوطك القريب من خلال النافذه؟", prefer("ا أيقظك سقوطك القريب من خلال النافذه؟", "أأيقظك سقوطك القريب من خلال النافذه؟"))
+        // a short line the picture did not give
+        assertEquals("ماذا؟", prefer("", "ماذا؟"))
+        // the picture's dialogue dashes stay
+        assertEquals("- هل أنت بخير؟\n- نعم", prefer("- اهل أنت بخير؟\n- نعم", "هل أنت بخير؟\nنعم"))
+    }
+
+    @Test
+    fun the_picture_wins_where_the_letters_alone_lose_something() {
+        // dots only (a box subtitle's small dots): the picture
+        assertEquals("- هوليا\n- ابتعدي يا جوليزار", prefer("- هوليا\n- ابتعدي يا جوليزار", "هولبا\nابتعدي با جولبزار"))
+        assertEquals("أجل، أنا بخير.", prefer("أجل، أنا بخير.", "أجل، أنا بخبر."))
+        // a dark coloured name the letters alone cannot see, lines in another order
+        assertEquals(
+            "وقع سكاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات",
+            prefer("وقع سكاب بورست في\n\"فينيكس أريزونا\" قبل ٨ ساعات", "”فينيكس-أريزونا“ قبل ٨ ساعات.\nفي واقع")
+        )
+        // a word lost
+        assertEquals("لا أعرف ماذا سأفعل الآن", prefer("لا أعرف ماذا سأفعل الآن", "لا أعرف سأفعل الآن"))
+        // nothing alone, or the same words
+        assertEquals("نعم", prefer("نعم", ""))
+        assertEquals("نعم!", prefer("نعم!", "نعم"))
+        assertEquals("", prefer("", "ا ل"))
+    }
+
     @Test
     fun support_counts_edge_letters_as_the_same_reading() {
         assertEquals(3, ClassicViews.support(listOf("بي", "أبي", "بي"), 1))

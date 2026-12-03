@@ -99,6 +99,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         lensMultiView = v; s.lensMultiView = v
     }
 
+    var lensLetters by mutableStateOf(s.lensLetters)
+        private set
+
+    fun chooseLensLetters(v: Boolean) {
+        lensLetters = v; s.lensLetters = v
+    }
+
     fun chooseVisionModel(v: String) {
         visionModel = v; s.visionModel = v
     }
@@ -695,6 +702,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             visionDocument = visionDocument,
             visionModel = visionModel,
             lensMultiView = lensMultiView,
+            lensLetters = lensLetters,
             geminiModel = geminiModel.trim(),
             openRouterModel = openRouterModel.trim(),
             thinking = thinking,

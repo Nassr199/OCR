@@ -107,7 +107,7 @@ class JobRunner(
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
             EngineKind.OPENROUTER -> append(" • ").append(req.openRouterModel).append(" • تفكير ").append(req.thinking)
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
-            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView)
+            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView).append(" • الحروف وحدها ").append(req.lensLetters)
             EngineKind.VISION -> append(if (req.visionDocument) " • DOCUMENT_TEXT_DETECTION" else " • TEXT_DETECTION")
                 .append(" • نموذج ").append(req.visionModel.ifEmpty { "builtin/stable" })
         }
@@ -134,7 +134,9 @@ class JobRunner(
     private fun buildEngine(): OcrEngine = when (req.engine) {
         EngineKind.LENS -> LensEngine(
             Net.transport, req.lang.code, req.lensRegion,
-            views = if (req.lensMultiView) AndroidResampler else null
+            views = if (req.lensMultiView || req.lensLetters) AndroidResampler else null,
+            multiView = req.lensMultiView,
+            letters = req.lensLetters
         )
         // Gemini and OpenRouter: the same request recipe, style and thinking level (AiRecipe)
         EngineKind.GEMINI -> GeminiEngine(

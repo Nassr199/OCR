@@ -114,6 +114,12 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
                             vm.lensMultiView,
                             enabled
                         ) { vm.chooseLensMultiView(it) }
+                        SwitchRow(
+                            "قراءة ثانية للحروف وحدها",
+                            "تُرسم حروف الترجمة وحدها أسود على أبيض بلا المشهد خلفها، ويقرؤها Lens أيضًا. يُعتمد ما يقرؤه منها حين يختلف عن الصورة في حرف من المشهد أو علامة ترقيم أو كلمة خمّنها Lens، ويُعتمد ما في الصورة حين تفقد الحروف وحدها كلمة ملوّنة أو نقاطًا. أدق للترجمة المحددة بإطار داكن (الأنمي)، وطلب إضافي لكل صورة.",
+                            vm.lensLetters,
+                            enabled
+                        ) { vm.chooseLensLetters(it) }
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)

@@ -77,6 +77,20 @@ def scene(kind, seed):
         for x in range(-200, AW, 170):
             d.line([(x, AH), (x + 260, 0)], fill=(186, 180, 172), width=3)
         return img.filter(ImageFilter.GaussianBlur(1.1))
+    if kind == 'bag':  # a cream wall, a purple school bag and long dark hair falling by the subtitle's start
+        img = Image.new('RGB', (AW, AH), (246, 238, 206))
+        d = ImageDraw.Draw(img)
+        d.rectangle([700, 20, 1010, AH], fill=(150, 90, 190), outline=(40, 20, 50), width=4)
+        d.line([(760, 20), (760, AH)], fill=(230, 200, 240), width=10)
+        # the hair's strands start right where the subtitle's first word ends (its right side)
+        x0 = BAG_EDGE + 3
+        for k, x in enumerate(range(x0, x0 + 150, 24)):
+            d.line([(x, 0), (x + (8 if k % 2 else -6), AH)], fill=(28, 26, 40), width=6 + k % 3 * 3)
+        d.polygon([(x0 + 160, 0), (1230, 0), (1230, AH), (x0 + 190, AH)], fill=(40, 38, 60))
+        for x in range(120, 640, 120):
+            d.rectangle([x, 0, x + 70, AH], fill=(36, 36, 48))
+            d.line([(x + 35, 0), (x + 35, AH)], fill=(70, 70, 90), width=2)
+        return img.filter(ImageFilter.GaussianBlur(0.8))
     # 'green': a flat bright green wall, a cream floor with a pink line, uniforms
     img = Image.new('RGB', (AW, AH), (122, 222, 124))
     d = ImageDraw.Draw(img)
@@ -128,11 +142,14 @@ def words_line(img, words, y, font=SMALL, stroke=3):
 SERIF = ImageFont.truetype('/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf', 60)
 
 
-def shaded(img, line, top=(252, 244, 244), bottom=(150, 128, 128)):
+SERIF_LINE = ImageFont.truetype('/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf', 50)
+
+
+def shaded(img, line, top=(252, 244, 244), bottom=(150, 128, 128), font=None):
     """The style of the report's «وجدته»: a calligraphic face, a fill that darkens downwards, a thick black
     outline and a black drop shadow to the lower right."""
     xy = (AW // 2, AH - 52)
-    kw = dict(font=SERIF, anchor='mm', direction='rtl', language='ar')
+    kw = dict(font=font or SERIF, anchor='mm', direction='rtl', language='ar')
     shadow = Image.new('L', (AW, AH), 0)
     ImageDraw.Draw(shadow).text((xy[0] + 5, xy[1] + 6), line, fill=255, stroke_width=5, stroke_fill=255, **kw)
     img.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(1.2)))
@@ -169,16 +186,31 @@ CASES = [
     # the report's own style of «وجدته»: a calligraphic face shaded downwards, a thick outline, a drop shadow
     ('42_anime_found_shaded_hand', 'وجدته', 'hand', 610, 'shaded', 'the report\'s «وجدته» style: calligraphic, shaded fill, drop shadow'),
     ('43_anime_really_shaded_hand', 'حقا', 'hand', 611, 'shaded', 'three letters in the shaded calligraphic style'),
+    # 3.0.14: the reports' own lines, in the pink shaded style — what Lens got wrong on them
+    ('44_anime_roon_hair_bag', 'رون لديها الكثير من الأصدقاء الذكون', 'bag', 612, 'pink',
+     'pink shaded, dark hair strokes by the first word (Lens: «ارون»?)'),
+    ('45_anime_double_hamza_classroom', 'أأيقظك سقوطك القريب من خلال النافذه ؟', 'classroom', 613, 'pink',
+     'pink shaded over desks, «أأيقظك» (Lens: «ا أيقظك»?)'),
+    ('46_anime_excl_shaded_bento', 'اه !عود السنجاب ذلك إنه لطيف', 'bento', 614, 'pink',
+     'pink shaded, «!» glued to the next word (Lens: «اعود»?)'),
+    ('47_anime_ahatha_shaded_green', 'ايه ؟ أهاذا ؟', 'green', 615, 'pink',
+     'pink shaded, «أهاذا» (Lens: «ألماذا»?)'),
 ]
 
 path = os.path.join(OUT, 'truth.json')
 truth = json.load(open(path, encoding='utf-8'))
 names = {c[0] + '.jpg' for c in CASES}
 truth = [t for t in truth if t['file'] not in names]
+BAG_EDGE = 1060
 for name, line, kind, seed, colours, note in CASES:
+    if kind == 'bag':
+        probe = ImageDraw.Draw(Image.new('RGB', (AW, AH)))
+        BAG_EDGE = probe.textbbox((AW // 2, AH - 52), line, font=SERIF_LINE, anchor='mm', direction='rtl', language='ar', stroke_width=5)[2]
     img = scene(kind, seed)
     if colours == 'shaded':
         box = shaded(img, line)
+    elif colours == 'pink':
+        box = shaded(img, line, top=(240, 216, 212), bottom=(198, 166, 160), font=SERIF_LINE)
     elif isinstance(colours, list):  # lines of (word, colours), from the bottom line up
         boxes = [words_line(img, words, AH - 34 - 50 * (len(colours) - 1 - i)) for i, words in enumerate(colours)]
         box = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]

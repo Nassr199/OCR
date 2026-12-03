@@ -398,7 +398,7 @@ fun main(args: Array<String>) = runBlocking {
         // ---------------------------------------------------------------- Google Lens: the app (multi-view)
         run {
             var looks = ""
-            val engine = com.abdulrahman.hardsubocr.core.LensEngine(http, "ar", "US", views = JvmResampler, looks = { looks = it })
+            val engine = com.abdulrahman.hardsubocr.core.LensEngine(http, "ar", "US", views = JvmResampler, looks = { looks = if (looks.isEmpty()) it else looks + "\n    looks: " + it })
             // as the app since 2.8.0: a JPEG that fits goes to Lens as it is
             val src = File(dir, file).readBytes()
             val img = com.abdulrahman.hardsubocr.core.PreparedImage(src, "image/jpeg", png.w, png.h, file)
