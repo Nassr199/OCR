@@ -1,4 +1,4 @@
-# OCR bench — commit d2bc9e0d41454a9babb4e9197c77e85ad1628ad9 — 2026-12-03T14:32:27.629192132Z
+# OCR bench — commit d2bc9e0d41454a9babb4e9197c77e85ad1628ad9 — 2026-12-03T14:36:40.870166161Z
 
 Vision: no VISION_API_KEY secret — Lens only
 AI: not run (needs the secrets and [bench-ai] in the commit message) — versions of the reading: 2.8.0 · 2.9.0 one reading · 2.9.0 cross-check (each 3 times)
@@ -20,10 +20,10 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.791,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.056,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.754,0.597,0.083,0.169 «Bayoğlu»@0.871,0.597,0.121,0.169
-- Lens format: png ✓ 188KB 855ms; jpeg95 ✓ 48KB 416ms; jpeg85 ✓ 26KB 369ms; jpeg70 ✓ 19KB 337ms; jpeg40 ✓ 14KB 339ms;
+- Lens format: png ✓ 188KB 597ms; jpeg95 ✓ 48KB 388ms; jpeg85 ✓ 26KB 355ms; jpeg70 ✓ 19KB 324ms; jpeg40 ✓ 14KB 344ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حبيبي، هل أنت بخير؟» 2460×402
-- Lens two views (one request 127KB 581ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
+- Lens two views (one request 127KB 527ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
     letters words: «aç»@381-420,145-192 «Mustafa»@162-470,206-273 «حبيبي»@1425-1640,219-314 «،»@1390-1404,219-314 «هل»@1229-1351,219-314 «أنت»@1059-1193,219-314 «بخير»@851-1021,219-314 «؟»@820-851,219-314 «aj»@1984-2011,147-187 «Tasarım»@2021-2160,147-186 «oğ»@2124-2220,206-270
     picture words: «Saç»@361-419,148-183 «Tasarım»@429-566,148-183 «Mustafa»@162-473,214-316 «Gümüş»@497-762,214-316 «حبيبي»@1421-1643,215-317 «،»@1390-1403,215-317 «هل»@1226-1350,215-317 «أنت»@1061-1195,215-317 «بخير»@850-1020,214-317 «؟»@821-851,214-316 «Makyaj»@1888-2010,146-186 «Tasarım»@2024-2161,146-186 «Beste»@1754-1961,207-275 «Bayoğlu»@1992-2294,207-275
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
@@ -46,10 +46,10 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.790,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.057,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.755,0.595,0.084,0.184 «Bayoğlu»@0.871,0.595,0.122,0.184
-- Lens format: png ✓ 174KB 631ms; jpeg95 ✓ 46KB 398ms; jpeg85 ✓ 24KB 407ms; jpeg70 ✓ 18KB 375ms; jpeg40 ✓ 13KB 349ms;
+- Lens format: png ✓ 174KB 765ms; jpeg95 ✓ 46KB 339ms; jpeg85 ✓ 24KB 325ms; jpeg70 ✓ 18KB 325ms; jpeg40 ✓ 13KB 323ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حبيبي، هل أنت بخير؟» 2460×402
-- Lens two views (one request 126KB 532ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
+- Lens two views (one request 126KB 506ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
     letters words: «حبيبي»@1425-1640,219-314 «،»@1390-1404,219-314 «هل»@1229-1351,219-314 «أنت»@1059-1193,219-314 «بخير»@851-1021,219-314 «؟»@820-851,219-314 «Makyaj»@1881-2012,145-187 «Tasarım»@2023-2162,145-187 «Beste»@1754-1962,203-277 «Bayoğlu»@1990-2293,203-277
     picture words: «Saç»@361-420,149-182 «Tasarım»@429-566,149-182 «Mustafa»@164-472,213-316 «Gümüş»@498-761,213-316 «حبيبي»@1421-1643,214-318 «،»@1390-1403,214-317 «هل»@1226-1348,214-317 «أنت»@1060-1195,214-317 «بخير»@851-1018,213-317 «؟»@820-851,213-316 «Makyaj»@1885-2010,145-185 «Tasarım»@2024-2161,145-185 «Beste»@1755-1961,206-275 «Bayoğlu»@1992-2295,206-275
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
@@ -72,10 +72,10 @@ truth: «حبيبي، هل أنت بخير؟»
       line: «Makyaj»+sep« »@0.789,0.413,0.054,0.100 «Tasarım»+sep« »@0.850,0.413,0.055,0.100
     p4 dir=null lang=null
       line: «Beste»+sep« »@0.754,0.595,0.085,0.174 «Bayoğlu»@0.871,0.595,0.123,0.174
-- Lens format: png ✓ 190KB 586ms; jpeg95 ✓ 48KB 417ms; jpeg85 ✓ 26KB 343ms; jpeg70 ✓ 19KB 340ms; jpeg40 ✓ 14KB 316ms;
+- Lens format: png ✓ 190KB 532ms; jpeg95 ✓ 48KB 333ms; jpeg85 ✓ 26KB 346ms; jpeg70 ✓ 19KB 331ms; jpeg40 ✓ 14KB 317ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «حبيبي، هل أنت بخير؟» 2460×402
-- Lens two views (one request 133KB 708ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
+- Lens two views (one request 133KB 736ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
     letters words: «Saç»@359-423,145-186 «Tasarım»@429-568,145-186 «Mustafa»@165-471,204-274 «Gü»@496-604,204-273 «حبيبي»@1425-1641,219-314 «،»@1390-1404,219-314 «هل»@1229-1351,219-314 «أنت»@1059-1193,219-314 «بخير»@851-1021,219-314 «؟»@821-852,219-314 «Makyaj»@1878-2013,145-186 «T»@2022-2053,145-186 «Beste»@1745-1960,208-270
     picture words: «Saç»@361-419,147-182 «Tasarım»@428-567,147-182 «Mustafa»@160-474,215-315 «Gümüş»@498-763,215-315 «حبيبي»@1423-1642,216-317 «،»@1390-1403,216-316 «هل»@1226-1351,216-316 «أنت»@1062-1193,216-316 «بخير»@852-1019,216-316 «؟»@819-851,215-315 «Makyaj»@1884-2010,145-185 «Tasarım»@2025-2162,145-185 «Beste»@1755-1961,206-274 «Bayoğlu»@1991-2294,206-274
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
@@ -89,10 +89,10 @@ truth: «حبيبي، هل أنت بخير؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «حبيبي»@0.622,0.667,0.092,0.239 «،»+sep« »@0.567,0.667,0.007,0.239 «هل»+sep« »@0.523,0.667,0.051,0.239 «أنت»+sep« »@0.458,0.667,0.055,0.239 «بخير»@0.380,0.667,0.069,0.239 «؟»@0.339,0.667,0.015,0.239
-- Lens format: png ✓ 155KB 608ms; jpeg95 ✓ 34KB 343ms; jpeg85 ✓ 17KB 283ms; jpeg70 ✓ 12KB 292ms; jpeg40 ✓ 9KB 328ms;
+- Lens format: png ✓ 155KB 491ms; jpeg95 ✓ 34KB 552ms; jpeg85 ✓ 17KB 315ms; jpeg70 ✓ 12KB 290ms; jpeg40 ✓ 9KB 291ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حبيبي، هل أنت بخير؟» 2460×402
-- Lens two views (one request 95KB 485ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
+- Lens two views (one request 95KB 743ms): letters ✓ «حبيبي، هل أنت بخير؟» picture ✓ «حبيبي، هل أنت بخير؟» fused ✓ «حبيبي، هل أنت بخير؟»
     letters words: «حبيبي»@1425-1640,219-314 «،»@1390-1404,219-314 «هل»@1229-1351,219-314 «أنت»@1059-1193,219-314 «بخير»@851-1021,219-314 «؟»@820-851,219-314
     picture words: «حبيبي»@1424-1641,221-313 «،»@1395-1404,221-313 «هل»@1231-1351,221-313 «أنت»@1062-1194,221-313 «بخير»@853-1019,221-313 «؟»@819-851,221-313
 - Lens app ✓ shape ✓ «حبيبي، هل أنت بخير؟»
@@ -115,10 +115,10 @@ truth: «أبي»
       line: «2.»+sep« »@0.720,0.403,0.011,0.100 «Ekip»+sep« »@0.747,0.400,0.032,0.095 «Görüntü»+sep« »@0.796,0.400,0.058,0.095 «Yönetmeni»+sep« »@0.865,0.400,0.074,0.095
     p4 dir=null lang=null
       line: «Tuğberk»+sep« »@0.771,0.589,0.127,0.184 «Süel»@0.878,0.587,0.066,0.179
-- Lens format: png ✗ (3) 214KB 603ms; jpeg95 ✗ (3) 49KB 435ms; jpeg85 ✗ (3) 25KB 348ms; jpeg70 ✗ (3) 18KB 530ms; jpeg40 ✗ (3) 13KB 350ms;
+- Lens format: png ✗ (3) 214KB 646ms; jpeg95 ✗ (3) 49KB 354ms; jpeg85 ✗ (3) 25KB 328ms; jpeg70 ✗ (3) 18KB 349ms; jpeg40 ✗ (3) 13KB 313ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «أبي» 2460×402
-- Lens two views (one request 135KB 548ms): letters ✓ «أبي» picture ✓ «أبي» fused ✓ «أبي»
+- Lens two views (one request 135KB 521ms): letters ✓ «أبي» picture ✓ «أبي» fused ✓ «أبي»
     letters words: «Yardımcı»@303-458,141-185 «Yönetmen»@469-639,141-185 «Gökhan»@181-476,200-275 «Yılmaz»@501-756,200-274 «Koordinatörü»@1175-1397,142-183 «ineş»@1318-1478,213-314 «أبي»@1161-1285,213-315 «Süel»@2074-2249,206-271 «Y»@2038-2075,146-175
     picture words: «Yardımcı»@300-458,140-184 «Yönetmen»@467-638,141-185 «Gökhan»@189-477,198-275 «Yılmaz»@505-756,198-275 «Yapım»@1054-1167,142-183 «Koordinatörü»@1176-1397,142-182 «Dan»@978-1121,199-314 «أبي»@1158-1281,199-314 «ineş»@1326-1474,196-311 «2.»@1761-1790,142-186 «Ekip»@1802-1880,142-185 «Görüntü»@1893-2030,142-185 «Yönetmeni»@2041-2223,142-185 «Tuğberk»@1741-2055,199-278 «Süel»@2079-2240,199-277
 - Lens app ✓ shape ✓ «أبي»
@@ -143,10 +143,10 @@ truth: «أبي»
       line: «2.»+sep« »@0.720,0.408,0.011,0.100 «Ekip»+sep« »@0.746,0.405,0.033,0.095 «Görüntü»+sep« »@0.795,0.405,0.057,0.095 «Yönetmeni»+sep« »@0.866,0.405,0.075,0.095
     p5 dir=null lang=null
       line: «Tuğberk»+sep« »@0.770,0.587,0.125,0.169 «Süel»@0.877,0.584,0.066,0.164
-- Lens format: png ✗ (1) 218KB 642ms; jpeg95 ✗ (1) 42KB 404ms; jpeg85 ✗ (1) 20KB 387ms; jpeg70 ✗ (1) 14KB 462ms; jpeg40 ✗ (1) 10KB 339ms;
+- Lens format: png ✗ (1) 218KB 584ms; jpeg95 ✗ (1) 42KB 351ms; jpeg85 ✗ (1) 20KB 338ms; jpeg70 ✗ (1) 14KB 349ms; jpeg40 ✗ (1) 10KB 317ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «أبي» 2460×402
-- Lens two views (one request 117KB 665ms): letters ✓ «أبي» picture ✗ (1) «بي» fused ✓ «أبي»
+- Lens two views (one request 117KB 563ms): letters ✓ «أبي» picture ✗ (1) «بي» fused ✓ «أبي»
     letters words: «Y»@301-336,142-183 «dımcı»@363-459,142-183 «Y»@470-501,142-183 «ne»@516-556,142-183 «Gökh»@182-382,205-259 «أبي»@1160-1285,219-316 «Ekip»@1803-1882,144-185 «Güntü»@1891-2030,144-185 «Yönetmeni»@2042-2226,144-185 «erk»@1929-2054,202-270 «Süel»@2081-2243,202-270
     picture words: «Yardımcı»@299-459,143-182 «Yönetmen»@467-638,144-183 «Gökhan»@190-477,200-274 «Yılmaz»@505-757,200-274 «Yapım»@1055-1167,148-183 «Koordinatörü»@1177-1399,148-183 «Dan»@969-1127,215-279 «بي»@1171-1256,272-314 «ines»@1327-1474,215-278 «2.»@1761-1789,143-184 «Ekip»@1801-1879,143-183 «Görüntü»@1892-2030,143-183 «Yönetmeni»@2041-2224,143-183 «Tuğberk»@1741-2055,201-275 «Süel»@2079-2241,201-274
 - Lens app ✓ shape ✓ «أبي»
@@ -162,10 +162,10 @@ truth: «أجل، أنا بخير. ⏎ لا تقلق عليّ.»
     p0 dir=1 lang=null
       line: «أجل»@0.564,0.426,0.050,0.219 «،»+sep« »@0.532,0.430,0.006,0.214 «أنا»+sep« »@0.502,0.429,0.027,0.214 «بخير»@0.445,0.433,0.058,0.214 «.»+sep« »@0.412,0.440,0.005,0.214
       line: «لا»+sep« »@0.577,0.738,0.020,0.174 «تقلق»+sep« »@0.520,0.743,0.070,0.174 «علي»@0.448,0.743,0.062,0.174 «.»@0.418,0.749,0.007,0.174
-- Lens format: png ✓ 144KB 693ms; jpeg95 ✓ 34KB 344ms; jpeg85 ✓ 16KB 408ms; jpeg70 ✓ 12KB 351ms; jpeg40 ✓ 9KB 315ms;
+- Lens format: png ✓ 144KB 505ms; jpeg95 ✓ 34KB 327ms; jpeg85 ✓ 16KB 333ms; jpeg70 ✓ 12KB 304ms; jpeg40 ✓ 9KB 347ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (1) «أجل، أنا بخبر. لا تقلق علي.» 2460×402
-- Lens two views (one request 94KB 498ms): letters ✓ «أجل، أنا بخير. لا تقلق علي.» picture ✓ «أجل، أنا بخير. لا تقلق علي.» fused ✓ «أجل، أنا بخير. لا تقلق علي.»
+- Lens two views (one request 94KB 453ms): letters ✓ «أجل، أنا بخير. لا تقلق علي.» picture ✓ «أجل، أنا بخير. لا تقلق علي.» fused ✓ «أجل، أنا بخير. لا تقلق علي.»
     letters words: «أجل»@1320-1450,136-217 «،»@1302-1313,137-218 «أنا»@1204-1268,137-219 «بخير»@1022-1165,137-219 «.»@1009-1027,140-221 «لا»@1397-1441,265-331 «تقلق»@1197-1364,267-333 «عليّ»@1032-1178,269-335 «.»@1020-1036,270-336
     picture words: «أجل»@1326-1448,134-215 «،»@1302-1314,134-215 «أنا»@1205-1268,135-216 «بخير»@1027-1166,136-217 «.»@1011-1022,137-218 «لا»@1398-1437,262-331 «تقلق»@1206-1365,264-333 «عليّ»@1042-1177,266-335 «.»@1020-1032,267-336
 - Lens app ✓ shape ✗ «أجل، أنا بخير. ⏎ لا تقلق علي.» «أجل، أنا بخير. لا تقلق علي.»
@@ -187,10 +187,10 @@ truth: «لا أعرف ماذا سأفعل الآن، كل شيء تغيّر»
       line: «Müzik»+sep« »@0.876,0.403,0.049,0.090
     p4 dir=1 lang=null
       line: «Can»+sep« »@0.828,0.655,0.060,0.244 «Ercan»@0.912,0.655,0.091,0.244
-- Lens format: png ✓ 176KB 592ms; jpeg95 ✓ 44KB 391ms; jpeg85 ✓ 24KB 411ms; jpeg70 ✓ 18KB 309ms; jpeg40 ✓ 13KB 346ms;
+- Lens format: png ✓ 176KB 957ms; jpeg95 ✓ 44KB 347ms; jpeg85 ✓ 24KB 341ms; jpeg70 ✓ 18KB 303ms; jpeg40 ✓ 13KB 338ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (2) «لا أعرف ماذا سأفعل الآن، كل شيء نغبر» 2460×402
-- Lens two views (one request 117KB 554ms): letters ✗ (2) «لا أعرف ماذا سأفعل الآن، كل شيء نغبر» picture ✓ «لا أعرف ماذا سأفعل الآن، كل شيء تغير» fused ✗ (2) «لا أعرف ماذا سأفعل الآن، كل شيء نغبر»
+- Lens two views (one request 117KB 553ms): letters ✗ (2) «لا أعرف ماذا سأفعل الآن، كل شيء نغبر» picture ✓ «لا أعرف ماذا سأفعل الآن، كل شيء تغير» fused ✗ (2) «لا أعرف ماذا سأفعل الآن، كل شيء نغبر»
     letters words: «لا»@1849-1888,213-301 «أعرف»@1636-1815,214-302 «ماذا»@1484-1597,214-302 «سأفعل»@1214-1447,214-302 «الآن»@1065-1188,215-303 «،»@1048-1062,215-303 «كل»@908-1016,215-303 «شيء»@722-886,215-303 «نغبّر»@553-690,215-304 «Al»@131-216,208-261
     picture words: «Kurgu»@239-352,147-184 «Ali»@141-244,203-276 «Kaya»@275-454,205-278 «لا»@1849-1889,212-301 «أعرف»@1636-1812,212-301 «ماذا»@1485-1599,213-302 «سأفعل»@1222-1447,213-302 «الآن»@1065-1189,213-303 «،»@1045-1058,214-303 «كل»@913-1013,214-303 «شيء»@722-884,214-303 «تغيّر»@559-692,214-304 «Müzik»@2098-2213,148-180 «Can»@1963-2105,212-301 «Ercan»@2133-2355,211-301
 - Lens app ✓ shape ✓ «لا أعرف ماذا سأفعل الآن، كل شيء تغير»
@@ -208,10 +208,10 @@ truth: «لا، لم يحدث شيء»
       line: «Aslı»+sep« »@0.138,0.607,0.057,0.229 «Çolak»+sep« »@0.223,0.607,0.085,0.229
     p2 dir=1 lang=null
       line: «لا»@0.628,0.654,0.020,0.204 «،»+sep« »@0.607,0.654,0.007,0.204 «لم»+sep« »@0.571,0.654,0.035,0.204 «يحدث»+sep« »@0.497,0.654,0.082,0.204 «شيء»@0.402,0.657,0.076,0.209
-- Lens format: png ✓ 164KB 545ms; jpeg95 ✓ 35KB 432ms; jpeg85 ✓ 16KB 374ms; jpeg70 ✓ 12KB 399ms; jpeg40 ✓ 9KB 307ms;
+- Lens format: png ✓ 164KB 902ms; jpeg95 ✓ 35KB 349ms; jpeg85 ✓ 16KB 305ms; jpeg70 ✓ 12KB 311ms; jpeg40 ✓ 9KB 326ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «لا، لم يحدث شيء» 2460×402
-- Lens two views (one request 102KB 614ms): letters ✓ «لا، لم يحدث شيء» picture ✓ «لا، لم يحدث شيء» fused ✓ «لا، لم يحدث شيء»
+- Lens two views (one request 102KB 492ms): letters ✓ «لا، لم يحدث شيء» picture ✓ «لا، لم يحدث شيء» fused ✓ «لا، لم يحدث شيء»
     letters words: «Styling»@399-525,144-186 «Aslı»@269-408,204-280 «Çolak»@441-653,204-279 «لا»@1521-1566,228-304 «،»@1484-1507,228-304 «لم»@1361-1448,228-304 «يحدث»@1125-1325,228-304 «شيء»@896-1081,228-305
     picture words: «Styling»@401-524,146-184 «Aslı»@271-412,203-279 «Çolak»@444-656,203-279 «لا»@1520-1563,224-302 «،»@1488-1503,224-302 «لم»@1359-1447,224-302 «يحدث»@1123-1326,224-302 «شيء»@895-1081,224-303
 - Lens app ✓ shape ✓ «لا، لم يحدث شيء»
@@ -239,10 +239,10 @@ truth: «نعم»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p7 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.579,0.100,0.149 «Can»@0.867,0.581,0.057,0.144
-- Lens format: png ✓ 194KB 661ms; jpeg95 ✓ 44KB 615ms; jpeg85 ✓ 22KB 379ms; jpeg70 ✓ 15KB 318ms; jpeg40 ✓ 11KB 314ms;
+- Lens format: png ✓ 194KB 586ms; jpeg95 ✓ 44KB 367ms; jpeg85 ✓ 22KB 330ms; jpeg70 ✓ 15KB 338ms; jpeg40 ✓ 11KB 304ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «نعم» 2460×402
-- Lens two views (one request 112KB 578ms): letters ✓ «نعم» picture ✓ «نعم» fused ✓ «نعم»
+- Lens two views (one request 112KB 480ms): letters ✓ «نعم» picture ✓ «نعم» fused ✓ «نعم»
     letters words: «نعم»@1172-1300,238-289 «in»@1368-1441,203-265 «osttim»@1865-1967,145-178 «Sorumlusu»@1975-2152,145-177 «Hilcen»@1782-2031,206-264 «Can»@2061-2202,206-263
     picture words: «Sanat»@332-418,146-178 «Yönetmeni»@431-612,146-178 «İsmail»@193-426,197-262 «Durmaz»@457-750,198-263 «Görüntü»@1062-1201,143-178 «Yönetmeni»@1214-1395,143-178 «Sel»@1019-1133,205-262 «نعم»@1173-1297,199-291 «din»@1336-1440,199-290 «Kostüm»@1834-1966,145-179 «Sorumlusu»@1977-2151,145-179 «Hilcen»@1789-2032,202-266 «Can»@2062-2203,202-266
 - Lens app ✓ shape ✓ «نعم»
@@ -271,10 +271,10 @@ truth: «نعم»
       line: «Kostüm»+sep« »@0.772,0.401,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.401,0.071,0.075
     p7 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.576,0.100,0.144 «Can»@0.867,0.581,0.057,0.144
-- Lens format: png ✓ 194KB 623ms; jpeg95 ✓ 39KB 606ms; jpeg85 ✓ 18KB 696ms; jpeg70 ✓ 13KB 393ms; jpeg40 ✓ 9KB 402ms;
+- Lens format: png ✓ 194KB 588ms; jpeg95 ✓ 39KB 348ms; jpeg85 ✓ 18KB 307ms; jpeg70 ✓ 13KB 340ms; jpeg40 ✓ 9KB 565ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «نعم» 2460×402
-- Lens two views (one request 105KB 527ms): letters ✓ «نعم» picture ✓ «نعم» fused ✓ «نعم»
+- Lens two views (one request 105KB 488ms): letters ✓ «نعم» picture ✓ «نعم» fused ✓ «نعم»
     letters words: «نعم»@1172-1300,238-289 «in»@1369-1442,200-265 «ostüm»@1864-1965,143-177 «Sorumlusu»@1974-2149,143-176 «Hilcen»@1781-2030,202-262 «Can»@2059-2201,202-261
     picture words: «Sanat»@331-421,146-177 «Yönetmeni»@430-612,146-177 «İsmail»@192-427,196-260 «Durmaz»@457-751,198-262 «Görtintü»@1058-1200,142-176 «Yönetmeni»@1211-1392,142-175 «Sel»@1015-1137,207-258 «lin»@1332-1445,204-292 «نعم»@1163-1297,205-294 «Kostüm»@1834-1966,145-178 «Sorumlusu»@1977-2150,145-178 «Hilcen»@1788-2031,199-262 «Can»@2062-2203,199-262
 - Lens app ✓ shape ✓ «نعم»
@@ -299,10 +299,10 @@ truth: «أمي»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.581,0.100,0.144 «Can»@0.867,0.580,0.057,0.144
-- Lens format: png ✓ 217KB 563ms; jpeg95 ✓ 46KB 332ms; jpeg85 ✓ 23KB 529ms; jpeg70 ✓ 16KB 331ms; jpeg40 ✓ 12KB 363ms;
+- Lens format: png ✓ 217KB 611ms; jpeg95 ✓ 46KB 324ms; jpeg85 ✓ 23KB 305ms; jpeg70 ✓ 16KB 583ms; jpeg40 ✓ 12KB 339ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «أمي» 2460×402
-- Lens two views (one request 113KB 523ms): letters ✓ «أمي» picture ✓ «أمي» fused ✓ «أمي»
+- Lens two views (one request 113KB 1049ms): letters ✓ «أمي» picture ✓ «أمي» fused ✓ «أمي»
     letters words: «İs»@190-260,178-309 «Durmaz»@435-753,175-319 «أمي»@1164-1310,220-315
     picture words: «Sanat»@331-419,135-202 «Yönetmeni»@430-612,135-202 «İsmail»@193-427,187-304 «Durmaz»@458-751,188-305 «Sanat»@1088-1178,133-203 «Yönetmeni»@1189-1370,133-203 «İsma»@950-1127,180-331 «أمي»@1158-1304,179-329 «maz»@1351-1505,178-329 «Kostüm»@1832-1967,136-199 «Sorumlusu»@1976-2151,136-199 «Hilcen»@1788-2031,183-310 «Can»@2062-2203,183-310
 - Lens app ✓ shape ✓ «أمي»
@@ -329,10 +329,10 @@ truth: «أمي»
       line: «Kostüm»+sep« »@0.771,0.401,0.058,0.095 «Sorumlusu»+sep« »@0.838,0.401,0.072,0.095
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.775,0.584,0.102,0.179 «Can»@0.867,0.585,0.057,0.174
-- Lens format: png ✗ (2) 217KB 716ms; jpeg95 ✗ (2) 41KB 361ms; jpeg85 ✗ (1) 19KB 334ms; jpeg70 ✗ (1) 14KB 339ms; jpeg40 ✗ (1) 10KB 342ms;
+- Lens format: png ✗ (2) 217KB 627ms; jpeg95 ✗ (2) 41KB 387ms; jpeg85 ✗ (1) 19KB 321ms; jpeg70 ✗ (1) 14KB 310ms; jpeg40 ✗ (1) 10KB 312ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «أمي» 2460×402
-- Lens two views (one request 105KB 503ms): letters ✓ «أمي» picture ✗ (2) «می» fused ✓ «أمي»
+- Lens two views (one request 105KB 482ms): letters ✓ «أمي» picture ✗ (2) «می» fused ✓ «أمي»
     letters words: «İs»@192-260,194-261 «Durmaz»@444-759,182-267 «أمي»@1164-1310,220-315
     picture words: «Sanat»@331-420,144-176 «Yönetmeni»@431-612,144-176 «İsmail»@192-426,197-262 «Durmaz»@457-750,198-263 «Sanat»@1087-1178,145-176 «Yönetmeni»@1187-1370,145-176 «می»@1224-1255,246-330 «Kostüm»@1830-1966,146-176 «Sorumlusu»@1976-2151,146-176 «Hilcen»@1783-2031,200-262 «Can»@2061-2203,200-262
 - Lens app ✓ shape ✓ «أمي»
@@ -357,10 +357,10 @@ truth: «ماذا؟»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.581,0.099,0.144 «Can»@0.867,0.580,0.056,0.144
-- Lens format: png ✓ 195KB 600ms; jpeg95 ✓ 43KB 320ms; jpeg85 ✓ 22KB 328ms; jpeg70 ✓ 15KB 344ms; jpeg40 ✓ 11KB 435ms;
+- Lens format: png ✓ 195KB 682ms; jpeg95 ✓ 43KB 304ms; jpeg85 ✓ 22KB 343ms; jpeg70 ✓ 15KB 327ms; jpeg40 ✓ 11KB 332ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «ماذا؟» 2460×402
-- Lens two views (one request 116KB 492ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
+- Lens two views (one request 116KB 482ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
     letters words: «Sanat»@331-420,145-175 «ostim»@1194-1295,144-176 «ماذا»@1188-1328,214-280 «؟»@1139-1182,214-280 «Kosttim»@1835-1967,145-177 «Sorumlusu»@1975-2151,145-176 «ilcen»@1848-2033,203-261 «Can»@2059-2201,203-260
     picture words: «Sanat»@331-420,145-177 «Yönetmeni»@430-612,145-177 «İsmail»@193-428,197-261 «Durmaz»@457-750,198-262 «Kostüm»@1162-1296,147-176 «an»@1355-1440,211-277 «ماذا»@1191-1329,210-277 «؟»@1144-1182,210-276 «Hi»@1025-1109,210-276 «Kostüm»@1832-1966,145-177 «Sorumlusu»@1977-2151,145-177 «Hilcen»@1789-2031,201-262 «Can»@2063-2203,201-262
 - Lens app ✓ shape ✓ «ماذا؟»
@@ -385,10 +385,10 @@ truth: «ماذا؟»
       line: «Kostüm»+sep« »@0.772,0.396,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.396,0.072,0.075
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.574,0.099,0.149 «Can»@0.867,0.573,0.056,0.149
-- Lens format: png ✓ 193KB 644ms; jpeg95 ✓ 40KB 379ms; jpeg85 ✓ 19KB 375ms; jpeg70 ✓ 13KB 352ms; jpeg40 ✓ 10KB 323ms;
+- Lens format: png ✓ 193KB 542ms; jpeg95 ✓ 40KB 554ms; jpeg85 ✓ 19KB 540ms; jpeg70 ✓ 13KB 332ms; jpeg40 ✓ 10KB 298ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «ماذا؟» 2460×402
-- Lens two views (one request 110KB 474ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
+- Lens two views (one request 110KB 545ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
     letters words: «Sanat»@329-420,146-177 «osttim»@1191-1293,144-176 «ماذا»@1188-1328,214-280 «؟»@1139-1182,214-280 «Kostüm»@1836-1967,145-176 «Sorumlusu»@1975-2151,145-175 «ilcen»@1846-2033,201-262 «Can»@2060-2202,201-261
     picture words: «Sanat»@329-420,146-176 «Yönetmeni»@429-613,146-176 «İsmail»@192-427,196-261 «Durmaz»@457-750,197-262 «Kostüm»@1163-1297,147-176 «an»@1351-1441,209-277 «ماذا»@1186-1328,209-277 «؟»@1140-1182,209-277 «Hi»@1017-1108,209-277 «Kostüm»@1833-1966,146-177 «Sorumlusu»@1977-2150,146-177 «Hilcen»@1789-2031,202-263 «Can»@2062-2203,202-263
 - Lens app ✓ shape ✓ «ماذا؟»
@@ -413,10 +413,10 @@ truth: «حسنًا»
       line: «Kostüm»+sep« »@0.772,0.398,0.055,0.090 «Sorumlusu»+sep« »@0.839,0.398,0.071,0.090
     p5 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.581,0.099,0.204 «Can»@0.867,0.580,0.057,0.204
-- Lens format: png ✗ (4) 189KB 581ms; jpeg95 ✗ (4) 42KB 367ms; jpeg85 ✗ (4) 20KB 416ms; jpeg70 ✗ (4) 14KB 338ms; jpeg40 ✗ (4) 10KB 339ms;
+- Lens format: png ✗ (4) 189KB 628ms; jpeg95 ✗ (4) 42KB 308ms; jpeg85 ✗ (4) 20KB 300ms; jpeg70 ✗ (4) 14KB 293ms; jpeg40 ✗ (4) 10KB 270ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (4) «» 2460×402
-- Lens two views (one request 105KB 469ms): letters ✗ (4) «» picture ✓ «حسنا» fused ✗ (4) «»
+- Lens two views (one request 105KB 499ms): letters ✗ (4) «» picture ✓ «حسنا» fused ✗ (4) «»
     letters words: «Yapımcı»@1152-1303,143-187 «Ketay»@988-1478,200-281
     picture words: «Sanat»@330-420,144-183 «Yönetmeni»@430-612,144-183 «İsmail»@193-426,197-276 «Durmaz»@457-750,199-278 «Yapımcı»@1154-1299,147-183 «Kei»@991-1106,200-280 «حسنًا»@1145-1333,200-281 «tay»@1366-1477,201-282 «Kostüm»@1832-1966,145-184 «Sorumlusu»@1977-2151,145-184 «Hilcen»@1788-2031,201-277 «Can»@2062-2204,201-277
 - Lens app ✓ shape ✓ «حسنا»
@@ -439,10 +439,10 @@ truth: «حسنًا»
       line: «Ketay»+sep« »@0.501,0.584,0.199,0.209
     p4 dir=null lang=null
       line: «Hilcen»+sep« »@0.774,0.587,0.105,0.149 «Can»@0.867,0.587,0.059,0.149
-- Lens format: png ✗ (4) 186KB 518ms; jpeg95 ✗ (4) 37KB 333ms; jpeg85 ✗ (4) 16KB 321ms; jpeg70 ✗ (4) 12KB 281ms; jpeg40 ✗ (4) 8KB 348ms;
+- Lens format: png ✗ (4) 186KB 533ms; jpeg95 ✗ (4) 37KB 305ms; jpeg85 ✗ (4) 16KB 263ms; jpeg70 ✗ (4) 12KB 282ms; jpeg40 ✗ (4) 8KB 286ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (4) «» 2460×402
-- Lens two views (one request 97KB 502ms): letters ✗ (4) «» picture ✗ (4) «» fused ✗ (4) «»
+- Lens two views (one request 97KB 852ms): letters ✗ (4) «» picture ✗ (4) «» fused ✗ (4) «»
     letters words: «Yapıncı»@1151-1300,140-185 «Ketay»@988-1480,190-280
     picture words: «Sanat»@329-421,142-182 «Yönetmeni»@430-612,142-182 «İsmail»@192-427,191-276 «Durmaz»@457-751,193-278 «Yapımcı»@1153-1298,139-184 «Hilcen»@1777-2033,202-271 «Can»@2061-2203,203-272
 - Lens app ✗ (4) shape ✗ «» «»
@@ -469,10 +469,10 @@ truth: «لماذا؟»
       line: «Kostüm»+sep« »@0.772,0.401,0.055,0.075 «Sorumlusu»+sep« »@0.839,0.401,0.071,0.075
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.578,0.098,0.139 «Can»@0.867,0.578,0.056,0.139
-- Lens format: png ✓ 186KB 585ms; jpeg95 ✓ 42KB 346ms; jpeg85 ✓ 21KB 313ms; jpeg70 ✓ 15KB 553ms; jpeg40 ✓ 11KB 294ms;
+- Lens format: png ✓ 186KB 610ms; jpeg95 ✓ 42KB 388ms; jpeg85 ✓ 21KB 558ms; jpeg70 ✓ 15KB 341ms; jpeg40 ✓ 11KB 328ms;
 - letters alone trusted (the app reads them instead of the picture)
-- Lens letters alone: failed
-- Lens two views (one request 124KB 533ms): letters ✓ «لماذا؟» picture ✓ «لماذا؟» fused ✓ «لماذا؟»
+- Lens letters alone ✓ «لماذا؟» 2460×402
+- Lens two views (one request 124KB 602ms): letters ✓ «لماذا؟» picture ✓ «لماذا؟» fused ✓ «لماذا؟»
     letters words: «İsmail»@194-433,190-269 «Durmaz»@450-753,190-269 «لماذا»@1164-1346,214-277 «؟»@1122-1166,214-277 «Kostüm»@1836-1966,142-181 «Sorumlusu»@1977-2151,142-181 «ilcen»@1848-2032,198-269 «Can»@2059-2201,198-268
     picture words: «Sanat»@330-420,143-180 «Yönetmeni»@430-613,143-180 «İsmail»@193-428,197-268 «Durmaz»@457-751,198-269 «E»@1021-1071,211-278 «Senaryo»@1160-1296,144-179 «لماذا»@1177-1343,211-279 «؟»@1128-1164,211-278 «Kostüm»@1834-1967,142-181 «Sorumlusu»@1977-2151,142-181 «Hilcen»@1789-2031,196-271 «Can»@2062-2204,196-271
 - Lens app ✓ shape ✓ «لماذا؟»
@@ -499,10 +499,10 @@ truth: «لماذا؟»
       line: «Kostüm»+sep« »@0.772,0.393,0.055,0.080 «Sorumlusu»+sep« »@0.839,0.393,0.072,0.080
     p6 dir=null lang=null
       line: «Hilcen»+sep« »@0.776,0.569,0.098,0.159 «Can»@0.867,0.568,0.056,0.159
-- Lens format: png ✓ 187KB 588ms; jpeg95 ✓ 39KB 531ms; jpeg85 ✓ 18KB 401ms; jpeg70 ✓ 13KB 316ms; jpeg40 ✓ 10KB 885ms;
+- Lens format: png ✓ 187KB 580ms; jpeg95 ✓ 39KB 343ms; jpeg85 ✓ 18KB 299ms; jpeg70 ✓ 13KB 287ms; jpeg40 ✓ 10KB 560ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «لماذا؟» 2460×402
-- Lens two views (one request 121KB 482ms): letters ✓ «لماذا؟» picture ✓ «لماذا؟» fused ✓ «لماذا؟»
+- Lens two views (one request 121KB 517ms): letters ✓ «لماذا؟» picture ✓ «لماذا؟» fused ✓ «لماذا؟»
     letters words: «İsmail»@187-432,179-261 «Durmaz»@440-755,179-261 «لماذا»@1164-1346,214-277 «؟»@1122-1166,214-277 «Kostum»@1834-1966,144-177 «Sorumlusu»@1977-2152,144-177 «ilcen»@1849-2033,203-262 «Can»@2060-2203,203-261
     picture words: «Sanat»@329-420,146-177 «Yönetmeni»@431-612,146-177 «İsmail»@193-426,197-261 «Durmaz»@458-751,198-262 «-»@1013-1097,213-276 «لماذا»@1171-1352,213-276 «؟»@1122-1166,213-276 «و»@1378-1438,213-276 «Kostüm»@1834-1967,145-178 «Sorumlusu»@1977-2150,145-178 «Hilcen»@1789-2031,203-262 «Can»@2062-2203,203-262
 - Lens app ✓ shape ✓ «لماذا؟»
@@ -519,10 +519,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «-»+sep« »@0.551,0.420,0.017,0.196 «هوليا»+sep« »@0.488,0.420,0.089,0.196
     p1 dir=1 lang=null
       line: «-»+sep« »@0.657,0.702,0.019,0.213 «ابتعدي»+sep« »@0.577,0.702,0.110,0.213 «يا»+sep« »@0.496,0.702,0.024,0.213 «جوليزار»@0.400,0.702,0.133,0.213
-- Lens format: png ✓ 181KB 772ms; jpeg95 ✓ 35KB 332ms; jpeg85 ✓ 21KB 321ms; jpeg70 ✓ 15KB 495ms; jpeg40 ✓ 12KB 435ms;
+- Lens format: png ✓ 181KB 549ms; jpeg95 ✓ 35KB 318ms; jpeg85 ✓ 21KB 322ms; jpeg70 ✓ 15KB 300ms; jpeg40 ✓ 12KB 300ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هوليا ابتعدي يا جوليزار» 2460×460
-- Lens two views (one request 105KB 452ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
+- Lens two views (one request 105KB 533ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
     letters words: «-»@1337-1365,148-236 «هوليا»@1095-1306,148-236 «-»@1597-1623,273-371 «ابتعدي»@1288-1552,273-371 «يا»@1196-1246,273-371 «جوليزار»@818-1152,273-372
     picture words: «-»@1339-1371,152-239 «هوليا»@1094-1304,152-240 «-»@1591-1632,273-370 «ابتعدي»@1286-1554,273-370 «يا»@1190-1248,273-370 «جوليزار»@824-1147,273-371
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -538,10 +538,10 @@ truth: «هوليا. ساعدوني ⏎ ماذا حدث؟»
     p0 dir=1 lang=null
       line: «هوليا»@0.596,0.403,0.087,0.209 «.»+sep« »@0.545,0.406,0.010,0.204 «ساعدوني»+sep« »@0.440,0.408,0.163,0.213
       line: «ماذا»+sep« »@0.556,0.669,0.067,0.165 «حدث»@0.467,0.669,0.085,0.165 «؟»@0.420,0.674,0.020,0.165
-- Lens format: png ✓ 215KB 617ms; jpeg95 ✓ 39KB 327ms; jpeg85 ✓ 23KB 345ms; jpeg70 ✓ 17KB 282ms; jpeg40 ✓ 12KB 338ms;
+- Lens format: png ✓ 215KB 876ms; jpeg95 ✓ 39KB 305ms; jpeg85 ✓ 23KB 370ms; jpeg70 ✓ 17KB 316ms; jpeg40 ✓ 12KB 306ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هوليا. ساعدوني ماذا حدث؟» 2460×460
-- Lens two views (one request 113KB 450ms): letters ✓ «هوليا. ساعدوني ماذا حدث؟» picture ✓ «هوليا. ساعدوني ماذا حدث؟» fused ✓ «هوليا. ساعدوني ماذا حدث؟»
+- Lens two views (one request 113KB 471ms): letters ✓ «هوليا. ساعدوني ماذا حدث؟» picture ✓ «هوليا. ساعدوني ماذا حدث؟» fused ✓ «هوليا. ساعدوني ماذا حدث؟»
     letters words: «هوليا»@1365-1575,144-235 «.»@1329-1346,144-235 «ساعدوني»@894-1285,144-237 «ماذا»@1289-1447,273-344 «حدث»@1062-1253,273-344 «؟»@1013-1052,274-345
     picture words: «هوليا»@1363-1578,143-239 «.»@1330-1351,143-239 «ساعدوني»@883-1284,143-240 «ماذا»@1289-1451,270-348 «حدث»@1050-1253,270-348 «؟»@1012-1057,271-349
 - Lens app ✓ shape ✓ «هوليا. ساعدوني ماذا حدث؟»
@@ -556,10 +556,10 @@ truth: «- لا أعرف»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «-»+sep« »@0.575,0.534,0.015,0.235 «لا»+sep« »@0.543,0.534,0.025,0.235 «أعرف»@0.465,0.537,0.102,0.243
-- Lens format: png ✓ 214KB 618ms; jpeg95 ✓ 31KB 294ms; jpeg85 ✓ 18KB 316ms; jpeg70 ✓ 13KB 276ms; jpeg40 ✓ 10KB 273ms;
+- Lens format: png ✓ 214KB 594ms; jpeg95 ✓ 31KB 272ms; jpeg85 ✓ 18KB 351ms; jpeg70 ✓ 13KB 320ms; jpeg40 ✓ 10KB 279ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «لا أعرف» 2460×460
-- Lens two views (one request 91KB 384ms): letters ✓ «لا أعرف» picture ✓ «لا أعرف» fused ✓ «لا أعرف»
+- Lens two views (one request 91KB 393ms): letters ✓ «لا أعرف» picture ✓ «لا أعرف» fused ✓ «لا أعرف»
     letters words: «-»@1403-1428,192-296 «لا»@1307-1364,194-298 «أعرف»@1034-1267,195-300
     picture words: «-»@1401-1431,193-302 «لا»@1306-1366,194-303 «أعرف»@1028-1269,195-305
 - Lens app ✓ shape ✓ «لا أعرف»
@@ -574,10 +574,10 @@ truth: «انتظر... لا تذهب!»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «انتظر»@0.595,0.556,0.107,0.217 «...»+sep« »@0.539,0.556,0.050,0.217 «لا»+sep« »@0.487,0.556,0.024,0.217 «تذهب»@0.411,0.556,0.100,0.217 «!»@0.359,0.561,0.010,0.217
-- Lens format: png ✓ 166KB 485ms; jpeg95 ✓ 31KB 381ms; jpeg85 ✓ 18KB 500ms; jpeg70 ✓ 14KB 334ms; jpeg40 ✓ 10KB 470ms;
+- Lens format: png ✓ 166KB 546ms; jpeg95 ✓ 31KB 309ms; jpeg85 ✓ 18KB 303ms; jpeg70 ✓ 14KB 314ms; jpeg40 ✓ 10KB 308ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «انتظر... لا تذهب!» 2460×460
-- Lens two views (one request 96KB 472ms): letters ✓ «انتظر... لا تذهب!» picture ✓ «انتظر... لا تذهب!» fused ✓ «انتظر... لا تذهب!»
+- Lens two views (one request 96KB 436ms): letters ✓ «انتظر... لا تذهب!» picture ✓ «انتظر... لا تذهب!» fused ✓ «انتظر... لا تذهب!»
     letters words: «انتظر»@1350-1590,209-305 «...»@1269-1360,209-305 «لا»@1175-1227,209-305 «تذهب»@902-1132,209-305 «!»@874-887,209-305
     picture words: «انتظر»@1335-1595,209-305 «...»@1264-1397,209-305 «لا»@1172-1227,209-305 «تذهب»@898-1131,209-305 «!»@872-893,210-306
 - Lens app ✓ shape ✓ «انتظر... لا تذهب!»
@@ -594,10 +594,10 @@ truth: «- هل أنت بخير؟ ⏎ - نعم، أنا بخير»
       line: «-»+sep« »@0.627,0.396,0.014,0.235 «هل»+sep« »@0.576,0.395,0.059,0.235 «أنت»+sep« »@0.504,0.395,0.063,0.235 «بخير»@0.420,0.395,0.078,0.235 «؟»+sep« »@0.375,0.400,0.019,0.235
     p1 dir=1 lang=null
       line: «-»+sep« »@0.613,0.678,0.015,0.252 «نعم»@0.561,0.678,0.059,0.252 «،»+sep« »@0.525,0.678,0.009,0.252 «أنا»+sep« »@0.487,0.678,0.035,0.252 «بخير»@0.413,0.680,0.079,0.257
-- Lens format: png ✓ 196KB 557ms; jpeg95 ✓ 36KB 328ms; jpeg85 ✓ 21KB 319ms; jpeg70 ✓ 16KB 308ms; jpeg40 ✓ 12KB 283ms;
+- Lens format: png ✓ 196KB 662ms; jpeg95 ✓ 36KB 325ms; jpeg85 ✓ 21KB 306ms; jpeg70 ✓ 16KB 304ms; jpeg40 ✓ 12KB 425ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هل أنت بخير؟ نعم، أنا بخير» 2460×460
-- Lens two views (one request 107KB 433ms): letters ✓ «هل أنت بخير؟ نعم، أنا بخير» picture ✓ «هل أنت بخير؟ نعم، أنا بخير» fused ✓ «هل أنت بخير؟ نعم، أنا بخير»
+- Lens two views (one request 107KB 483ms): letters ✓ «هل أنت بخير؟ نعم، أنا بخير» picture ✓ «هل أنت بخير؟ نعم، أنا بخير» fused ✓ «هل أنت بخير؟ نعم، أنا بخير»
     letters words: «-»@1529-1551,130-234 «هل»@1352-1487,130-234 «أنت»@1174-1315,130-234 «بخير»@942-1126,130-234 «؟»@907-940,131-235 «نعم»@1312-1450,257-364 «،»@1283-1298,258-364 «أنا»@1153-1242,258-364 «بخير»@930-1111,258-365 «-»@1492-1526,312-323
     picture words: «-»@1528-1557,131-234 «هل»@1349-1490,131-234 «أنت»@1167-1319,131-234 «بخير»@942-1128,131-234 «؟»@909-941,131-234 «نعم»@1312-1453,256-371 «،»@1281-1301,256-371 «أنا»@1155-1242,257-372 «بخير»@921-1110,257-373
 - Lens app ✓ shape ✓ «هل أنت بخير؟ نعم، أنا بخير»
@@ -614,10 +614,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «هوليا»+sep« »@0.491,0.530,0.069,0.154
     p1 dir=1 lang=null
       line: «-»+sep« »@0.619,0.774,0.008,0.174 «ابتعدي»+sep« »@0.560,0.773,0.081,0.174 «يا»+sep« »@0.496,0.774,0.015,0.174 «جوليزار»@0.422,0.776,0.102,0.179
-- Lens format: png ✓ 144KB 522ms; jpeg95 ✓ 33KB 431ms; jpeg85 ✓ 16KB 282ms; jpeg70 ✓ 11KB 292ms; jpeg40 ✓ 9KB 285ms;
+- Lens format: png ✓ 144KB 532ms; jpeg95 ✓ 33KB 310ms; jpeg85 ✓ 16KB 304ms; jpeg70 ✓ 11KB 288ms; jpeg40 ✓ 9KB 286ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (3) «هولبا ابتعدي با جولبزار» 2460×402
-- Lens two views (one request 90KB 421ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
+- Lens two views (one request 90KB 416ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
     letters words: «-»@1313-1335,179-245 «هولبا»@1125-1289,179-246 «-»@1512-1530,276-346 «ابتعدي»@1279-1481,276-346 «با»@1204-1239,276-346 «جولبزار»@917-1167,276-347
     picture words: «-»@1315-1334,178-247 «هوليا»@1127-1287,178-247 «-»@1511-1530,274-345 «ابتعدي»@1276-1481,274-345 «يا»@1201-1241,274-345 «جوليزار»@917-1165,274-346
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -642,10 +642,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.860,0.407,0.048,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.594,0.043,0.159 «Kaya»@0.887,0.600,0.073,0.159
-- Lens format: png ✓ 186KB 582ms; jpeg95 ✓ 44KB 346ms; jpeg85 ✓ 23KB 303ms; jpeg70 ✓ 17KB 294ms; jpeg40 ✓ 12KB 317ms;
+- Lens format: png ✓ 186KB 666ms; jpeg95 ✓ 44KB 343ms; jpeg85 ✓ 23KB 349ms; jpeg70 ✓ 17KB 320ms; jpeg40 ✓ 12KB 524ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (3) «هولبا ابتعدي با جولبزار» 2460×402
-- Lens two views (one request 110KB 559ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
+- Lens two views (one request 110KB 539ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
     letters words: «-»@1313-1335,179-245 «هولبا»@1125-1289,179-246 «-»@1512-1530,276-346 «ابتعدي»@1279-1481,276-346 «با»@1204-1239,276-346 «جولبزار»@917-1167,276-347 «Ali»@1950-2067,207-260
     picture words: «Görüntü»@182-322,146-180 «Yönetmeni»@333-514,146-180 «Selin»@141-328,207-272 «Aydın»@354-561,207-272 «-»@1315-1334,178-247 «هوليا»@1127-1287,178-247 «-»@1511-1530,274-345 «ابتعدي»@1276-1481,274-345 «يا»@1201-1241,274-345 «جوليزار»@917-1165,274-346 «Kurgu»@2059-2173,147-183 «Ali»@1961-2064,204-272 «Kaya»@2095-2274,207-274
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -670,10 +670,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.859,0.412,0.047,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.818,0.591,0.042,0.164 «Kaya»@0.887,0.592,0.072,0.164
-- Lens format: png ✓ 184KB 539ms; jpeg95 ✓ 42KB 333ms; jpeg85 ✓ 21KB 540ms; jpeg70 ✓ 15KB 313ms; jpeg40 ✓ 11KB 390ms;
+- Lens format: png ✓ 184KB 657ms; jpeg95 ✓ 42KB 312ms; jpeg85 ✓ 21KB 315ms; jpeg70 ✓ 15KB 307ms; jpeg40 ✓ 11KB 322ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (7) «هولنا استبعدی با جولبزاز» 2460×402
-- Lens two views (one request 115KB 489ms): letters ✗ (5) «هولنا استبعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (7) «هولنا اس- تبعدي با جولبزار»
+- Lens two views (one request 115KB 595ms): letters ✗ (5) «هولنا استبعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (7) «هولنا اس- تبعدي با جولبزار»
     letters words: «Görüntü»@180-323,143-182 «Yönetmeni»@333-515,143-182 «Selin»@138-328,207-273 «Aydın»@350-561,207-273 «-»@1288-1309,193-251 «هولنا»@1152-1269,193-252 «-»@1442-1460,281-346 «استبعدی»@1260-1414,281-346 «با»@1210-1235,281-346 «جولبزار»@990-1181,281-347
     picture words: «Görüntü»@183-321,143-182 «Yönetmeni»@334-514,143-182 «Selin»@141-329,206-272 «Aydın»@354-563,206-272 «-»@1290-1305,193-253 «هوليا»@1154-1268,193-253 «-»@1444-1459,282-345 «ابتعدي»@1261-1416,282-345 «يا»@1209-1237,282-345 «جوليزار»@990-1180,282-346 «Kurgu»@2059-2173,149-184 «Ali»@1962-2064,202-273 «Kaya»@2095-2274,204-275
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -698,10 +698,10 @@ truth: «- ماذا؟ ⏎ - لا شيء، عودي إلى البيت الآن»
       line: «Kurgu»+sep« »@0.860,0.406,0.048,0.095
     p5 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.595,0.041,0.164 «Kaya»@0.887,0.595,0.072,0.164
-- Lens format: png ✓ 166KB 625ms; jpeg95 ✓ 44KB 356ms; jpeg85 ✓ 24KB 365ms; jpeg70 ✓ 18KB 335ms; jpeg40 ✓ 13KB 295ms;
+- Lens format: png ✓ 166KB 752ms; jpeg95 ✓ 44KB 419ms; jpeg85 ✓ 24KB 320ms; jpeg70 ✓ 18KB 327ms; jpeg40 ✓ 13KB 304ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن» 2460×402
-- Lens two views (one request 129KB 527ms): letters ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن» picture ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن» fused ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن»
+- Lens two views (one request 129KB 776ms): letters ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن» picture ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن» fused ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن»
     letters words: «Görüntü»@182-321,144-182 «Yönetmeni»@332-516,144-182 «Selin»@138-328,208-273 «Aydın»@352-562,208-273 «-»@1313-1335,163-218 «ماذا»@1163-1286,163-218 «؟»@1125-1160,163-218 «لا»@1646-1688,261-340 «شيء»@1447-1612,261-341 «،»@1429-1444,262-341 «عودي»@1218-1394,262-341 «إلى»@1072-1186,262-342 «البيت»@876-1038,263-342 «الآن»@719-837,263-343 «-»@1718-1744,298-308
     picture words: «Görüntü»@182-321,144-182 «Yönetmeni»@334-514,144-182 «Selin»@141-327,207-273 «Aydın»@354-562,207-273 «ماذا»@1165-1286,164-217 «؟»@1127-1159,164-217 «-»@1309-1337,192-201 «لا»@1647-1687,264-339 «شيء»@1450-1610,265-340 «،»@1431-1441,265-340 «عودي»@1221-1392,265-340 «إلى»@1075-1184,265-341 «البيت»@878-1040,266-341 «الآن»@720-841,266-342 «-»@1717-1746,298-307 «Kurgu»@2059-2173,148-183 «Ali»@1962-2063,204-272 «Kaya»@2095-2274,206-274
 - Lens app ✓ shape ✓ «ماذا؟ لا شيء، عودي إلى البيت الآن»
@@ -725,10 +725,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «Kurgu»+sep« »@0.860,0.407,0.048,0.095
     p4 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.591,0.041,0.164 «Kaya»@0.888,0.594,0.072,0.169
-- Lens format: png ✓ 163KB 587ms; jpeg95 ✓ 43KB 308ms; jpeg85 ✓ 22KB 313ms; jpeg70 ✓ 16KB 326ms; jpeg40 ✓ 12KB 470ms;
+- Lens format: png ✓ 163KB 530ms; jpeg95 ✓ 43KB 344ms; jpeg85 ✓ 22KB 360ms; jpeg70 ✓ 16KB 327ms; jpeg40 ✓ 12KB 303ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (4) «هولبا ابتعدی با جولبزار» 2460×402
-- Lens two views (one request 118KB 642ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
+- Lens two views (one request 118KB 549ms): letters ✗ (3) «هولبا ابتعدي با جولبزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✗ (3) «هولبا ابتعدي با جولبزار»
     letters words: «Görüntü»@181-317,143-185 «Y»@332-363,143-184 «Seli»@138-281,199-278 «-»@1294-1329,179-245 «هولبا»@1137-1305,179-245 «-ابتعدی»@1289-1520,277-346 «با»@1213-1253,277-346 «جولبزار»@929-1180,277-347 «Kurgu»@2060-2172,144-185 «Ali»@1952-2063,207-274 «Ka»@2092-2191,207-274
     picture words: «Görüntü»@183-321,142-186 «Yönetmeni»@334-514,142-186 «Selin»@141-328,202-281 «Aydın»@353-561,202-281 «-هوليا»@1138-1322,176-247 «-ابتعدي»@1293-1521,279-345 «يا»@1214-1255,279-345 «جوليزار»@931-1181,279-345 «Kurgu»@2059-2173,146-184 «Ali»@1961-2065,199-282 «Kaya»@2095-2274,201-284
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -751,10 +751,10 @@ truth: «- لا أعرف ماذا سأفعل ⏎ بعد كل ما حدث»
       line: «Kurgu»+sep« »@0.860,0.409,0.048,0.100
     p4 dir=null lang=null
       line: «Ali»+sep« »@0.817,0.596,0.041,0.164 «Kaya»@0.888,0.596,0.072,0.164
-- Lens format: png ✓ 184KB 600ms; jpeg95 ✓ 45KB 343ms; jpeg85 ✓ 24KB 535ms; jpeg70 ✓ 17KB 305ms; jpeg40 ✓ 13KB 328ms;
+- Lens format: png ✓ 184KB 591ms; jpeg95 ✓ 45KB 554ms; jpeg85 ✓ 24KB 324ms; jpeg70 ✓ 17KB 315ms; jpeg40 ✓ 13KB 537ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث» 2460×402
-- Lens two views (one request 134KB 559ms): letters ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث» picture ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث» fused ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث»
+- Lens two views (one request 134KB 599ms): letters ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث» picture ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث» fused ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث»
     letters words: «Görüntü»@183-321,144-182 «Yönetmeni»@332-516,144-182 «Selin»@139-329,207-273 «Aydın»@351-562,207-273 «لا»@1491-1535,136-218 «أعرف»@1282-1461,136-218 «ماذا»@1131-1246,136-218 «سأفعل»@864-1095,136-219 «بعد»@1380-1473,268-332 «كل»@1251-1354,268-332 «ما»@1166-1224,268-332 «حدث»@986-1134,268-332 «-»@1564-1593,178-187 «Kurgu»@2060-2172,147-185 «Ali»@1959-2065,207-272 «Kaya»@2094-2275,207-272
     picture words: «Görüntü»@183-321,144-182 «Yönetmeni»@334-514,144-182 «Selin»@141-329,207-273 «Aydın»@354-562,207-273 «لا»@1493-1533,136-218 «أعرف»@1291-1459,136-218 «ماذا»@1131-1246,136-218 «سأفعل»@871-1094,136-219 «بعد»@1380-1473,269-332 «كل»@1254-1353,269-332 «ما»@1166-1226,269-332 «حدث»@988-1132,269-332 «-»@1563-1591,178-187 «Kurgu»@2059-2173,148-183 «Ali»@1961-2065,203-273 «Kaya»@2095-2274,205-275
 - Lens app ✓ shape ✓ «لا أعرف ماذا سأفعل بعد كل ما حدث»
@@ -769,10 +769,10 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.841,0.517,0.059,0.217 «تسمعينني»@0.715,0.518,0.172,0.217 «؟»+sep« »@0.619,0.517,0.016,0.217 «هل»+sep« »@0.563,0.517,0.057,0.217 «تسمعينني»@0.439,0.518,0.170,0.217 «؟»+sep« »@0.341,0.517,0.018,0.217 «انظري»+sep« »@0.259,0.518,0.115,0.217 «إلي»@0.158,0.517,0.066,0.217
-- Lens format: png ✓ 198KB 570ms; jpeg95 ✓ 41KB 306ms; jpeg85 ✓ 25KB 328ms; jpeg70 ✓ 19KB 320ms; jpeg40 ✓ 14KB 270ms;
+- Lens format: png ✓ 198KB 862ms; jpeg95 ✓ 41KB 415ms; jpeg85 ✓ 25KB 317ms; jpeg70 ✓ 19KB 286ms; jpeg40 ✓ 14KB 632ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» 2460×460
-- Lens two views (one request 123KB 486ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
+- Lens two views (one request 123KB 507ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     letters words: «هل»@2007-2141,190-284 «تسمعينني»@1553-1970,189-284 «؟»@1498-1540,189-283 «هل»@1315-1459,189-283 «تسمعينني»@875-1289,189-283 «؟»@818-859,189-283 «انظري»@507-770,189-283 «إلي»@321-469,189-283
     picture words: «هل»@2001-2141,191-288 «تسمعينني»@1551-1969,191-288 «؟»@1500-1543,190-287 «هل»@1315-1458,190-287 «تسمعينني»@871-1289,190-287 «؟»@816-861,190-287 «انظري»@499-775,190-287 «إلي»@310-469,190-287
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
@@ -787,10 +787,10 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.792,0.520,0.047,0.248 «تسمعينني»+sep« »@0.688,0.520,0.146,0.248 «؟»+sep« »@0.600,0.520,0.015,0.248 «هل»+sep« »@0.555,0.520,0.044,0.248 «تسمعينني»@0.450,0.520,0.142,0.248 «؟»+sep« »@0.364,0.520,0.016,0.248 «انظري»+sep« »@0.295,0.520,0.090,0.248 «إلي»@0.210,0.520,0.049,0.248
-- Lens format: png ✓ 236KB 655ms; jpeg95 ✓ 45KB 345ms; jpeg85 ✓ 27KB 316ms; jpeg70 ✓ 20KB 273ms; jpeg40 ✓ 14KB 286ms;
+- Lens format: png ✓ 236KB 693ms; jpeg95 ✓ 45KB 302ms; jpeg85 ✓ 27KB 298ms; jpeg70 ✓ 20KB 323ms; jpeg40 ✓ 14KB 265ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» 2460×460
-- Lens two views (one request 134KB 454ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
+- Lens two views (one request 134KB 530ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     letters words: «هل»@1900-2004,185-293 «تسمعينني»@1512-1869,185-293 «؟»@1455-1498,185-293 «هل»@1313-1418,185-293 «تسمعينني»@930-1284,185-293 «؟»@874-912,185-293 «انظري»@617-836,185-293 «إلي»@457-571,185-294
     picture words: «هل»@1897-2005,180-293 «تسمعينني»@1515-1868,181-294 «؟»@1457-1499,181-294 «هل»@1311-1417,182-295 «تسمعينني»@928-1282,182-295 «؟»@875-913,183-296 «انظري»@615-841,183-296 «إلي»@456-571,183-297
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
@@ -805,10 +805,10 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.744,0.508,0.089,0.209 «بالضغط»+sep« »@0.623,0.510,0.128,0.213 «المباشر»+sep« »@0.472,0.512,0.138,0.209 «على»+sep« »@0.356,0.513,0.076,0.209 «الجرح»@0.259,0.515,0.093,0.213
-- Lens format: png ✓ 198KB 574ms; jpeg95 ✓ 37KB 373ms; jpeg85 ✓ 23KB 289ms; jpeg70 ✓ 17KB 363ms; jpeg40 ✓ 13KB 307ms;
+- Lens format: png ✓ 198KB 578ms; jpeg95 ✓ 37KB 294ms; jpeg85 ✓ 23KB 313ms; jpeg70 ✓ 17KB 304ms; jpeg40 ✓ 13KB 282ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «قمت بالضغط المباشر على الجرح» 2460×460
-- Lens two views (one request 111KB 433ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
+- Lens two views (one request 111KB 509ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
     letters words: «قمت»@1736-1933,187-281 «بالضغط»@1374-1692,187-281 «المباشر»@1003-1331,188-282 «على»@796-967,188-282 «الجرح»@523-754,188-283
     picture words: «قمت»@1721-1934,189-281 «بالضغط»@1375-1694,190-282 «المباشر»@996-1333,190-282 «على»@792-968,192-284 «الجرح»@523-754,193-285
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
@@ -823,10 +823,10 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.707,0.512,0.076,0.226 «بالضغط»+sep« »@0.604,0.512,0.115,0.226 «المباشر»+sep« »@0.481,0.514,0.111,0.230 «على»+sep« »@0.384,0.517,0.064,0.226 «الجرح»@0.299,0.519,0.090,0.230
-- Lens format: png ✓ 227KB 785ms; jpeg95 ✓ 39KB 363ms; jpeg85 ✓ 24KB 304ms; jpeg70 ✓ 18KB 291ms; jpeg40 ✓ 13KB 288ms;
+- Lens format: png ✓ 227KB 672ms; jpeg95 ✓ 39KB 313ms; jpeg85 ✓ 24KB 302ms; jpeg70 ✓ 18KB 302ms; jpeg40 ✓ 13KB 296ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «قمت بالضغط المباشر على الجرح» 2460×460
-- Lens two views (one request 119KB 421ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
+- Lens two views (one request 119KB 463ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
     letters words: «قمت»@1659-1833,189-287 «بالضغط»@1351-1629,189-287 «المباشر»@1047-1321,189-287 «على»@876-1024,189-287 «الجرح»@632-843,189-288
     picture words: «قمت»@1657-1831,187-286 «بالضغط»@1350-1629,187-287 «المباشر»@1048-1318,188-287 «على»@871-1025,188-287 «الجرح»@628-843,188-288
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
@@ -841,10 +841,10 @@ truth: «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.738,0.887,0.039,0.070 «تسمعينني»@0.653,0.887,0.119,0.071 «؟»+sep« »@0.582,0.888,0.013,0.070 «هل»+sep« »@0.545,0.888,0.034,0.070 «تسمعينني»@0.458,0.888,0.119,0.070 «؟»+sep« »@0.388,0.888,0.015,0.070 «انظري»+sep« »@0.332,0.888,0.080,0.070 «إلي»@0.262,0.889,0.041,0.071
-- Lens format: png ✓ 587KB 1378ms; jpeg95 ✓ 100KB 443ms; jpeg85 ✓ 62KB 360ms; jpeg70 ✓ 48KB 327ms; jpeg40 ✓ 36KB 311ms;
+- Lens format: png ✓ 587KB 1320ms; jpeg95 ✓ 100KB 456ms; jpeg85 ✓ 62KB 356ms; jpeg70 ✓ 48KB 331ms; jpeg40 ✓ 36KB 656ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» 1500×844
-- Lens two views (one request 118KB 468ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
+- Lens two views (one request 118KB 485ms): letters ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» picture ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي» fused ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
     letters words: «هل»@1082-1139,722-778 «تسمعينني»@891-1070,722-778 «؟»@861-884,722-778 «هل»@789-844,722-778 «تسمعينني»@597-777,722-778 «؟»@574-592,722-778 «انظري»@439-552,722-778 «إلي»@362-423,722-779
     picture words: «هل»@1079-1138,719-778 «تسمعينني»@891-1069,720-779 «؟»@862-884,720-779 «هل»@790-844,720-779 «تسمعينني»@598-777,720-779 «؟»@571-591,720-779 «انظري»@441-553,720-779 «إلي»@363-424,720-780
 - Lens app ✓ shape ✓ «هل تسمعينني؟ هل تسمعينني؟ انظري إلي»
@@ -859,10 +859,10 @@ truth: «قمت بالضغط المباشر على الجرح»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «قمت»+sep« »@0.669,0.886,0.062,0.059 «بالضغط»+sep« »@0.585,0.887,0.095,0.060 «المباشر»+sep« »@0.483,0.887,0.093,0.059 «على»+sep« »@0.404,0.887,0.055,0.059 «الجرح»@0.336,0.888,0.074,0.060
-- Lens format: png ✓ 497KB 1066ms; jpeg95 ✓ 86KB 384ms; jpeg85 ✓ 54KB 337ms; jpeg70 ✓ 42KB 497ms; jpeg40 ✓ 33KB 362ms;
+- Lens format: png ✓ 497KB 1150ms; jpeg95 ✓ 86KB 460ms; jpeg85 ✓ 54KB 520ms; jpeg70 ✓ 42KB 561ms; jpeg40 ✓ 33KB 285ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «قمت بالضغط المباشر على الجرح» 1500×844
-- Lens two views (one request 103KB 457ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
+- Lens two views (one request 103KB 467ms): letters ✓ «قمت بالضغط المباشر على الجرح» picture ✓ «قمت بالضغط المباشر على الجرح» fused ✓ «قمت بالضغط المباشر على الجرح»
     letters words: «قمت»@963-1051,724-774 «بالضغط»@808-950,724-774 «المباشر»@657-795,724-774 «على»@568-649,724-774 «الجرح»@451-557,724-775
     picture words: «قمت»@956-1050,721-775 «بالضغط»@807-949,721-775 «المباشر»@654-795,721-776 «على»@565-648,722-776 «الجرح»@448-557,722-777
 - Lens app ✓ shape ✓ «قمت بالضغط المباشر على الجرح»
@@ -878,10 +878,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
     p0 dir=1 lang=null
       line: «-»+sep« »@0.532,0.802,0.011,0.058 «هوليا»+sep« »@0.489,0.802,0.055,0.059
       line: «-»+sep« »@0.608,0.890,0.013,0.060 «ابتعدي»+sep« »@0.555,0.890,0.093,0.060 «يا»+sep« »@0.492,0.890,0.019,0.060 «جوليزار»@0.428,0.891,0.089,0.062
-- Lens format: png ✓ 472KB 982ms; jpeg95 ✓ 83KB 497ms; jpeg85 ✓ 52KB 348ms; jpeg70 ✓ 41KB 546ms; jpeg40 ✓ 32KB 336ms;
+- Lens format: png ✓ 472KB 1814ms; jpeg95 ✓ 83KB 378ms; jpeg85 ✓ 52KB 671ms; jpeg70 ✓ 41KB 404ms; jpeg40 ✓ 32KB 322ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «هوليا ابتعدي يا جوليزار» 1500×844
-- Lens two views (one request 99KB 502ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
+- Lens two views (one request 99KB 475ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
     letters words: «-»@790-806,655-701 «هوليا»@693-779,655-702 «-»@905-923,726-778 «ابتعدي»@763-902,726-778 «يا»@724-752,726-778 «جوليزار»@570-710,726-779
     picture words: «-»@789-806,652-701 «هوليا»@692-775,652-702 «-»@903-921,724-777 «ابتعدي»@763-896,724-778 «يا»@723-752,725-778 «جوليزار»@575-707,725-779
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -895,10 +895,10 @@ truth: «هوليا. استيقظي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هوليا»@0.579,0.834,0.068,0.132 «.»+sep« »@0.538,0.834,0.007,0.132 «استيقظي»@0.452,0.836,0.138,0.134
-- Lens format: png ✓ 169KB 705ms; jpeg95 ✓ 59KB 355ms; jpeg85 ✓ 39KB 335ms; jpeg70 ✓ 31KB 491ms; jpeg40 ✓ 24KB 350ms;
+- Lens format: png ✓ 169KB 634ms; jpeg95 ✓ 59KB 697ms; jpeg85 ✓ 39KB 337ms; jpeg70 ✓ 31KB 329ms; jpeg40 ✓ 24KB 349ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هوليا. استيقظي» 1920×432
-- Lens two views (one request 73KB 671ms): letters ✓ «هوليا. استيقظي» picture ✓ «هوليا. استيقظي» fused ✓ «هوليا. استيقظي»
+- Lens two views (one request 73KB 416ms): letters ✓ «هوليا. استيقظي» picture ✓ «هوليا. استيقظي» fused ✓ «هوليا. استيقظي»
     letters words: «هوليا»@1046-1177,334-388 «.»@1029-1039,334-388 «استيقظي»@736-998,334-388
     picture words: «هوليا»@1049-1179,332-389 «.»@1027-1040,332-389 «استيقظي»@734-998,332-389
 - Lens app ✓ shape ✓ «هوليا. استيقظي»
@@ -913,10 +913,10 @@ truth: «هوليا هي آخر همي الآن»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هوليا»+sep« »@0.628,0.820,0.069,0.171 «هي»+sep« »@0.558,0.819,0.046,0.171 «آخر»+sep« »@0.501,0.819,0.051,0.171 «همي»+sep« »@0.433,0.820,0.064,0.171 «الآن»@0.364,0.819,0.052,0.171
-- Lens format: png ✓ 132KB 458ms; jpeg95 ✓ 48KB 475ms; jpeg85 ✓ 34KB 343ms; jpeg70 ✓ 27KB 381ms; jpeg40 ✓ 22KB 483ms;
+- Lens format: png ✓ 132KB 447ms; jpeg95 ✓ 48KB 321ms; jpeg85 ✓ 34KB 323ms; jpeg70 ✓ 27KB 578ms; jpeg40 ✓ 22KB 546ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هوليا هي آخر همي الآن» 1920×432
-- Lens two views (one request 69KB 394ms): letters ✓ «هوليا هي آخر همي الآن» picture ✓ «هوليا هي آخر همي الآن» fused ✓ «هوليا هي آخر همي الآن»
+- Lens two views (one request 69KB 416ms): letters ✓ «هوليا هي آخر همي الآن» picture ✓ «هوليا هي آخر همي الآن» fused ✓ «هوليا هي آخر همي الآن»
     letters words: «هوليا»@1141-1273,321-387 «هي»@1032-1118,321-387 «آخر»@916-1009,321-387 «همي»@782-895,321-387 «الآن»@651-746,321-387
     picture words: «هوليا»@1139-1269,319-390 «هي»@1025-1115,319-390 «آخر»@910-1008,319-390 «همي»@771-893,319-390 «الآن»@648-746,319-391 «:»@1270-1297,264-282 «C»@1320-1347,257-289
 - Lens app ✓ shape ✓ «هوليا هي آخر همي الآن»
@@ -933,10 +933,10 @@ truth: «- هوليا ⏎ - ابتعدي يا جوليزار»
       line: «-»+sep« »@0.540,0.661,0.009,0.118 «هوليا»+sep« »@0.490,0.661,0.068,0.118
     p1 dir=1 lang=null
       line: «-»+sep« »@0.621,0.833,0.010,0.130 «ابتعدي»+sep« »@0.561,0.833,0.083,0.130 «يا»+sep« »@0.496,0.833,0.017,0.130 «جوليزار»@0.422,0.834,0.104,0.132
-- Lens format: png ✓ 238KB 705ms; jpeg95 ✓ 51KB 357ms; jpeg85 ✓ 34KB 393ms; jpeg70 ✓ 28KB 554ms; jpeg40 ✓ 22KB 374ms;
+- Lens format: png ✓ 238KB 718ms; jpeg95 ✓ 51KB 329ms; jpeg85 ✓ 34KB 350ms; jpeg70 ✓ 28KB 313ms; jpeg40 ✓ 22KB 332ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هوليا ابتعدي يا جوليزار» 1920×432
-- Lens two views (one request 70KB 376ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
+- Lens two views (one request 70KB 397ms): letters ✓ «هوليا ابتعدي يا جوليزار» picture ✓ «هوليا ابتعدي يا جوليزار» fused ✓ «هوليا ابتعدي يا جوليزار»
     letters words: «-»@1026-1045,259-310 «هوليا»@874-1005,259-311 «-»@1183-1204,334-388 «ابتعدي»@996-1156,334-388 «يا»@936-970,334-388 «جوليزار»@710-911,334-388
     picture words: «-»@1027-1045,259-310 «هوليا»@875-1005,259-311 «-»@1183-1201,332-387 «ابتعدي»@997-1157,332-387 «يا»@936-968,332-387 «جوليزار»@710-909,332-388
 - Lens app ✓ shape ✓ «هوليا ابتعدي يا جوليزار»
@@ -952,10 +952,10 @@ truth: «هوليا. ساعدوني ⏎ ماذا حدث؟»
     p0 dir=1 lang=null
       line: «هوليا»@0.577,0.662,0.068,0.125 «.»+sep« »@0.534,0.663,0.005,0.123 «ساعدوني»+sep« »@0.453,0.663,0.127,0.125
       line: «ماذا»+sep« »@0.545,0.818,0.050,0.104 «حدث»@0.475,0.818,0.066,0.104 «؟»@0.437,0.821,0.016,0.104
-- Lens format: png ✓ 396KB 989ms; jpeg95 ✓ 78KB 405ms; jpeg85 ✓ 50KB 352ms; jpeg70 ✓ 38KB 414ms; jpeg40 ✓ 29KB 329ms;
+- Lens format: png ✓ 396KB 895ms; jpeg95 ✓ 78KB 583ms; jpeg85 ✓ 50KB 331ms; jpeg70 ✓ 38KB 304ms; jpeg40 ✓ 29KB 320ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✓ «هوليا. ساعدوني ماذا حدث؟» 1920×432
-- Lens two views (one request 90KB 440ms): letters ✓ «هوليا. ساعدوني ماذا حدث؟» picture ✓ «هوليا. ساعدوني ماذا حدث؟» fused ✓ «هوليا. ساعدوني ماذا حدث؟»
+- Lens two views (one request 90KB 447ms): letters ✓ «هوليا. ساعدوني ماذا حدث؟» picture ✓ «هوليا. ساعدوني ماذا حدث؟» fused ✓ «هوليا. ساعدوني ماذا حدث؟»
     letters words: «هوليا»@1040-1171,258-311 «.»@1020-1031,259-312 «ساعدوني»@749-993,258-313 «ماذا»@996-1095,331-374 «حدث»@850-975,331-374 «؟»@824-854,332-375
     picture words: «هوليا»@1041-1172,256-312 «.»@1021-1031,257-312 «ساعدوني»@751-992,256-313 «ماذا»@997-1095,331-375 «حدث»@850-974,331-375 «؟»@825-853,332-376
 - Lens app ✓ shape ✓ «هوليا. ساعدوني ماذا حدث؟»
@@ -969,10 +969,10 @@ truth: «بخير بخير أجل أنا بخير»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «بخير»+sep« »@0.621,0.836,0.059,0.201 «بخير»+sep« »@0.550,0.837,0.062,0.204 «أجل»+sep« »@0.484,0.839,0.053,0.201 «أنا»+sep« »@0.433,0.840,0.029,0.204 «بخير»+sep« »@0.375,0.841,0.061,0.201 «.»@0.321,0.844,0.020,0.201
-- Lens format: png ✗ (1) 163KB 626ms; jpeg95 ✗ (1) 61KB 349ms; jpeg85 ✗ (1) 41KB 317ms; jpeg70 ✗ (1) 32KB 340ms; jpeg40 ✗ (1) 25KB 319ms;
+- Lens format: png ✗ (1) 163KB 556ms; jpeg95 ✗ (1) 61KB 379ms; jpeg85 ✗ (1) 41KB 362ms; jpeg70 ✗ (1) 32KB 319ms; jpeg40 ✗ (1) 25KB 297ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✗ (1) «بخیر بخير أجل أنا بخير» 1920×432
-- Lens two views (one request 75KB 453ms): letters ✓ «بخير بخير أجل أنا بخير» picture ✓ «بخير بخير أجل أنا بخير» fused ✓ «بخير بخير أجل أنا بخير»
+- Lens two views (one request 75KB 383ms): letters ✓ «بخير بخير أجل أنا بخير» picture ✓ «بخير بخير أجل أنا بخير» fused ✓ «بخير بخير أجل أنا بخير»
     letters words: «بخیر»@1134-1246,320-385 «بخير»@999-1114,320-385 «أجل»@879-979,320-385 «أنا»@806-854,320-385 «بخير»@665-776,320-386
     picture words: «بخير»@1130-1250,314-405 «بخير»@1000-1118,315-405 «أجل»@878-982,315-405 «أنا»@804-857,316-406 «بخير»@661-780,316-406 «.»@592-632,317-407
 - Lens app ✓ shape ✓ «بخير بخير أجل أنا بخير»
@@ -987,10 +987,10 @@ truth: «أريد أمي»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «أريد»+sep« »@0.534,0.814,0.056,0.174 «أمي»@0.467,0.815,0.055,0.176
-- Lens format: png ✓ 99KB 435ms; jpeg95 ✓ 35KB 309ms; jpeg85 ✓ 25KB 294ms; jpeg70 ✓ 22KB 374ms; jpeg40 ✓ 18KB 293ms;
+- Lens format: png ✓ 99KB 588ms; jpeg95 ✓ 35KB 490ms; jpeg85 ✓ 25KB 507ms; jpeg70 ✓ 22KB 296ms; jpeg40 ✓ 18KB 319ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «أريد أمي» 1920×432
-- Lens two views (one request 52KB 521ms): letters ✓ «أريد أمي» picture ✓ «أريد أمي» fused ✓ «أريد أمي»
+- Lens two views (one request 52KB 416ms): letters ✓ «أريد أمي» picture ✓ «أريد أمي» fused ✓ «أريد أمي»
     letters words: «أريد»@973-1066,322-387 «أمي»@854-950,322-388
     picture words: «C»@606-646,96-125 «أريد»@970-1066,317-397 «أمي»@850-950,317-398
 - Lens app ✓ shape ✓ «أريد أمي»
@@ -1005,10 +1005,10 @@ truth: «وجدته»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «وجدته»@0.499,0.818,0.111,0.157
-- Lens format: png ✓ 71KB 336ms; jpeg95 ✓ 28KB 275ms; jpeg85 ✓ 19KB 288ms; jpeg70 ✓ 14KB 293ms; jpeg40 ✓ 11KB 297ms;
+- Lens format: png ✓ 71KB 367ms; jpeg95 ✓ 28KB 507ms; jpeg85 ✓ 19KB 270ms; jpeg70 ✓ 14KB 274ms; jpeg40 ✓ 11KB 297ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «وجدته» 2460×432
-- Lens two views (one request 82KB 438ms): letters ✓ «وجدته» picture ✓ «وجدته» fused ✓ «وجدته»
+- Lens two views (one request 82KB 415ms): letters ✓ «وجدته» picture ✓ «وجدته» fused ✓ «وجدته»
     letters words: «وجدته»@1099-1361,321-387
     picture words: «وجدته»@1094-1364,320-390
 - Lens app ✓ shape ✓ «وجدته»
@@ -1023,10 +1023,10 @@ truth: «حقا»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «حقا»@0.498,0.743,0.072,0.190
-- Lens format: png ✓ 68KB 318ms; jpeg95 ✗ (3) 26KB 267ms; jpeg85 ✓ 18KB 262ms; jpeg70 ✓ 14KB 257ms; jpeg40 ✓ 10KB 345ms;
+- Lens format: png ✓ 68KB 320ms; jpeg95 ✗ (3) 26KB 260ms; jpeg85 ✓ 18KB 283ms; jpeg70 ✓ 14KB 297ms; jpeg40 ✓ 10KB 269ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حقا» 2460×432
-- Lens two views (one request 78KB 378ms): letters ✓ «حقا» picture ✓ «حقا» fused ✓ «حقا»
+- Lens two views (one request 78KB 404ms): letters ✓ «حقا» picture ✓ «حقا» fused ✓ «حقا»
     letters words: «حقا»@1149-1310,291-365
     picture words: «حقا»@1146-1312,287-368
 - Lens app ✓ shape ✓ «حقا»
@@ -1039,10 +1039,10 @@ truth: «حقًا؟»
     full «»
     lines 
     words (Lens's own lines, word by word with its box)
-(no layout)- Lens format: png ✗ (4) 107KB 456ms; jpeg95 ✗ (4) 28KB 310ms; jpeg85 ✗ (4) 18KB 329ms; jpeg70 ✗ (4) 14KB 343ms; jpeg40 ✗ (4) 10KB 323ms;
+(no layout)- Lens format: png ✗ (4) 107KB 706ms; jpeg95 ✗ (4) 28KB 255ms; jpeg85 ✗ (4) 18KB 268ms; jpeg70 ✗ (4) 14KB 305ms; jpeg40 ✗ (4) 10KB 351ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حقا؟» 2460×432
-- Lens two views (one request 80KB 454ms): letters ✓ «حقا؟» picture ✗ (4) «» fused ✓ «حقا؟»
+- Lens two views (one request 80KB 423ms): letters ✓ «حقا؟» picture ✗ (4) «» fused ✓ «حقا؟»
     letters words: «حقا»@1169-1328,284-360 «؟»@1112-1177,285-361
     picture words:
 - Lens app ✓ shape ✗ «حقا؟» «حقا؟»
@@ -1057,11 +1057,11 @@ truth: «اه !عود السنجاب ذلك إنه لطيف»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «اه»+sep« »@0.767,0.775,0.033,0.236 «عود»+sep« »@0.687,0.775,0.063,0.236 «السنجاب»+sep« »@0.557,0.775,0.159,0.236 «ذلك»+sep« »@0.431,0.775,0.069,0.236 «إنه»+sep« »@0.363,0.775,0.050,0.236 «لطيف»@0.265,0.778,0.109,0.241
-- Lens format: png ✗ (1) 179KB 544ms; jpeg95 ✗ (1) 46KB 314ms; jpeg85 ✗ (1) 29KB 300ms; jpeg70 ✗ (1) 21KB 376ms; jpeg40 ✗ (1) 16KB 303ms;
+- Lens format: png ✗ (1) 179KB 549ms; jpeg95 ✗ (1) 46KB 318ms; jpeg85 ✗ (1) 29KB 315ms; jpeg70 ✗ (1) 21KB 271ms; jpeg40 ✗ (1) 16KB 290ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «اه!عود السنجاب ذلك إنه لطيف» 2460×432
     marks by the ink: «!»@1784-1802
-- Lens two views (one request 118KB 497ms): letters ✗ (1) «اه عود السنجاب ذلك إنه لطيف» picture ✗ (1) «اه عود السنجاب ذلك إنه لطيف» fused ✓ «اه!عود السنجاب ذلك إنه لطيف»
+- Lens two views (one request 118KB 475ms): letters ✗ (1) «اه عود السنجاب ذلك إنه لطيف» picture ✗ (1) «اه عود السنجاب ذلك إنه لطيف» fused ✓ «اه!عود السنجاب ذلك إنه لطيف»
     letters words: «اه»@1850-1922,291-385 «عود»@1611-1765,291-385 «السنجاب»@1181-1562,291-385 «ذلك»@978-1139,291-385 «إنه»@839-947,291-385 «لطيف»@531-789,291-386
     picture words: «اه»@1848-1926,285-388 «عود»@1611-1766,285-388 «السنجاب»@1176-1567,285-388 «ذلك»@985-1145,285-388 «إنه»@835-949,285-388 «لطيف»@527-787,285-389
 - Lens app ✓ shape ✓ «اه!عود السنجاب ذلك إنه لطيف»
@@ -1076,10 +1076,10 @@ truth: «ايه ؟ أهاذا ؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «ايه»+sep« »@0.584,0.752,0.050,0.282 «؟»+sep« »@0.535,0.752,0.028,0.282 «أماذا»+sep« »@0.468,0.752,0.081,0.282 «؟»@0.404,0.752,0.022,0.282
-- Lens format: png ✗ (1) 120KB 450ms; jpeg95 ✗ (1) 32KB 301ms; jpeg85 ✗ (1) 20KB 333ms; jpeg70 ✗ (1) 16KB 288ms; jpeg40 ✗ (2) 12KB 360ms;
+- Lens format: png ✗ (1) 120KB 474ms; jpeg95 ✗ (1) 32KB 308ms; jpeg85 ✗ (1) 20KB 300ms; jpeg70 ✗ (1) 16KB 286ms; jpeg40 ✗ (2) 12KB 290ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «ايه؟ أهاذا؟» 2460×432
-- Lens two views (one request 89KB 433ms): letters ✗ (11) «» picture ✓ «ايه؟ أهاذا؟» fused ✓ «ايه؟ أهاذا؟»
+- Lens two views (one request 89KB 501ms): letters ✗ (11) «» picture ✓ «ايه؟ أهاذا؟» fused ✓ «ايه؟ أهاذا؟»
     letters words:
     picture words: «ايه»@1375-1497,266-386 «؟»@1288-1350,266-386 «أهاذا»@1049-1254,266-386 «؟»@969-1023,266-386
 - Lens app ✓ shape ✓ «ايه؟ أهاذا؟»
@@ -1094,11 +1094,11 @@ truth: «بصراحه ، بجب عليكي أن تكوني أكثر حذرا»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «بصراحه»+sep« »@0.805,0.763,0.139,0.278 «،»+sep« »@0.718,0.764,0.014,0.278 «يجب»+sep« »@0.655,0.763,0.085,0.278 «عليكي»+sep« »@0.546,0.766,0.118,0.282 «أن»+sep« »@0.455,0.768,0.041,0.278 «تكوني»+sep« »@0.361,0.768,0.114,0.278 «أكثر»+sep« »@0.253,0.768,0.078,0.278 «حذرا»@0.167,0.770,0.080,0.282
-- Lens format: png ✗ (1) 130KB 456ms; jpeg95 ✗ (1) 44KB 326ms; jpeg85 ✗ (1) 29KB 294ms; jpeg70 ✗ (1) 22KB 351ms; jpeg40 ✗ (1) 16KB 281ms;
+- Lens format: png ✗ (1) 130KB 490ms; jpeg95 ✗ (1) 44KB 294ms; jpeg85 ✗ (1) 29KB 311ms; jpeg70 ✗ (1) 22KB 308ms; jpeg40 ✗ (1) 16KB 282ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✗ (1) «بصراحه، يجب عليكي أن تكوني أكثر حذرا» 2460×432
     marks by the ink: «،»@1750-1783
-- Lens two views (one request 124KB 460ms): letters ✗ (1) «بصراحه، يجب عليكي أن تكوني أكثر حذرا» picture ✗ (2) «بصراحه يجب عليكي أن تكوني أكثر حذرا» fused ✗ (1) «بصراحه، يجب عليكي أن تكوني أكثر حذرا»
+- Lens two views (one request 124KB 544ms): letters ✗ (1) «بصراحه، يجب عليكي أن تكوني أكثر حذرا» picture ✗ (2) «بصراحه يجب عليكي أن تكوني أكثر حذرا» fused ✗ (1) «بصراحه، يجب عليكي أن تكوني أكثر حذرا»
     letters words: «بصراحه»@1819-2141,271-386 «،»@1759-1775,271-386 «يجب»@1521-1708,271-387 «عليكي»@1209-1481,272-387 «أن»@1066-1167,272-387 «تكوني»@763-1024,272-387 «أكثر»@533-718,272-387 «حذرا»@316-500,272-388
     picture words: «بصراحه»@1815-2148,270-392 «،»@1750-1783,271-393 «يجب»@1507-1715,271-393 «عليكي»@1195-1486,271-393 «أن»@1064-1168,271-393 «تكوني»@755-1028,271-393 «أكثر»@531-718,271-393 «حذرا»@320-507,271-394
 - Lens app ✗ (1) shape ✗ «بصراحه، يجب عليكي أن تكوني أكثر حذرا» «بصراحه، يجب عليكي أن تكوني أكثر حذرا»
@@ -1113,10 +1113,10 @@ truth: «سامي!»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «سامي»@0.507,0.787,0.117,0.241 «!»@0.445,0.792,0.016,0.241
-- Lens format: png ✓ 71KB 378ms; jpeg95 ✓ 23KB 328ms; jpeg85 ✓ 15KB 270ms; jpeg70 ✓ 12KB 302ms; jpeg40 ✓ 9KB 269ms;
+- Lens format: png ✓ 71KB 331ms; jpeg95 ✓ 23KB 285ms; jpeg85 ✓ 15KB 282ms; jpeg70 ✓ 12KB 272ms; jpeg40 ✓ 9KB 286ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «سامي!» 2460×432
-- Lens two views (one request 73KB 370ms): letters ✓ «سامي!» picture ✓ «سامي!» fused ✓ «سامي!»
+- Lens two views (one request 73KB 409ms): letters ✓ «سامي!» picture ✓ «سامي!» fused ✓ «سامي!»
     letters words: «سامي»@1127-1378,293-386 «!»@1083-1106,294-387
     picture words: «سامي»@1116-1385,283-393 «!»@1079-1111,284-394
 - Lens app ✓ shape ✓ «سامي!»
@@ -1130,7 +1130,7 @@ truth: «»
     full «»
     lines 
     words (Lens's own lines, word by word with its box)
-(no layout)- Lens format: png ✓ 115KB 777ms; jpeg95 ✓ 27KB 420ms; jpeg85 ✓ 17KB 299ms; jpeg70 ✓ 13KB 379ms; jpeg40 ✓ 10KB 390ms;
+(no layout)- Lens format: png ✓ 115KB 522ms; jpeg95 ✓ 27KB 349ms; jpeg85 ✓ 17KB 338ms; jpeg70 ✓ 13KB 611ms; jpeg40 ✓ 10KB 308ms;
 - Lens letters alone: no outlined letters
 - Lens app ✓ shape ✓ «»
     looks: الصورة «» | ×2 «:» | الوسط «» | الوسط ×2 «» → لا ترجمة
@@ -1142,7 +1142,7 @@ truth: «»
     full «»
     lines 
     words (Lens's own lines, word by word with its box)
-(no layout)- Lens format: png ✓ 64KB 328ms; jpeg95 ✓ 24KB 293ms; jpeg85 ✓ 17KB 375ms; jpeg70 ✓ 13KB 276ms; jpeg40 ✓ 10KB 670ms;
+(no layout)- Lens format: png ✓ 64KB 389ms; jpeg95 ✓ 24KB 257ms; jpeg85 ✓ 17KB 289ms; jpeg70 ✓ 13KB 271ms; jpeg40 ✓ 10KB 545ms;
 - Lens letters alone: no outlined letters
 - Lens app ✓ shape ✓ «»
     looks: الصورة «» | ×2 «» | الوسط «» | الوسط ×2 «» → لا ترجمة
@@ -1157,10 +1157,10 @@ truth: «وقع سكاب بورست في ⏎ ”فينيكس-أريزونا“ �
     p0 dir=1 lang=null
       line: «وقع»+sep« »@0.627,0.572,0.057,0.190 «سكاب»+sep« »@0.550,0.572,0.080,0.190 «بورست»+sep« »@0.448,0.572,0.104,0.190 «في»+sep« »@0.365,0.572,0.048,0.190
       line: «"»@0.714,0.812,0.017,0.218 «فينيكس»+sep« »@0.648,0.812,0.110,0.218 «أريزونا»@0.545,0.812,0.085,0.218 «"»+sep« »@0.487,0.812,0.015,0.218 «قبل»+sep« »@0.441,0.812,0.049,0.218 «٨»+sep« »@0.399,0.812,0.016,0.218 «ساعات»@0.327,0.815,0.099,0.222
-- Lens format: png ✗ (4) 475KB 1004ms; jpeg95 ✗ (5) 92KB 398ms; jpeg85 ✗ (4) 55KB 288ms; jpeg70 ✗ (5) 39KB 389ms; jpeg40 ✗ (4) 26KB 336ms;
+- Lens format: png ✗ (4) 475KB 1150ms; jpeg95 ✗ (5) 92KB 384ms; jpeg85 ✗ (4) 55KB 525ms; jpeg70 ✗ (5) 39KB 296ms; jpeg40 ✗ (4) 26KB 404ms;
 - letters alone not trusted (box or another colour: the app reads the picture)
 - Lens letters alone ✗ (27) «”فينيكس-أريزونا“ قبل ۸ ساعات. في واقع» 2460×432
-- Lens two views (one request 196KB 603ms): letters ✗ (27) «”فينيكس-أريزونا“ قبل ٨ ساعات. فين واقع» picture ✗ (7) «وقع سكاب بورست في " فينيكس - أريزونا " قبل 8 ساعات.» fused ✗ (27) «”فينيكس-أريزونا“ قبل ٨ ساعات. فين واقع»
+- Lens two views (one request 196KB 677ms): letters ✗ (27) «”فينيكس-أريزونا“ قبل ٨ ساعات. فين واقع» picture ✗ (7) «وقع سكاب بورست في " فينيكس - أريزونا " قبل 8 ساعات.» fused ✗ (27) «”فينيكس-أريزونا“ قبل ٨ ساعات. فين واقع»
     letters words: «في»@845-955,220-281 «”»@1743-1773,294-380 «فينيكس»@1467-1732,294-380 «-»@1452-1470,294-380 «أريزونا»@1230-1443,294-380 «“»@1184-1219,294-380 «قبل»@1028-1148,294-380 «۸»@960-1003,294-380 «ساعات»@702-925,294-380 «.»@682-695,295-381 «فين»@1629-1733,241-357 «واقع»@1478-1629,241-358
     picture words: «وقع»@1473-1610,208-283 «سكاب»@1254-1451,208-283 «بورست»@985-1229,208-283 «في»@846-955,208-284 «"»@1737-1782,289-382 «فينيكس»@1455-1731,289-382 «-»@1453-1474,289-382 «أريزونا»@1229-1445,289-382 «"»@1178-1221,289-382 «قبل»@1021-1149,289-382 «8»@952-1004,289-382 «ساعات»@701-926,289-382 «.»@678-695,289-382 «-»@622-651,290-383
 - Lens app ✗ (4) shape ✗ «وقع سكاب بورست في ⏎ "فينيكس أريزونا" قبل ٨ ساعات» «وقع سكاب بورست في "فينيكس أريزونا" قبل ٨ ساعات»
@@ -1174,10 +1174,10 @@ truth: «وجدته»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «وجدته»@0.500,0.796,0.107,0.236
-- Lens format: png ✓ 77KB 440ms; jpeg95 ✓ 28KB 284ms; jpeg85 ✓ 19KB 464ms; jpeg70 ✓ 14KB 403ms; jpeg40 ✓ 11KB 277ms;
+- Lens format: png ✓ 77KB 350ms; jpeg95 ✓ 28KB 579ms; jpeg85 ✓ 19KB 304ms; jpeg70 ✓ 14KB 313ms; jpeg40 ✓ 11KB 581ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «وجدته» 2460×432
-- Lens two views (one request 84KB 447ms): letters ✓ «وجدته» picture ✓ «وجدته» fused ✓ «وجدته»
+- Lens two views (one request 84KB 427ms): letters ✓ «وجدته» picture ✓ «وجدته» fused ✓ «وجدته»
     letters words: «وجدته»@1109-1355,297-391
     picture words: «وجدته»@1105-1357,296-396
 - Lens app ✓ shape ✓ «وجدته»
@@ -1190,10 +1190,10 @@ truth: «حقا»
     full «»
     lines 
     words (Lens's own lines, word by word with its box)
-(no layout)- Lens format: png ✗ (3) 71KB 335ms; jpeg95 ✗ (3) 26KB 305ms; jpeg85 ✗ (3) 18KB 289ms; jpeg70 ✗ (3) 14KB 389ms; jpeg40 ✗ (3) 10KB 252ms;
+(no layout)- Lens format: png ✗ (3) 71KB 339ms; jpeg95 ✗ (3) 26KB 287ms; jpeg85 ✗ (3) 18KB 424ms; jpeg70 ✗ (3) 14KB 364ms; jpeg40 ✗ (3) 10KB 273ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «حقا» 2460×432
-- Lens two views (one request 79KB 427ms): letters ✓ «حقا» picture ✗ (3) «» fused ✓ «حقا»
+- Lens two views (one request 79KB 518ms): letters ✓ «حقا» picture ✗ (3) «» fused ✓ «حقا»
     letters words: «حقا»@1158-1307,278-362
     picture words:
 - Lens app ✓ shape ✓ «حقا»
@@ -1208,10 +1208,10 @@ truth: «رون لديها الكثير من الأصدقاء الذكون»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «رون»+sep« »@0.728,0.765,0.055,0.269 «لديها»+sep« »@0.660,0.765,0.059,0.269 «الكثير»+sep« »@0.573,0.763,0.093,0.273 «من»+sep« »@0.496,0.760,0.039,0.269 «الأصدقاء»+sep« »@0.409,0.758,0.115,0.273 «الذكون»@0.293,0.756,0.091,0.269
-- Lens format: png ✓ 124KB 444ms; jpeg95 ✓ 51KB 434ms; jpeg85 ✓ 34KB 332ms; jpeg70 ✓ 26KB 275ms; jpeg40 ✓ 19KB 292ms;
+- Lens format: png ✓ 124KB 433ms; jpeg95 ✓ 51KB 291ms; jpeg85 ✓ 34KB 286ms; jpeg70 ✓ 26KB 280ms; jpeg40 ✓ 19KB 304ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «رون لديها الكثير من الأصدقاء الذكون» 2460×432
-- Lens two views (one request 141KB 660ms): letters ✓ «رون لديها الكثير من الأصدقاء الذكون» picture ✓ «رون لديها الكثير من الأصدقاء الذكون» fused ✓ «رون لديها الكثير من الأصدقاء الذكون»
+- Lens two views (one request 141KB 462ms): letters ✓ «رون لديها الكثير من الأصدقاء الذكون» picture ✓ «رون لديها الكثير من الأصدقاء الذكون» fused ✓ «رون لديها الكثير من الأصدقاء الذكون»
     letters words: «رون»@1722-1854,282-383 «لديها»@1548-1701,282-383 «الكثير»@1297-1509,282-383 «من»@1175-1273,282-383 «الأصدقاء»@862-1134,282-383 «الذكون»@605-830,282-384
     picture words: «رون»@1726-1860,280-385 «لديها»@1541-1696,280-385 «الكثير»@1297-1518,280-385 «من»@1174-1268,280-385 «الأصدقاء»@868-1144,280-385 «الذكون»@611-837,280-385
 - Lens app ✓ shape ✓ «رون لديها الكثير من الأصدقاء الذكون»
@@ -1226,10 +1226,10 @@ truth: «أأيقظك سقوطك القريب من خلال النافذه ؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «أأيقظك»+sep« »@0.755,0.759,0.120,0.306 «سقوطك»+sep« »@0.631,0.759,0.111,0.306 «القريب»+sep« »@0.519,0.759,0.118,0.306 «من»+sep« »@0.432,0.759,0.047,0.306 «خلال»+sep« »@0.362,0.759,0.076,0.306 «النافذه»+sep« »@0.273,0.759,0.094,0.306 «؟»@0.205,0.764,0.027,0.306
-- Lens format: png ✓ 140KB 463ms; jpeg95 ✓ 45KB 337ms; jpeg85 ✓ 29KB 482ms; jpeg70 ✓ 22KB 289ms; jpeg40 ✓ 16KB 427ms;
+- Lens format: png ✓ 140KB 443ms; jpeg95 ✓ 45KB 302ms; jpeg85 ✓ 29KB 291ms; jpeg70 ✓ 22KB 297ms; jpeg40 ✓ 16KB 315ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «أأيقظك سقوطك القريب من خلال النافذه؟» 2460×432
-- Lens two views (one request 128KB 454ms): letters ✓ «أأيقظك سقوطك القريب من خلال النافذه؟» picture ✓ «أأيقظك سقوطك القريب من خلال النافذه؟» fused ✓ «أأيقظك سقوطك القريب من خلال النافذه؟»
+- Lens two views (one request 128KB 492ms): letters ✓ «أأيقظك سقوطك القريب من خلال النافذه؟» picture ✓ «أأيقظك سقوطك القريب من خلال النافذه؟» fused ✓ «أأيقظك سقوطك القريب من خلال النافذه؟»
     letters words: «أأيقظك»@1714-1972,264-377 «سقوطك»@1419-1688,264-377 «القريب»@1142-1388,264-377 «من»@1011-1111,264-377 «خلال»@800-984,264-377 «النافذه»@557-773,264-377 «؟»@483-531,265-378
     picture words: «أأيقظك»@1710-1990,263-379 «سقوطك»@1408-1690,263-379 «القريب»@1125-1411,263-379 «من»@1009-1118,263-379 «خلال»@797-982,263-379 «النافذه»@558-791,263-379 «؟»@475-536,264-380
 - Lens app ✓ shape ✓ «أأيقظك سقوطك القريب من خلال النافذه؟»
@@ -1244,11 +1244,11 @@ truth: «اه !عود السنجاب ذلك إنه لطيف»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «اه»+sep« »@0.719,0.771,0.031,0.245 «عود»+sep« »@0.650,0.771,0.049,0.245 «السنجاب»+sep« »@0.552,0.771,0.133,0.245 «ذلك»+sep« »@0.445,0.771,0.061,0.245 «إنه»+sep« »@0.391,0.771,0.042,0.245 «لطيف»@0.314,0.771,0.087,0.245
-- Lens format: png ✗ (1) 179KB 540ms; jpeg95 ✗ (1) 46KB 551ms; jpeg85 ✗ (1) 28KB 467ms; jpeg70 ✗ (1) 21KB 321ms; jpeg40 ✗ (1) 15KB 310ms;
+- Lens format: png ✗ (1) 179KB 577ms; jpeg95 ✗ (1) 46KB 309ms; jpeg85 ✗ (1) 28KB 321ms; jpeg70 ✗ (1) 21KB 509ms; jpeg40 ✗ (1) 15KB 317ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✗ (1) «اه عود السنجاب ذلك إنه لطيف» 2460×432
     marks by the ink: «!»@1668-1701
-- Lens two views (one request 119KB 535ms): letters ✗ (1) «اه عود السنجاب ذلك إنه لطيف» picture ✗ (1) «اه عود السنجاب ذلك إنه لطيف» fused ✓ «اه!عود السنجاب ذلك إنه لطيف»
+- Lens two views (one request 119KB 452ms): letters ✗ (1) «اه عود السنجاب ذلك إنه لطيف» picture ✗ (1) «اه عود السنجاب ذلك إنه لطيف» fused ✓ «اه!عود السنجاب ذلك إنه لطيف»
     letters words: «اه»@1728-1784,285-383 «عود»@1542-1661,285-383 «السنجاب»@1200-1507,285-383 «ذلك»@1037-1170,285-383 «إنه»@909-1003,285-383 «لطيف»@681-881,285-383
     picture words: «اه»@1728-1809,280-387 «!»@1668-1701,280-387 «عود»@1540-1660,280-387 «السنجاب»@1193-1522,280-387 «ذلك»@1028-1172,280-387 «إنه»@908-1012,280-387 «لطيف»@669-881,280-387
 - Lens app ✓ shape ✓ «اه!عود السنجاب ذلك إنه لطيف»
@@ -1261,10 +1261,10 @@ truth: «ايه ؟ أهاذا ؟»
     full «»
     lines 
     words (Lens's own lines, word by word with its box)
-(no layout)- Lens format: png ✗ (11) 127KB 431ms; jpeg95 ✗ (11) 33KB 286ms; jpeg85 ✗ (11) 21KB 308ms; jpeg70 ✗ (11) 16KB 296ms; jpeg40 ✗ (11) 12KB 258ms;
+(no layout)- Lens format: png ✗ (11) 127KB 445ms; jpeg95 ✗ (11) 33KB 284ms; jpeg85 ✗ (11) 21KB 304ms; jpeg70 ✗ (11) 16KB 278ms; jpeg40 ✗ (11) 12KB 286ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✗ (1) «ايه؟ أماذا؟» 2460×432
-- Lens two views (one request 91KB 566ms): letters ✗ (1) «ايه؟ أماذا؟» picture ✗ (11) «» fused ✗ (1) «ايه؟ أماذا؟»
+- Lens two views (one request 91KB 407ms): letters ✗ (1) «ايه؟ أماذا؟» picture ✗ (11) «» fused ✗ (1) «ايه؟ أماذا؟»
     letters words: «ايه»@1348-1438,274-382 «؟»@1276-1322,274-382 «أماذا»@1093-1253,274-382 «؟»@1017-1064,274-382
     picture words:
 - Lens app ✗ (1) shape ✗ «ايه؟ أماذا؟» «ايه؟ أماذا؟»
@@ -1279,10 +1279,10 @@ truth: «ماذا ؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=null lang=null
       line: «পর»+sep« »@0.518,0.764,0.064,0.222 «১»@0.467,0.764,0.024,0.222
-- Lens format: png ✗ (5) 110KB 438ms; jpeg95 ✗ (5) 29KB 458ms; jpeg85 ✓ 18KB 284ms; jpeg70 ✓ 14KB 313ms; jpeg40 ✗ (5) 10KB 331ms;
+- Lens format: png ✗ (5) 110KB 437ms; jpeg95 ✗ (5) 29KB 320ms; jpeg85 ✓ 18KB 282ms; jpeg70 ✓ 14KB 570ms; jpeg40 ✗ (5) 10KB 504ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «ماذا؟» 2460×432
-- Lens two views (one request 81KB 448ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
+- Lens two views (one request 81KB 384ms): letters ✓ «ماذا؟» picture ✓ «ماذا؟» fused ✓ «ماذا؟»
     letters words: «ماذا»@1201-1334,285-356 «؟»@1120-1175,285-356
     picture words: «ماذا»@1197-1340,280-365 «؟»@1116-1181,280-365
 - Lens app ✓ shape ✓ «ماذا؟»
@@ -1297,10 +1297,10 @@ truth: «معلمتنا لهذه السنه مهمله جدا ..»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «معلمتنا»+sep« »@0.668,0.755,0.102,0.231 «لهذه»+sep« »@0.577,0.755,0.059,0.231 «السنه»+sep« »@0.501,0.755,0.077,0.231 «مهمله»+sep« »@0.411,0.755,0.080,0.231 «جدا»+sep« »@0.336,0.755,0.050,0.231 «..»@0.289,0.757,0.024,0.236
-- Lens format: png ✓ 77KB 409ms; jpeg95 ✓ 58KB 339ms; jpeg85 ✓ 38KB 350ms; jpeg70 ✓ 29KB 277ms; jpeg40 ✓ 20KB 307ms;
+- Lens format: png ✓ 77KB 365ms; jpeg95 ✓ 58KB 309ms; jpeg85 ✓ 38KB 330ms; jpeg70 ✓ 29KB 306ms; jpeg40 ✓ 20KB 283ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «معلمتنا لهذه السنه مهمله جدا..» 2460×432
-- Lens two views (one request 142KB 540ms): letters ✓ «معلمتنا لهذه السنه مهمله جدا..» picture ✓ «معلمتنا لهذه السنه مهمله جدا..» fused ✓ «معلمتنا لهذه السنه مهمله جدا..»
+- Lens two views (one request 142KB 542ms): letters ✓ «معلمتنا لهذه السنه مهمله جدا..» picture ✓ «معلمتنا لهذه السنه مهمله جدا..» fused ✓ «معلمتنا لهذه السنه مهمله جدا..»
     letters words: «معلمتنا»@1519-1763,285-377 «لهذه»@1355-1487,285-377 «السنه»@1142-1319,285-377 «مهمله»@918-1108,285-377 «جدا»@771-888,285-377 «..»@686-739,285-378
     picture words: «معلمتنا»@1514-1770,277-384 «لهذه»@1352-1501,277-384 «السنه»@1144-1328,277-384 «مهمله»@920-1111,277-384 «جدا»@766-888,277-384 «..»@682-741,277-384
 - Lens app ✓ shape ✓ «معلمتنا لهذه السنه مهمله جدا..»
@@ -1315,10 +1315,10 @@ truth: «هل من الممكن أن تكون رون قد ضايقتها ...»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «هل»+sep« »@0.782,0.757,0.047,0.273 «من»+sep« »@0.731,0.757,0.045,0.273 «الممكن»+sep« »@0.650,0.757,0.118,0.273 «أن»+sep« »@0.565,0.757,0.040,0.273 «تكون»+sep« »@0.498,0.757,0.076,0.273 «رون»+sep« »@0.426,0.757,0.056,0.273 «قد»+sep« »@0.372,0.757,0.029,0.273 «ضايقتها»+sep« »@0.292,0.757,0.107,0.273 «....»@0.210,0.757,0.053,0.273
-- Lens format: png ✗ (1) 140KB 520ms; jpeg95 ✗ (1) 45KB 279ms; jpeg85 ✗ (1) 29KB 429ms; jpeg70 ✗ (1) 22KB 376ms; jpeg40 ✗ (1) 15KB 316ms;
+- Lens format: png ✗ (1) 140KB 527ms; jpeg95 ✗ (1) 45KB 369ms; jpeg85 ✗ (1) 29KB 309ms; jpeg70 ✗ (1) 22KB 288ms; jpeg40 ✗ (1) 15KB 272ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «هل من الممكن أن تكون رون قد ضايقتها...» 2460×432
-- Lens two views (one request 128KB 531ms): letters ✓ «هل من الممكن أن تكون رون قد ضايقتها...» picture ✓ «هل من الممكن أن تكون رون قد ضايقتها...» fused ✓ «هل من الممكن أن تكون رون قد ضايقتها...»
+- Lens two views (one request 128KB 499ms): letters ✓ «هل من الممكن أن تكون رون قد ضايقتها...» picture ✓ «هل من الممكن أن تكون رون قد ضايقتها...» fused ✓ «هل من الممكن أن تكون رون قد ضايقتها...»
     letters words: «هل»@1865-1976,276-386 «من»@1744-1850,276-386 «الممكن»@1456-1711,276-386 «أن»@1342-1429,276-386 «تكون»@1136-1315,276-386 «رون»@975-1108,276-386 «قد»@873-946,276-386 «ضايقتها»@580-845,276-386 «...»@479-548,343-360
     picture words: «هل»@1864-1984,274-386 «من»@1747-1850,274-386 «الممكن»@1457-1721,273-386 «أن»@1336-1435,273-385 «تكون»@1140-1317,272-384 «رون»@973-1116,272-384 «قد»@875-947,272-384 «ضايقتها»@579-852,271-383 «...»@469-561,271-383
 - Lens app ✓ shape ✓ «هل من الممكن أن تكون رون قد ضايقتها...»
@@ -1333,10 +1333,10 @@ truth: «لماذا ملابسك وسخه جدا؟»
     words (Lens's own lines, word by word with its box)
     p0 dir=1 lang=null
       line: «لماذا»+sep« »@0.650,0.745,0.072,0.259 «ملابسك»+sep« »@0.544,0.745,0.114,0.259 «وسخه»+sep« »@0.442,0.745,0.078,0.259 «جدا»+sep« »@0.366,0.745,0.049,0.259 «؟»@0.330,0.750,0.016,0.259
-- Lens format: png ✓ 96KB 461ms; jpeg95 ✓ 33KB 300ms; jpeg85 ✓ 21KB 325ms; jpeg70 ✓ 16KB 289ms; jpeg40 ✓ 12KB 266ms;
+- Lens format: png ✓ 96KB 448ms; jpeg95 ✓ 33KB 297ms; jpeg85 ✓ 21KB 295ms; jpeg70 ✓ 16KB 322ms; jpeg40 ✓ 12KB 285ms;
 - letters alone trusted (the app reads them instead of the picture)
 - Lens letters alone ✓ «لماذا ملابسك وسخه جدا؟» 2460×432
-- Lens two views (one request 99KB 505ms): letters ✓ «لماذا ملابسك وسخه جدا؟» picture ✓ «لماذا ملابسك وسخه جدا؟» fused ✓ «لماذا ملابسك وسخه جدا؟»
+- Lens two views (one request 99KB 459ms): letters ✓ «لماذا ملابسك وسخه جدا؟» picture ✓ «لماذا ملابسك وسخه جدا؟» fused ✓ «لماذا ملابسك وسخه جدا؟»
     letters words: «لماذا»@1511-1673,277-376 «ملابسك»@1203-1482,277-376 «وسخه»@993-1183,277-376 «جدا»@840-961,277-376 «؟»@796-832,277-376
     picture words: «لماذا»@1513-1685,275-382 «ملابسك»@1194-1477,275-382 «وسخه»@997-1184,275-382 «جدا»@841-963,275-382 «؟»@795-834,275-382
 - Lens app ✓ shape ✓ «لماذا ملابسك وسخه جدا؟»
@@ -1346,11 +1346,11 @@ truth: «لماذا ملابسك وسخه جدا؟»
 
 | format | avg size | median ms | p90 ms | failed |
 |---|---|---|---|---|
-| png | 186 KB | 585 | 785 | 0 |
-| jpeg95 | 43 KB | 346 | 458 | 0 |
-| jpeg85 | 25 KB | 335 | 467 | 0 |
-| jpeg70 | 19 KB | 335 | 491 | 0 |
-| jpeg40 | 14 KB | 328 | 435 | 0 |
+| png | 186 KB | 584 | 895 | 0 |
+| jpeg95 | 43 KB | 329 | 507 | 0 |
+| jpeg85 | 25 KB | 321 | 424 | 0 |
+| jpeg70 | 19 KB | 313 | 404 | 0 |
+| jpeg40 | 14 KB | 313 | 545 | 0 |
 
 ## Summary (after the app's classic cleaning; errors = edit distance to the truth)
 
@@ -1362,7 +1362,7 @@ truth: «لماذا ملابسك وسخه جدا؟»
 | lens format jpeg85 | 48/63 | 41 | 3.6% |
 | lens format jpeg70 | 48/63 | 42 | 3.7% |
 | lens format jpeg40 | 47/63 | 47 | 4.2% |
-| lens letters alone (diagnostic) | 47/60 | 59 | 5.2% |
+| lens letters alone (diagnostic) | 48/61 | 59 | 5.2% |
 | lens two views: letters half (diagnostic) | 48/61 | 66 | 5.8% |
 | lens two views: picture half (diagnostic) | 51/61 | 36 | 3.2% |
 | lens two views: fused (diagnostic) | 51/61 | 55 | 4.9% |
