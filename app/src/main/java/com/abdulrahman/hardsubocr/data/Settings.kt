@@ -266,8 +266,13 @@ class Settings(context: Context) {
 
     var videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine
         get() = enumOf("v_engine", com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE).let {
-            // 2.2 is no longer offered on its own (it still works inside "the most accurate")
-            if (it == com.abdulrahman.hardsubocr.video.VideoEngine.V22) com.abdulrahman.hardsubocr.video.VideoEngine.V21 else it
+            // 2.2 is no longer offered on its own (it still works inside "the most accurate"); the letters
+            // engine of 3.0.16 failed on real releases (lines doubled, pictures cut): back to the most accurate
+            when (it) {
+                com.abdulrahman.hardsubocr.video.VideoEngine.V22 -> com.abdulrahman.hardsubocr.video.VideoEngine.V21
+                com.abdulrahman.hardsubocr.video.VideoEngine.GLYPHS -> com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE
+                else -> it
+            }
         }
         set(v) = put("v_engine", v.name)
 
