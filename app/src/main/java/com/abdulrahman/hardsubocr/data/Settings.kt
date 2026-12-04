@@ -252,44 +252,37 @@ class Settings(context: Context) {
 
     val subStyle: SubStyle get() = if (darkText) SubStyle.DARK else SubStyle.LIGHT
 
-    var analyzeEvery: Int
-        get() = sp.getInt("v_every", 1)
-        set(v) = putInt("v_every", v)
+    /**
+     * 3.0.20: every frame, always. Skipping frames misses short lines: a real line shown for K frames between
+     * frames without it is caught from 4 frames when every frame is analysed, from 7 with every second one
+     * (every frame is decoded either way: skipping saves only the analysis).
+     */
+    val analyzeEvery: Int get() = 1
 
     /**
-     * 3.0.19: back to 80 for everyone once (a new key). A flicker shorter than this is dropped before it is
-     * read; a hole it leaves in a line is the line (the pieces either side are linked by their letters), so
-     * "no limit" no longer keeps anything a line needs — it only sends one-frame flickers to be read.
+     * 3.0.20: no piece is dropped for being short: a short piece of a line is the line, its letters decide
+     * (the shortest line the detector catches is 4 frames anyway). The slider, and the 80 that 3.0.19 put
+     * back without measuring anything, are gone.
      */
-    var minDurationMs: Int
-        get() = sp.getInt("v_min_ms3", 80)
-        set(v) = putInt("v_min_ms3", v)
+    val minDurationMs: Int get() = 0
 
     var videoMode: VideoMode
         get() = enumOf("v_mode", VideoMode.FRAMES_AND_TEXT)
         set(v) = put("v_mode", v.name)
 
-    var videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine
-        get() = enumOf("v_engine", com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE).let {
-            // 2.2 is no longer offered on its own (it still works inside "the most accurate"); the letters
-            // engine of 3.0.16 failed on real releases (lines doubled, pictures cut): back to the most accurate
-            when (it) {
-                com.abdulrahman.hardsubocr.video.VideoEngine.V22 -> com.abdulrahman.hardsubocr.video.VideoEngine.V21
-                com.abdulrahman.hardsubocr.video.VideoEngine.GLYPHS -> com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE
-                else -> it
-            }
-        }
-        set(v) = put("v_engine", v.name)
+    /**
+     * 3.0.20: one engine. «سريع» (2.1 alone) and «حساس لكل تغيير» (2.0 alone) are no longer offered — they
+     * still run inside it as evidence — and the letters engine of 3.0.16 had failed on real releases.
+     */
+    val videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine get() = com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE
 
     /** Vulkan compute acceleration (Adreno…), auto-verified against the CPU. */
     var gpu: Boolean
         get() = sp.getBoolean("v_gpu", true)
         set(v) = putBool("v_gpu", v)
 
-    /** Re-join one line that was cut into two pieces (flash, scene cut, false change). */
-    var repairSplits: Boolean
-        get() = sp.getBoolean("v_repair", true)
-        set(v) = putBool("v_repair", v)
+    /** Re-join one line cut into pieces (flash, scene cut, false change): 3.0.20, always — the engine's own work. */
+    val repairSplits: Boolean get() = true
 
     /** Background removal by combining several frames of the same subtitle. */
     /** Also save black-on-white images (VideoSubFinder TXTImages). */

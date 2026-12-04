@@ -60,7 +60,7 @@ import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
-import com.abdulrahman.hardsubocr.video.VideoEngine
+import com.abdulrahman.hardsubocr.core.ScanParams
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import androidx.compose.foundation.clickable
@@ -100,10 +100,6 @@ class SettingsUi(s: Settings) {
     var rtl by mutableStateOf(s.rtlMarks)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
-    var every by mutableIntStateOf(s.analyzeEvery)
-    var minMs by mutableIntStateOf(s.minDurationMs)
-    var repair by mutableStateOf(s.repairSplits)
-    var vEngine by mutableStateOf(s.videoEngine)
     var gpu by mutableStateOf(s.gpu)
 }
 
@@ -172,9 +168,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.READING, onOpen, selected,
                 "Lens وVision ${u.workersLens} • الذكاء الاصطناعي ${u.workersAi} • إعادة ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                videoEngineLabel(u.vEngine),
-                if (u.every == 1) "كل إطار" else "كل ${u.every} إطارات",
-                if (u.gpu) "Vulkan" else "المعالج المركزي"
+                "كل إطار", "السطر يُعرف بحروفه", if (u.gpu) "Vulkan" else "المعالج المركزي"
             ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
@@ -205,12 +199,6 @@ private fun Entry(p: SettingsPage, onOpen: (SettingsPage) -> Unit, selected: Set
     SettingsRow(p.emoji, p.title, summary, divider = !last, selected = p == selected) { onOpen(p) }
 }
 
-private fun videoEngineLabel(e: VideoEngine) = when (e) {
-    VideoEngine.ENSEMBLE -> "الأدق"
-    VideoEngine.V21, VideoEngine.V22 -> "سريع"
-    VideoEngine.CLASSIC -> "حساس لكل تغيير"
-    VideoEngine.GLYPHS -> "حروف الترجمة"
-}
 
 /**
  * One settings page: large title that folds into the bar while scrolling, content in 16 dp margins.
@@ -289,39 +277,25 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         }
 
         SettingsPage.VIDEO -> {
-            SettingsCard("طريقة الكشف") {
-                ChoiceList(
-                    listOf(
-                        ChoiceItem(
-                            VideoEngine.ENSEMBLE, "الأدق (موصى به)",
-                            "ثلاث طرق كشف معًا، وحيث تختلف تُقرأ صورها ويُحسم بالنص المقروء. أبطأ قليلًا."
-                        ),
-                        ChoiceItem(VideoEngine.V21, "سريع", "طريقة كشف واحدة."),
-                        ChoiceItem(VideoEngine.CLASSIC, "حساس لكل تغيير", "يقطع عند أي تغيّر في الشريط: لا يفوّت شيئًا لكن الصور المكررة أكثر.")
-                    ),
-                    u.vEngine
-                ) { u.vEngine = it; s.videoEngine = it }
-            }
-            SettingsCard("تحليل الإطارات") {
-                Segmented(
-                    listOf(1 to "كل إطار", 2 to "كل 2", 3 to "كل 3", 4 to "كل 4"),
-                    u.every,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) { u.every = it; s.analyzeEvery = it }
-                Hint("«كل إطار» = أدق توقيت، وبه تُعرف قطع السطر الواحد بحروفها. الباقي أسرع على الأجهزة الضعيفة.")
-                Spacer(Modifier.height(12.dp))
-                SliderRow(
-                    "أقل مدة للترجمة", if (u.minMs == 0) "بلا حد" else "${u.minMs} مللي ثانية", u.minMs.toFloat(), 0f..1000f, 0,
-                    onChange = { u.minMs = (it / 10).roundToInt() * 10 }, onDone = { s.minDurationMs = u.minMs },
-                    startLabel = "0", endLabel = "1000"
+            // 3.0.20: one engine and nothing to set in it. Each knob that was here decided something the engine
+            // now decides by its letters logic, and each could only cost lines (measured on real frames): skipping
+            // frames misses short lines (every 2: none under 7 frames); a minimum above the shortest line caught
+            // (4 frames) drops short lines, one below it drops only fragments the letters join anyway; «سريع» and
+            // «حساس لكل تغيير» alone gave the results the reports showed (both still run inside it, as evidence).
+            val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
+            SettingsCard("المحرك") {
+                Text(
+                    "يحلل كل إطار، ويكشف الترجمة بثلاث طرق معًا ويقرأ صورها، ويعرف السطر الواحد بحروفه ولو قطعه المشهد.",
+                    style = MaterialTheme.typography.bodyMedium
                 )
-                Hint("أي قطعة أقصر من هذا تُحذف قبل قراءتها: ومضة لا ترجمة. الافتراضي 80. ما يُحذف من داخل سطر لا يقسمه، فالسطر يُعرف بحروفه.")
-                Spacer(Modifier.height(4.dp))
-                SwitchRow(
-                    "إصلاح انقسام السطر الواحد",
-                    "إذا انقسمت نفس الترجمة إلى صورتين بسبب ومضة تُعاد صورة واحدة.",
-                    u.repair
-                ) { u.repair = it; s.repairSplits = it }
+                Spacer(Modifier.height(10.dp))
+                RowSpaced {
+                    // the shortest line it catches: the frames that confirm a new line and the one it appears in
+                    StatTile("أقصر ترجمة يلتقطها", "${engine.confirmFrames + 1} إطارات", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أطول فجوة داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(6.dp))
+                Hint("لا خيارات هنا عمدًا: تخطّي الإطارات أو حذف القطع القصيرة يُضيّع الأسطر القصيرة، والقطع القصيرة داخل السطر يصلها المحرك بحروفه. الرقمان حسب «لغة الترجمة» في الشاشة الرئيسية.")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(
