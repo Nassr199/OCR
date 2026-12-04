@@ -147,7 +147,7 @@ class VideoScanner(
         val workers = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 7)
         // GPU (Adreno / Mali / Xclipse …): per-pixel stage as a Vulkan compute shader on the phone's
         // own driver, verified pixel by pixel against the CPU
-        var gpu: VulkanClassifier? = if (useGpu && !useLetters) VulkanClassifier.create { why -> onLog("🖥 Vulkan غير مستخدم: $why — المعالج المركزي") } else null
+        var gpu: VulkanClassifier? = if (useGpu) VulkanClassifier.create { why -> onLog("🖥 Vulkan غير مستخدم: $why — المعالج المركزي") } else null
         gpu?.let { g ->
             onLog("🖥 Vulkan: ${g.summary}")
             if (g.isSoftware) onLog("🖥 الجهاز لا يقدّم معالجًا رسوميًا حقيقيًا عبر Vulkan (${g.device}) — المعالج المركزي أسرع")
@@ -180,6 +180,45 @@ class VideoScanner(
                 gpuOn.set(false); onLog("🖥 خطأ في Vulkan — المتابعة على المعالج المركزي")
             }
             return ScanMask.compute(grid, params)
+        }
+        // 3.0.22: the letters engine's per-frame stage on the GPU (colour + letter shapes), checked against the
+        // CPU's own letters on the first 30 frames and then one in 256: any difference turns it off
+        val lettersGpuOn = java.util.concurrent.atomic.AtomicBoolean(gpu != null && useLetters)
+        val lettersVerified = java.util.concurrent.atomic.AtomicInteger(0)
+        val lettersCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val lettersGpuNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val lettersGpuFrames = java.util.concurrent.atomic.AtomicInteger(0)
+        val lettersCpuNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val lettersCpuFrames = java.util.concurrent.atomic.AtomicInteger(0)
+        fun lettersCpu(fr: RoiFrame): Analysed {
+            val t0 = System.nanoTime()
+            val a = fr.toArgb(capStep)
+            val m = com.abdulrahman.hardsubocr.core.ClassicViews.letters(a, capW, capH, byColour = false)?.mask
+            lettersCpuNanos.addAndGet(System.nanoTime() - t0); lettersCpuFrames.incrementAndGet()
+            return Analysed(null, a, null, m)
+        }
+        fun lettersOf(fr: RoiFrame): Analysed {
+            val g = gpu
+            if (lettersGpuOn.get() && g != null && capStep == 1) {
+                val t0 = System.nanoTime()
+                val res = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()
+                if (res != null) {
+                    val mask = com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots(res.second, capW, capH)
+                    lettersGpuNanos.addAndGet(System.nanoTime() - t0); lettersGpuFrames.incrementAndGet()
+                    if (lettersVerified.get() < 30 || lettersCalls.incrementAndGet() % 256 == 0) {
+                        val cpu = lettersCpu(fr)
+                        val same = cpu.argb!!.contentEquals(res.first) && (cpu.letters == null && mask == null || cpu.letters != null && mask != null && cpu.letters.contentEquals(mask))
+                        if (!same) {
+                            if (lettersGpuOn.getAndSet(false)) onLog("🖥 Vulkan أعطى حروفًا مختلفة عن المعالج المركزي — تم إيقافه والمتابعة على المعالج")
+                            return cpu
+                        }
+                        if (lettersVerified.incrementAndGet() == 30) onLog("🖥 Vulkan على ${g.device}: حروف الترجمة مطابقة للمعالج المركزي بكسلًا بكسل في 30 إطارًا ✓ — التحليل يعمل على المعالج الرسومي")
+                    }
+                    return Analysed(null, res.first, null, mask)
+                }
+                if (lettersGpuOn.getAndSet(false)) onLog("🖥 خطأ في Vulkan (${runCatching { VulkanNative.nativeError() }.getOrDefault("?")}) — المتابعة على المعالج المركزي")
+            }
+            return lettersCpu(fr)
         }
         val pool = Executors.newFixedThreadPool(workers) { r -> Thread(r, "subscan").apply { isDaemon = true } }
         val inflight = ArrayDeque<Pair<RoiFrame, Future<Analysed>>>()
@@ -378,9 +417,8 @@ class VideoScanner(
                     inflight.addLast(fr to pool.submit<Analysed> {
                         if (useLetters) {
                             // the area's pixels and their letters (every light shape in a dark outline, any colour:
-                            // the tracker keeps the line's own), on the workers; followed in order in process()
-                            val a = fr.toArgb(capStep)
-                            Analysed(null, a, null, com.abdulrahman.hardsubocr.core.ClassicViews.letters(a, capW, capH, byColour = false)?.mask)
+                            // the tracker keeps the line's own), on the GPU or the workers; followed in order in process()
+                            lettersOf(fr)
                         } else if (useGlyphs) {
                             // the area's pixels and their patches, on the workers; followed in order in process()
                             val a = fr.toArgb(capStep)
@@ -413,7 +451,19 @@ class VideoScanner(
                     segments += extra
                 } else report = "engine ${engines.joinToString()}: $segments subtitles\n"
                 if (useGlyphs) onLog("🔤 محرك الحروف: $glyphLines سطر — كل سطر من أول إطار ظهرت فيه حروفه إلى آخر إطار بقيت فيه")
-                if (useLetters) onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
+                if (useLetters) {
+                    onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
+                    val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get()
+                    val gms = if (gf > 0) lettersGpuNanos.get() / 1e6 / gf else 0.0
+                    val cms = if (cf > 0) lettersCpuNanos.get() / 1e6 / cf else 0.0
+                    val line = when {
+                        gf > 0 && cf > 0 -> "🖥 الحروف: المعالج الرسومي (${gpu?.device ?: "GPU"}) %.2f مللي ث للإطار في %d إطارًا، والمعالج المركزي %.2f مللي ث للإطار في %d إطار مطابقة — أسرع ×%.1f".format(gms, gf, cms, cf, if (gms > 0) cms / gms else 0.0)
+                        gf > 0 -> "🖥 الحروف: المعالج الرسومي (${gpu?.device ?: "GPU"}) %.2f مللي ث للإطار في %d إطارًا".format(gms, gf)
+                        else -> "🖥 الحروف: المعالج المركزي %.2f مللي ث للإطار في %d إطارًا (على $workers أنوية معًا)".format(cms, cf)
+                    }
+                    onLog(line)
+                    report = "== $line\n" + report
+                }
                 // 3.0.5: how often 2.1 kept a line whole that moving scenery had cut (for the report)
                 t21?.let { t ->
                     if (t.linkOk + t.linkNoLine + t.linkGone + t.linkNew > 0) {

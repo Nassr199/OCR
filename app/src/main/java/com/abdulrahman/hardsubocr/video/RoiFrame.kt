@@ -13,8 +13,8 @@ class RoiFrame(val w: Int, val h: Int) {
     val y = ByteArray(w * h)
     private val cw = maxOf(1, w / 2)
     private val ch = maxOf(1, h / 2)
-    private val u = ByteArray(cw * ch)
-    private val v = ByteArray(cw * ch)
+    val u = ByteArray(cw * ch)
+    val v = ByteArray(cw * ch)
     private var row = ByteArray(0)
     var ptsUs = 0L
 

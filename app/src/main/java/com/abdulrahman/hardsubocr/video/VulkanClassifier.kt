@@ -13,6 +13,10 @@ object VulkanNative {
     @JvmStatic external fun nativeError(): String
     @JvmStatic external fun nativeClassify(handle: Long, luma: ByteArray, w: Int, h: Int, params: IntArray, out: ByteArray): Boolean
     @JvmStatic external fun nativeDestroy(handle: Long)
+    /** 3.0.22: the letters engine's stage (native/letters.comp). */
+    @JvmStatic external fun nativeLetters(
+        handle: Long, y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int, params: IntArray, argbOut: IntArray, rootsOut: IntArray
+    ): Boolean
 }
 
 /**
@@ -57,6 +61,22 @@ class VulkanClassifier private constructor(private var handle: Long, raw: String
         val ok = synchronized(lock) { handle != 0L && VulkanNative.nativeClassify(handle, g.data, g.width, g.height, prm, out) }
         if (!ok) throw IllegalStateException("Vulkan: " + runCatching { VulkanNative.nativeError() }.getOrDefault("?"))
         return out
+    }
+
+    /**
+     * 3.0.22: the subtitle area of one frame for the letters engine, on the GPU: its ARGB (as
+     * [RoiFrame.toArgb]) and, per pixel, the root of its letter-sized light shape or -1 (as the first stage of
+     * [com.abdulrahman.hardsubocr.core.ClassicViews.letters]); [com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots]
+     * makes the letters of it. Thread-safe.
+     */
+    fun letters(y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int): Pair<IntArray, IntArray> {
+        val n = w * h
+        val argb = IntArray(n)
+        val roots = IntArray(n)
+        val prm = com.abdulrahman.hardsubocr.core.ClassicViews.lettersParams(w, h)
+        val ok = synchronized(lock) { handle != 0L && VulkanNative.nativeLetters(handle, y, u, v, w, h, prm, argb, roots) }
+        if (!ok) throw IllegalStateException("Vulkan: " + runCatching { VulkanNative.nativeError() }.getOrDefault("?"))
+        return argb to roots
     }
 
     fun close() {

@@ -47,6 +47,25 @@ class LetterTrackTest {
         return out
     }
 
+    /** 3.0.22: the GPU's stage (here its CPU twin) and [ClassicViews.lettersFromRoots] give [ClassicViews.letters]' own mask. */
+    @Test
+    fun letters_from_the_gpu_stage_are_the_letters() {
+        val rnd = java.util.Random(7)
+        var compared = 0
+        for (k in 0 until 12) {
+            val px = when (k % 3) {
+                0 -> frame(k % 3, if (k % 2 == 0) lineA else lineB, 120 + k * 17)
+                1 -> scene(2).also { write(it, 40, 60, lineA); write(it, 300, 100, lineB, 0xFFF0E060.toInt()) }
+                else -> IntArray(w * h) { val g = 30 + rnd.nextInt(200); (0xFF shl 24) or (g shl 16) or ((g * 7 / 8) shl 8) or (g / 2) }
+            }
+            val want = ClassicViews.letters(px, w, h, byColour = false)?.mask
+            val got = ClassicViews.lettersFromRoots(ClassicViews.letterRoots(px, w, h), w, h)
+            assertEquals("frame $k", want == null, got == null)
+            if (want != null) { assertTrue("frame $k", want.contentEquals(got!!)); compared++ }
+        }
+        assertTrue(compared >= 8)
+    }
+
     @Test
     fun one_line_over_a_scene_cut_is_one_line() {
         // 12 frames over one scene, 12 over another: the same letters

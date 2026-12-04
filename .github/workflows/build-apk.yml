@@ -13,7 +13,8 @@ jobs:
   build:
     # the branch "ocr-bench" carries work in progress for the live OCR bench: never built or released
     # "ui-shots" carries screen work in progress for the screenshot workflow: never built or released either
-    if: github.ref_name != 'ocr-bench' && github.ref_name != 'ui-shots'
+    # "vk-test" carries GPU work in progress for the Vulkan test workflow: never built or released either
+    if: github.ref_name != 'ocr-bench' && github.ref_name != 'ui-shots' && github.ref_name != 'vk-test'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

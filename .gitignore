@@ -15,3 +15,4 @@ native/classify.spv.inc
 
 # the title font, packed in CI from the encrypted copy (tools/fonts.sh); never committed
 app/src/main/assets/type/
+native/letters.spv.inc

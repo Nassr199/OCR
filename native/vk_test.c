@@ -73,6 +73,95 @@ static void frame(unsigned char *g, int w, int h, int k) {
     for (int y = h / 3; y < h * 2 / 3; y++) for (int x = w / 4; x < w / 2; x++) if (nextr() % 9) g[y * w + x] = 16;
 }
 
+/* 3.0.22: CPU port of the letters stage (RoiFrame.toArgb + ClassicViews.letters' components) */
+static void cpu_letters(const unsigned char *Y, const unsigned char *U, const unsigned char *V, int w, int h,
+                        const int *prm, unsigned *argb, int *lab) {
+    int n = w * h, cw = w / 2 > 0 ? w / 2 : 1, ch = h / 2 > 0 ? h / 2 : 1;
+    int *lum = malloc(sizeof(int) * n), *queue = malloc(sizeof(int) * n);
+    for (int i = 0; i < n; i++) {
+        int x = i % w, y = i / w, cy = (y >> 1) < ch - 1 ? (y >> 1) : ch - 1, cx = (x >> 1) < cw - 1 ? (x >> 1) : cw - 1;
+        int yy = Y[i] - 16, uu = U[cy * cw + cx] - 128, vv = V[cy * cw + cx] - 128;
+        int c = (yy < 0 ? 0 : yy) * 1192;
+        int r = (c + 1634 * vv) >> 10, g = (c - 833 * vv - 400 * uu) >> 10, b = (c + 2066 * uu) >> 10;
+        r = r < 0 ? 0 : r > 255 ? 255 : r; g = g < 0 ? 0 : g > 255 ? 255 : g; b = b < 0 ? 0 : b > 255 ? 255 : b;
+        argb[i] = 0xFF000000u | ((unsigned) r << 16) | ((unsigned) g << 8) | (unsigned) b;
+        lum[i] = (299 * r + 587 * g + 114 * b) / 1000;
+        lab[i] = -2;
+    }
+    for (int s0 = 0; s0 < n; s0++) {
+        if (lab[s0] != -2) continue;
+        if (lum[s0] <= prm[0]) { lab[s0] = -1; continue; }
+        int qh = 0, qt = 0, edge = 0, top = h, bottom = -1, minIdx = s0;
+        long sum = 0;
+        queue[qt++] = s0; lab[s0] = -3;
+        while (qh < qt) {
+            int i = queue[qh++], x = i % w, y = i / w;
+            sum += lum[i];
+            if (y < top) top = y;
+            if (y > bottom) bottom = y;
+            if (i < minIdx) minIdx = i;
+            if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = 1;
+            int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
+            for (int d = 0; d < 4; d++) {
+                int j = nb[d];
+                if (j < 0 || lab[j] != -2 || lum[j] <= prm[0]) continue;
+                lab[j] = -3; queue[qt++] = j;
+            }
+        }
+        int keep = !edge && qt >= prm[2] && qt <= prm[4] && bottom - top + 1 <= prm[3] && sum / qt >= prm[1];
+        for (int k = 0; k < qt; k++) lab[queue[k]] = keep ? minIdx : -1;
+    }
+    free(lum); free(queue);
+}
+
+/* a subtitle area: outlined light strokes (letters) over a scene of light and dark blocks */
+static void yuv_frame(unsigned char *Y, unsigned char *U, unsigned char *V, int w, int h, int k) {
+    int cw = w / 2 > 0 ? w / 2 : 1, ch = h / 2 > 0 ? h / 2 : 1;
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) Y[y * w + x] = (unsigned char) (((x / 23 + y / 17 + k) % 3) ? 60 + nextr() % 40 : 150 + nextr() % 80);
+    for (int i = 0; i < cw * ch; i++) { U[i] = (unsigned char) (110 + nextr() % 40); V[i] = (unsigned char) (110 + nextr() % 40); }
+    for (int s = 0; s < 40; s++) {
+        int x = nextr() % w, y = nextr() % h, len = 4 + nextr() % (h / 2 + 1), vert = nextr() & 1;
+        for (int t = -2; t <= len + 2; t++)
+            for (int q = -3; q <= 3; q++) {
+                int xx = vert ? x + q : x + t, yy = vert ? y + t : y + q;
+                if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                Y[yy * w + xx] = (unsigned char) ((q >= -1 && q <= 1) && t >= 0 && t <= len ? 200 + nextr() % 40 : 12 + nextr() % 20);
+            }
+    }
+}
+
+static int test_letters(HsocrVk *vk) {
+    const int sizes[][2] = {{1280, 216}, {1230, 201}, {641, 107}, {640, 108}, {9, 7}};
+    long total = 0, diff = 0;
+    double tg = 0, tc = 0;
+    for (int s = 0; s < 5; s++)
+        for (int k = 0; k < 4; k++) {
+            int w = sizes[s][0], h = sizes[s][1], n = w * h, cw = w / 2 > 0 ? w / 2 : 1, ch = h / 2 > 0 ? h / 2 : 1;
+            int tallest = w >= 3 * h ? h * 45 / 100 : h / 8;
+            int prm[8] = {70, 110, 8, tallest, tallest * tallest * 4, 0, 0, 0};
+            unsigned char *Y = malloc((size_t) n), *U = malloc((size_t) (cw * ch)), *V = malloc((size_t) (cw * ch));
+            unsigned *ag = malloc(sizeof(unsigned) * n), *ac = malloc(sizeof(unsigned) * n);
+            int *lg = malloc(sizeof(int) * n), *lc = malloc(sizeof(int) * n);
+            yuv_frame(Y, U, V, w, h, k);
+            struct timespec t0, t1, t2;
+            clock_gettime(CLOCK_MONOTONIC, &t0);
+            if (!hsocr_vk_letters(vk, Y, U, V, w, h, prm, ag, lg)) { printf("VULKAN: letters failed: %s\n", hsocr_vk_error()); return 1; }
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            cpu_letters(Y, U, V, w, h, prm, ac, lc);
+            clock_gettime(CLOCK_MONOTONIC, &t2);
+            tg += (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
+            tc += (t2.tv_sec - t1.tv_sec) * 1e3 + (t2.tv_nsec - t1.tv_nsec) / 1e6;
+            long d = 0, kept = 0;
+            for (int i = 0; i < n; i++) { if (ag[i] != ac[i] || lg[i] != lc[i]) d++; if (lc[i] >= 0) kept++; }
+            total += n; diff += d;
+            if (d) printf("LETTERS MISMATCH %dx%d frame %d: %ld of %d pixels\n", w, h, k, d, n);
+            if (k == 0) printf("  letters %dx%d: %ld pixels in letter-sized shapes\n", w, h, kept);
+            free(Y); free(U); free(V); free(ag); free(ac); free(lg); free(lc);
+        }
+    printf("VULKAN LETTERS TEST: %ld pixels compared, %ld different, GPU %.1f ms total, CPU %.1f ms total\n", total, diff, tg, tc);
+    return diff == 0 ? 0 : 1;
+}
+
 int main(void) {
     HsocrVk *vk = hsocr_vk_create();
     if (!vk) { printf("VULKAN: not available: %s\n", hsocr_vk_error()); return 2; }
@@ -111,6 +200,7 @@ int main(void) {
                 free(g); free(a); free(b);
             }
     printf("VULKAN TEST: %ld pixels compared, %ld different, GPU %.1f ms total, CPU %.1f ms total\n", total, diff, tg, tc);
+    int lettersFailed = test_letters(vk);
     hsocr_vk_destroy(vk);
-    return diff == 0 ? 0 : 1;
+    return diff == 0 && !lettersFailed ? 0 : 1;
 }

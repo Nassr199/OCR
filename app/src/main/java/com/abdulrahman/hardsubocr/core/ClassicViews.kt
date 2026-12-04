@@ -355,6 +355,87 @@ object ClassicViews {
     }
 
     /**
+     * 3.0.22: the numbers of [letters]' first stage for a [w]×[h] area, as the GPU takes them (native/letters.comp):
+     * outline, fill, speck, tallest, largest, 0, 0, 0.
+     */
+    fun lettersParams(w: Int, h: Int): IntArray {
+        val tallest = if (w >= 3 * h) h * 45 / 100 else h / 8
+        return intArrayOf(OUTLINE, FILL, SPECK, tallest, tallest * tallest * 4, 0, 0, 0)
+    }
+
+    /**
+     * 3.0.22: [letters]' first stage on the CPU, as the GPU gives it: per pixel the smallest pixel index of its
+     * 4-connected shape of pixels brighter than the outline when that shape is letter-sized, enclosed and
+     * light, else -1 (for tests: the scanner compares the GPU with [letters] itself).
+     */
+    fun letterRoots(argb: IntArray, w: Int, h: Int): IntArray {
+        val n = w * h
+        val prm = lettersParams(w, h)
+        val lum = IntArray(n) { val c = argb[it]; (299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000 }
+        val out = IntArray(n) { -2 }
+        val queue = IntArray(n)
+        for (s0 in 0 until n) {
+            if (out[s0] != -2) continue
+            if (lum[s0] <= prm[0]) { out[s0] = -1; continue }
+            var qh = 0; var qt = 0; var edge = false; var top = h; var bottom = -1; var minIdx = s0; var sum = 0L
+            queue[qt++] = s0; out[s0] = -3
+            while (qh < qt) {
+                val i = queue[qh++]; val x = i % w; val y = i / w
+                sum += lum[i]
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+                if (i < minIdx) minIdx = i
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
+                for (d in 0 until 4) {
+                    val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
+                    if (j < 0 || out[j] != -2 || lum[j] <= prm[0]) continue
+                    out[j] = -3; queue[qt++] = j
+                }
+            }
+            val keep = !edge && qt >= prm[2] && qt <= prm[4] && bottom - top + 1 <= prm[3] && sum / qt >= prm[1]
+            for (k in 0 until qt) out[queue[k]] = if (keep) minIdx else -1
+        }
+        return out
+    }
+
+    /**
+     * 3.0.22: the mask of [letters] (byColour = false) from its first stage's [roots] (see [letterRoots]; the GPU
+     * makes them): the shapes on the lines of the tallest letters, as [letters] keeps them.
+     */
+    fun lettersFromRoots(roots: IntArray, w: Int, h: Int): IntArray? {
+        val n = w * h
+        // each shape: its size and rows, indexed by root
+        val size = HashMap<Int, IntArray>() // root → size, top, bottom
+        for (i in 0 until n) {
+            val r = roots[i]
+            if (r < 0) continue
+            val y = i / w
+            val s = size.getOrPut(r) { intArrayOf(0, y, y) }
+            s[0]++
+            if (y < s[1]) s[1] = y
+            if (y > s[2]) s[2] = y
+        }
+        if (size.values.sumOf { it[0] } < MIN_INK) return null
+        val tallestLetter = size.values.maxOf { it[2] - it[1] + 1 }
+        val spans = size.values.filter { (it[2] - it[1] + 1) * 10 >= tallestLetter * 4 }.map { intArrayOf(it[1], it[2]) }.sortedBy { it[0] }
+        val bands = ArrayList<IntArray>()
+        for (sp in spans) {
+            val last = bands.lastOrNull()
+            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
+        }
+        val inLine = HashSet<Int>()
+        var ink = 0
+        for ((r, s) in size) {
+            val inBand = bands.any { b -> val g = ((b[1] - b[0] + 1) * 0.35f).toInt(); s[2] >= b[0] - g && s[1] <= b[1] + g }
+            if (inBand) { inLine.add(r); ink += s[0] }
+        }
+        if (ink < MIN_INK) return null
+        val mask = IntArray(n) { -1 }
+        for (i in 0 until n) { val r = roots[i]; if (r >= 0 && r in inLine) mask[i] = 0xFF000000.toInt() }
+        return mask
+    }
+
+    /**
      * 3.0.15: the letters' patches (each a piece of letter ink: a letter, a dot, a bar of «!») of a [letters]
      * mask as boxes x0, y0, x1, y1 (exclusive), multiplied by [scale] — for the marks Lens left out ([Marks]).
      */
