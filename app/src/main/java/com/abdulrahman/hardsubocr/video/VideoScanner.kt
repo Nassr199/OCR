@@ -40,7 +40,7 @@ class SubImage(
 )
 
 /** Which detector(s) run over the video. */
-enum class VideoEngine { ENSEMBLE, CLASSIC, V21, V22, GLYPHS }
+enum class VideoEngine { ENSEMBLE, CLASSIC, V21, V22, GLYPHS, LETTERS }
 
 /**
  * Decodes the whole video once (every frame, hardware MediaCodec), computes the text masks of the
@@ -87,7 +87,10 @@ class VideoScanner(
     )
 
     /** What the workers compute for one frame (GLYPHS: the area's pixels and their closed light patches). */
-    private class Analysed(val mask: TextMask?, val argb: IntArray? = null, val glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack.Frame? = null)
+    private class Analysed(
+        val mask: TextMask?, val argb: IntArray? = null, val glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack.Frame? = null,
+        val letters: IntArray? = null
+    )
 
     private class Store {
         var best: IntArray? = null
@@ -109,13 +112,17 @@ class VideoScanner(
         val useGlyphs = engine == VideoEngine.GLYPHS
         var glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack? = null
         var glyphLines = 0
+        // 3.0.21: the subtitle followed by its own letters (LetterTrack): one picture per line
+        val useLetters = engine == VideoEngine.LETTERS
+        var letterTrack: com.abdulrahman.hardsubocr.core.LetterTrack? = null
+        var letterLines = 0
         // 2.2 is evidence only: the proof that a line never left the screen is needed on 2.1's pieces
         val t22 = if (use22) SubtitleTracker(params.copy(joinUnbroken = false)) else null
         val t21 = if (use21) SubtitleTracker(params.legacy21()) else null
         val classic = if (useClassic) SubtitleSegmenter(
             SegmenterParams(mask = MaskParams(175, 60, 1, params.style == SubStyle.DARK))
         ) else null
-        val engines = listOfNotNull(t22?.let { "2.2" }, t21?.let { "2.1" }, classic?.let { "2.0" }, if (useGlyphs) "glyphs" else null)
+        val engines = listOfNotNull(t22?.let { "2.2" }, t21?.let { "2.1" }, classic?.let { "2.0" }, if (useGlyphs) "glyphs" else null, if (useLetters) "letters" else null)
         val stores = Array(3) { HashMap<Int, Store>() }
         val baseList = ArrayList<LongArray>()
         if (engine == VideoEngine.ENSEMBLE) parkDir.mkdirs()
@@ -140,7 +147,7 @@ class VideoScanner(
         val workers = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 7)
         // GPU (Adreno / Mali / Xclipse …): per-pixel stage as a Vulkan compute shader on the phone's
         // own driver, verified pixel by pixel against the CPU
-        var gpu: VulkanClassifier? = if (useGpu) VulkanClassifier.create { why -> onLog("🖥 Vulkan غير مستخدم: $why — المعالج المركزي") } else null
+        var gpu: VulkanClassifier? = if (useGpu && !useLetters) VulkanClassifier.create { why -> onLog("🖥 Vulkan غير مستخدم: $why — المعالج المركزي") } else null
         gpu?.let { g ->
             onLog("🖥 Vulkan: ${g.summary}")
             if (g.isSoftware) onLog("🖥 الجهاز لا يقدّم معالجًا رسوميًا حقيقيًا عبر Vulkan (${g.device}) — المعالج المركزي أسرع")
@@ -239,6 +246,15 @@ class VideoScanner(
             }
         }
 
+        /** A line [LetterTrack] found: one subtitle, from the frame its letters appeared to the first without them. */
+        fun letterLine(l: com.abdulrahman.hardsubocr.core.LetterTrack.Line) {
+            val r = rect ?: return
+            if (l.endUs - l.startUs < params.minDurationMs * 1000) return
+            letterLines++
+            segments++
+            onSegment(l.startUs, l.endUs, SubImage(l.argb, capW, capH, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), null)
+        }
+
         /** A line the letters engine found: one subtitle, its picture (its own band when another line shared its time). */
         fun glyphLine(l: com.abdulrahman.hardsubocr.core.GlyphTrack.Line) {
             val r = rect ?: return
@@ -263,6 +279,16 @@ class VideoScanner(
 
         fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid) {
             analysed++
+            if (useLetters) {
+                val t = letterTrack ?: com.abdulrahman.hardsubocr.core.LetterTrack(capW, capH, params.bridgeMs * 1000L).also { letterTrack = it }
+                for (l in t.push(fr.ptsUs, an.argb!!, an.letters)) letterLine(l)
+                val now = System.currentTimeMillis()
+                if (now - lastProgressAt > 250) {
+                    lastProgressAt = now
+                    onProgress((fr.ptsUs.toFloat() / duration).coerceIn(0f, 1f), analysed, segments)
+                }
+                return
+            }
             if (useGlyphs) {
                 val g = glyphs ?: com.abdulrahman.hardsubocr.core.GlyphTrack(capW, capH).also { glyphs = it }
                 for (l in g.push(fr.ptsUs, an.glyphs!!, an.argb!!)) glyphLine(l)
@@ -350,7 +376,12 @@ class VideoScanner(
                     val grid = fr.grid(gridStep)
                     grids.addLast(grid)
                     inflight.addLast(fr to pool.submit<Analysed> {
-                        if (useGlyphs) {
+                        if (useLetters) {
+                            // the area's pixels and their letters (every light shape in a dark outline, any colour:
+                            // the tracker keeps the line's own), on the workers; followed in order in process()
+                            val a = fr.toArgb(capStep)
+                            Analysed(null, a, null, com.abdulrahman.hardsubocr.core.ClassicViews.letters(a, capW, capH, byColour = false)?.mask)
+                        } else if (useGlyphs) {
                             // the area's pixels and their patches, on the workers; followed in order in process()
                             val a = fr.toArgb(capStep)
                             Analysed(null, a, com.abdulrahman.hardsubocr.core.GlyphTrack.extract(a, capW, capH))
@@ -366,6 +397,7 @@ class VideoScanner(
                 t22?.let { t -> closeScan(0, t.finish(endUs).closed) }
                 t21?.let { t -> closeScan(1, t.finish(endUs).closed) }
                 glyphs?.let { g -> for (l in g.finish()) glyphLine(l) }
+                letterTrack?.let { t -> for (l in t.finish(endUs)) letterLine(l) }
                 classic?.let { sg ->
                     for (c in sg.finish(endUs).closed) {
                         val st = stores[2].remove(c.id) ?: continue
@@ -381,6 +413,7 @@ class VideoScanner(
                     segments += extra
                 } else report = "engine ${engines.joinToString()}: $segments subtitles\n"
                 if (useGlyphs) onLog("🔤 محرك الحروف: $glyphLines سطر — كل سطر من أول إطار ظهرت فيه حروفه إلى آخر إطار بقيت فيه")
+                if (useLetters) onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
                 // 3.0.5: how often 2.1 kept a line whole that moving scenery had cut (for the report)
                 t21?.let { t ->
                     if (t.linkOk + t.linkNoLine + t.linkGone + t.linkNew > 0) {

@@ -60,6 +60,7 @@ import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
+import com.abdulrahman.hardsubocr.core.LetterTrack
 import com.abdulrahman.hardsubocr.core.ScanParams
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -285,17 +286,17 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
             SettingsCard("المحرك") {
                 Text(
-                    "يحلل كل إطار، ويكشف الترجمة بثلاث طرق معًا ويقرأ صورها، ويعرف السطر الواحد بحروفه ولو قطعه المشهد.",
+                    "يتبع الترجمة بحروفها إطارًا إطارًا: يبدأ السطر حين تظهر حروف وتثبت، ويستمر ما دامت حروفه في مكانها وبلونها مهما تحرك المشهد خلفها، وينتهي حين تغيب. صورة واحدة لكل سطر.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
-                    // the shortest line it catches: the frames that confirm a new line and the one it appears in
-                    StatTile("أقصر ترجمة يلتقطها", "${engine.confirmFrames + 1} إطارات", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    // the shortest line it catches: the frames of the same letters that begin one
+                    StatTile("أقصر ترجمة يلتقطها", "${LetterTrack.CONFIRM} إطارات", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                     StatTile("أطول فجوة داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا خيارات هنا عمدًا: تخطّي الإطارات أو حذف القطع القصيرة يُضيّع الأسطر القصيرة، والقطع القصيرة داخل السطر يصلها المحرك بحروفه. الرقمان حسب «لغة الترجمة» في الشاشة الرئيسية.")
+                Hint("لا خيارات هنا عمدًا: تخطّي الإطارات يُضيّع الأسطر القصيرة. الحروف الداكنة على شريط فاتح (من شاشة المنطقة) تُكشف بالطريقة السابقة.")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(

@@ -271,10 +271,13 @@ class Settings(context: Context) {
         set(v) = put("v_mode", v.name)
 
     /**
-     * 3.0.20: one engine. «سريع» (2.1 alone) and «حساس لكل تغيير» (2.0 alone) are no longer offered — they
-     * still run inside it as evidence — and the letters engine of 3.0.16 had failed on real releases.
+     * 3.0.21: one engine, the subtitle followed by its own letters ([com.abdulrahman.hardsubocr.core.LetterTrack]):
+     * on a whole 24-minute episode, 1 picture per line instead of 1737 pieces (859 of them no subtitle at all).
+     * It looks for light letters in a dark outline: dark letters on a light band stay with «الأدق» (2.1 and its
+     * evidence). «سريع» and «حساس لكل تغيير» are no longer offered.
      */
-    val videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine get() = com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE
+    val videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine get() =
+        if (darkText) com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE else com.abdulrahman.hardsubocr.video.VideoEngine.LETTERS
 
     /** Vulkan compute acceleration (Adreno…), auto-verified against the CPU. */
     var gpu: Boolean

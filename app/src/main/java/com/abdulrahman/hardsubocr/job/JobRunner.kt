@@ -11,6 +11,7 @@ import com.abdulrahman.hardsubocr.core.OcrEngine
 import com.abdulrahman.hardsubocr.core.OcrError
 import com.abdulrahman.hardsubocr.core.OcrItem
 import com.abdulrahman.hardsubocr.core.OcrPipeline
+import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.VisionReport
@@ -917,6 +918,15 @@ class JobRunner(
                         "\nلاستخراج النص لاحقًا: اختر «مجلد صور» وحدد هذا المجلد.",
                     imagesSaved = saved
                 )
+            }
+            // 3.0.21: the letters engine takes any outlined text in the area for a line (a logo, a credit, a
+            // phone's keys): for Arabic subtitles a reading without one Arabic letter is not a subtitle
+            if (req.videoEngine == VideoEngine.LETTERS && req.scan.lang == SubLang.ARABIC) {
+                val notArabic = p.results.filter { e -> e.text.none { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } }
+                if (notArabic.isNotEmpty()) {
+                    p.results.removeAll(notArabic.toSet())
+                    DiagLog.i("Video", "🔤 حُذفت ${notArabic.size} قراءة بلا حرف عربي (شعار أو اسم أو كتابة من المشهد): " + notArabic.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
+                }
             }
             phase = "دمج وحفظ"
             val entries = p.mergedResult(req.mergeMode, req.stabilize)
