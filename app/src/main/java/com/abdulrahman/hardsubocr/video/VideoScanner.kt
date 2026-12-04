@@ -190,6 +190,12 @@ class VideoScanner(
         val lettersGpuFrames = java.util.concurrent.atomic.AtomicInteger(0)
         val lettersCpuNanos = java.util.concurrent.atomic.AtomicLong(0)
         val lettersCpuFrames = java.util.concurrent.atomic.AtomicInteger(0)
+        // the same frames timed both ways (after the first few, which make the GPU's buffers): the GPU stays
+        // only where it is faster than all the CPU's workers together
+        val cmpGpuNanos = java.util.concurrent.atomic.AtomicLong(0)   // GPU busy (one frame at a time)
+        val cmpAfterNanos = java.util.concurrent.atomic.AtomicLong(0) // the letters made of its result (on every worker)
+        val cmpCpuNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val cmpFrames = java.util.concurrent.atomic.AtomicInteger(0)
         fun lettersCpu(fr: RoiFrame): Analysed {
             val t0 = System.nanoTime()
             val a = fr.toArgb(capStep)
@@ -200,21 +206,38 @@ class VideoScanner(
         fun lettersOf(fr: RoiFrame): Analysed {
             val g = gpu
             if (lettersGpuOn.get() && g != null && capStep == 1) {
-                val t0 = System.nanoTime()
                 val res = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()
                 if (res != null) {
-                    val mask = com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots(res.second, capW, capH)
-                    lettersGpuNanos.addAndGet(System.nanoTime() - t0); lettersGpuFrames.incrementAndGet()
+                    val b0 = System.nanoTime()
+                    val mask = com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots(res.roots, capW, capH)
+                    val afterNs = System.nanoTime() - b0
+                    val gpuNs = res.nanos
+                    lettersGpuNanos.addAndGet(gpuNs + afterNs); lettersGpuFrames.incrementAndGet()
                     if (lettersVerified.get() < 30 || lettersCalls.incrementAndGet() % 256 == 0) {
+                        val c0 = System.nanoTime()
                         val cpu = lettersCpu(fr)
-                        val same = cpu.argb!!.contentEquals(res.first) && (cpu.letters == null && mask == null || cpu.letters != null && mask != null && cpu.letters.contentEquals(mask))
+                        val cpuNs = System.nanoTime() - c0
+                        val same = cpu.argb!!.contentEquals(res.argb) && (cpu.letters == null && mask == null || cpu.letters != null && mask != null && cpu.letters.contentEquals(mask))
                         if (!same) {
                             if (lettersGpuOn.getAndSet(false)) onLog("🖥 Vulkan أعطى حروفًا مختلفة عن المعالج المركزي — تم إيقافه والمتابعة على المعالج")
                             return cpu
                         }
-                        if (lettersVerified.incrementAndGet() == 30) onLog("🖥 Vulkan على ${g.device}: حروف الترجمة مطابقة للمعالج المركزي بكسلًا بكسل في 30 إطارًا ✓ — التحليل يعمل على المعالج الرسومي")
+                        val v = lettersVerified.incrementAndGet()
+                        if (v > 5 && v <= 30) { cmpGpuNanos.addAndGet(gpuNs); cmpAfterNanos.addAndGet(afterNs); cmpCpuNanos.addAndGet(cpuNs); cmpFrames.incrementAndGet() }
+                        if (v == 30) {
+                            val k = cmpFrames.get().coerceAtLeast(1)
+                            val gms = cmpGpuNanos.get() / 1e6 / k; val ams = cmpAfterNanos.get() / 1e6 / k; val cms = cmpCpuNanos.get() / 1e6 / k
+                            // frames per second each way: the GPU takes one frame at a time and the workers make the
+                            // letters of its results together; on the CPU every worker does a whole frame
+                            val gpuFps = minOf(1000.0 / gms.coerceAtLeast(0.001), workers * 1000.0 / ams.coerceAtLeast(0.001))
+                            val cpuFps = workers * 1000.0 / cms.coerceAtLeast(0.001)
+                            if (gpuFps * 1.25 < cpuFps) {
+                                lettersGpuOn.set(false)
+                                onLog("🖥 Vulkan على ${g.device}: الحروف مطابقة للمعالج المركزي ✓، لكنه هنا أبطأ: %.0f إطار/ث مقابل %.0f على $workers أنوية (المعالج الرسومي %.2f مللي ث للإطار، المركزي %.2f) — المتابعة على المعالج المركزي".format(gpuFps, cpuFps, gms, cms))
+                            } else onLog("🖥 Vulkan على ${g.device}: حروف الترجمة مطابقة للمعالج المركزي بكسلًا بكسل في 30 إطارًا ✓ — %.0f إطار/ث مقابل %.0f على $workers أنوية (المعالج الرسومي %.2f مللي ث للإطار، المركزي %.2f): التحليل يعمل على المعالج الرسومي".format(gpuFps, cpuFps, gms, cms))
+                        }
                     }
-                    return Analysed(null, res.first, null, mask)
+                    return Analysed(null, res.argb, null, mask)
                 }
                 if (lettersGpuOn.getAndSet(false)) onLog("🖥 خطأ في Vulkan (${runCatching { VulkanNative.nativeError() }.getOrDefault("?")}) — المتابعة على المعالج المركزي")
             }
@@ -374,6 +397,7 @@ class VideoScanner(
 
         var report = ""
         var fus = 0L
+        val scanStart = System.nanoTime()
         var minFrames = 1
         var alts: List<List<LongArray>> = emptyList()
         try {
@@ -452,6 +476,8 @@ class VideoScanner(
                 } else report = "engine ${engines.joinToString()}: $segments subtitles\n"
                 if (useGlyphs) onLog("🔤 محرك الحروف: $glyphLines سطر — كل سطر من أول إطار ظهرت فيه حروفه إلى آخر إطار بقيت فيه")
                 if (useLetters) {
+                    val secs = (System.nanoTime() - scanStart) / 1e9
+                    onLog("⏱ حُلّل %d إطارًا في %.0f ثانية — %.0f إطار/ث (فك الترميز والتحليل معًا)".format(analysed, secs, analysed / secs.coerceAtLeast(0.001)))
                     onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
                     val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get()
                     val gms = if (gf > 0) lettersGpuNanos.get() / 1e6 / gf else 0.0

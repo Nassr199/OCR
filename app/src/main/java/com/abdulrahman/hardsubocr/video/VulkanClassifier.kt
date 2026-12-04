@@ -69,15 +69,24 @@ class VulkanClassifier private constructor(private var handle: Long, raw: String
      * [com.abdulrahman.hardsubocr.core.ClassicViews.letters]); [com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots]
      * makes the letters of it. Thread-safe.
      */
-    fun letters(y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int): Pair<IntArray, IntArray> {
+    fun letters(y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int): LettersOut {
         val n = w * h
         val argb = IntArray(n)
         val roots = IntArray(n)
         val prm = com.abdulrahman.hardsubocr.core.ClassicViews.lettersParams(w, h)
-        val ok = synchronized(lock) { handle != 0L && VulkanNative.nativeLetters(handle, y, u, v, w, h, prm, argb, roots) }
+        var nanos = 0L
+        val ok = synchronized(lock) {
+            val t0 = System.nanoTime()
+            val r = handle != 0L && VulkanNative.nativeLetters(handle, y, u, v, w, h, prm, argb, roots)
+            nanos = System.nanoTime() - t0
+            r
+        }
         if (!ok) throw IllegalStateException("Vulkan: " + runCatching { VulkanNative.nativeError() }.getOrDefault("?"))
-        return argb to roots
+        return LettersOut(argb, roots, nanos)
     }
+
+    /** [nanos]: the time the GPU was busy with this frame (copies in and out included, waiting for it not). */
+    class LettersOut(val argb: IntArray, val roots: IntArray, val nanos: Long)
 
     fun close() {
         synchronized(lock) {
