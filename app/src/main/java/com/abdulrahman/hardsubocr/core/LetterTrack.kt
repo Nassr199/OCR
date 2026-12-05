@@ -32,7 +32,10 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     /** Frames without its letters that end a line: [END_US] of them, [END_RUN] at least. */
     private val endN = maxOf(END_RUN, Math.round(END_US.toDouble() / frameUs.coerceAtLeast(1)).toInt())
 
-    /** A finished subtitle: its time, its picture (outside its lines blacked out), its ink and its box. */
+    /**
+     * 3.0.25: what comes out: a stretch of time in which the same lines are on screen, and its picture — the
+     * whole area, as chosen (nothing cut or blacked out in it). Stretches never overlap; [box] covers its lines.
+     */
     class Line(val startUs: Long, val endUs: Long, val argb: IntArray, val ink: Int, val box: IntArray)
 
     /** One frame: its pixels and its letter pixels (any letter, for identity). */
@@ -77,18 +80,41 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private inner class Track(var anchor: Group, val startUs: Long, var last: Frame) {
         var endUs = startUs
         var best: Frame = anchor.f
-        var bestOthers: List<IntArray> = emptyList()   // the boxes of the other lines its picture shows
         var bestScore = anchor.ink
         var lost = 0
         var lostAt = 0L
         var born = 0L
+        var ramp = FloatArray(0)   // contrast of its letters in the frames before it began, share of its own
+        var fade = false           // it did not come at once: faded in (a credit) or was there already (letters regrouped)
+        var faded = false          // it faded in
     }
+
+    /** A frame waiting for its lines to be known: they are once no line can begin or end before it any more. */
+    private class Rec(val us: Long, val argb: IntArray, val score: Int, val all: Int)
+
+    /** A stretch on its way out: kept a while so the same lines back after a gap make one stretch. */
+    private inner class Seg(var startUs: Long, var endUs: Long, val set: List<Track>, var argb: IntArray, var score: Int)
 
     private inner class Cand(val first: Group) { var kept = first; var count = 0 }
 
     /** For checks: what the tracker decided, frame by frame (null in the app). */
     var debug: ((String) -> Unit)? = null
     private fun bx(b: IntArray) = "${b[0]}-${b[2]}x${b[1]}-${b[3]}"
+
+    /** The last frames' luminance, for how a line came in ([rampOf]). */
+    private val lumUs = ArrayDeque<Long>()
+    private val lumRing = ArrayDeque<ByteArray>()
+    private val ringN = maxOf(8, Math.round((CONFIRM_US + RAMP_US + 100_000L).toDouble() / frameUs.coerceAtLeast(1)).toInt())
+
+    private val pending = ArrayDeque<Rec>()
+    private val lagN = confirmN + endN + 2
+    private val known = ArrayList<Track>()     // every line that began, until no frame waiting can be in it
+    private var cur: Seg? = null                 // the stretch being built
+    private var curBest: Rec? = null
+    private val outbox = ArrayList<Seg>()
+
+    /** Stands for "only lines that faded in" in a stretch's set. */
+    private val fadedMark by lazy { Track(Group(Frame(0, IntArray(0), IntArray(0)), emptyList()), 0, Frame(0, IntArray(0), IntArray(0))) }
 
     private val tracks = ArrayList<Track>()
     private val held = ArrayList<Track>()   // closed lines that may still come back, or be one subtitle with another
@@ -102,6 +128,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     /** One frame: [mask] from [ClassicViews.letters] (null when it found none). Returns the subtitles finished so far. */
     fun push(us: Long, argb: IntArray, mask: IntArray?): List<Line> {
         pushes++
+        // the oldest luminance buffer is reused once the ring is full
+        val lum = if (lumRing.size >= ringN) { lumUs.removeFirst(); lumRing.removeFirst() } else ByteArray(w * h)
+        for (i in 0 until w * h) { val c = argb[i]; lum[i] = ((((c shr 16) and 255) * 3 + ((c shr 8) and 255) * 6 + (c and 255)) / 10).toByte() }
+        lumUs.addLast(us); lumRing.addLast(lum)
+        var score = 0; var scoreAll = 0
         val f = if (mask != null) Frame(us, argb, mask) else null
         val places = if (mask != null) placesOf(groupsOf(components(mask).filter { stroke(it) }, argb, mask)) else emptyList()
         val placeBox = places.map { boxOf(it) }
@@ -146,12 +177,8 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
                 for (q in t.anchor.patches) for (i in q) scratch[i] = true
                 for (k in mine) for (p in places[k]) if (covered(p)) taken.add(p)
                 for (q in t.anchor.patches) for (i in q) scratch[i] = false
-                // its picture: the frame that shows its letters best and least of anything else in its place
-                val score = t.anchor.keptInk(f, t.last) - others(t.anchor, mine.flatMap { places[it] }) / 2
-                if (score > t.bestScore) {
-                    t.best = f; t.bestScore = score
-                    t.bestOthers = places.indices.filter { it !in mine }.map { placeBox[it] }
-                }
+                if (!t.fade) score += keptAll
+                scoreAll += keptAll
             } else {
                 if (t.lost == 0) t.lostAt = us
                 t.lost++
@@ -189,15 +216,84 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             }
             cands = next
         } else cands = ArrayList()
-        flush(us, false)
+        pending.addLast(Rec(us, argb, score, scoreAll))
+        while (pending.size > lagN) settle(pending.removeFirst(), false)
+        held.removeAll { us - it.endUs > bridgeUs }
         return drain()
     }
 
     fun finish(us: Long): List<Line> {
         for (t in ArrayList(tracks)) { t.endUs = if (t.lost > 0) t.lostAt else us; held.add(t) }
         tracks.clear()
-        flush(us, true)
+        while (pending.isNotEmpty()) settle(pending.removeFirst(), false)
+        curEnd = us
+        settle(null, true)
         return drain()
+    }
+
+    /**
+     * A frame whose lines are now known: the lines on screen in it (begun at or before it, not ended), those that
+     * faded in left out — a credit beside a subtitle neither cuts it nor makes a picture. Another set than the
+     * last frame's ends a stretch there and begins the next.
+     */
+    private fun settle(r: Rec?, last: Boolean) {
+        val on = if (r == null) emptyList() else known.filter { t -> t.startUs <= r.us && (t in tracks || r.us < t.endUs) }
+        // lines that came at once decide; those that faded in or were there already (a credit, letters regrouped)
+        // only when nothing else is on screen
+        // lines that came at once decide; a time with only lines that did not (credits fading in and out, letters
+        // regrouped, a line left alone when the other of its subtitle went) is one stretch however they change
+        val set = on.filter { !it.fade }.ifEmpty { if (on.isEmpty()) on else listOf(fadedMark) }
+        val c = cur
+        if (c != null && (last || !sameSet(c.set, set))) {
+            c.endUs = r?.us ?: curEnd
+            ship(c); cur = null
+        }
+        if (r == null) { flushOut(true); return }
+        curEnd = r.us
+        if (set.isNotEmpty()) {
+            val now = cur
+            val sc = if (set.any { !it.fade }) r.score else r.all
+            if (now == null) cur = Seg(r.us, r.us, set, r.argb, sc)
+            else if (sc > now.score) { now.argb = r.argb; now.score = sc }
+        }
+        known.removeAll { t -> t !in tracks && t.endUs < r.us - bridgeUs && held.none { it === t } }
+        flushOut(false)
+    }
+    private var curEnd = 0L
+
+    private fun sameSet(a: List<Track>, b: List<Track>) = a.size == b.size && a.all { x -> b.any { it === x } }
+
+    /**
+     * A stretch done: the same lines again after a gap shorter than the bridge (a flash, letters lost a moment)
+     * make one stretch with the one before; a stretch of a frame or two whose lines are all in the one before or
+     * after (the second line of a subtitle a frame late) joins it.
+     */
+    private fun ship(s: Seg) {
+        val prev = outbox.lastOrNull()
+        if (prev != null && sameSet(prev.set, s.set) && s.startUs - prev.endUs <= bridgeUs) {
+            prev.endUs = s.endUs
+            if (s.score > prev.score) { prev.argb = s.argb; prev.score = s.score }
+            return
+        }
+        if (prev != null && prev.endUs == s.startUs) {
+            if (s.endUs - s.startUs < SNAP_US && s.set.all { x -> prev.set.any { it === x } }) { prev.endUs = s.endUs; return }
+            if (prev.endUs - prev.startUs < SNAP_US && prev.set.all { x -> s.set.any { it === x } }) {
+                outbox.removeAt(outbox.size - 1); s.startUs = prev.startUs
+            }
+        }
+        outbox.add(s)
+    }
+
+    /** Stretches that can no longer join the next come out. */
+    private fun flushOut(all: Boolean) {
+        val keep = if (all) 0 else 1
+        while (outbox.size > keep) {
+            val s = outbox.removeAt(0)
+            val real = s.set.filter { it !== fadedMark }
+            val box = if (real.isEmpty()) intArrayOf(0, 0, w - 1, h - 1) else
+                intArrayOf(real.minOf { it.anchor.box[0] }, real.minOf { it.anchor.box[1] }, real.maxOf { it.anchor.box[2] }, real.maxOf { it.anchor.box[3] })
+            out.add(Line(s.startUs, maxOf(s.endUs, s.startUs + 1), s.argb, s.score, box))
+        }
     }
 
     private fun drain(): List<Line> { val r = out.sortedBy { it.startUs }; out.clear(); return r }
@@ -205,8 +301,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private fun begin(c: Cand, now: Frame) {
         val anchor = if (c.kept.ink >= MIN_INK) c.kept else c.first
         val start = c.first.f.us
-        // two waiting lines that held the same letters: the first to begin is the line
-        if (tracks.any { t -> t.born == pushes && onGroup(anchor, t.anchor) * 2 >= anchor.ink }) return
+        // letters most of which an open line already holds are part of it, not a line of their own (3.0.23 made
+        // «حدث؟» a line beside «ماذا حدث؟»); two waiting lines that held the same letters: the first is the line
+        if (tracks.any { t -> onGroup(anchor, t.anchor) * 2 >= anchor.ink }) return
         // a line whose letters lie under this one's ends where it begins: a new line in place of it, or added to it
         for (p in anchor.patches) for (i in p) scratch[i] = true
         for (t in ArrayList(tracks)) {
@@ -225,57 +322,89 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         // the same letters back within the bridge: the line that left, again
         val back = held.lastOrNull { start - it.endUs in 0..bridgeUs && sameGroup(it.anchor, anchor) }
         if (back != null) { held.remove(back); back.lost = 0; back.endUs = now.us; back.last = now; back.born = pushes; tracks.add(back); return }
-        debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)}")
-        tracks.add(Track(anchor, start, now).also { it.endUs = now.us; it.best = c.first.f; it.bestScore = anchor.ink; it.born = pushes })
+        val t = Track(anchor, start, now).also { it.endUs = now.us; it.best = c.first.f; it.bestScore = anchor.ink; it.born = pushes }
+        t.ramp = rampOf(anchor, start)
+        // letters inside the box of a line on screen are that line's, grouped anew (after a scene cut «هنا» of
+        // «هناك» and «مباشر ع» of «المباشر على» came out as lines of their own), not a line that came
+        val kind = fadedIn(t.ramp)
+        // letters there already are what they were: those of a credit that faded in, regrouped, are a credit
+        t.faded = kind == 2 || (kind == 1 && (tracks + held).any { o -> o !== t && o.faded && onGroup(anchor, o.anchor) * 2 >= anchor.ink })
+        t.fade = t.faded || kind == 1 || tracks.any { o -> o !== t && !o.fade && inside(anchor.box, o.anchor.box) }
+        debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
+        tracks.add(t); known.add(t)
     }
 
-    /** Closed lines past the bridge come out; lines that began and ended together, one above the other, as one. */
-    private fun flush(us: Long, all: Boolean) {
-        val ready = held.filter { all || us - it.endUs > bridgeUs }
-        if (ready.isEmpty()) return
-        val batch = held.filter { t -> all || ready.any { Math.abs(t.endUs - it.endUs) <= 2 * frameUs } }.sortedBy { it.startUs }
-        held.removeAll(batch.toSet())
-        val used = BooleanArray(batch.size)
-        for (i in batch.indices) {
-            if (used[i]) continue
-            used[i] = true
-            val group = arrayListOf(batch[i])
-            for (j in i + 1 until batch.size) {
-                if (used[j]) continue
-                val b = batch[j]
-                if (group.any { a -> Math.abs(a.startUs - b.startUs) <= 2 * frameUs && Math.abs(a.endUs - b.endUs) <= 2 * frameUs && stacked(a.anchor.box, b.anchor.box) }) {
-                    used[j] = true; group.add(b)
-                }
+    private val ringAt = BooleanArray(w * h)
+
+    /** Box [a] within box [b] (2 px of slack). */
+    private fun inside(a: IntArray, b: IntArray) = a[0] >= b[0] - 2 && a[2] <= b[2] + 2 && a[1] >= b[1] - 2 && a[3] <= b[3] + 2
+
+    /**
+     * How a line's letters came in: their contrast (their mean luminance minus that of a ring 1 to 2 px around
+     * them) in each frame kept before [start], as a share of their contrast at [start], oldest first; and last,
+     * how far the luminance of their inner pixels moved over the 3 frames before [start] (the most, mean, 0–255).
+     */
+    private fun rampOf(a: Group, start: Long): FloatArray {
+        val k = lumUs.indexOf(start)
+        if (k < 1) return FloatArray(0)
+        for (p in a.patches) for (i in p) scratch[i] = true
+        val ring = ArrayList<Int>()
+        for (p in a.patches) for (i in p) {
+            val x = i % w; val y = i / w
+            for (dy in -2..2) for (dx in -2..2) {
+                val xx = x + dx; val yy = y + dy
+                if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+                val j = yy * w + xx
+                if (!scratch[j] && !ringAt[j]) { ringAt[j] = true; ring.add(j) }
             }
-            val main = group.maxByOrNull { it.anchor.ink }!!
-            val box = intArrayOf(group.minOf { it.anchor.box[0] }, group.minOf { it.anchor.box[1] }, group.maxOf { it.anchor.box[2] }, group.maxOf { it.anchor.box[3] })
-            out.add(Line(group.minOf { it.startUs }, group.maxOf { it.endUs }, only(main.best.argb, box, main.bestOthers), group.sumOf { it.anchor.ink }, box))
         }
+        for (p in a.patches) for (i in p) scratch[i] = false
+        for (j in ring) ringAt[j] = false
+        fun con(l: ByteArray): Float {
+            var a1 = 0L; var n1 = 0; var a2 = 0L
+            for (p in a.patches) for (i in p) { a1 += l[i].toInt() and 255; n1++ }
+            for (j in ring) a2 += l[j].toInt() and 255
+            return a1.toFloat() / maxOf(1, n1) - a2.toFloat() / maxOf(1, ring.size)
+        }
+        val now = lumRing.elementAt(k)
+        val c0 = con(now)
+        if (c0 < 1f) return FloatArray(0)
+        // the letters' inner pixels (all four neighbours letters too): their own luminance, whatever is around
+        for (p in a.patches) for (i in p) scratch[i] = true
+        val core = ArrayList<Int>()
+        for (p in a.patches) for (i in p) { val x = i % w; val y = i / w
+            if (x > 0 && x < w - 1 && y > 0 && y < h - 1 && scratch[i - 1] && scratch[i + 1] && scratch[i - w] && scratch[i + w]) core.add(i) }
+        for (p in a.patches) for (i in p) scratch[i] = false
+        var moved = 0f
+        for (j in 1..minOf(3, k)) {
+            val before = lumRing.elementAt(k - j)
+            var m = 0L
+            for (i in core) m += Math.abs((now[i].toInt() and 255) - (before[i].toInt() and 255))
+            moved = maxOf(moved, if (core.isEmpty()) 255f else m.toFloat() / core.size)
+        }
+        return FloatArray(k + 1) { if (it < k) con(lumRing.elementAt(it)) / c0 else moved }
     }
 
-    /** The picture with everything outside [box] (and a margin for marks beside the line) blacked out. */
-    private fun only(argb: IntArray, box: IntArray, others: List<IntArray> = emptyList()): IntArray {
-        val lh = box[3] - box[1] + 1
-        val x0 = maxOf(0, box[0] - maxOf(24, lh * 2)); val x1 = minOf(w - 1, box[2] + maxOf(24, lh * 2))
-        val y0 = maxOf(0, box[1] - maxOf(6, lh * 6 / 10)); val y1 = minOf(h - 1, box[3] + maxOf(6, lh * 6 / 10))
-        val o = IntArray(w * h) { 0xFF000000.toInt() }
-        for (y in y0..y1) System.arraycopy(argb, y * w + x0, o, y * w + x0, x1 - x0 + 1)
-        // 3.0.23: another line in the margin (the line above «في الحقيقة...», followed on its own) is blacked
-        // out too, but for what lies in this line's own box: its reading is this line's text only
-        for (b in others) for (y in maxOf(y0, b[1] - 2)..minOf(y1, b[3] + 2)) for (x in maxOf(x0, b[0] - 2)..minOf(x1, b[2] + 2)) {
-            if (x in box[0]..box[2] && y in box[1]..box[3]) continue
-            o[y * w + x] = 0xFF000000.toInt()
-        }
-        return o
-    }
-
-    /** Two lines of text one above the other: they overlap sideways, and less than a line apart. */
-    private fun stacked(a: IntArray, b: IntArray): Boolean {
-        val ov = minOf(a[2], b[2]) - maxOf(a[0], b[0])
-        val narrow = minOf(a[2] - a[0], b[2] - b[0])
-        val gap = maxOf(a[1], b[1]) - minOf(a[3], b[3])
-        val lh = maxOf(a[3] - a[1], b[3] - b[1])
-        return ov * 10 >= narrow * 3 && gap <= lh
+    /**
+     * Did not come at once (0: it did; 1: its letters were there already; 2: it faded in):
+     * - it faded in: just before it began its contrast was rising, from under half of its own to near all of
+     *   it, part-way for [RAMP_MIN_US] or more (a credit fades in over a third of a second; a subtitle comes at
+     *   once, or over a fansub's 100 ms fade) — a contrast that stays part-way is another line's letters there;
+     * - or its letters were there already, the same pixels whatever the scene did around them (words of a line
+     *   on screen, grouped anew after a scene cut: «سكين في» of «أنا طبيب هناك طعنة سكين في بطنها») — another
+     *   line in the same place («أنت مسرعة !» where «تورو، فالنأكل» was) is not the same pixels.
+     */
+    private fun fadedIn(r: FloatArray): Int {
+        if (r.size < 2) return 0
+        val moved = r[r.size - 1]
+        val c = r.copyOf(r.size - 1)
+        // the rise just before it began
+        var i = c.size - 1
+        while (i > 0 && c[i - 1] <= c[i] + 0.05f) i--
+        var part = 0
+        for (j in i until c.size) if (c[j] >= 0.15f && c[j] <= 0.95f) part++
+        if (c[c.size - 1] - c[i] >= 0.5f && part * frameUs >= RAMP_MIN_US) return 2
+        return if (moved <= 15f) 1 else 0
     }
 
     private fun boxOf(ps: List<IntArray>): IntArray {
@@ -329,17 +458,6 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             if (best * 10 >= p.size * 8) ink += p.size
         }
         return ink
-    }
-
-    /** Ink of [ps] that does not lie on [a]'s letters (±1 px). */
-    private fun others(a: Group, ps: List<IntArray>): Int {
-        for (p in a.patches) for (i in p) { scratch[i] = true; if (i % w > 0) scratch[i - 1] = true; if (i % w < w - 1) scratch[i + 1] = true
-            if (i >= w) scratch[i - w] = true; if (i + w < w * h) scratch[i + w] = true }
-        var n = 0
-        for (p in ps) { var on = 0; for (i in p) if (scratch[i]) on++; if (on * 2 < p.size) n += p.size }
-        for (p in a.patches) for (i in p) { scratch[i] = false; if (i % w > 0) scratch[i - 1] = false; if (i % w < w - 1) scratch[i + 1] = false
-            if (i >= w) scratch[i - w] = false; if (i + w < w * h) scratch[i + w] = false }
-        return n
     }
 
     /** The places of this frame its letters lie on ([placeAt] filled). */
@@ -547,6 +665,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         const val MIN_INK = 150
         const val KEEP10 = 6       // a line goes on while 60 % of its letters stay
         const val SAME10 = 8       // two frames of one beginning line share 80 % of their letters
+        const val RAMP_US = 600_000L      // how far back a line's coming in is looked at
+        const val RAMP_MIN_US = 150_000L  // part-way there this long before it began: it faded in
+        const val SNAP_US = 100_000L      // a stretch shorter than this joins the one beside it that holds its lines
         const val CONFIRM = 3      // frames of the same letters that begin a line, at least...
         const val CONFIRM_US = 200_000L // ...and 200 ms of them (5 frames at 24 fps, 12 at 60): text that scrolls (an advert) or a
                                         // shape of a moving scene never stays that long; no subtitle is shorter

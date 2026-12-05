@@ -94,27 +94,25 @@ class LetterTrackTest {
     }
 
     /**
-     * 3.0.23: a live-action series: «أبي» under credits that fade and change beside it was cut into six. Each
-     * place on the screen is followed on its own: the credit changing every few frames is its own lines.
+     * 3.0.25: a live-action series: «أبي» under credits that faded in and out beside it came out in six pieces.
+     * Text that fades in is no subtitle's coming: the stretch of «أبي» is one, its picture the whole area.
      */
     @Test
-    fun text_changing_beside_a_line_does_not_cut_it() {
-        val frames = List(30) { n ->
+    fun a_credit_fading_in_beside_a_line_does_not_cut_it() {
+        val frames = List(40) { n ->
             frame(0, lineA).also { px ->
-                when ((n / 5) % 3) {
-                    0 -> write(px, 20, 90, lineB)
-                    1 -> write(px, 20, 90, lineA, 0xFFFFFFFF.toInt())
-                    else -> {}
+                if (n in 4 until 30) {
+                    val g = if (n < 16) 60 + (n - 4) * 15 else 232
+                    write(px, 20, 90, lineB, (0xFF shl 24) or (g shl 16) or (g shl 8) or g)
                 }
             }
         }
         val lines = run(frames)
-        val sub = lines.filter { it.box[0] >= 200 }
-        assertEquals(1, sub.size)
-        assertEquals(0L, sub[0].startUs)
-        assertEquals(30 * f, sub[0].endUs)
-        // its picture holds its own place only: the credit's is blacked out
-        assertTrue((0 until h).all { y -> sub[0].argb[y * w + 60] == 0xFF000000.toInt() })
+        assertEquals(1, lines.size)
+        assertEquals(0L, lines[0].startUs)
+        assertEquals(40 * f, lines[0].endUs)
+        // the picture is the whole area: the credit beside is in it, nothing blacked out
+        assertTrue(lines[0].argb.size == w * h && lines[0].argb[60 * w + 30] != 0xFF000000.toInt())
     }
 
     /** 3.0.23: an advert scrolling across the bottom (it ended a 60 fps episode) never stays: no line. */
@@ -140,17 +138,19 @@ class LetterTrackTest {
     }
 
     /**
-     * 3.0.23: «ما..» (two small shapes) said beside a larger shape of the scene that stayed on screen: an open line
-     * holds only the letters that lie on its own, so the new ones begin a line of their own, on time.
+     * 3.0.23: «ما..» (small shapes) said beside a larger shape of the scene that stayed on screen: an open line
+     * holds only the letters that lie on its own, so the new ones begin a line of their own, on time, and the
+     * stretch they are on screen in is one of its own.
      */
     @Test
     fun a_small_line_beside_a_shape_that_stays_begins_on_time() {
         val small = listOf(26, 14, 26)
         val frames = List(30) { n -> frame(0, lineB, 200).also { px -> if (n in 10 until 20) write(px, 330, 90, small) } }
         val lines = run(frames)
-        val ma = lines.filter { it.box[0] >= 320 }
-        assertEquals(1, ma.size)
-        assertEquals(10 * f, ma[0].startUs)
-        assertEquals(20 * f, ma[0].endUs)
+        // stretches: the shape alone, the shape and «ما..», the shape alone
+        assertEquals(3, lines.size)
+        assertEquals(10 * f, lines[1].startUs)
+        assertEquals(20 * f, lines[1].endUs)
+        assertTrue(lines[1].box[2] >= 330)
     }
 }
