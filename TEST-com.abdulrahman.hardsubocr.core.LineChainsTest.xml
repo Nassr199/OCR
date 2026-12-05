@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LineChainsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:00:41" hostname="runnervm5g69j" time="0.003">
+  <properties/>
+  <testcase name="a_short_word_read_a_letter_apart_is_still_one_line" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.002"/>
+  <testcase name="a_line_added_above_is_another_subtitle" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.0"/>
+  <testcase name="a_line_cut_where_the_scene_moved_is_one_line_with_the_reading_most_of_its_time_agrees_on" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.0"/>
+  <testcase name="a_piece_read_as_nothing_at_the_lines_edge_is_the_line_when_it_shows_the_same_letters" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.001"/>
+  <testcase name="a_piece_read_as_nothing_between_two_of_its_pieces_is_the_line" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.0"/>
+  <testcase name="pieces_with_no_proof_between_them_stay_apart" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.0"/>
+  <testcase name="a_piece_cut_out_of_the_hole_between_two_pieces_with_the_same_letters_is_the_line" classname="com.abdulrahman.hardsubocr.core.LineChainsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

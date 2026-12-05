@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.ScreenShots" tests="31" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:00:44" hostname="runnervm5g69j" time="17.503">
+  <properties/>
+  <testcase name="phone_13_about" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.005"/>
+  <testcase name="tablet_4_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.746"/>
+  <testcase name="tablet_5_upright_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.69"/>
+  <testcase name="phone_17_done_images" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.565"/>
+  <testcase name="tablet_3_done" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.675"/>
+  <testcase name="phone_12_video_stages" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.649"/>
+  <testcase name="land_5_settings_scrolled" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.601"/>
+  <testcase name="land_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.517"/>
+  <testcase name="phone_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.559"/>
+  <testcase name="phone_5_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.529"/>
+  <testcase name="phone_14_background_card" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.636"/>
+  <testcase name="phone_11_region" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.359"/>
+  <testcase name="phone_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.477"/>
+  <testcase name="tablet_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.667"/>
+  <testcase name="phone_16_thinking_large_text" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.531"/>
+  <testcase name="phone_8_lens_held" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.567"/>
+  <testcase name="tablet_6_upright_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.554"/>
+  <testcase name="land_3_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.52"/>
+  <testcase name="phone_7_small_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.358"/>
+  <testcase name="phone_14b_background_card_small" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.469"/>
+  <testcase name="land_6_region" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.295"/>
+  <testcase name="tablet_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.573"/>
+  <testcase name="land_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.574"/>
+  <testcase name="phone_17b_done_images_confirm" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.544"/>
+  <testcase name="phone_3_done" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.533"/>
+  <testcase name="land_4_running_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.491"/>
+  <testcase name="phone_10_settings_video_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.532"/>
+  <testcase name="phone_4_idle" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.506"/>
+  <testcase name="phone_9_settings_video" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.549"/>
+  <testcase name="phone_15_settings_background" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.661"/>
+  <testcase name="phone_6_extract_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.568"/>
+  <system-out><![CDATA[hardware capture failed for phone_13_about: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_4_settings: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_5_upright_running: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_17_done_images: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_3_done: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_12_video_stages: java.lang.NullPointerException — software drawing
+hardware capture failed for land_5_settings_scrolled: java.lang.NullPointerException — software drawing
+hardware capture failed for land_2_running: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_1_extract: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_5_settings: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_14_background_card: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_2_running: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_1_extract: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_16_thinking_large_text: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_8_lens_held: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_6_upright_extract: java.lang.NullPointerException — software drawing
+hardware capture failed for land_3_settings: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_7_small_running: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_14b_background_card_small: java.lang.NullPointerException — software drawing
+hardware capture failed for tablet_2_running: java.lang.NullPointerException — software drawing
+hardware capture failed for land_1_extract: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_17b_done_images_confirm: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_3_done: java.lang.NullPointerException — software drawing
+hardware capture failed for land_4_running_light: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_10_settings_video_light: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_4_idle: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_9_settings_video: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_15_settings_background: java.lang.NullPointerException — software drawing
+hardware capture failed for phone_6_extract_light: java.lang.NullPointerException — software drawing
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

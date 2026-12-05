@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LetterTrackTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-05T13:00:40" hostname="runnervm5g69j" time="1.265">
+  <properties/>
+  <testcase name="a_small_line_beside_a_shape_that_stays_begins_on_time" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.134"/>
+  <testcase name="at_60_fps_a_line_needs_the_same_time_not_the_same_frames" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.162"/>
+  <testcase name="a_credit_fading_in_beside_a_line_does_not_cut_it" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.188"/>
+  <testcase name="one_line_over_a_scene_cut_is_one_line" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.142"/>
+  <testcase name="another_line_begins_where_the_first_ends" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.175"/>
+  <testcase name="letters_from_the_gpu_stage_are_the_letters" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.119"/>
+  <testcase name="scrolling_text_is_no_line" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.287"/>
+  <testcase name="letters_shown_for_fewer_frames_than_a_line_needs_are_no_line_and_a_flash_does_not_cut_one" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.058"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
