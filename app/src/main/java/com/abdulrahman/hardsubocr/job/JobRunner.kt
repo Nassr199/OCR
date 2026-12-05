@@ -920,12 +920,14 @@ class JobRunner(
                 )
             }
             // 3.0.21: the letters engine takes any outlined text in the area for a line (a logo, a credit, a
-            // phone's keys): for Arabic subtitles a reading without one Arabic letter is not a subtitle
+            // phone's keys): for Arabic subtitles a reading without one Arabic letter is not a subtitle; 3.0.23:
+            // nor one of a single letter — it also takes a word of one shape («لا», «لم»), and a ring or a hook of
+            // the scene read as «ه» or «ا» is that; the shortest subtitle word has two («لا»)
             if (req.videoEngine == VideoEngine.LETTERS && req.scan.lang == SubLang.ARABIC) {
-                val notArabic = p.results.filter { e -> e.text.none { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } }
+                val notArabic = p.results.filter { e -> e.text.count { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } < 2 }
                 if (notArabic.isNotEmpty()) {
                     p.results.removeAll(notArabic.toSet())
-                    DiagLog.i("Video", "🔤 حُذفت ${notArabic.size} قراءة بلا حرف عربي (شعار أو اسم أو كتابة من المشهد): " + notArabic.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
+                    DiagLog.i("Video", "🔤 حُذفت ${notArabic.size} قراءة بلا حرفين عربيين (شعار أو اسم أو شكل من المشهد): " + notArabic.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
                 }
             }
             phase = "دمج وحفظ"

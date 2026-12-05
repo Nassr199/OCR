@@ -14,8 +14,8 @@ android {
         applicationId = "com.abdulrahman.hardsubocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "3.0.22"
+        versionCode = 45
+        versionName = "3.0.23"
     }
 
     // One fixed key for debug AND release, so every new APK installs over the old one

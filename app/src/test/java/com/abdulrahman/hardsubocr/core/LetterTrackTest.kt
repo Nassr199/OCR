@@ -39,11 +39,11 @@ class LetterTrackTest {
 
     private fun frame(kind: Int, text: List<Int>?, x0: Int = 260): IntArray = scene(kind).also { if (text != null) write(it, x0, 90, text) }
 
-    private fun run(frames: List<IntArray>): List<LetterTrack.Line> {
-        val t = LetterTrack(w, h)
+    private fun run(frames: List<IntArray>, fu: Long = f): List<LetterTrack.Line> {
+        val t = LetterTrack(w, h, 440_000L, fu)
         val out = ArrayList<LetterTrack.Line>()
-        for ((n, px) in frames.withIndex()) out += t.push(n * f, px, ClassicViews.letters(px, w, h, byColour = false)?.mask)
-        out += t.finish(frames.size * f)
+        for ((n, px) in frames.withIndex()) out += t.push(n * fu, px, ClassicViews.letters(px, w, h, byColour = false)?.mask)
+        out += t.finish(frames.size * fu)
         return out
     }
 
@@ -91,5 +91,66 @@ class LetterTrackTest {
         // one white-out frame in the middle of a line: still one line
         val flash = List(8) { frame(0, lineA) } + listOf(IntArray(w * h) { -1 }) + List(8) { frame(0, lineA) }
         assertEquals(1, run(flash).size)
+    }
+
+    /**
+     * 3.0.23: a live-action series: «أبي» under credits that fade and change beside it was cut into six. Each
+     * place on the screen is followed on its own: the credit changing every few frames is its own lines.
+     */
+    @Test
+    fun text_changing_beside_a_line_does_not_cut_it() {
+        val frames = List(30) { n ->
+            frame(0, lineA).also { px ->
+                when ((n / 5) % 3) {
+                    0 -> write(px, 20, 90, lineB)
+                    1 -> write(px, 20, 90, lineA, 0xFFFFFFFF.toInt())
+                    else -> {}
+                }
+            }
+        }
+        val lines = run(frames)
+        val sub = lines.filter { it.box[0] >= 200 }
+        assertEquals(1, sub.size)
+        assertEquals(0L, sub[0].startUs)
+        assertEquals(30 * f, sub[0].endUs)
+        // its picture holds its own place only: the credit's is blacked out
+        assertTrue((0 until h).all { y -> sub[0].argb[y * w + 60] == 0xFF000000.toInt() })
+    }
+
+    /** 3.0.23: an advert scrolling across the bottom (it ended a 60 fps episode) never stays: no line. */
+    @Test
+    fun scrolling_text_is_no_line() {
+        val fu = 16_667L
+        val frames = List(60) { n -> frame(0, lineA, 600 - (n / 2) * 8) }
+        assertTrue(run(frames, fu).isEmpty())
+    }
+
+    /** 3.0.23: a line needs 200 ms of the same letters at any frame rate: 5 frames at 24 fps, 12 at 60. */
+    @Test
+    fun at_60_fps_a_line_needs_the_same_time_not_the_same_frames() {
+        val fu = 16_667L
+        assertTrue(run(List(3) { frame(0, null) } + List(6) { frame(0, lineA) } + List(6) { frame(0, null) }, fu).isEmpty())
+        val lines = run(List(3) { frame(0, null) } + List(14) { frame(0, lineA) } + List(8) { frame(0, null) }, fu)
+        assertEquals(1, lines.size)
+        assertEquals(3 * fu, lines[0].startUs)
+        assertEquals(17 * fu, lines[0].endUs)
+        // at 24 fps 4 frames (167 ms) are no line, 5 are one
+        assertTrue(run(List(3) { frame(0, null) } + List(4) { frame(0, lineA) } + List(3) { frame(0, null) }).isEmpty())
+        assertEquals(1, run(List(3) { frame(0, null) } + List(5) { frame(0, lineA) } + List(3) { frame(0, null) }).size)
+    }
+
+    /**
+     * 3.0.23: «ما..» (two small shapes) said beside a larger shape of the scene that stayed on screen: an open line
+     * holds only the letters that lie on its own, so the new ones begin a line of their own, on time.
+     */
+    @Test
+    fun a_small_line_beside_a_shape_that_stays_begins_on_time() {
+        val small = listOf(26, 14, 26)
+        val frames = List(30) { n -> frame(0, lineB, 200).also { px -> if (n in 10 until 20) write(px, 330, 90, small) } }
+        val lines = run(frames)
+        val ma = lines.filter { it.box[0] >= 320 }
+        assertEquals(1, ma.size)
+        assertEquals(10 * f, ma[0].startUs)
+        assertEquals(20 * f, ma[0].endUs)
     }
 }

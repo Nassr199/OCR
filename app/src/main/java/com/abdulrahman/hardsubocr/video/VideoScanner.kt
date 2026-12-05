@@ -116,6 +116,7 @@ class VideoScanner(
         val useLetters = engine == VideoEngine.LETTERS
         var letterTrack: com.abdulrahman.hardsubocr.core.LetterTrack? = null
         var letterLines = 0
+        val letterNames = HashSet<Long>()
         // 2.2 is evidence only: the proof that a line never left the screen is needed on 2.1's pieces
         val t22 = if (use22) SubtitleTracker(params.copy(joinUnbroken = false)) else null
         val t21 = if (use21) SubtitleTracker(params.legacy21()) else null
@@ -314,7 +315,11 @@ class VideoScanner(
             if (l.endUs - l.startUs < params.minDurationMs * 1000) return
             letterLines++
             segments++
-            onSegment(l.startUs, l.endUs, SubImage(l.argb, capW, capH, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), null)
+            // 3.0.23: two places on the screen can hold lines of the same time (a sign and a subtitle): each its
+            // own picture, so each its own name (the name is the time) — the second a millisecond longer
+            var endUs = l.endUs
+            while (!letterNames.add((l.startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
+            onSegment(l.startUs, endUs, SubImage(l.argb, capW, capH, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), null)
         }
 
         /** A line the letters engine found: one subtitle, its picture (its own band when another line shared its time). */
@@ -342,7 +347,7 @@ class VideoScanner(
         fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid) {
             analysed++
             if (useLetters) {
-                val t = letterTrack ?: com.abdulrahman.hardsubocr.core.LetterTrack(capW, capH, params.bridgeMs * 1000L).also { letterTrack = it }
+                val t = letterTrack ?: com.abdulrahman.hardsubocr.core.LetterTrack(capW, capH, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { letterTrack = it }
                 for (l in t.push(fr.ptsUs, an.argb!!, an.letters)) letterLine(l)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt > 250) {

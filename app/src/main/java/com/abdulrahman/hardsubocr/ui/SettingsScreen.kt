@@ -286,13 +286,13 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
             SettingsCard("المحرك") {
                 Text(
-                    "يتبع الترجمة بحروفها إطارًا إطارًا: يبدأ السطر حين تظهر حروف وتثبت، ويستمر ما دامت حروفه في مكانها وبلونها مهما تحرك المشهد خلفها، وينتهي حين تغيب. صورة واحدة لكل سطر.",
+                    "يتبع كل كتابة في مكانها بحروفها إطارًا إطارًا: يبدأ السطر حين تظهر حروف وتثبت، ويستمر ما دامت حروفه في مكانها وبلونها مهما تحرك المشهد خلفها أو تبدلت كتابة أخرى بجانبه (أسماء الشارة مثلًا)، وينتهي حين تغيب. صورة واحدة لكل سطر لا يظهر فيها إلا مكانه، والكتابة المتحركة (شريط إعلان) لا تُعد سطرًا.",
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
-                    // the shortest line it catches: the frames of the same letters that begin one
-                    StatTile("أقصر ترجمة يلتقطها", "${LetterTrack.CONFIRM} إطارات", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    // the shortest line it catches: the time the same letters must stay to begin one
+                    StatTile("أقصر ترجمة يلتقطها", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                     StatTile("أطول فجوة داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))

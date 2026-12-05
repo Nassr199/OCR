@@ -308,14 +308,7 @@ object ClassicViews {
         // hamzas lie just above or below them, marks of the scene further away
         val kept = patches.filter { it.kept }
         if (kept.sumOf { it.size } < MIN_INK) return null
-        val tallestLetter = kept.maxOf { it.bottom - it.top + 1 }
-        val spans = kept.filter { (it.bottom - it.top + 1) * 10 >= tallestLetter * 4 }
-            .map { intArrayOf(it.top, it.bottom) }.sortedBy { it[0] }
-        val bands = ArrayList<IntArray>()
-        for (sp in spans) {
-            val last = bands.lastOrNull()
-            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
-        }
+        val bands = bandsOf(kept.map { intArrayOf(it.top, it.bottom, it.left, it.right) })
         fun inBand(p: Patch, grow: Float): Boolean = bands.any { b ->
             val g = ((b[1] - b[0] + 1) * grow).toInt()
             p.bottom >= b[0] - g && p.top <= b[1] + g
@@ -352,6 +345,37 @@ object ClassicViews {
             boxed = all > 0 && dark * 100 >= all * 85
         }
         return Letters(mask, boxed, incomplete, bands.size)
+    }
+
+    /**
+     * The rows of the subtitle's lines among letter shapes (top, bottom, left, right): the vertical spans of its
+     * tall letters (alef, lam, kaf…), merged; dots and hamzas lie just above or below them.
+     * - Tall: at least 40 % of the tallest shape.
+     * - 3.0.23: or at least 40 % of the tallest shape on its own rows, with another such beside it (less than
+     *   one and a half of its height away): a line of letters. Over an anime classroom the desks' legs were the
+     *   tallest shapes, and «أنت مسرعة !» — under them, letters half their height — was no line at all.
+     */
+    fun bandsOf(shapes: List<IntArray>): List<IntArray> {
+        if (shapes.isEmpty()) return emptyList()
+        fun ht(s: IntArray) = s[1] - s[0] + 1
+        val tallestLetter = shapes.maxOf { ht(it) }
+        val spans = ArrayList<IntArray>()
+        for (s in shapes) if (ht(s) * 10 >= tallestLetter * 4) spans.add(intArrayOf(s[0], s[1]))
+        val local = shapes.filter { s ->
+            ht(s) * 10 < tallestLetter * 4 && ht(s) >= 6 &&
+                ht(s) * 10 >= shapes.filter { o -> o[1] >= s[0] && o[0] <= s[1] }.maxOf { ht(it) } * 4
+        }
+        for (s in local) {
+            val gap = ht(s) * 3 / 2
+            if (local.any { o -> o !== s && o[1] >= s[0] && o[0] <= s[1] && o[2] <= s[3] + gap && o[3] >= s[2] - gap }) spans.add(intArrayOf(s[0], s[1]))
+        }
+        spans.sortBy { it[0] }
+        val bands = ArrayList<IntArray>()
+        for (sp in spans) {
+            val last = bands.lastOrNull()
+            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
+        }
+        return bands
     }
 
     /**
@@ -405,24 +429,20 @@ object ClassicViews {
     fun lettersFromRoots(roots: IntArray, w: Int, h: Int): IntArray? {
         val n = w * h
         // each shape: its size and rows, indexed by root
-        val size = HashMap<Int, IntArray>() // root → size, top, bottom
+        val size = HashMap<Int, IntArray>() // root → size, top, bottom, left, right
         for (i in 0 until n) {
             val r = roots[i]
             if (r < 0) continue
-            val y = i / w
-            val s = size.getOrPut(r) { intArrayOf(0, y, y) }
+            val y = i / w; val x = i % w
+            val s = size.getOrPut(r) { intArrayOf(0, y, y, x, x) }
             s[0]++
             if (y < s[1]) s[1] = y
             if (y > s[2]) s[2] = y
+            if (x < s[3]) s[3] = x
+            if (x > s[4]) s[4] = x
         }
         if (size.values.sumOf { it[0] } < MIN_INK) return null
-        val tallestLetter = size.values.maxOf { it[2] - it[1] + 1 }
-        val spans = size.values.filter { (it[2] - it[1] + 1) * 10 >= tallestLetter * 4 }.map { intArrayOf(it[1], it[2]) }.sortedBy { it[0] }
-        val bands = ArrayList<IntArray>()
-        for (sp in spans) {
-            val last = bands.lastOrNull()
-            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
-        }
+        val bands = bandsOf(size.values.map { intArrayOf(it[1], it[2], it[3], it[4]) })
         val inLine = HashSet<Int>()
         var ink = 0
         for ((r, s) in size) {
