@@ -88,9 +88,27 @@ static void cpu_letters(const unsigned char *Y, const unsigned char *U, const un
         lum[i] = (299 * r + 587 * g + 114 * b) / 1000;
         lab[i] = -2;
     }
+    /* 3.0.25: the outline (ClassicViews.outlineOf): dark, or a thin valley darker than both sides */
+    char *dark = malloc((size_t) n);
+    for (int i = 0; i < n; i++) {
+        int x = i % w, y = i / w, v = lum[i], dk = v <= prm[0];
+        if (!dk && prm[5] > 0 && v <= prm[6]) {
+            int need = v + prm[5];
+            for (int d = 0; d < 4 && !dk; d++) {
+                int dx = d == 1 ? 0 : 1, dy = d == 0 ? 0 : (d == 3 ? -1 : 1);
+                #define LA(xx, yy) lum[((yy) < 0 ? 0 : (yy) > h - 1 ? h - 1 : (yy)) * w + ((xx) < 0 ? 0 : (xx) > w - 1 ? w - 1 : (xx))]
+                int a = LA(x + dx, y + dy) > LA(x + 2 * dx, y + 2 * dy) ? LA(x + dx, y + dy) : LA(x + 2 * dx, y + 2 * dy);
+                if (a < need) continue;
+                int b = LA(x - dx, y - dy) > LA(x - 2 * dx, y - 2 * dy) ? LA(x - dx, y - dy) : LA(x - 2 * dx, y - 2 * dy);
+                if (b >= need) dk = 1;
+                #undef LA
+            }
+        }
+        dark[i] = (char) dk;
+    }
     for (int s0 = 0; s0 < n; s0++) {
         if (lab[s0] != -2) continue;
-        if (lum[s0] <= prm[0]) { lab[s0] = -1; continue; }
+        if (dark[s0]) { lab[s0] = -1; continue; }
         int qh = 0, qt = 0, edge = 0, top = h, bottom = -1, minIdx = s0;
         long sum = 0;
         queue[qt++] = s0; lab[s0] = -3;
@@ -104,14 +122,14 @@ static void cpu_letters(const unsigned char *Y, const unsigned char *U, const un
             int nb[4] = {x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, y > 0 ? i - w : -1, y < h - 1 ? i + w : -1};
             for (int d = 0; d < 4; d++) {
                 int j = nb[d];
-                if (j < 0 || lab[j] != -2 || lum[j] <= prm[0]) continue;
+                if (j < 0 || lab[j] != -2 || dark[j]) continue;
                 lab[j] = -3; queue[qt++] = j;
             }
         }
         int keep = !edge && qt >= prm[2] && qt <= prm[4] && bottom - top + 1 <= prm[3] && sum / qt >= prm[1];
         for (int k = 0; k < qt; k++) lab[queue[k]] = keep ? minIdx : -1;
     }
-    free(lum); free(queue);
+    free(lum); free(queue); free(dark);
 }
 
 /* a subtitle area: outlined light strokes (letters) over a scene of light and dark blocks */
@@ -138,7 +156,7 @@ static int test_letters(HsocrVk *vk) {
         for (int k = 0; k < 4; k++) {
             int w = sizes[s][0], h = sizes[s][1], n = w * h, cw = w / 2 > 0 ? w / 2 : 1, ch = h / 2 > 0 ? h / 2 : 1;
             int tallest = w >= 3 * h ? h * 45 / 100 : h / 8;
-            int prm[8] = {70, 110, 8, tallest, tallest * tallest * 4, 0, 0, 0};
+            int prm[8] = {90, 110, 8, tallest, tallest * tallest * 4, 60, 170, 0};
             unsigned char *Y = malloc((size_t) n), *U = malloc((size_t) (cw * ch)), *V = malloc((size_t) (cw * ch));
             unsigned *ag = malloc(sizeof(unsigned) * n), *ac = malloc(sizeof(unsigned) * n);
             int *lg = malloc(sizeof(int) * n), *lc = malloc(sizeof(int) * n);

@@ -588,8 +588,8 @@ int hsocr_vk_letters(HsocrVk *c, const uint8_t *y, const uint8_t *u, const uint8
     mb.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
     mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
-    for (int pass = 0; pass < 5; pass++) {
-        int32_t pc[16] = {w, h, n, pass, prm[0], prm[1], prm[2], prm[3], prm[4], cw, ch, n, n + cw * ch, 0, 0, 0};
+    for (int pass = 0; pass < 6; pass++) {
+        int32_t pc[16] = {w, h, n, pass, prm[0], prm[1], prm[2], prm[3], prm[4], cw, ch, n, n + cw * ch, prm[5], prm[6], 0};
         vkCmdPushConstants(c->cmd, L->layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, pc);
         vkCmdDispatch(c->cmd, (uint32_t) ((n + 63) / 64), 1, 1);
         vkCmdPipelineBarrier(c->cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
@@ -697,7 +697,7 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeClassify)(JNIEnv *env, jclass cls, jlong
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
-/* 3.0.22: y/u/v planes of the area (RoiFrame), prm = outline, fill, speck, tallest, largest, 0, 0, 0;
+/* 3.0.22: y/u/v planes of the area (RoiFrame), prm = outline, fill, speck, tallest, largest, valley, valley cap (3.0.25), 0;
    argbOut = the area's ARGB, labOut = per pixel the root of its letter-sized light component or -1. */
 JNIEXPORT jboolean JNICALL JNI_FN(nativeLetters)(JNIEnv *env, jclass cls, jlong h, jbyteArray y, jbyteArray u, jbyteArray v,
                                                  jint w, jint hgt, jintArray params, jintArray argbOut, jintArray labOut) {

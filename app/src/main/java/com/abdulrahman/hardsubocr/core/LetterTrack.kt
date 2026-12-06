@@ -33,7 +33,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private val endN = maxOf(END_RUN, Math.round(END_US.toDouble() / frameUs.coerceAtLeast(1)).toInt())
 
     /**
-     * 3.0.25: what comes out: a stretch of time in which the same lines are on screen, and its picture — the
+     * 3.0.24: what comes out: a stretch of time in which the same lines are on screen, and its picture — the
      * whole area, as chosen (nothing cut or blacked out in it). Stretches never overlap; [box] covers its lines.
      */
     class Line(val startUs: Long, val endUs: Long, val argb: IntArray, val ink: Int, val box: IntArray)
@@ -87,6 +87,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         var ramp = FloatArray(0)   // contrast of its letters in the frames before it began, share of its own
         var fade = false           // it did not come at once: faded in (a credit) or was there already (letters regrouped)
         var faded = false          // it faded in
+        var kind = 0               // how it came: 0 at once, 1 there already, 2 faded in ([fadedIn])
+        var inner = false          // inside the box of a line on screen when it began
+        var off = false            // away from the subtitles' alignment: not a subtitle line
+        var shown = true           // may make a picture when alone: on the alignment, or a part of a line (below)
+        var learned = false
     }
 
     /** A frame waiting for its lines to be known: they are once no line can begin or end before it any more. */
@@ -96,6 +101,76 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private inner class Seg(var startUs: Long, var endUs: Long, val set: List<Track>, var argb: IntArray, var score: Int)
 
     private inner class Cand(val first: Group) { var kept = first; var count = 0 }
+
+    /** For checks: whether lines away from the subtitles' alignment are the scene (on in the app). */
+    var axisOn = true
+
+    /**
+     * 3.0.25: the subtitles' alignment, learned as the video goes: each line that came at once and stayed
+     * [AXIS_MIN_US] or more gives its left edge, centre and right edge (x0, x1, its line's height, its tallest
+     * letter). A subtitle's
+     * lines share one of them to a few pixels (a fansub centres them: 425 of 681 such lines of a Lucky Star episode
+     * within 6 px of one centre, the rest of the scene anywhere across the 720 px); the scene's shapes do not.
+     */
+    private val axisSeen = ArrayList<IntArray>()
+    private var axisMode = -1   // 0 flush left, 1 centred (x0 + x1), 2 flush right; -1 not known yet
+    private var axisAt = 0
+    private var axisTol = 0
+    private var axisTall = 0    // the subtitles' tallest letters (median)
+    private fun axisOf(mode: Int, x0: Int, x1: Int) = when (mode) { 0 -> x0; 1 -> x0 + x1; else -> x1 }
+
+    private fun learn(t: Track) {
+        if (t.learned || t.kind != 0 || t.inner || t.endUs - t.startUs < AXIS_MIN_US) return
+        t.learned = true
+        val b = t.anchor.box
+        val lineH = t.anchor.bands.maxByOrNull { it[2] }?.let { it[1] - it[0] + 1 } ?: (b[3] - b[1] + 1)
+        axisSeen.add(intArrayOf(b[0], b[2], lineH, tallOf(t.anchor)))
+        if (axisSeen.size > AXIS_KEEP) axisSeen.removeAt(0)
+        axisMode = -1
+        if (axisSeen.size < AXIS_MIN) return
+        val hs = axisSeen.map { it[2] }.sorted()
+        val tol = maxOf(3, hs[hs.size / 2] / 5)
+        var bestN = 0; var bestMode = -1; var bestAt = 0; var bestTall = 0
+        for (mode in 0..2) {
+            val tl = if (mode == 1) 2 * tol else tol
+            for (sm in axisSeen) {
+                val v = axisOf(mode, sm[0], sm[1])
+                var n = 0; var sum = 0L
+                for (o in axisSeen) { val u = axisOf(mode, o[0], o[1]); if (Math.abs(u - v) <= tl) { n++; sum += u } }
+                if (n > bestN) {
+                    bestN = n; bestMode = mode; bestAt = (sum / n).toInt()
+                    val talls = axisSeen.filter { o -> Math.abs(axisOf(mode, o[0], o[1]) - v) <= tl }.map { it[3] }.sorted()
+                    bestTall = talls[talls.size / 2]
+                }
+            }
+        }
+        // the alignment of a good part of them; the scene's shapes spread over the whole width
+        if (bestN >= AXIS_MIN && bestN * 4 >= axisSeen.size) { axisMode = bestMode; axisAt = bestAt; axisTol = tol; axisTall = bestTall }
+        debug?.invoke("axis $axisMode at $axisAt tol $axisTol tall $axisTall of $bestN/${axisSeen.size}")
+    }
+
+    /**
+     * Whether a line in [box] lies off the subtitles' alignment (false while it is not known). A line seen only in
+     * part (white letters over a white shirt lose their outline at 720×400: «"تقليبه» of «"تقليبه مراراً؟"») is
+     * near it still: its middle within a quarter of its width, or (centred subtitles) the centre under it with
+     * letters of the subtitles' size.
+     */
+    private fun offAxis(box: IntArray, tall: Int): Boolean {
+        if (!axisOn || axisMode < 0) return false
+        val tl = maxOf(2 * axisTol, (box[2] - box[0] + 1) / 4)
+        if (Math.abs(axisOf(axisMode, box[0], box[2]) - axisAt) <= (if (axisMode == 1) 2 * tl else tl)) return false
+        return !(axisMode == 1 && box[0] - axisTol <= axisAt / 2 && box[2] + axisTol >= axisAt / 2 && textSized(tall))
+    }
+
+    /** Letters of the subtitles' size: the tallest within 30 % of theirs. */
+    private fun textSized(tall: Int) = axisTall > 0 && tall * 10 >= axisTall * 7 && tall * 10 <= axisTall * 13
+
+    /** The height of a group's tallest letter. */
+    private fun tallOf(g: Group): Int {
+        var best = 0
+        for (p in g.patches) { var y0 = h; var y1 = -1; for (i in p) { val y = i / w; if (y < y0) y0 = y; if (y > y1) y1 = y }; best = maxOf(best, y1 - y0 + 1) }
+        return best
+    }
 
     /** For checks: what the tracker decided, frame by frame (null in the app). */
     var debug: ((String) -> Unit)? = null
@@ -136,6 +211,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         val f = if (mask != null) Frame(us, argb, mask) else null
         val places = if (mask != null) placesOf(groupsOf(components(mask).filter { stroke(it) }, argb, mask)) else emptyList()
         val placeBox = places.map { boxOf(it) }
+        nowBoxes = null; nowMask = null
         java.util.Arrays.fill(placeAt, -1)
         for ((k, pl) in places.withIndex()) for (p in pl) for (i in p) placeAt[i] = k
         val taken = ArrayList<IntArray>()   // letters the open lines hold this frame
@@ -182,7 +258,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             } else {
                 if (t.lost == 0) t.lostAt = us
                 t.lost++
-                if (t.lost >= endN) { tracks.remove(t); t.endUs = t.lostAt; held.add(t); debug?.invoke("$us end ${t.startUs} at ${t.lostAt} kept $keptAll of ${a.ink} lineGone $lineGone extra $extra") }
+                if (t.lost >= endN) { tracks.remove(t); t.endUs = t.lostAt; held.add(t); learn(t); debug?.invoke("$us end ${t.startUs} at ${t.lostAt} kept $keptAll of ${a.ink} lineGone $lineGone extra $extra") }
             }
         }
         // 2) letters no open line holds: lines that may begin. A waiting line goes on while most of the letters
@@ -193,6 +269,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             for (p in taken) for (i in p) scratch[i] = true
             val free = places.flatten().filter { !scratch[it[0]] }
             for (p in taken) for (i in p) scratch[i] = false
+            nowFree = free; nowArgb = argb; nowMask = mask
             val next = ArrayList<Cand>()
             val hold = HashSet<IntArray>()
             for (p in free) for (i in p) freeAt[i] = true
@@ -238,11 +315,10 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      */
     private fun settle(r: Rec?, last: Boolean) {
         val on = if (r == null) emptyList() else known.filter { t -> t.startUs <= r.us && (t in tracks || r.us < t.endUs) }
-        // lines that came at once decide; those that faded in or were there already (a credit, letters regrouped)
-        // only when nothing else is on screen
         // lines that came at once decide; a time with only lines that did not (credits fading in and out, letters
-        // regrouped, a line left alone when the other of its subtitle went) is one stretch however they change
-        val set = on.filter { !it.fade }.ifEmpty { if (on.isEmpty()) on else listOf(fadedMark) }
+        // regrouped, a line left alone when the other of its subtitle went) is one stretch however they change —
+        // 3.0.25: unless none of them may make a picture ([Track.shown]): shapes of the scene only, no stretch
+        val set = on.filter { !it.fade }.ifEmpty { if (on.none { it.shown }) emptyList() else listOf(fadedMark) }
         val c = cur
         if (c != null && (last || !sameSet(c.set, set))) {
             c.endUs = r?.us ?: curEnd
@@ -269,6 +345,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      * after (the second line of a subtitle a frame late) joins it.
      */
     private fun ship(s: Seg) {
+        // 3.0.25: a moment with only lines that did not come at once (a shape of the scene there already, left
+        // when a subtitle went) is no picture: 2 to 10 frames of the scene between two subtitles of Lucky Star
+        if (s.set.size == 1 && s.set[0] === fadedMark && s.endUs - s.startUs < BG_MIN_US) return
         val prev = outbox.lastOrNull()
         if (prev != null && sameSet(prev.set, s.set) && s.startUs - prev.endUs <= bridgeUs) {
             prev.endUs = s.endUs
@@ -314,7 +393,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
                 tracks.remove(t)
                 // one that began less than a line's confirmation before it was the same letters read another way
                 // (the place they were in changed while both waited): no line of its own
-                if (start - t.startUs >= confirmN * frameUs - frameUs / 2) { t.endUs = start; held.add(t) }
+                if (start - t.startUs >= confirmN * frameUs - frameUs / 2) { t.endUs = start; held.add(t); learn(t) }
                 debug?.invoke("${now.us} closed ${t.startUs} by new ${start} under $under of ${t.anchor.ink}")
             }
         }
@@ -329,12 +408,52 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         val kind = fadedIn(t.ramp)
         // letters there already are what they were: those of a credit that faded in, regrouped, are a credit
         t.faded = kind == 2 || (kind == 1 && (tracks + held).any { o -> o !== t && o.faded && onGroup(anchor, o.anchor) * 2 >= anchor.ink })
-        t.fade = t.faded || kind == 1 || tracks.any { o -> o !== t && !o.fade && inside(anchor.box, o.anchor.box) }
-        debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
+        t.kind = kind
+        t.inner = tracks.any { o -> o !== t && !o.fade && inside(anchor.box, o.anchor.box) }
+        // 3.0.25: one away from the subtitles' alignment (judged alone and with the new letters on its row: off only
+        // when both are) is no subtitle line: it does not cut one (a hand and a striped sleeve moving above «أنا
+        // آكلها حسب الطبقات…» of a Lucky Star episode cut it in nine)
+        val tall = tallOf(anchor)
+        t.off = !t.inner && offAxis(anchor.box, tall) && offAxis(rowOf(anchor), tall)
+        // alone it makes a picture when on the alignment; off it, only a line that came at once with letters of
+        // the subtitles' size (a part of one whose rest the scene hid) — a shape of the scene there already, or a
+        // credit fading in at the side, does not
+        t.shown = !t.off || (kind == 0 && textSized(tall))
+        t.fade = t.faded || kind == 1 || t.inner || t.off
+        debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} off ${t.off}${if (t.shown) "" else "H"} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
         tracks.add(t); known.add(t)
     }
 
     private val ringAt = BooleanArray(w * h)
+    private var nowBoxes: List<IntArray>? = null   // this frame's lines of letters no open line holds (lazily): box, tall, r, g, b
+    private var nowFree: List<IntArray> = emptyList()
+    private var nowArgb = IntArray(0)
+    private var nowMask: IntArray? = null
+
+    /**
+     * The row [g] lies in: it and every line of this frame's letters no open line holds on its rows (half of the
+     * lower one's height or more), of its colour and font size, joined — the words of a new line the scene parted,
+     * judged as the line they are; a line on screen is not joined (a shape of the scene beside it is judged alone),
+     * nor a shape of another colour or size.
+     */
+    private fun rowOf(g: Group): IntArray {
+        val b = g.box
+        val r = b.copyOf()
+        val boxes = nowBoxes ?: (if (nowMask == null) emptyList() else groupsOf(nowFree, nowArgb, nowMask).map { t ->
+            intArrayOf(t.box[0], t.box[1], t.box[2], t.box[3], t.th, t.r, t.g, t.b) }).also { nowBoxes = it }
+        val tall = tallOf(g)
+        var cr = 0L; var cg = 0L; var cb = 0L; var cn = 0
+        for (p in g.patches) for (i in p) { val c = g.f.argb[i]; cr += (c shr 16) and 255; cg += (c shr 8) and 255; cb += c and 255; cn++ }
+        cn = maxOf(1, cn)
+        for (o in boxes) {
+            val rows = minOf(b[3], o[3]) - maxOf(b[1], o[1]) + 1
+            if (rows * 2 < minOf(b[3] - b[1], o[3] - o[1]) + 1) continue
+            if (maxOf(tall, o[4]) * 2 > minOf(tall, o[4]) * 3) continue
+            if (Math.abs(o[5] - (cr / cn).toInt()) + Math.abs(o[6] - (cg / cn).toInt()) + Math.abs(o[7] - (cb / cn).toInt()) > LINE_COLOUR) continue
+            r[0] = minOf(r[0], o[0]); r[2] = maxOf(r[2], o[2])
+        }
+        return r
+    }
 
     /** Box [a] within box [b] (2 px of slack). */
     private fun inside(a: IntArray, b: IntArray) = a[0] >= b[0] - 2 && a[2] <= b[2] + 2 && a[1] >= b[1] - 2 && a[3] <= b[3] + 2
@@ -404,7 +523,10 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         var part = 0
         for (j in i until c.size) if (c[j] >= 0.15f && c[j] <= 0.95f) part++
         if (c[c.size - 1] - c[i] >= 0.5f && part * frameUs >= RAMP_MIN_US) return 2
-        return if (moved <= 15f) 1 else 0
+        // 3.0.25: there already means seen as letters already — their outline around them just before. White
+        // letters coming at once over a white wall move its pixels little («أعتقد أن الجزء النحيف هو الرأس هنا»
+        // moved 14 of 255) but had no contrast at all before
+        return if (moved <= 15f && c[c.size - 1] >= 0.6f) 1 else 0
     }
 
     private fun boxOf(ps: List<IntArray>): IntArray {
@@ -486,7 +608,12 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             val wMax = maxOf(a.box[2] - a.box[0], b.box[2] - b.box[0])
             val aligned = Math.abs(a.box[0] + a.box[2] - b.box[0] - b.box[2]) <= wMax / 2 ||
                 Math.abs(a.box[2] - b.box[2]) <= tMax || Math.abs(a.box[0] - b.box[0]) <= tMax
-            if (near && a.boxed == b.boxed && tMax * 2 <= tMin * 3 && aligned &&
+            // 3.0.25: or words of one line, on the same rows, a few letters apart: where the scene behind hides
+            // some of its letters a line falls into pieces («بعدها ..حسناً ، بعدها آكل…» in two, 56 px apart)
+            val rows = minOf(a.box[3], b.box[3]) - maxOf(a.box[1], b.box[1]) + 1
+            val gap = maxOf(a.box[0], b.box[0]) - minOf(a.box[2], b.box[2])
+            val sameRow = rows * 2 >= minOf(a.box[3] - a.box[1], b.box[3] - b.box[1]) + 1 && gap <= 4 * tMax
+            if ((near && aligned || sameRow) && a.boxed == b.boxed && tMax * 2 <= tMin * 3 &&
                 Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) <= LINE_COLOUR) parent[root(i)] = root(j)
         }
         return (0 until n).groupBy { root(it) }.values.map { ks -> ks.flatMap { lines[it].patches } }
@@ -524,6 +651,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
 
     /** The patches this tracker takes for letters of lines of text in one frame (for checks and tests). */
     fun subtitlePatches(argb: IntArray, mask: IntArray): List<IntArray> = groupsOf(components(mask).filter { stroke(it) }, argb).flatMap { it.patches }
+
+    /** The places of one frame as boxes x0, y0, x1, y1 (for checks). */
+    fun placeBoxes(argb: IntArray, mask: IntArray): List<IntArray> = placesOf(groupsOf(components(mask).filter { stroke(it) }, argb, mask)).map { boxOf(it) }
 
     /**
      * A letter is drawn with a pen: thin strokes, thick only where strokes meet (the joint of «عم»), and then
@@ -663,11 +793,15 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
 
     companion object {
         const val MIN_INK = 150
+        const val AXIS_MIN_US = 600_000L  // a line that stayed this long tells the subtitles' alignment...
+        const val AXIS_MIN = 6            // ...known from this many of them...
+        const val AXIS_KEEP = 100         // ...among the last this many
         const val KEEP10 = 6       // a line goes on while 60 % of its letters stay
         const val SAME10 = 8       // two frames of one beginning line share 80 % of their letters
         const val RAMP_US = 600_000L      // how far back a line's coming in is looked at
         const val RAMP_MIN_US = 150_000L  // part-way there this long before it began: it faded in
         const val SNAP_US = 100_000L      // a stretch shorter than this joins the one beside it that holds its lines
+        const val BG_MIN_US = 300_000L    // a stretch of lines that did not come at once, shorter than this, is none
         const val CONFIRM = 3      // frames of the same letters that begin a line, at least...
         const val CONFIRM_US = 200_000L // ...and 200 ms of them (5 frames at 24 fps, 12 at 60): text that scrolls (an advert) or a
                                         // shape of a moving scene never stays that long; no subtitle is shorter

@@ -200,7 +200,7 @@ class VideoScanner(
         fun lettersCpu(fr: RoiFrame): Analysed {
             val t0 = System.nanoTime()
             val a = fr.toArgb(capStep)
-            val m = com.abdulrahman.hardsubocr.core.ClassicViews.letters(a, capW, capH, byColour = false)?.mask
+            val m = com.abdulrahman.hardsubocr.core.ClassicViews.engineLetters(a, capW, capH)
             lettersCpuNanos.addAndGet(System.nanoTime() - t0); lettersCpuFrames.incrementAndGet()
             return Analysed(null, a, null, m)
         }

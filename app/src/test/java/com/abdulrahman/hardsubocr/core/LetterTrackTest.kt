@@ -42,7 +42,7 @@ class LetterTrackTest {
     private fun run(frames: List<IntArray>, fu: Long = f): List<LetterTrack.Line> {
         val t = LetterTrack(w, h, 440_000L, fu)
         val out = ArrayList<LetterTrack.Line>()
-        for ((n, px) in frames.withIndex()) out += t.push(n * fu, px, ClassicViews.letters(px, w, h, byColour = false)?.mask)
+        for ((n, px) in frames.withIndex()) out += t.push(n * fu, px, ClassicViews.engineLetters(px, w, h))
         out += t.finish(frames.size * fu)
         return out
     }
@@ -58,7 +58,7 @@ class LetterTrackTest {
                 1 -> scene(2).also { write(it, 40, 60, lineA); write(it, 300, 100, lineB, 0xFFF0E060.toInt()) }
                 else -> IntArray(w * h) { val g = 30 + rnd.nextInt(200); (0xFF shl 24) or (g shl 16) or ((g * 7 / 8) shl 8) or (g / 2) }
             }
-            val want = ClassicViews.letters(px, w, h, byColour = false)?.mask
+            val want = ClassicViews.engineLetters(px, w, h)
             val got = ClassicViews.lettersFromRoots(ClassicViews.letterRoots(px, w, h), w, h)
             assertEquals("frame $k", want == null, got == null)
             if (want != null) { assertTrue("frame $k", want.contentEquals(got!!)); compared++ }
@@ -135,6 +135,43 @@ class LetterTrackTest {
         // at 24 fps 4 frames (167 ms) are no line, 5 are one
         assertTrue(run(List(3) { frame(0, null) } + List(4) { frame(0, lineA) } + List(3) { frame(0, null) }).isEmpty())
         assertEquals(1, run(List(3) { frame(0, null) } + List(5) { frame(0, lineA) } + List(3) { frame(0, null) }).size)
+    }
+
+    /**
+     * 3.0.25: white letters with a one-pixel grey outline over a white wall (a 720×400 fansub): at 70 the white ran
+     * out through the outline into the wall and no letter was seen; a thin line darker than both sides is outline.
+     */
+    @Test
+    fun white_letters_in_a_thin_grey_outline_over_a_white_wall_are_seen() {
+        val px = IntArray(w * h) { 0xFFE1E1E1.toInt() }
+        var x = 260
+        for (hgt in lineA) {
+            for (y in 90 - hgt - 1 until 91) for (xx in x - 1 until x + 5) px[y * w + xx] = 0xFF787878.toInt()
+            for (y in 90 - hgt until 90) for (xx in x until x + 4) px[y * w + xx] = 0xFFF4F4F4.toInt()
+            x += 12
+        }
+        assertTrue(ClassicViews.letters(px, w, h, byColour = false) == null)
+        val m = ClassicViews.engineLetters(px, w, h)!!
+        assertTrue(m.count { it != -1 } >= lineA.sum() * 4 * 9 / 10)
+    }
+
+    /**
+     * 3.0.25: once the subtitles' alignment is known (centred, here), a shape of the scene that comes at once far
+     * from it, taller than their letters, neither cuts the line on screen nor makes a picture of its own (a hand
+     * and a sleeve moving above «أنا آكلها حسب الطبقات…» of a Lucky Star episode cut it in nine).
+     */
+    @Test
+    fun a_shape_away_from_the_subtitles_alignment_neither_cuts_a_line_nor_makes_a_picture() {
+        val shape = listOf(40, 40, 40)
+        val learn = (0 until 7).flatMap { k -> List(16) { frame(0, if (k % 2 == 0) lineA else lineB, if (k % 2 == 0) 260 else 272) } + List(4) { frame(0, null) } } +
+            List(12) { frame(0, null) }
+        val test = List(30) { n -> frame(0, lineA).also { px -> if (n in 10 until 20) write(px, 20, 90, shape) } } +
+            List(4) { frame(0, null) } + List(15) { frame(0, null).also { write(it, 20, 90, shape) } } + List(4) { frame(0, null) }
+        val lines = run(learn + test)
+        assertEquals(8, lines.size)
+        val t0 = learn.size * f
+        assertEquals(t0, lines[7].startUs)
+        assertEquals(t0 + 30 * f, lines[7].endUs)
     }
 
     /**

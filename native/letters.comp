@@ -6,7 +6,9 @@
 // each component's box, size, brightness and whether it touches the area's edge. A component of letter
 // size, enclosed and light keeps its root; every other pixel gets -1. Integer only: the CPU builds the
 // same letters from it, which the scanner checks pixel by pixel.
-// pass 0: convert + init; 1: unite; 2: flatten; 3: measure; 4: keep.
+// 3.0.25: the outline is ClassicViews.outlineOf: no brighter than the outline level, or (no brighter than the cap)
+// the valley or more darker than the scene on both sides, 1 or 2 px away, across, down or on a diagonal.
+// pass 0: convert + init; 1: outline; 2: unite; 3: flatten; 4: measure; 5: keep.
 layout(local_size_x = 64) in;
 layout(std430, set = 0, binding = 0) readonly buffer Yuv { uint yuv[]; };   // Y w*h bytes, then U, V cw*ch bytes each
 layout(std430, set = 0, binding = 1) buffer Argb { uint argb[]; };
@@ -16,7 +18,7 @@ layout(push_constant) uniform P {
     ivec4 size;   // w, h, n, pass
     ivec4 th;     // outline, fill, speck, tallest
     ivec4 more;   // largest, cw, ch, uOffset (bytes)
-    ivec4 more2;  // vOffset (bytes), -, -, -
+    ivec4 more2;  // vOffset (bytes), valley, valley cap, -
 } pc;
 
 int byteAt(int off) { return int((yuv[off >> 2] >> uint((off & 3) * 8)) & 255u); }
@@ -42,6 +44,8 @@ void unite(int a, int b) {
     }
 }
 
+int lumAt(int x, int y, int w, int h) { return lumOf(argb[clamp(y, 0, h - 1) * w + clamp(x, 0, w - 1)]); }
+
 void main() {
     int i = int(gl_GlobalInvocationID.x);
     int w = pc.size.x; int h = pc.size.y; int n = pc.size.z; int pass = pc.size.w;
@@ -59,19 +63,37 @@ void main() {
         int b = clamp((c + 2066 * uu) >> 10, 0, 255);
         uint col = 0xFF000000u | (uint(r) << 16) | (uint(g) << 8) | uint(b);
         argb[i] = col;
-        lab[i] = lumOf(col) > pc.th.x ? i : -1;
+        lab[i] = -1;
         int s = i * 7;
         st[s] = 0x7FFFFFFF; st[s + 1] = -1; st[s + 2] = 0x7FFFFFFF; st[s + 3] = -1;
         st[s + 4] = 0; st[s + 5] = 0; st[s + 6] = 0;
         return;
     }
-    if (lab[i] < 0) return;
     if (pass == 1) {
+        int v = lumOf(argb[i]);
+        bool dark = v <= pc.th.x;
+        int valley = pc.more2.y;
+        if (!dark && valley > 0 && v <= pc.more2.z) {
+            int need = v + valley;
+            for (int d = 0; d < 4 && !dark; d++) {
+                int dx = d == 1 ? 0 : 1;
+                int dy = d == 0 ? 0 : (d == 3 ? -1 : 1);
+                int a = max(lumAt(x + dx, y + dy, w, h), lumAt(x + 2 * dx, y + 2 * dy, w, h));
+                if (a < need) continue;
+                int b = max(lumAt(x - dx, y - dy, w, h), lumAt(x - 2 * dx, y - 2 * dy, w, h));
+                if (b >= need) dark = true;
+            }
+        }
+        lab[i] = dark ? -1 : i;
+        return;
+    }
+    if (lab[i] < 0) return;
+    if (pass == 2) {
         if (x > 0 && lab[i - 1] >= 0) unite(i, i - 1);
         if (y > 0 && lab[i - w] >= 0) unite(i, i - w);
-    } else if (pass == 2) {
-        lab[i] = find(i);
     } else if (pass == 3) {
+        lab[i] = find(i);
+    } else if (pass == 4) {
         int s = lab[i] * 7;
         atomicMin(st[s], x); atomicMax(st[s + 1], x);
         atomicMin(st[s + 2], y); atomicMax(st[s + 3], y);
