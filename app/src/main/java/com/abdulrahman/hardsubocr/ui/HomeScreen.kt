@@ -75,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -112,6 +113,7 @@ import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import java.util.Locale
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.Appearance
 
 fun shareSrt(context: Context, uri: Uri) {
     val i = Intent(Intent.ACTION_SEND).apply {
@@ -147,6 +149,10 @@ fun ExtractTab(
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
 
+    // 3.0.26: on a phone the engine, the source and the output are a deck of cards: one open at a time
+    // (at first the first that is not ready), the others closed over one another with what they are set to
+    val readiness = readiness(vm)
+    var deckOpen by rememberSaveable { mutableStateOf(readiness.indexOfFirst { !it }) }
     val header: LazyListScope.() -> Unit = {
         item(key = "header") {
             TabHeader(
@@ -184,7 +190,7 @@ fun ExtractTab(
         item(key = "ready") {
             AnimatedContent(running, transitionSpec = { Motion.fadeThrough() }, label = "ready") { busy ->
                 if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
-                else ReadyCard(vm, cardPad.reveal(1))
+                else ReadyCard(vm, cardPad.reveal(1), onLine = if (chrome.twoPane) null else { k -> deckOpen = k })
             }
         }
     }
@@ -227,7 +233,36 @@ fun ExtractTab(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().imePadding(),
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
-                header(); engine(2); source(3)
+                header()
+                item(key = "deck") {
+                    val summaries = listOf(
+                        engineName(vm.engine) + when (vm.engine) {
+                            EngineKind.GEMINI -> " • " + vm.geminiModel
+                            EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
+                            else -> ""
+                        },
+                        sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
+                        vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
+                    )
+                    Deck(deckOpen, 3, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).reveal(2)) { k ->
+                        CompositionLocalProvider(
+                            LocalDeckSlot provides DeckSlot(deckOpen == k, summaries[k], readiness[k]) { deckOpen = if (deckOpen == k) -1 else k }
+                        ) {
+                            when (k) {
+                                0 -> EngineCard(vm, enabled = !running)
+                                1 -> SourceCard(
+                                    vm, enabled = !running,
+                                    onPickImage = { pickImage.launch(arrayOf("image/*")) },
+                                    onPickFolder = { pickFolder.launch(null) },
+                                    onPickParent = { pickParent.launch(null) },
+                                    onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+                                    onOpenRoi = onOpenRoi
+                                )
+                                else -> OutputCard(vm, enabled = !running, onPick = { pickOutput.launch(null) })
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -265,7 +300,7 @@ fun TabHeader(
                 Modifier
                     .size(50.dp)
                     .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = scheme.primary, spotColor = scheme.primary)
-                    .background(Brush.linearGradient(listOf(Color(0xFF0B4F4A), Color(0xFF07201E))), RoundedCornerShape(16.dp)),
+                    .background(Appearance.design.logo().let { (a, b) -> Brush.linearGradient(listOf(a, b)) }, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 androidx.compose.foundation.Image(
@@ -305,14 +340,8 @@ private fun sourceKind(m: SourceMode): String = when (m) {
 fun startLabel(vm: MainViewModel): String =
     if (vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY) "حفظ الصور" else "استخراج"
 
-/**
- * Is everything set for a job: the engine (and its key), the source, the output folder — each on a
- * line with a green or amber mark, and what is still missing in the title.
- */
-@Composable
-private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val problem = vm.canStart()
+/** Whether the engine (and its key), the source and the output are set, in that order. */
+private fun readiness(vm: MainViewModel): List<Boolean> {
     val imagesOnly = vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY
     val keyOk = imagesOnly || when (vm.engine) {
         EngineKind.GEMINI -> vm.geminiKey.isNotBlank()
@@ -327,6 +356,19 @@ private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier) {
         SourceMode.VIDEO -> vm.video != null
     }
     val outputOk = vm.output != null || vm.sourceMode != SourceMode.VIDEO
+    return listOf(keyOk, sourceOk, outputOk)
+}
+
+/**
+ * Is everything set for a job: the engine (and its key), the source, the output folder — each on a
+ * line with a green or amber mark, and what is still missing in the title. [onLine]: a line opens
+ * its card of the deck (3.0.26).
+ */
+@Composable
+private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier, onLine: ((Int) -> Unit)? = null) {
+    val scheme = MaterialTheme.colorScheme
+    val problem = vm.canStart()
+    val (keyOk, sourceOk, outputOk) = readiness(vm)
     val model = when (vm.engine) {
         EngineKind.GEMINI -> " • " + vm.geminiModel
         EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
@@ -355,20 +397,28 @@ private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        ReadyLine("المحرك", engineName(vm.engine) + model, keyOk)
-        ReadyLine(sourceKind(vm.sourceMode), sourceSummary(vm), sourceOk)
+        ReadyLine("المحرك", engineName(vm.engine) + model, keyOk, onLine?.let { { it(0) } })
+        ReadyLine(sourceKind(vm.sourceMode), sourceSummary(vm), sourceOk, onLine?.let { { it(1) } })
         ReadyLine(
             "الحفظ",
             vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور",
-            outputOk
+            outputOk,
+            onLine?.let { { it(2) } }
         )
     }
 }
 
 @Composable
-private fun ReadyLine(label: String, value: String, ok: Boolean) {
+private fun ReadyLine(label: String, value: String, ok: Boolean, onClick: (() -> Unit)? = null) {
     val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "readyLine")
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(18.dp), tint = c)
         Spacer(Modifier.width(10.dp))
         Text(swashTitle(label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))

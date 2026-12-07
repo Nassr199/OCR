@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.job.JobManager
@@ -115,9 +116,14 @@ class ScreenShots {
 
     private fun shot(
         name: String, tab: Tab, state: JobState = JobState.Idle, bgCard: Boolean = false, fontScale: Float = 1f,
-        setup: ((MainViewModel) -> Unit)? = null, before: (() -> Unit)? = null
+        setup: ((MainViewModel) -> Unit)? = null,
+        look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        before: (() -> Unit)? = null
     ) {
         JobManager.preview(state)
+        // 3.0.26: the look of this picture (the Application keeps it between tests: put back after)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = look?.first ?: com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = look?.second ?: com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -157,6 +163,106 @@ class ScreenShots {
         val dir = File("build/shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         JobManager.preview(JobState.Idle)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD
+    }
+
+    // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
+
+    /** A subtitle picture as the extraction writes it: the subtitle area, white letters outlined in black. */
+    private fun stripOf(lines: List<String>, shade: Int): Bitmap {
+        val w = 1254; val h = 214
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+            android.graphics.Color.rgb(64 + shade, 80, 96), android.graphics.Color.rgb(150, 118 - shade / 2, 92), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.color = android.graphics.Color.rgb(40, 34, 36)
+        c.drawCircle(w * 0.2f, h * 0.2f, h * 0.5f, p)
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.textSize = 54f
+        lines.forEachIndexed { k, line ->
+            val y = h * (if (lines.size == 1) 0.62f else 0.42f + 0.36f * k)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 7f; p.color = android.graphics.Color.BLACK
+            c.drawText(line, w / 2f, y, p)
+            p.style = android.graphics.Paint.Style.FILL; p.color = android.graphics.Color.WHITE
+            c.drawText(line, w / 2f, y, p)
+        }
+        return b
+    }
+
+    private val editorEntries = listOf(
+        SubEntry(724310, 726120, "هوليا هي آخر همي الآن"),
+        SubEntry(726900, 728400, "- هوليا\n- ابتعدي يا جوليزار"),
+        SubEntry(729050, 729250, "Kurbanoğlu"),
+        SubEntry(731000, 732900, "هوليا. ساعدوني\nماذا حدث؟"),
+        SubEntry(733200, 735000, "أريد أمي"),
+        SubEntry(735400, 737100, "بخير بخير أجل أنا بخير"),
+        SubEntry(737800, 739000, "أبي"),
+        SubEntry(739500, 741200, "هوليا. استيقظي")
+    )
+
+    private fun openEditor(vm: MainViewModel, select: Int?) {
+        val pics = editorEntries.mapIndexed { k, e ->
+            val uri = Uri.parse("content://sample/pic/$k")
+            val lines = if (k == 2) listOf("Kurbanoğlu") else if (k == 3) listOf("هوليا. ساعدوني", "ماذا حدث؟") else e.text.split("\n")
+            PictureLoader.fixed[uri] = stripOf(lines, k * 9).asImageBitmap()
+            // the picture of the third cue was read wrong: the reading has the credit's name
+            EditorPic(e.startMs, e.endMs, uri, com.abdulrahman.hardsubocr.core.Timestamps.vsfName(e.startMs, e.endMs))
+        }
+        vm.editor.previewForTest("الحلقة 12", editorEntries, pics, select)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_18_editor_start() = shot("phone_18_editor_start", Tab.EDITOR, doneImages)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_19_editor() = shot("phone_19_editor", Tab.EDITOR, setup = { openEditor(it, null) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_20_editor_cue() = shot("phone_20_editor_cue", Tab.EDITOR, setup = { openEditor(it, 1) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_21_editor_light() = shot("phone_21_editor_light", Tab.EDITOR, setup = { openEditor(it, null) })
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_22_editor_small_review() = shot("phone_22_editor_small_review", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        rule.onNodeWithText("للمراجعة 1").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+    /** A line reversed by hand (Subtitle Edit's «Reverse RTL start/end»): the dashes at the other end, the player's view right. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_30_editor_reverse_line() =
+        shot("phone_30_editor_reverse_line", Tab.EDITOR, setup = { openEditor(it, 1); it.editor.rtlTool(1, RtlTool.REVERSE) })
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_7_editor() = shot("land_7_editor", Tab.EDITOR, setup = { openEditor(it, 3) })
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_7_editor() = shot("tablet_7_editor", Tab.EDITOR, setup = { openEditor(it, 1) })
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_8_upright_editor() = shot("tablet_8_upright_editor", Tab.EDITOR, setup = { openEditor(it, 0) })
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {
+        rule.onNodeWithText("المظهر").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_24_appearance_sand_light() =
+        shot("phone_24_appearance_sand_light", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.SAND) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_25_sapphire() =
+        shot("phone_25_sapphire", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.SAPPHIRE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_26_dusk_light() =
+        shot("phone_26_dusk_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_27_sand_dark_on_light_phone() =
+        shot("phone_27_sand_dark_on_light_phone", Tab.PROCESS, done, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.SAND)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_9_dusk_editor() =
+        shot("tablet_9_dusk_editor", Tab.EDITOR, setup = { openEditor(it, 1) }, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
+
+    /** Settings → ملف SRT: Subtitle Edit's three right-to-left fixes, «Reverse RTL start/end» chosen, as a left-to-right player shows it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_srt_rtl() = shot("phone_28_srt_rtl", Tab.SETTINGS) {
+        rule.onNodeWithText("ملف SRT").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onNodeWithText("عكس بداية السطر ونهايته").performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        // the line as a left-to-right player shows the file: the full stop and the dash at their ends
+        rule.onNodeWithText("في مشغّل يعرض من اليسار").performScrollTo()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** The deck on the extraction tab: the engine card opened from the ready card's line. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29_deck_engine() = shot("phone_29_deck_engine", Tab.EXTRACT) {
+        rule.onNodeWithText("المحرك").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
     }
 
     /** A frame of a drama with a two-line subtitle, the upper line high in the picture. */

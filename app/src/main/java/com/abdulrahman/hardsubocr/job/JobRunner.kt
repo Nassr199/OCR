@@ -420,7 +420,7 @@ class JobRunner(
     private fun save(folder: FolderRef?, baseName: String, entries: List<SubEntry>): Pair<android.net.Uri?, String?> {
         if (folder == null) return null to null
         val name = "$baseName.srt"
-        val uri = Saf.writeFile(context, folder, name, Saf.SRT_MIME, Srt.bytes(entries, req.bom, req.crlf, req.rtlMarks), req.overwrite)
+        val uri = Saf.writeFile(context, folder, name, Saf.SRT_MIME, Srt.bytes(entries, req.bom, req.crlf, req.rtlMode), req.overwrite)
         writeVisionReport(folder, baseName)
         return uri to folder.name
     }

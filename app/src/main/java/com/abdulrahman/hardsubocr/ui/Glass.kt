@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
@@ -173,21 +174,28 @@ fun Modifier.glass(backdrop: Backdrop, shape: Shape, tint: Color, blur: Dp = 30.
 
 /** The tint of the bar and the rail. */
 @Composable
-fun glassTint(): Color =
-    if (isDarkScheme()) Color(0xFF0E1817).copy(alpha = 0.70f) else Color(0xFFF6FBFA).copy(alpha = 0.72f)
+fun glassTint(): Color {
+    val scheme = MaterialTheme.colorScheme
+    return if (isDarkScheme()) scheme.surfaceContainerLowest.copy(alpha = 0.72f) else scheme.background.copy(alpha = 0.74f)
+}
 
 // ============================================================================ the liquid tab bar
 
-class NavItem(val label: String, val icon: ImageVector, val progress: Float? = null)
+class NavItem(val label: String, val icon: ImageVector, val progress: Float? = null, val dot: Boolean = false)
 
-/** The bar's and the rail's glass: frosted in the middle, bending the page at its rim. */
+/**
+ * The bar's and the rail's glass: frosted in the middle, bending the page at its rim. 3.0.26: tinted
+ * by the look in use; a deeper frost (30 dp) and a shallower bend (8 dp), so what scrolls under the
+ * bar reads as light and colour rather than as letters, and the rim bends without smearing them.
+ */
 @Composable
 fun barLook(): GlassLook {
     val dark = isDarkScheme()
+    val scheme = MaterialTheme.colorScheme
     return GlassLook(
-        tint = if (dark) Color(0xFF0B1413).copy(alpha = 0.52f) else Color(0xFFF7FBFA).copy(alpha = 0.56f),
-        frost = 1f, blur = 24.dp, band = 16.dp, depth = 10.dp, split = 0.10f, vibrance = 1.5f,
-        specular = if (dark) 0.55f else 0.7f, edge = 1.6.dp,
+        tint = if (dark) scheme.surfaceContainerLowest.copy(alpha = 0.56f) else scheme.background.copy(alpha = 0.62f),
+        frost = 1f, blur = 30.dp, band = 16.dp, depth = 8.dp, split = 0.08f, vibrance = 1.35f,
+        specular = if (dark) 0.6f else 0.75f, edge = 1.6.dp,
         fallbackTint = glassTint()
     )
 }
@@ -206,7 +214,8 @@ fun GlassTabs(
     selected: Int,
     onSelect: (Int) -> Unit,
     vertical: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    itemWidth: Dp = if (vertical) 66.dp else 70.dp
 ) {
     val haptic = LocalHapticFeedback.current
     val dark = isDarkScheme()
@@ -225,13 +234,16 @@ fun GlassTabs(
         }
     }
     val shape = RoundedCornerShape(percent = 50)
-    val itemW = if (vertical) 66.dp else 70.dp
+    val itemW = itemWidth
     val itemH = if (vertical) 62.dp else 56.dp
     LiquidSelector(
         selected = selected,
         onSelect = onSelect,
         rest = rest,
-        modifier = modifier.shadow(18.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f)),
+        modifier = modifier.shadow(
+            18.dp, shape, clip = false,
+            ambientColor = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f), spotColor = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f)
+        ),
         axis = if (vertical) LensAxis.Vertical else LensAxis.Horizontal,
         // held, the lens grows out of the bar across it, as on iOS
         growX = if (vertical) 0.24f else 0.16f,
@@ -270,6 +282,11 @@ fun GlassTabs(
                     ) {
                         item.progress?.let { f -> ProgressHalo(f, tint) }
                         Icon(item.icon, null, Modifier.size(if (item.progress != null) 18.dp else 24.dp), tint = tint)
+                        // something there waits (the editor's unsaved changes)
+                        androidx.compose.animation.AnimatedVisibility(
+                            item.dot, Modifier.align(Alignment.TopEnd),
+                            enter = scaleIn(spring(0.5f, Spring.StiffnessMedium)), exit = scaleOut(Motion.quick())
+                        ) { Box(Modifier.size(8.dp).background(com.abdulrahman.hardsubocr.ui.theme.Amber, CircleShape)) }
                     }
                     Spacer(Modifier.height(2.dp))
                     FitLabel(
@@ -318,17 +335,19 @@ fun GlassAction(
     label: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 66.dp
+    size: Dp = 66.dp,
+    save: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, spring(0.45f, Spring.StiffnessMedium), label = "actionPress")
+    val stop = running && !save
     val tint by animateColorAsState(
-        if (running) Color(0xFFE5484D).copy(alpha = 0.86f) else scheme.primary.copy(alpha = 0.9f), Motion.quick(), label = "actionTint"
+        if (stop) Color(0xFFE5484D).copy(alpha = 0.86f) else scheme.primary.copy(alpha = 0.9f), Motion.quick(), label = "actionTint"
     )
-    val onTint = if (running) Color.White else scheme.onPrimary
+    val onTint = if (stop) Color.White else scheme.onPrimary
     val shape = RoundedCornerShape(percent = 50)
     Box(
         modifier
@@ -351,18 +370,22 @@ fun GlassAction(
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
-            targetState = running to label,
+            targetState = Triple(stop, save, label),
             transitionSpec = {
                 (fadeIn(Motion.quick()) + scaleIn(spring(0.6f, Spring.StiffnessMedium), initialScale = 0.6f)) togetherWith
                     (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f))
             },
             label = "actionContent"
-        ) { (isRunning, text) ->
+        ) { (isRunning, isSave, text) ->
             Row(
                 Modifier.padding(horizontal = if (text != null) 20.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(if (isRunning) AppIcons.Stop else AppIcons.Play, if (isRunning) "إيقاف" else "استخراج", Modifier.size(26.dp), tint = onTint)
+                Icon(
+                    when { isSave -> AppIcons.Save; isRunning -> AppIcons.Stop; else -> AppIcons.Play },
+                    when { isSave -> "حفظ"; isRunning -> "إيقاف"; else -> "استخراج" },
+                    Modifier.size(if (isSave) 24.dp else 26.dp), tint = onTint
+                )
                 if (text != null) {
                     Spacer(Modifier.width(8.dp))
                     Text(text, color = onTint, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)

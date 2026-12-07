@@ -30,6 +30,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +80,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -154,6 +160,53 @@ object Motion {
     }
 }
 
+/**
+ * 3.0.26: the system's predictive back gesture on a page. While the gesture is held the page follows it
+ * — it shrinks toward 90 %, slides a little toward the edge it is pulled from, its corners round — so
+ * what back will do is seen before letting go; let go, [onBack]; cancelled, it springs back.
+ */
+@Stable
+class BackGesture {
+    internal val progress = Animatable(0f)
+    internal var fromLeft by mutableStateOf(false)
+}
+
+@Composable
+fun rememberBackGesture(enabled: Boolean, onBack: () -> Unit): BackGesture {
+    val g = remember { BackGesture() }
+    val current by rememberUpdatedState(onBack)
+    androidx.activity.compose.PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { e ->
+                g.fromLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+                g.progress.snapTo(e.progress)
+            }
+            current()
+            g.progress.snapTo(0f)
+        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+            g.progress.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium))
+            throw c
+        }
+    }
+    return g
+}
+
+@Composable
+fun Modifier.backGesture(g: BackGesture): Modifier {
+    val shift = with(LocalDensity.current) { 16.dp.toPx() }
+    val corner = with(LocalDensity.current) { 28.dp.toPx() }
+    return this.graphicsLayer {
+        val p = androidx.compose.animation.core.FastOutSlowInEasing.transform(g.progress.value)
+        val s = 1f - 0.1f * p
+        scaleX = s; scaleY = s
+        translationX = (if (g.fromLeft) 1f else -1f) * shift * p
+        if (p > 0f) {
+            shape = RoundedCornerShape(corner * p)
+            clip = true
+        }
+    }
+}
+
 /** Slight press-in feedback for big tappable surfaces. */
 @Composable
 fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
@@ -186,6 +239,45 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
         }
 }
 
+/**
+ * 3.0.26: a card's place in a [Deck]: whether it is the open one, what it is set to (shown under its
+ * title), whether that is ready, and how to open or close it. A [SectionCard] under one becomes a card
+ * of the deck; the cards inside it are not.
+ */
+class DeckSlot(val open: Boolean, val summary: String, val ok: Boolean?, val onToggle: () -> Unit)
+
+val LocalDeckSlot = androidx.compose.runtime.compositionLocalOf<DeckSlot?> { null }
+
+/**
+ * 3.0.26: cards stacked on one another: closed ones overlap like a deck, the open one stands apart
+ * and above them. Every gap moves on a spring when another card opens, and the cards' own size
+ * animates with them, so the deck folds and unfolds as one.
+ */
+@Composable
+fun Deck(open: Int, count: Int, modifier: Modifier = Modifier, overlap: Dp = 14.dp, gap: Dp = 14.dp, card: @Composable (Int) -> Unit) {
+    val gaps = (0 until (count - 1).coerceAtLeast(0)).map { k ->
+        animateDpAsState(if (open == k || open == k + 1) gap else -overlap, Motion.soft(), label = "deckGap$k")
+    }
+    androidx.compose.ui.layout.Layout(
+        content = { for (k in 0 until count) Box { card(k) } },
+        modifier = modifier
+    ) { measurables, constraints ->
+        val c = constraints.copy(minHeight = 0)
+        val ps = measurables.map { it.measure(c) }
+        val ys = IntArray(ps.size)
+        var y = 0
+        for (k in ps.indices) {
+            ys[k] = y
+            y += ps[k].height + if (k < gaps.size) gaps[k].value.roundToPx() else 0
+        }
+        val w = ps.maxOfOrNull { it.width } ?: constraints.minWidth
+        layout(w.coerceAtLeast(constraints.minWidth), y.coerceAtLeast(0)) {
+            // each card lies over the one before it; the open one over all
+            for (k in ps.indices) ps[k].place(0, ys[k], zIndex = if (k == open) 100f else k.toFloat())
+        }
+    }
+}
+
 @Composable
 fun SectionCard(
     title: String,
@@ -196,17 +288,32 @@ fun SectionCard(
     subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(true) }
-    val arrow by animateFloatAsState(if (open) 0f else -90f, Motion.quick(), label = "arrow")
+    val slot = LocalDeckSlot.current
+    var ownOpen by rememberSaveable(title) { mutableStateOf(true) }
+    val open = slot?.open ?: ownOpen
+    val folds = collapsible || slot != null
+    // closed, the arrow points the way the text reads (to the left in Arabic): there is more that way
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val arrow by animateFloatAsState(if (open) 0f else if (rtl) 90f else -90f, Motion.quick(), label = "arrow")
+    // a closed card of a deck rests lower in it; the open one lifts
+    val lift by animateFloatAsState(if (slot == null || open) 1f else 0f, Motion.soft(), label = "deckLift")
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
             .fillMaxWidth()
-            .glassCard()
+            .then(
+                if (slot != null) Modifier.shadow(
+                    (4 + 10 * lift).dp, shape, clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)
+                ) else Modifier
+            )
+            .glassCard(shape)
             .animateContentSize(Motion.soft())
+            .then(if (slot != null && !open) Modifier.clickable { slot.onToggle() } else Modifier)
             .padding(16.dp)
     ) {
         Row(
-            (if (collapsible) Modifier.clickable { open = !open } else Modifier).fillMaxWidth(),
+            (if (folds) Modifier.clickable { if (slot != null) slot.onToggle() else ownOpen = !ownOpen } else Modifier).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -223,10 +330,17 @@ fun SectionCard(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (subtitle != null) Hint(subtitle, maxLines = 1)
+                val sub = slot?.summary ?: subtitle
+                if (sub != null) Hint(sub, maxLines = 1)
             }
             trailing?.invoke()
-            if (collapsible) {
+            val ok = slot?.ok
+            if (ok != null) {
+                val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "deckMark")
+                Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(20.dp), tint = c)
+                Spacer(Modifier.width(6.dp))
+            }
+            if (folds) {
                 Icon(
                     Icons.Filled.KeyboardArrowDown, if (open) "طي" else "فتح",
                     Modifier.rotate(arrow), tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -234,13 +348,14 @@ fun SectionCard(
             }
         }
         AnimatedVisibility(
-            visible = open || !collapsible,
-            enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-            exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+            visible = open || !folds,
+            enter = fadeIn(tween(220, delayMillis = 60)) + expandVertically(Motion.soft(), expandFrom = Alignment.Top),
+            exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft(), shrinkTowards = Alignment.Top)
         ) {
             Column {
                 Spacer(Modifier.height(12.dp))
-                content()
+                // the cards inside a deck card are cards of their own
+                CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
         }
     }

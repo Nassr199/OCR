@@ -61,6 +61,8 @@ import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.core.LetterTrack
+import com.abdulrahman.hardsubocr.core.Rtl
+import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.core.ScanParams
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -74,6 +76,7 @@ import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
 enum class SettingsPage(val title: String, val emoji: String) {
+    APPEARANCE("المظهر", "🎨"),
     READING("القراءة والأداء", "⚡"),
     VIDEO("الفيديو", "🎬"),
     BACKGROUND("العمل في الخلفية", "🔋"),
@@ -98,7 +101,7 @@ class SettingsUi(s: Settings) {
     var bom by mutableStateOf(s.bom)
     var crlf by mutableStateOf(s.crlf)
     var overwrite by mutableStateOf(s.overwrite)
-    var rtl by mutableStateOf(s.rtlMarks)
+    var rtl by mutableStateOf(s.rtlMode)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
     var gpu by mutableStateOf(s.gpu)
@@ -117,7 +120,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
         return
     }
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    BackHandler(enabled = page != null) { page = null }
+    val back = rememberBackGesture(page != null) { page = null }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
 
@@ -129,7 +132,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
         if (p == null) {
             SettingsHub(vm, u, onBack = if (asTab) null else onBack, onOpen = { page = it })
         } else {
-            SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
+            Box(Modifier.fillMaxSize().backGesture(back)) {
+                SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
+            }
         }
     }
 }
@@ -165,6 +170,9 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
     val diagLabel = remember(vm.settingsVersion, vm.diagnostics) { vm.diagSizeLabel() }
 
     SettingsPageScreen("الإعدادات", onBack) {
+        SettingsGroup("الواجهة", Modifier.reveal(1)) {
+            Entry(SettingsPage.APPEARANCE, onOpen, selected, "${Appearance.mode.title} • ${Appearance.design.title}", last = true)
+        }
         SettingsGroup("المعالجة", Modifier.reveal(1)) {
             Entry(SettingsPage.READING, onOpen, selected,
                 "Lens وVision ${u.workersLens} • الذكاء الاصطناعي ${u.workersAi} • إعادة ${u.retries}")
@@ -182,7 +190,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
                 if (u.bom) "UTF-8 مع BOM" else "UTF-8",
                 if (u.crlf) "CRLF" else "LF",
                 if (u.overwrite) "استبدال الملف" else "اسم جديد"
-            ).joinToString(" • ") + (if (u.rtl) " • علامة RTL" else ""), last = true)
+            ).joinToString(" • ") + rtlSummary(u.rtl), last = true)
         }
         SettingsGroup("الخدمات والبيانات", Modifier.reveal(3)) {
             Entry(SettingsPage.LENS, onOpen, selected, "رمز الدولة ${u.region.ifBlank { "US" }}")
@@ -260,6 +268,7 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
 private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
     val s = vm.s
     when (p) {
+        SettingsPage.APPEARANCE -> AppearancePage(s)
         SettingsPage.READING -> {
             SettingsCard("العمليات المتوازية") {
                 SliderRow("Google Lens / Vision", "${u.workersLens}", u.workersLens.toFloat(), 1f..8f, 6,
@@ -353,15 +362,26 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             ) { u.merge = it; s.mergeChoice = it }
         }
 
-        SettingsPage.SRT -> SettingsCard(null) {
-            SwitchRow("UTF-8 مع BOM", "تحتاجه بعض برامج ويندوز لتظهر العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
-            SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
-            SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
-            SwitchRow(
-                "علامة اتجاه عربي لكل سطر (RLE)",
-                "لمشغّل يعرض النقطة أو علامة التنصيص في غير مكانها (أول السطر بدل آخره): حرف غير مرئي قبل كل سطر عربي يُلزمه بالاتجاه من اليمين، كخيار «Fix RTL» في Subtitle Edit.",
-                u.rtl
-            ) { u.rtl = it; s.rtlMarks = it }
+        SettingsPage.SRT -> {
+            SettingsCard(null) {
+                SwitchRow("UTF-8 مع BOM", "تحتاجه بعض برامج ويندوز لتظهر العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
+                SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
+                SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+            }
+            SettingsCard("اتجاه السطر العربي في المشغّل") {
+                Hint("بعض المشغّلات تعرض كل سطر من اليسار، فتظهر النقطة أو علامة الاستفهام اللاتينية أو شرطة الحوار في غير مكانها. هذه طرق Subtitle Edit نفسها لإصلاحها، وتُطبَّق عند كتابة الملف فقط إذا كان فيه حرف عربي.")
+                Spacer(Modifier.height(10.dp))
+                ChoiceList(
+                    listOf(
+                        ChoiceItem(Rtl.Mode.NONE, "بدون", "النص كما قُرئ. لمعظم المشغّلات (VLC، MX Player، mpv، المتصفحات)."),
+                        ChoiceItem(Rtl.Mode.UNICODE, "علامات اتجاه يونيكود", "«Fix RTL via Unicode tags»: كل سطر بين علامتي اتجاه غير مرئيتين (U+202B … U+202C). لا يتغير النص الظاهر."),
+                        ChoiceItem(Rtl.Mode.REVERSE, "عكس بداية السطر ونهايته", "«Reverse RTL start/end»: علامات الترقيم والشرطة والأقواس في أول السطر تنتقل إلى آخره والعكس. للمشغّلات التي لا تفهم علامات الاتجاه.")
+                    ),
+                    u.rtl
+                ) { u.rtl = it; s.rtlMode = it }
+                Spacer(Modifier.height(12.dp))
+                RtlPreview(u.rtl)
+            }
         }
 
         SettingsPage.LENS -> SettingsCard(null) {
@@ -471,3 +491,54 @@ private fun CommunityLink() {
     }
 }
 
+
+/** What the SRT page's right-to-left choice adds to its summary. */
+private fun rtlSummary(m: Rtl.Mode): String = when (m) {
+    Rtl.Mode.NONE -> ""
+    Rtl.Mode.UNICODE -> " • علامات RTL"
+    Rtl.Mode.REVERSE -> " • Reverse RTL"
+}
+
+/**
+ * 3.0.26: one line as this app shows it, and as a player that lays lines out left to right shows the
+ * file written with [mode] — drawn by Android's own bidirectional layout, the one such players use.
+ */
+@Composable
+internal fun RtlPreview(mode: Rtl.Mode, sample: String = "- انتظر، سأعود حالًا.") {
+    val scheme = MaterialTheme.colorScheme
+    val written = Rtl.forSubtitle(listOf(sample), mode).first()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = 0.6f))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        RtlPreviewLine("في التطبيق", sample, androidx.compose.ui.text.style.TextDirection.Rtl)
+        RtlPreviewLine("في مشغّل يعرض من اليسار", written, androidx.compose.ui.text.style.TextDirection.Ltr)
+    }
+}
+
+@Composable
+private fun RtlPreviewLine(label: String, text: String, dir: androidx.compose.ui.text.style.TextDirection) {
+    Column(Modifier.fillMaxWidth()) {
+        Hint(label)
+        Spacer(Modifier.height(4.dp))
+        // the player's own box: black, white letters, the line as it lays it out
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalLayoutDirection provides if (dir == androidx.compose.ui.text.style.TextDirection.Ltr) LayoutDirection.Ltr else LayoutDirection.Rtl
+        ) {
+            Text(
+                text,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF101010))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium.copy(textDirection = dir, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            )
+        }
+    }
+}

@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,10 +59,10 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.ui.theme.AppTheme
 
 /** Full-screen pages opened over the tabs. */
-enum class Screen { HOME, ROI, EDITOR }
+enum class Screen { HOME, ROI }
 
-/** The three tabs of the app. */
-enum class Tab { EXTRACT, PROCESS, SETTINGS }
+/** The tabs of the app (3.0.26: the editor). */
+enum class Tab { EXTRACT, PROCESS, EDITOR, SETTINGS }
 
 /**
  * Room the navigation takes over a tab: the frosted bar at the bottom of a phone ([bottom]), or the
@@ -92,6 +94,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            // 3.0.26: the status and navigation bars' icons follow the app's light or dark, not only the phone's
+            val dark = com.abdulrahman.hardsubocr.ui.theme.Appearance.dark(androidx.compose.foundation.isSystemInDarkTheme())
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark },
+                    navigationBarStyle = androidx.activity.SystemBarStyle.auto(
+                        android.graphics.Color.argb(0xe6, 0xFF, 0xFF, 0xFF), android.graphics.Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+                    ) { dark }
+                )
+            }
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     AppRoot()
@@ -105,11 +117,8 @@ class MainActivity : ComponentActivity() {
 fun AppRoot(vm: MainViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var tab by rememberSaveable { mutableStateOf(Tab.EXTRACT) }
-    val goHome = {
-        if (screen == Screen.EDITOR) vm.closeEditor()
-        screen = Screen.HOME
-    }
-    BackHandler(enabled = screen != Screen.HOME) { goHome() }
+    val goHome = { screen = Screen.HOME }
+    val back = rememberBackGesture(screen != Screen.HOME) { goHome() }
     // back from another tab returns to the extraction tab before it leaves the app
     BackHandler(enabled = screen == Screen.HOME && tab != Tab.EXTRACT) { tab = Tab.EXTRACT }
 
@@ -126,14 +135,9 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             Screen.HOME -> Shell(
                 vm, tab, onTab = { tab = it },
                 onOpenRoi = { vm.openRoiEditor(); screen = Screen.ROI },
-                onOpenEditor = { i -> vm.openEditor(i); screen = Screen.EDITOR }
+                onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
             )
-            Screen.ROI -> RoiScreen(vm, onBack = goHome)
-            Screen.EDITOR -> if (vm.editIndex == null) {
-                LaunchedEffect(Unit) { screen = Screen.HOME }
-            } else {
-                ResultScreen(vm, onBack = goHome)
-            }
+            Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
         }
     }
 }
@@ -160,8 +164,15 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     LaunchedEffect(running) { if (running) onTab(Tab.PROCESS) }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.start() }
+    // 3.0.26: on the editor tab with a subtitle open, the main button saves it
+    val saving = tab == Tab.EDITOR && vm.editor.open && !running
+    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+        if (uri != null) vm.editor.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it })
+    }
     val action = {
-        if (running) vm.stop()
+        if (saving) {
+            if (!vm.saveEditor()) saveAs.launch("${vm.editor.name}.srt")
+        } else if (running) vm.stop()
         else {
             val problem = vm.canStart()
             if (problem != null) {
@@ -177,6 +188,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val items = listOf(
         NavItem("الاستخراج", AppIcons.Subtitles),
         NavItem("المعالجة", AppIcons.Activity, progress = fraction),
+        NavItem("التحرير", AppIcons.EditNote, dot = vm.editor.open && vm.editor.dirty),
         NavItem("الإعدادات", AppIcons.Tune)
     )
 
@@ -201,9 +213,22 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     when (t) {
                         Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
                         Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
+                        Tab.EDITOR -> EditorTab(vm)
                         Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
                     }
                 }
+            }
+            // 3.0.26: under the bar the page fades into the background (as content does under a glass bar
+            // on iOS): what shows through the glass is colour, not a line of text cut by its edge
+            if (!wide) {
+                val bg = MaterialTheme.colorScheme.background
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(navBottom + 12.dp + 66.dp + 40.dp)
+                        .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.45f to bg.copy(alpha = 0.55f), 1f to bg.copy(alpha = 0.92f)))
+                )
             }
         }
 
@@ -216,11 +241,15 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             ) {
                 GlassTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true)
                 Spacer(Modifier.height(14.dp))
-                GlassAction(backdrop, running, null, action)
+                GlassAction(backdrop, running, null, action, save = saving)
             }
         } else {
-            // the start button carries its label where the width allows (most phones), on the extraction tab
-            val label = if (maxWidth >= 400.dp && tab == Tab.EXTRACT) (if (running) "إيقاف" else startLabel(vm)) else null
+            // four tabs as wide as fit beside the button (up to 70 dp); the button carries its label where the
+            // tabs still keep 64 dp, on the extraction and editor tabs
+            val room = maxWidth - 24.dp - 10.dp - 10.dp
+            val labelled = (tab == Tab.EXTRACT || saving) && (room - 150.dp) / 4 >= 64.dp
+            val label = if (labelled) (if (saving) "حفظ" else if (running) "إيقاف" else startLabel(vm)) else null
+            val tabW = ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
             Row(
                 Modifier
                     .align(Alignment.BottomCenter)
@@ -230,9 +259,9 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false)
+                GlassTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, itemWidth = tabW)
                 Spacer(Modifier.width(10.dp))
-                GlassAction(backdrop, running, label, action)
+                GlassAction(backdrop, running, label, action, save = saving)
             }
         }
 

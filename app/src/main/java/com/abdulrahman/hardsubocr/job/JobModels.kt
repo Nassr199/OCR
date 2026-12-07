@@ -47,8 +47,8 @@ data class JobRequest(
     val bom: Boolean,
     val crlf: Boolean,
     val overwrite: Boolean,
-    /** 3.0.13: U+202B before each Arabic line (players that lay lines out left to right). */
-    val rtlMarks: Boolean = false,
+    /** 3.0.26: Subtitle Edit's right-to-left fix for players that lay lines out left to right (3.0.13: U+202B). */
+    val rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode = com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE,
     val resume: Boolean,
     val lensLanguage: String,
     val lensRegion: String,

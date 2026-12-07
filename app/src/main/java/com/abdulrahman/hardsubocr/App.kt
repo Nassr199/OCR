@@ -20,6 +20,8 @@ class App : Application() {
         super.onCreate()
         instance = this
         settings = Settings(this)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = settings.themeMode
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = settings.design
         DiagLog.enabled = settings.diagnostics
         DiagLog.init(File(filesDir, "diagnostics"), deviceInfo())
         installCrashReporter()

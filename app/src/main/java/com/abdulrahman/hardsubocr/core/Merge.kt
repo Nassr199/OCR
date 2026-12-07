@@ -133,30 +133,23 @@ object Srt {
     const val BOM = "﻿"
 
     /**
-     * 3.0.13: U+202B RIGHT-TO-LEFT EMBEDDING before an Arabic line ([rtl]): a player that lays every line
-     * out left to right then still shows it right to left, its opening quote and final period in place
-     * (Subtitle Edit's «Fix RTL via Unicode tags»). Invisible; off by default.
+     * write_srt(): UTF-8 (+BOM by default, like utf-8-sig on Windows), '\n' line endings. [rtl]: 3.0.26,
+     * Subtitle Edit's fix for players that lay lines out left to right ([Rtl]); none by default.
      */
-    const val RLE = "\u202B"
-
-    private fun rtlLine(line: String): String =
-        if (line.isEmpty() || line.startsWith(RLE) || line.none { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' }) line
-        else RLE + line
-
-    /** write_srt(): UTF-8 (+BOM by default, like utf-8-sig on Windows), '\n' line endings. */
-    fun build(entries: List<SubEntry>, bom: Boolean = true, crlf: Boolean = false, rtl: Boolean = false): String {
+    fun build(entries: List<SubEntry>, bom: Boolean = true, crlf: Boolean = false, rtl: Rtl.Mode = Rtl.Mode.NONE): String {
         val nl = if (crlf) "\r\n" else "\n"
+        val texts = Rtl.forSubtitle(entries.map { it.text }, rtl)
         val sb = StringBuilder()
         if (bom) sb.append(BOM)
         entries.forEachIndexed { i, e ->
             sb.append(i + 1).append(nl)
             sb.append(Timestamps.srt(e.startMs)).append(" --> ").append(Timestamps.srt(e.endMs)).append(nl)
-            val text = if (rtl) e.text.split('\n').joinToString("\n") { rtlLine(it) } else e.text
+            val text = texts[i]
             sb.append(if (crlf) text.replace("\n", "\r\n") else text).append(nl).append(nl)
         }
         return sb.toString()
     }
 
-    fun bytes(entries: List<SubEntry>, bom: Boolean = true, crlf: Boolean = false, rtl: Boolean = false): ByteArray =
+    fun bytes(entries: List<SubEntry>, bom: Boolean = true, crlf: Boolean = false, rtl: Rtl.Mode = Rtl.Mode.NONE): ByteArray =
         build(entries, bom, crlf, rtl).toByteArray(Charsets.UTF_8)
 }

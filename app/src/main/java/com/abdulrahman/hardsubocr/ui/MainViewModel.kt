@@ -200,11 +200,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ messages & editor
     var message by mutableStateOf<String?>(null)
-    var editIndex by mutableStateOf<Int?>(null)
-        private set
-    val editEntries = mutableStateListOf<SubEntry>()
-    var editDirty by mutableStateOf(false)
-        private set
+    /** 3.0.26: the subtitle editor (its own tab). */
+    val editor = SubtitleEditor(app, viewModelScope, s)
 
     // settings-screen mirror (forces recomposition on change)
     var settingsVersion by mutableStateOf(0)
@@ -733,7 +730,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             bom = s.bom,
             crlf = s.crlf,
             overwrite = s.overwrite,
-            rtlMarks = s.rtlMarks,
+            rtlMode = s.rtlMode,
             resume = s.resume,
             lensLanguage = s.lensLanguage,
             lensRegion = s.lensRegion,
@@ -765,32 +762,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> emptyList()
     }
 
-    fun openEditor(index: Int) {
+    /** A job's result in the editor. */
+    fun openInEditor(index: Int) {
         val o = outputs().getOrNull(index) ?: return
-        editEntries.clear(); editEntries.addAll(o.entries)
-        editIndex = index; editDirty = false
+        editor.openResult(index, o)
     }
 
-    fun closeEditor() {
-        editIndex = null
+    /** The editor wrote its file: a result it came from is kept in step, and it is said. */
+    fun editorSaved(uri: Uri, entries: List<SubEntry>) {
+        val i = editor.jobIndex
+        val o = i?.let { outputs().getOrNull(it) }
+        if (i != null && o != null) JobManager.replaceOutput(i, o.copy(uri = uri, entries = entries, partial = false))
+        message = "✓ تم حفظ ${editor.name}.srt"
     }
 
-    fun updateEntry(i: Int, text: String) {
-        if (i !in editEntries.indices) return
-        editEntries[i] = editEntries[i].copy(text = text.trim()); editDirty = true
-    }
+    /** Saves the editor's file; false when a «save as» is needed. */
+    fun saveEditor(): Boolean =
+        editor.save(onSaved = { u, e -> editorSaved(u, e) }, onError = { message = it })
 
-    fun deleteEntry(i: Int) {
-        if (i !in editEntries.indices) return
-        editEntries.removeAt(i); editDirty = true
-    }
-
-    private fun srtBytes(entries: List<SubEntry>) = Srt.bytes(entries, s.bom, s.crlf, s.rtlMarks)
+    private fun srtBytes(entries: List<SubEntry>) = Srt.bytes(entries, s.bom, s.crlf, s.rtlMode)
 
     /** Saves [index] (edited entries if the editor is open on it). Returns false when a "save as" is needed. */
     fun saveOutput(index: Int): Boolean {
         val o = outputs().getOrNull(index) ?: return true
-        val entries = if (editIndex == index) editEntries.toList() else o.entries
+        val entries = o.entries
         val bytes = srtBytes(entries)
         return try {
             val uri = when {
@@ -802,7 +797,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             JobManager.replaceOutput(
                 index, o.copy(uri = uri, entries = entries, partial = false, savedIn = o.folderForSave?.name ?: output?.name)
             )
-            editDirty = false
             message = "✓ تم حفظ ${o.name}.srt"
             true
         } catch (e: Exception) {
@@ -814,10 +808,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun saveOutputAs(index: Int, target: Uri?) {
         target ?: return
         val o = outputs().getOrNull(index) ?: return
-        val entries = if (editIndex == index) editEntries.toList() else o.entries
+        val entries = o.entries
         if (Saf.overwrite(ctx, target, srtBytes(entries))) {
             JobManager.replaceOutput(index, o.copy(uri = target, entries = entries, partial = false))
-            editDirty = false
             message = "✓ تم الحفظ"
         } else message = "تعذر الحفظ في الملف المختار"
     }

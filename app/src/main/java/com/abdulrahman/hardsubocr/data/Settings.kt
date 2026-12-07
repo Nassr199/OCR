@@ -165,10 +165,23 @@ class Settings(context: Context) {
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)
 
-    /** 3.0.13: an invisible right-to-left mark (U+202B) before each Arabic line of the SRT. */
-    var rtlMarks: Boolean
-        get() = sp.getBoolean("srt_rtl", false)
-        set(v) = putBool("srt_rtl", v)
+    /**
+     * 3.0.26: Subtitle Edit's right-to-left fix in the SRT ([com.abdulrahman.hardsubocr.core.Rtl]). Who had
+     * 3.0.13's mark on (U+202B before each Arabic line) keeps it as «Fix RTL via Unicode tags».
+     */
+    /** 3.0.26: light or dark ([com.abdulrahman.hardsubocr.ui.theme.ThemeMode]) and the look ([com.abdulrahman.hardsubocr.ui.theme.Design]). */
+    var themeMode: com.abdulrahman.hardsubocr.ui.theme.ThemeMode
+        get() = enumOf("theme_mode", com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM)
+        set(v) = put("theme_mode", v.name)
+
+    var design: com.abdulrahman.hardsubocr.ui.theme.Design
+        get() = enumOf("theme_design", com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD)
+        set(v) = put("theme_design", v.name)
+
+    var rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
+        get() = if (!sp.contains("srt_rtl_mode") && sp.getBoolean("srt_rtl", false)) com.abdulrahman.hardsubocr.core.Rtl.Mode.UNICODE
+        else enumOf("srt_rtl_mode", com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE)
+        set(v) = put("srt_rtl_mode", v.name)
 
     var resume: Boolean
         get() = sp.getBoolean("resume", true)

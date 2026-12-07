@@ -27,8 +27,11 @@ import kotlin.math.max
 
 /** The app's own icons (Material shapes, 24 × 24), so the tabs read as one set. */
 object AppIcons {
-    private fun icon(name: String, vararg paths: String): ImageVector {
-        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = false)
+    private fun icon(name: String, vararg paths: String): ImageVector = iconOf(name, false, *paths)
+
+    /** [mirror]: turned round in a right-to-left layout (undo and redo point the way time runs in the text). */
+    private fun iconOf(name: String, mirror: Boolean, vararg paths: String): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
         for (d in paths) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black))
         return b.build()
     }
@@ -55,6 +58,72 @@ object AppIcons {
 
     /** Stop: a square with soft corners. */
     val Stop: ImageVector = icon("stop", "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2z")
+
+    // 3.0.26: the editor (Material Symbols shapes)
+
+    /** A pen over lines of text: the editor tab. */
+    val EditNote: ImageVector = icon(
+        "editNote",
+        "M3,10h11v2H3V10zM3,8h11V6H3V8zM3,16h7v-2H3V16zM18.01,12.87l0.71,-0.71c0.39,-0.39 1.02,-0.39 1.41,0l0.71,0.71c0.39,0.39 0.39,1.02 0,1.41l-0.71,0.71L18.01,12.87zM17.3,13.58l-5.3,5.3V21h2.12l5.3,-5.3L17.3,13.58z"
+    )
+
+    val Undo: ImageVector = iconOf(
+        "undo", true,
+        "M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"
+    )
+
+    val Redo: ImageVector = iconOf(
+        "redo", true,
+        "M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z"
+    )
+
+    /** A floppy disk: save. */
+    val Save: ImageVector = icon(
+        "save",
+        "M17,3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V7l-4,-4zM12,19c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM15,9H5V5h10v4z"
+    )
+
+    /** Two lines becoming one: merge with the next cue. */
+    val Merge: ImageVector = icon(
+        "merge",
+        "M17,20.41L18.41,19 15,15.59 13.59,17 17,20.41zM7.5,8H11v5.59L5.59,19 7,20.41l6,-6V8h3.5L12,3.5 7.5,8z"
+    )
+
+    /** One line becoming two: split the cue. */
+    val Split: ImageVector = icon(
+        "split",
+        "M14,4l2.29,2.29 -2.88,2.88 1.42,1.42 2.88,-2.88L20,10V4h-6zM10,4H4v6l2.29,-2.29 4.71,4.7V20h2v-8.41l-5.29,-5.3L10,4z"
+    )
+
+    /** A line with a plus: insert a cue after this one. */
+    val Insert: ImageVector = icon(
+        "insert",
+        "M14,10H3v2h11V10zM14,6H3v2h11V6zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2H18zM3,16h7v-2H3V16z"
+    )
+
+    /** Arrows both ways: the direction of a right-to-left line. */
+    val Direction: ImageVector = icon(
+        "direction",
+        "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"
+    )
+
+    /** A picture: the subtitle images. */
+    val Image: ImageVector = icon(
+        "image",
+        "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"
+    )
+
+    /** A file with a fold: open a subtitle file. */
+    val FileOpen: ImageVector = icon(
+        "fileOpen",
+        "M15,22H6c-1.1,0 -2,-0.9 -2,-2V4c0,-1.1 0.9,-2 2,-2h8l6,6v6h-2V9h-5V4H6v16h9V22zM19,21.66v-2.24l2.95,2.95 1.41,-1.41L20.41,18h2.24v-2H17v5.66H19z"
+    )
+
+    /** A clock with an arrow: match the times to the picture. */
+    val Sync: ImageVector = icon(
+        "sync",
+        "M12,4V1L8,5l4,4V6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"
+    )
 }
 
 // ============================================================================ entrance
