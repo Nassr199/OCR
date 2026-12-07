@@ -208,7 +208,7 @@ fun ExtractTab(
                     else -> ""
                 },
                 sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
-                vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
+                vm.output?.name?.let { iso(it) } ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
             )
             Deck(
                 deckOpen, 3, summaries, readiness,
@@ -316,11 +316,17 @@ fun TabHeader(
 }
 
 private fun sourceSummary(vm: MainViewModel): String = when (vm.sourceMode) {
-    SourceMode.IMAGE -> vm.image?.name ?: "لم تُختر صورة"
-    SourceMode.FOLDER -> vm.folder?.let { f -> f.name + (vm.folderImages?.let { " • $it صورة" } ?: "") } ?: "لم يُختر مجلد"
+    SourceMode.IMAGE -> vm.image?.name?.let { iso(it) } ?: "لم تُختر صورة"
+    SourceMode.FOLDER -> vm.folder?.let { f -> iso(f.name) + (vm.folderImages?.let { " • $it صورة" } ?: "") } ?: "لم يُختر مجلد"
     SourceMode.MULTI -> if (vm.multi.isEmpty()) "لا توجد مجلدات" else "${vm.multi.size} مجلد • ${vm.multi.sumOf { it.images.coerceAtLeast(0) }} صورة"
-    SourceMode.VIDEO -> vm.video?.name ?: "لم يُختر فيديو"
+    SourceMode.VIDEO -> vm.video?.name?.let { iso(it) } ?: "لم يُختر فيديو"
 }
+
+/**
+ * A file or folder name inside Arabic text, isolated (FSI…PDI) so its own direction does not pull the
+ * text around it: «الحلقة 12_RGBImages • 612 صورة» stays in that order.
+ */
+internal fun iso(name: String): String = "\u2068$name\u2069"
 
 private fun sourceKind(m: SourceMode): String = when (m) {
     SourceMode.IMAGE -> "صورة"
@@ -401,7 +407,7 @@ private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (t
             "إضافة مجلدات", acts.pickParent, "مصدر آخر", { acts.openCard(1) }
         )
         SourceMode.VIDEO -> Step(
-            AppIcons.Movie, "اختر فيديو", "تُكتشف الترجمة في الفيديو صورةً صورة، ثم تُقرأ ويُكتب ملف SRT.",
+            AppIcons.Movie, "اختر فيديو", "تُكتشف الترجمة في الفيديو تلقائيًا، ثم تُقرأ ويُكتب ملف SRT للحلقة.",
             "اختيار فيديو", acts.pickVideo, "مصدر آخر", { acts.openCard(1) }
         )
     }
@@ -636,7 +642,7 @@ private fun SourceCard(
             SourceMode.FOLDER -> {
                 val f = vm.folder
                 PathChip(
-                    if (f == null) "لم يتم اختيار مجلد" else "📁 ${f.name}" + (vm.folderImages?.let { "  •  $it صورة" } ?: ""),
+                    if (f == null) "لم يتم اختيار مجلد" else "📁 ${iso(f.name)}" + (vm.folderImages?.let { "  •  $it صورة" } ?: ""),
                     empty = f == null
                 )
                 Spacer(Modifier.height(8.dp))

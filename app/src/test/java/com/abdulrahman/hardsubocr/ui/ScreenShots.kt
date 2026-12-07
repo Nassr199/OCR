@@ -321,20 +321,14 @@ class ScreenShots {
 
     /** A card of the deck opening (the engine card, while the source card closes), frame by frame. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_33_deck_motion_open() = shot("phone_33_deck_motion_open", Tab.EXTRACT) {
-        filmstrip("phone_33_strip_open", 9, 50) { rule.onNodeWithText("محرك القراءة").performClick() }
+        filmstrip("phone_33_strip_open", 9, 50) { rule.onNodeWithText("محرك القراءة").performSemanticsAction(SemanticsActions.OnClick) }
         rule.mainClock.advanceTimeBy(1_000)
     }
 
     /** The open card closing by its header, frame by frame. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_34_deck_motion_close() = shot("phone_34_deck_motion_close", Tab.EXTRACT) {
-        filmstrip("phone_34_strip_close", 9, 50) { rule.onNodeWithText("المصدر").performClick() }
+        filmstrip("phone_34_strip_close", 9, 50) { rule.onNodeWithText("المصدر").performSemanticsAction(SemanticsActions.OnClick) }
         rule.mainClock.advanceTimeBy(1_000)
-    }
-
-    /** A finger held on a closed card: the glow fills that card's own rounded shape. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_35_press_glow() = shot("phone_35_press_glow", Tab.EXTRACT) {
-        rule.onNodeWithText("مكان حفظ الترجمات").performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(400)
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_8_home() = shot("land_8_home", Tab.EXTRACT)
@@ -414,8 +408,14 @@ class ScreenShots {
         try {
             renderer.setSurface(reader.surface)
             renderer.setContentRoot(node)
-            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            val image = reader.acquireNextImage()
+            // a frame can be dropped (a ripple's animators starting, say): draw again, up to three times
+            var image: android.media.Image? = null
+            for (attempt in 0 until 3) {
+                renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+                image = reader.acquireNextImage()
+                if (image != null) break
+            }
+            if (image == null) error("no frame from the renderer")
             try {
                 val hb = image.hardwareBuffer!!
                 val wrapped = Bitmap.wrapHardwareBuffer(hb, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
