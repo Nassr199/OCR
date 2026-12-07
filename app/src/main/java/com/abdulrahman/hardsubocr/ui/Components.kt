@@ -10,6 +10,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -23,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -96,6 +105,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -126,15 +136,33 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 // ============================================================================ motion
 
-/** One motion language for the whole app: short, calm, no bounce on content. */
+/**
+ * One motion language for the whole app: short, calm, no bounce on content. 3.0.27: on the springs of
+ * Material 3's motion scheme — spatial springs move and resize (damping 0.9), effects springs fade —
+ * and every size has one animation only: a card that grows does not also chase its content's growth.
+ */
 object Motion {
     const val FAST = 160
     const val NORMAL = 240
     /** Page to page (Material shared axis): 300 ms, 30 dp. */
     const val PAGE = 300
     val AXIS_DISTANCE = 30.dp
-    fun <T> soft() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    /** Moves and resizes: between Material's default (700) and slow (300) spatial springs. */
+    fun <T> soft() = spring<T>(dampingRatio = 0.9f, stiffness = 500f)
     fun <T> quick() = tween<T>(NORMAL, easing = FastOutSlowInEasing)
+    /** Sizes: [soft] settling on whole pixels, so a card stops growing when it looks stopped. */
+    val size = spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = IntSize.VisibilityThreshold)
+
+    /**
+     * Content that opens under a header: the space opens on [size], clipping the content, which fades
+     * in as the space reaches it; closing, the space folds on the same spring while the content fades.
+     * The container around it must not animate its own size as well.
+     */
+    fun expandIn(): EnterTransition =
+        expandVertically(size, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 50, easing = LinearOutSlowInEasing))
+
+    fun collapseOut(): ExitTransition =
+        shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(tween(180, easing = FastOutLinearInEasing))
 
     /**
      * Material shared-axis X between a page and the page it opens. Forward moves along the reading
@@ -146,9 +174,11 @@ object Motion {
      * in 90 ms, the new one fades in and grows from 94 %.
      */
     fun fadeThrough(): ContentTransform =
-        (fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+        ((fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
             scaleIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
-            fadeOut(tween(90, easing = FastOutLinearInEasing))
+            fadeOut(tween(90, easing = FastOutLinearInEasing)))
+            // the space changes on the same spring as every size in the app
+            .using(SizeTransform { _, _ -> size })
 
     fun sharedAxisX(forward: Boolean, rtl: Boolean, distancePx: Int): ContentTransform {
         val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
@@ -240,44 +270,95 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
 }
 
 /**
- * 3.0.26: a card's place in a [Deck]: whether it is the open one, what it is set to (shown under its
- * title), whether that is ready, and how to open or close it. A [SectionCard] under one becomes a card
- * of the deck; the cards inside it are not.
+ * A card's place in a [Deck]: whether it is the open one, what it is set to (shown under its title),
+ * whether that is ready, how to open or close it, its shape in the deck and its mark. A [SectionCard]
+ * under one becomes a card of the deck; the cards inside it are not.
  */
-class DeckSlot(val open: Boolean, val summary: String, val ok: Boolean?, val onToggle: () -> Unit)
+class DeckSlot(
+    val open: Boolean,
+    val summary: String,
+    val ok: Boolean?,
+    val onToggle: () -> Unit,
+    val shape: Shape = RoundedCornerShape(24.dp),
+    val icon: ImageVector? = null
+)
 
 val LocalDeckSlot = androidx.compose.runtime.compositionLocalOf<DeckSlot?> { null }
 
 /**
- * 3.0.26: cards stacked on one another: closed ones overlap like a deck, the open one stands apart
- * and above them. Every gap moves on a spring when another card opens, and the cards' own size
- * animates with them, so the deck folds and unfolds as one.
+ * 3.0.27: cards joined into one group, as Material 3 Expressive groups a list: 3 dp apart, round
+ * outside (24 dp) and nearly square where they meet (6 dp). The open card steps out of the group —
+ * the gaps on both sides of it widen to 14 dp and its corners round — while its content opens; the
+ * one closing steps back in. Gaps, corners and sizes all move on the same spring. Opening a card
+ * brings it into view.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Deck(open: Int, count: Int, modifier: Modifier = Modifier, overlap: Dp = 14.dp, gap: Dp = 14.dp, card: @Composable (Int) -> Unit) {
-    val gaps = (0 until (count - 1).coerceAtLeast(0)).map { k ->
-        animateDpAsState(if (open == k || open == k + 1) gap else -overlap, Motion.soft(), label = "deckGap$k")
+fun Deck(
+    open: Int,
+    count: Int,
+    summaries: List<String>,
+    ready: List<Boolean?>,
+    icons: List<ImageVector?>,
+    onToggle: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    card: @Composable (Int) -> Unit
+) {
+    val big = 24.dp
+    val small = 6.dp
+    val requesters = remember(count) { List(count) { BringIntoViewRequester() } }
+    var shown by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        // only when a card is opened by hand, not when the tab first shows the deck
+        if (open != shown && open in 0 until count) requesters[open].bringIntoView()
+        shown = open
     }
-    androidx.compose.ui.layout.Layout(
-        content = { for (k in 0 until count) Box { card(k) } },
-        modifier = modifier
-    ) { measurables, constraints ->
-        val c = constraints.copy(minHeight = 0)
-        val ps = measurables.map { it.measure(c) }
-        val ys = IntArray(ps.size)
-        var y = 0
-        for (k in ps.indices) {
-            ys[k] = y
-            y += ps[k].height + if (k < gaps.size) gaps[k].value.roundToPx() else 0
-        }
-        val w = ps.maxOfOrNull { it.width } ?: constraints.minWidth
-        layout(w.coerceAtLeast(constraints.minWidth), y.coerceAtLeast(0)) {
-            // each card lies over the one before it; the open one over all
-            for (k in ps.indices) ps[k].place(0, ys[k], zIndex = if (k == open) 100f else k.toFloat())
+    Column(modifier.fillMaxWidth()) {
+        for (k in 0 until count) {
+            if (k > 0) {
+                val gap by animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
+                Spacer(Modifier.height(gap))
+            }
+            val top by animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
+            val bottom by animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            Box(Modifier.bringIntoViewRequester(requesters[k])) {
+                CompositionLocalProvider(
+                    LocalDeckSlot provides DeckSlot(
+                        open == k, summaries[k], ready[k], { onToggle(k) },
+                        RoundedCornerShape(top, top, bottom, bottom), icons[k]
+                    )
+                ) { card(k) }
+            }
         }
     }
 }
 
+/** The mark at the start of a card's title: an icon on a tinted tile, or (older cards) an emoji. */
+@Composable
+fun CardMark(icon: ImageVector?, emoji: String, size: Dp = 40.dp) {
+    val scheme = MaterialTheme.colorScheme
+    if (icon != null) {
+        Box(
+            Modifier
+                .size(size)
+                .background(scheme.primary.copy(alpha = if (isDarkScheme()) 0.18f else 0.12f), RoundedCornerShape(size * 0.32f)),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, Modifier.size(size * 0.55f), tint = scheme.primary) }
+    } else {
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Text(emoji, fontSize = 17.sp) }
+    }
+}
+
+/**
+ * A card with a title row and its content. 3.0.27: the title row spans the card from edge to edge, so
+ * a touch lights the card itself, inside its own rounded shape (closed, the whole card); the content
+ * opens and closes on one animation ([Motion.expandIn]) with nothing else resizing the card.
+ */
 @Composable
 fun SectionCard(
     title: String,
@@ -286,50 +367,35 @@ fun SectionCard(
     trailing: (@Composable () -> Unit)? = null,
     collapsible: Boolean = false,
     subtitle: String? = null,
+    icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val slot = LocalDeckSlot.current
     var ownOpen by rememberSaveable(title) { mutableStateOf(true) }
     val open = slot?.open ?: ownOpen
     val folds = collapsible || slot != null
-    // closed, the arrow points the way the text reads (to the left in Arabic): there is more that way
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val arrow by animateFloatAsState(if (open) 0f else if (rtl) 90f else -90f, Motion.quick(), label = "arrow")
-    // a closed card of a deck rests lower in it; the open one lifts
-    val lift by animateFloatAsState(if (slot == null || open) 1f else 0f, Motion.soft(), label = "deckLift")
-    val shape = RoundedCornerShape(24.dp)
-    Column(
-        modifier
-            .fillMaxWidth()
-            .then(
-                if (slot != null) Modifier.shadow(
-                    (4 + 10 * lift).dp, shape, clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.45f), spotColor = Color.Black.copy(alpha = 0.45f)
-                ) else Modifier
-            )
-            .glassCard(shape)
-            .animateContentSize(Motion.soft())
-            .then(if (slot != null && !open) Modifier.clickable { slot.onToggle() } else Modifier)
-            .padding(16.dp)
-    ) {
+    val chevron by animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
+    val shape = slot?.shape ?: RoundedCornerShape(24.dp)
+    Column(modifier.fillMaxWidth().glassCard(shape)) {
         Row(
-            (if (folds) Modifier.clickable { if (slot != null) slot.onToggle() else ownOpen = !ownOpen } else Modifier).fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (folds) Modifier.clickable(onClickLabel = if (open) "طي" else "فتح") {
+                        if (slot != null) slot.onToggle() else ownOpen = !ownOpen
+                    } else Modifier
+                )
+                .heightIn(min = if (slot != null) 72.dp else 0.dp)
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = if (folds) 14.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
-                        ),
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) { Text(emoji, fontSize = 17.sp) }
-            Spacer(Modifier.width(10.dp))
+            CardMark(icon ?: slot?.icon, emoji)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    maxLines = if (slot != null) 1 else 2, overflow = TextOverflow.Ellipsis
+                )
                 val sub = slot?.summary ?: subtitle
                 if (sub != null) Hint(sub, maxLines = 1)
             }
@@ -338,22 +404,17 @@ fun SectionCard(
             if (ok != null) {
                 val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "deckMark")
                 Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(20.dp), tint = c)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(4.dp))
             }
             if (folds) {
                 Icon(
-                    Icons.Filled.KeyboardArrowDown, if (open) "طي" else "فتح",
-                    Modifier.rotate(arrow), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icons.Filled.KeyboardArrowDown, null,
+                    Modifier.size(28.dp).rotate(chevron), tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        AnimatedVisibility(
-            visible = open || !folds,
-            enter = fadeIn(tween(220, delayMillis = 60)) + expandVertically(Motion.soft(), expandFrom = Alignment.Top),
-            exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft(), shrinkTowards = Alignment.Top)
-        ) {
-            Column {
-                Spacer(Modifier.height(12.dp))
+        AnimatedVisibility(visible = open || !folds, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (folds) 2.dp else 0.dp)) {
                 // the cards inside a deck card are cards of their own
                 CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
@@ -527,6 +588,7 @@ fun SelectTile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     ringed: Boolean = false,
+    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -549,7 +611,10 @@ fun SelectTile(
             .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
+        if (icon != null) {
+            val tint by animateColorAsState(if (selected) scheme.primary else scheme.onSurfaceVariant, Motion.quick(), label = "tileIcon")
+            Icon(icon, null, Modifier.padding(4.dp).size(28.dp), tint = tint)
+        } else Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
         Spacer(Modifier.height(4.dp))
         Text(
             swashTitle(title), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -681,13 +746,31 @@ fun PathChip(text: String, modifier: Modifier = Modifier, empty: Boolean = false
     )
 }
 
+/**
+ * The element reaches [by] past both sides of the space it is given, its content staying where it
+ * was: a row's touch glow can then round past its text into the card's margin.
+ */
+fun Modifier.bleed(by: Dp): Modifier = this.layout { m, c ->
+    if (!c.hasBoundedWidth) {
+        val pl = m.measure(c)
+        return@layout layout(pl.width, pl.height) { pl.place(0, 0) }
+    }
+    val p = by.roundToPx()
+    val w = c.maxWidth + 2 * p
+    val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, pl.height) { pl.place(-p, 0) }
+}
+
+/** 3.0.27: a touch lights the whole row as a rounded slab reaching into the card's margin. */
 @Composable
 fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .bleed(10.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -761,8 +844,8 @@ fun ResultLine(text: String?, ok: Boolean) {
     var hidden by rememberSaveable(text) { mutableStateOf(false) }
     AnimatedVisibility(
         visible = text != null,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         val c = if (ok) Good else MaterialTheme.colorScheme.error
         AnimatedContent(
@@ -917,7 +1000,7 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
 }
 
 /** One choice of a [LiquidTiles] grid. */
-class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null)
+class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null, val icon: ImageVector? = null)
 
 /**
  * Big choice tiles (engine, source) in a grid. The chosen tile is ringed by the liquid lens, which
@@ -954,7 +1037,7 @@ fun LiquidTiles(
                         val i = row * columns + col
                         SelectTile(
                             t.emoji, t.title, t.subtitle, i == selected, enabled,
-                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true
+                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon
                         ) { onSelect(i) }
                     }
                     repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
@@ -978,8 +1061,8 @@ fun ErrorDetails(details: String, startExpanded: Boolean = false) {
     }
     AnimatedVisibility(
         visible = open,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Box(
             Modifier

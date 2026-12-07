@@ -124,9 +124,83 @@ object AppIcons {
         "sync",
         "M12,4V1L8,5l4,4V6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"
     )
+
+    // 3.0.27: the extraction tab's own marks, in place of emoji
+
+    /** A page in a scanner's corners: the reading engine. */
+    val Scan: ImageVector = icon(
+        "scan",
+        "M7,3H4v3H2V1h5V3zM22,6V1h-5v2h3v3H22zM7,21H4v-3H2v5h5V21zM20,18v3h-3v2h5v-5H20zM17,6H7v12h10V6zM19,18c0,1.1 -0.9,2 -2,2H7c-1.1,0 -2,-0.9 -2,-2V6c0,-1.1 0.9,-2 2,-2h10c1.1,0 2,0.9 2,2V18zM15,8H9v2h6V8zM15,11H9v2h6V11zM15,14H9v2h6V14z"
+    )
+
+    /** A folder: a folder of pictures. */
+    val Folder: ImageVector = icon(
+        "folder",
+        "M10,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8l-2,-2z"
+    )
+
+    /** A folder in front of another: many folders (whole episodes). */
+    val Folders: ImageVector = icon(
+        "folders",
+        "M3,4h4.5l2,2H17v1.5H9c-1.1,0 -2,0.9 -2,2V17H4c-0.55,0 -1,-0.45 -1,-1V4z",
+        "M10,9h3.5l2,2H21c0.55,0 1,0.45 1,1v7c0,0.55 -0.45,1 -1,1H10c-0.55,0 -1,-0.45 -1,-1v-9c0,-0.55 0.45,-1 1,-1z"
+    )
+
+    /** A clapperboard: a video. */
+    val Movie: ImageVector = icon(
+        "movie",
+        "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
+    )
+
+    /** A tray with an arrow into it: where the subtitles are saved. */
+    val SaveTo: ImageVector = icon(
+        "saveTo",
+        "M19,12v7H5v-7H3v7c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2zM13,12.67l2.59,-2.58L17,11.5l-5,5 -5,-5 1.41,-1.41L11,12.67V3h2z"
+    )
+
+    /** A picture under a magnifier: Google Lens (a generic mark, not Google's logo). */
+    val ImageSearch: ImageVector = icon(
+        "imageSearch",
+        "M18,13v7H4V6h5.02c0.05,-0.71 0.22,-1.38 0.48,-2H4c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2v-5l-2,-2zM16.5,18h-11l2.75,-3.53 1.96,2.36 2.75,-3.54zM19.3,8.89c0.44,-0.7 0.7,-1.51 0.7,-2.39C20,4.01 17.99,2 15.5,2S11,4.01 11,6.5s2.01,4.5 4.49,4.5c0.88,0 1.7,-0.26 2.39,-0.7L21,13.42 22.42,12 19.3,8.89zM15.5,9C14.12,9 13,7.88 13,6.5S14.12,4 15.5,4 18,5.12 18,6.5 16.88,9 15.5,9z"
+    )
+
+    /** An eye: Google Vision. */
+    val Eye: ImageVector = icon(
+        "eye",
+        "M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z"
+    )
+
+    /** Sparkles: Gemini. */
+    val Sparkle: ImageVector = icon(
+        "sparkle",
+        "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
+    )
+
+    /** A globe: OpenRouter's many models. */
+    val Globe: ImageVector = icon(
+        "globe",
+        "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z"
+    )
+
+    /** A key: an API key to enter. */
+    val Key: ImageVector = icon(
+        "key",
+        "M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"
+    )
+
+    /** A tick: everything is ready. */
+    val Done: ImageVector = icon(
+        "done",
+        "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"
+    )
 }
 
 // ============================================================================ entrance
+
+/** Whether the app's first screen has risen in (see [reveal]). */
+object RevealGate {
+    @Volatile var passed = false
+}
 
 /**
  * Entrance of a card or a row: it rises 24 dp, fades in and settles from 97 % on a soft spring, one
@@ -135,12 +209,18 @@ object AppIcons {
  */
 @Composable
 fun Modifier.reveal(index: Int, key: Any? = Unit): Modifier {
+    // 3.0.27: only the app's first screen rises card by card. A tab or page opened later already
+    // moves as a whole (fade-through, shared axis); a second motion on every card of it made each
+    // switch long and uneven.
+    val skip = remember(key) { RevealGate.passed && key == Unit }
+    if (skip) return this
     val a = remember(key) { Animatable(0f) }
     LaunchedEffect(key) {
-        delay(45L * index.coerceIn(0, 8))
-        a.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 240f))
+        delay(30L * index.coerceIn(0, 8))
+        a.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 500f))
+        RevealGate.passed = true
     }
-    val rise = with(LocalDensity.current) { 24.dp.toPx() }
+    val rise = with(LocalDensity.current) { 16.dp.toPx() }
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)

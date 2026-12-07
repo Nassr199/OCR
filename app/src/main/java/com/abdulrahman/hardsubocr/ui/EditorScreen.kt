@@ -413,7 +413,7 @@ private fun EditorBar(
             Spacer(Modifier.width(6.dp))
             IconButton(onClick = onSearch) { Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث") }
         }
-        AnimatedVisibility(searching, enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()), exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())) {
+        AnimatedVisibility(searching, enter = fadeIn(Motion.quick()) + expandVertically(Motion.size), exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)) {
             OutlinedTextField(
                 query, onQuery,
                 placeholder = { Text("ابحث في النص") },

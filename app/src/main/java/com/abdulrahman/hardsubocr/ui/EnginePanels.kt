@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -83,10 +84,10 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
         val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER)
         LiquidTiles(
             listOf(
-                TileSpec("⚡", "Google Lens", "بلا مفتاح"),
-                TileSpec("👁", "Google Vision", "Cloud Vision API"),
-                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4"),
-                TileSpec("🌐", "OpenRouter", "نماذج متعددة")
+                TileSpec("⚡", "Google Lens", "بلا مفتاح", icon = AppIcons.ImageSearch),
+                TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.Eye),
+                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4", icon = AppIcons.Sparkle),
+                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe)
             ),
             selected = engines.indexOf(vm.engine),
             enabled = enabled
@@ -381,8 +382,8 @@ private fun KeyPanel(
     }
     AnimatedVisibility(
         visible = showGuide,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp)) {
             for ((i, s) in steps.withIndex()) {
@@ -439,6 +440,7 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
         Row(
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
                 .background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
                 .clickable(enabled = enabled) { open = !open }
                 .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -460,8 +462,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
 
     AnimatedVisibility(
         visible = open,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             var family = ""
@@ -482,8 +484,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                 }
                 AnimatedVisibility(
                     visible = showExtras,
-                    enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                    exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                    enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+                    exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
                 ) {
                     Column {
                         if (extras.size > 20) {
@@ -503,8 +505,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
             TextButton(onClick = { custom = !custom }) { Text((if (custom) "▾ " else "▸ ") + "كتابة اسم نموذج") }
             AnimatedVisibility(
                 visible = custom,
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
             ) {
                 OutlinedTextField(
                     value = selected,
@@ -530,6 +532,7 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
         Modifier
             .fillMaxWidth()
             .padding(vertical = 1.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(bg, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 4.dp, horizontal = 2.dp),

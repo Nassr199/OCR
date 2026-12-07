@@ -3,7 +3,9 @@ package com.abdulrahman.hardsubocr.ui
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -184,18 +186,19 @@ fun glassTint(): Color {
 class NavItem(val label: String, val icon: ImageVector, val progress: Float? = null, val dot: Boolean = false)
 
 /**
- * The bar's and the rail's glass: frosted in the middle, bending the page at its rim. 3.0.26: tinted
- * by the look in use; a deeper frost (30 dp) and a shallower bend (8 dp), so what scrolls under the
- * bar reads as light and colour rather than as letters, and the rim bends without smearing them.
+ * The bar's and the rail's glass: frosted in the middle, bending the page at its rim. 3.0.27: clear
+ * glass — a light tint (40 % dark, 45 % light) over a moderate frost (18 dp), so what scrolls under
+ * the bar shows through it in its own colours; a wider, deeper rim (20 dp, 12 dp) that visibly bends
+ * the page at the edges; a brighter lit edge. No veil darkens the page under it any more.
  */
 @Composable
 fun barLook(): GlassLook {
     val dark = isDarkScheme()
     val scheme = MaterialTheme.colorScheme
     return GlassLook(
-        tint = if (dark) scheme.surfaceContainerLowest.copy(alpha = 0.56f) else scheme.background.copy(alpha = 0.62f),
-        frost = 1f, blur = 30.dp, band = 16.dp, depth = 8.dp, split = 0.08f, vibrance = 1.35f,
-        specular = if (dark) 0.6f else 0.75f, edge = 1.6.dp,
+        tint = if (dark) scheme.surfaceContainerLowest.copy(alpha = 0.40f) else scheme.surface.copy(alpha = 0.45f),
+        frost = 1f, blur = 18.dp, band = 20.dp, depth = 12.dp, split = 0.10f, vibrance = 1.5f,
+        specular = if (dark) 0.85f else 0.9f, edge = 2.dp,
         fallbackTint = glassTint()
     )
 }
@@ -241,8 +244,8 @@ fun GlassTabs(
         onSelect = onSelect,
         rest = rest,
         modifier = modifier.shadow(
-            18.dp, shape, clip = false,
-            ambientColor = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f), spotColor = Color.Black.copy(alpha = if (dark) 0.5f else 0.22f)
+            14.dp, shape, clip = false,
+            ambientColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.18f), spotColor = Color.Black.copy(alpha = if (dark) 0.45f else 0.18f)
         ),
         axis = if (vertical) LensAxis.Vertical else LensAxis.Horizontal,
         // held, the lens grows out of the bar across it, as on iOS
@@ -365,15 +368,16 @@ fun GlassAction(
                 onClick()
             }
             .heightIn(min = size)
-            .widthIn(min = size)
-            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)),
+            .widthIn(min = size),
         contentAlignment = Alignment.Center
     ) {
         AnimatedContent(
             targetState = Triple(stop, save, label),
+            // 3.0.27: the width follows the label here alone (the box no longer animates its own size too)
             transitionSpec = {
-                (fadeIn(Motion.quick()) + scaleIn(spring(0.6f, Spring.StiffnessMedium), initialScale = 0.6f)) togetherWith
-                    (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f))
+                ((fadeIn(Motion.quick()) + scaleIn(spring(0.6f, Spring.StiffnessMedium), initialScale = 0.6f)) togetherWith
+                    (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f)))
+                    .using(SizeTransform(clip = false) { _, _ -> spring(0.8f, 500f, IntSize.VisibilityThreshold) })
             },
             label = "actionContent"
         ) { (isRunning, isSave, text) ->

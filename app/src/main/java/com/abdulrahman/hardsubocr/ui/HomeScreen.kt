@@ -94,6 +94,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
@@ -149,24 +150,24 @@ fun ExtractTab(
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
 
-    // 3.0.26: on a phone the engine, the source and the output are a deck of cards: one open at a time
-    // (at first the first that is not ready), the others closed over one another with what they are set to
+    // 3.0.27: one card says what to do next and does it; under it the engine, the source and the output
+    // are one group of cards, one open at a time (at first the first that is not ready)
     val readiness = readiness(vm)
     var deckOpen by rememberSaveable { mutableStateOf(readiness.indexOfFirst { !it }) }
+    val acts = StepActs(
+        openCard = { deckOpen = it },
+        pickImage = { pickImage.launch(arrayOf("image/*")) },
+        pickFolder = { pickFolder.launch(null) },
+        pickParent = { pickParent.launch(null) },
+        pickVideo = { pickVideo.launch(arrayOf("video/*")) },
+        pickOutput = { pickOutput.launch(null) }
+    )
     val header: LazyListScope.() -> Unit = {
         item(key = "header") {
-            TabHeader(
-                "HardSub OCR", "استخراج الترجمة العربية المدمجة",
-                status = if (running) "يعمل الآن" to Amber else if (vm.canStart() == null) "جاهز" to Good else null,
-                logo = true, modifier = Modifier.reveal(0)
-            )
+            TabHeader("HardSub OCR", "استخراج الترجمة العربية المدمجة", logo = true, modifier = Modifier.reveal(0))
         }
         item(key = "crash") {
-            AnimatedVisibility(
-                visible = vm.lastErrorReport != null,
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
-            ) {
+            AnimatedVisibility(visible = vm.lastErrorReport != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
                 CrashBanner(vm.lastErrorReport ?: "", diag, onDismiss = { vm.dismissErrorReport() }, modifier = cardPad)
             }
         }
@@ -181,50 +182,70 @@ fun ExtractTab(
             LaunchedEffect(running) { if (!running) vm.refreshBackground() }
             AnimatedVisibility(
                 visible = !vm.backgroundCardOff && (!bg.ready || vm.backgroundStall != null),
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                enter = Motion.expandIn(), exit = Motion.collapseOut()
             ) {
                 BackgroundCard(vm, bg, modifier = cardPad.reveal(1))
             }
         }
-        item(key = "ready") {
-            AnimatedContent(running, transitionSpec = { Motion.fadeThrough() }, label = "ready") { busy ->
+        item(key = "next") {
+            AnimatedContent(
+                running,
+                transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
+                label = "next"
+            ) { busy ->
                 if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
-                else ReadyCard(vm, cardPad.reveal(1), onLine = if (chrome.twoPane) null else { k -> deckOpen = k })
+                else NextStepCard(vm, readiness, acts, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp).reveal(1))
             }
         }
     }
-    val source: LazyListScope.(Int) -> Unit = { i ->
-        item(key = "source") {
-            SourceCard(
-                vm, enabled = !running,
-                onPickImage = { pickImage.launch(arrayOf("image/*")) },
-                onPickFolder = { pickFolder.launch(null) },
-                onPickParent = { pickParent.launch(null) },
-                onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
-                onOpenRoi = onOpenRoi,
-                modifier = cardPad.reveal(i)
+    val deck: LazyListScope.() -> Unit = {
+        item(key = "deckTitle") { GroupTitle("إعداد الاستخراج") }
+        item(key = "deck") {
+            val summaries = listOf(
+                engineName(vm.engine) + when (vm.engine) {
+                    EngineKind.GEMINI -> " • " + vm.geminiModel
+                    EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
+                    else -> ""
+                },
+                sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
+                vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
             )
+            Deck(
+                deckOpen, 3, summaries, readiness,
+                icons = listOf(AppIcons.Scan, sourceIcon(vm.sourceMode), AppIcons.SaveTo),
+                onToggle = { k -> deckOpen = if (deckOpen == k) -1 else k },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).reveal(2)
+            ) { k ->
+                when (k) {
+                    0 -> EngineCard(vm, enabled = !running)
+                    1 -> SourceCard(
+                        vm, enabled = !running,
+                        onPickImage = acts.pickImage,
+                        onPickFolder = acts.pickFolder,
+                        onPickParent = acts.pickParent,
+                        onPickVideo = acts.pickVideo,
+                        onOpenRoi = onOpenRoi
+                    )
+                    else -> OutputCard(vm, enabled = !running, onPick = acts.pickOutput)
+                }
+            }
         }
-        item(key = "output") { OutputCard(vm, enabled = !running, onPick = { pickOutput.launch(null) }, modifier = cardPad.reveal(i + 1)) }
-    }
-    val engine: LazyListScope.(Int) -> Unit = { i ->
-        item(key = "engine") { EngineCard(vm, enabled = !running, modifier = cardPad.reveal(i)) }
     }
 
     if (chrome.twoPane) {
+        // wide: what to do next on one side, the cards on the other
         Row(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
-                header(); source(2)
+                header()
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)
             ) {
-                engine(2)
+                deck()
             }
         }
     } else {
@@ -234,35 +255,7 @@ fun ExtractTab(
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
                 header()
-                item(key = "deck") {
-                    val summaries = listOf(
-                        engineName(vm.engine) + when (vm.engine) {
-                            EngineKind.GEMINI -> " • " + vm.geminiModel
-                            EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
-                            else -> ""
-                        },
-                        sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
-                        vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
-                    )
-                    Deck(deckOpen, 3, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).reveal(2)) { k ->
-                        CompositionLocalProvider(
-                            LocalDeckSlot provides DeckSlot(deckOpen == k, summaries[k], readiness[k]) { deckOpen = if (deckOpen == k) -1 else k }
-                        ) {
-                            when (k) {
-                                0 -> EngineCard(vm, enabled = !running)
-                                1 -> SourceCard(
-                                    vm, enabled = !running,
-                                    onPickImage = { pickImage.launch(arrayOf("image/*")) },
-                                    onPickFolder = { pickFolder.launch(null) },
-                                    onPickParent = { pickParent.launch(null) },
-                                    onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
-                                    onOpenRoi = onOpenRoi
-                                )
-                                else -> OutputCard(vm, enabled = !running, onPick = { pickOutput.launch(null) })
-                            }
-                        }
-                    }
-                }
+                deck()
             }
         }
     }
@@ -359,70 +352,174 @@ private fun readiness(vm: MainViewModel): List<Boolean> {
     return listOf(keyOk, sourceOk, outputOk)
 }
 
-/**
- * Is everything set for a job: the engine (and its key), the source, the output folder — each on a
- * line with a green or amber mark, and what is still missing in the title. [onLine]: a line opens
- * its card of the deck (3.0.26).
- */
-@Composable
-private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier, onLine: ((Int) -> Unit)? = null) {
-    val scheme = MaterialTheme.colorScheme
-    val problem = vm.canStart()
-    val (keyOk, sourceOk, outputOk) = readiness(vm)
-    val model = when (vm.engine) {
-        EngineKind.GEMINI -> " • " + vm.geminiModel
-        EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
-        EngineKind.LENS, EngineKind.VISION -> ""
+/** The source kind's mark. */
+internal fun sourceIcon(m: SourceMode): androidx.compose.ui.graphics.vector.ImageVector = when (m) {
+    SourceMode.IMAGE -> AppIcons.Image
+    SourceMode.FOLDER -> AppIcons.Folder
+    SourceMode.MULTI -> AppIcons.Folders
+    SourceMode.VIDEO -> AppIcons.Movie
+}
+
+/** What the next-step card can do: open a card of the group, or ask for a file or a folder. */
+private class StepActs(
+    val openCard: (Int) -> Unit,
+    val pickImage: () -> Unit,
+    val pickFolder: () -> Unit,
+    val pickParent: () -> Unit,
+    val pickVideo: () -> Unit,
+    val pickOutput: () -> Unit
+)
+
+/** One next step: its mark, what it says, and its button (none when all is set). */
+private class Step(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val note: String,
+    val action: String? = null,
+    val act: (() -> Unit)? = null,
+    val other: String? = null,
+    val onOther: (() -> Unit)? = null
+)
+
+private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (todo) {
+    0 -> Step(
+        AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
+        "المحرك المختار يقرأ بمفتاح API منك. وGoogle Lens يقرأ بلا مفتاح.",
+        "إدخال المفتاح", { acts.openCard(0) }
+    )
+    1 -> when (vm.sourceMode) {
+        SourceMode.IMAGE -> Step(
+            AppIcons.Image, "اختر صورة", "صورة ترجمة واحدة تُقرأ، ويُكتب ملف SRT إن حمل اسمها التوقيت.",
+            "اختيار صورة", acts.pickImage, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.FOLDER -> Step(
+            AppIcons.Folder, "اختر مجلد الصور", "صور بأسماء تحمل التوقيت، كالتي يحفظها VideoSubFinder أو هذا التطبيق.",
+            "اختيار مجلد", acts.pickFolder, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.MULTI -> Step(
+            AppIcons.Folders, "أضف مجلدات الحلقات", "اختر المجلد الذي يضم مجلدات الحلقات، ولكل حلقة ملف SRT باسمها.",
+            "إضافة مجلدات", acts.pickParent, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.VIDEO -> Step(
+            AppIcons.Movie, "اختر فيديو", "تُكتشف الترجمة في الفيديو صورةً صورة، ثم تُقرأ ويُكتب ملف SRT.",
+            "اختيار فيديو", acts.pickVideo, "مصدر آخر", { acts.openCard(1) }
+        )
     }
-    val accent by animateColorAsState(if (problem == null) Good else Amber, Motion.quick(), label = "readyAccent")
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(scheme.primaryContainer.copy(alpha = if (isDarkScheme()) 0.55f else 0.7f), scheme.surfaceContainer)
-                )
-            )
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
-            .padding(18.dp)
-            .animateContentSize(Motion.soft())
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).background(accent, CircleShape))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                swashTitle(if (problem == null) "جاهز للاستخراج" else problem.removeSuffix(".")),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        ReadyLine("المحرك", engineName(vm.engine) + model, keyOk, onLine?.let { { it(0) } })
-        ReadyLine(sourceKind(vm.sourceMode), sourceSummary(vm), sourceOk, onLine?.let { { it(1) } })
-        ReadyLine(
-            "الحفظ",
-            vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور",
-            outputOk,
-            onLine?.let { { it(2) } }
+    2 -> Step(
+        AppIcons.SaveTo, "اختر مكان الحفظ", "في وضع الفيديو تُحفظ صور الترجمة وملف SRT في مجلد تختاره.",
+        "اختيار مجلد", acts.pickOutput
+    )
+    else -> {
+        val imagesOnly = vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY
+        Step(
+            AppIcons.Done,
+            if (imagesOnly) "جاهز لحفظ الصور" else "جاهز للاستخراج",
+            listOfNotNull(
+                sourceSummary(vm),
+                if (imagesOnly) null else engineName(vm.engine)
+            ).joinToString(" • ") + "\nابدأ بزر ▶ في الشريط."
         )
     }
 }
 
+/**
+ * 3.0.27: the head of the extraction tab — the one thing to do now, said plainly, with the button that
+ * does it (a picker opens straight from here); all set, what will run and how to start it. Under its
+ * title a short meter: how many of the three (engine, source, output) are set.
+ */
 @Composable
-private fun ReadyLine(label: String, value: String, ok: Boolean, onClick: (() -> Unit)? = null) {
-    val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "readyLine")
-    Row(
-        Modifier
+private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val todo = ready.indexOfFirst { !it }
+    val accent by animateColorAsState(if (todo < 0) Good else scheme.primary, Motion.quick(), label = "stepAccent")
+    val shape = RoundedCornerShape(28.dp)
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Box(
+        modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(shape)
+            .background(scheme.surfaceContainer.copy(alpha = if (dark) 0.86f else 0.92f))
+            .drawBehind {
+                // the accent glows from the card's top start corner
+                val r = size.width * 0.95f
+                val c = androidx.compose.ui.geometry.Offset(if (rtl) size.width else 0f, 0f)
+                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = if (dark) 0.26f else 0.16f), Color.Transparent), c, r), r, c)
+            }
+            .border(
+                1.dp,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.14f else 0.85f), Color.White.copy(alpha = if (dark) 0.03f else 0.25f))),
+                shape
+            )
     ) {
-        Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(18.dp), tint = c)
-        Spacer(Modifier.width(10.dp))
-        Text(swashTitle(label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        AnimatedContent(
+            targetState = todo to vm.sourceMode,
+            transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
+            label = "step"
+        ) { (t, _) ->
+            val step = stepOf(vm, t, acts)
+            val tone = if (t < 0) Good else scheme.primary
+            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .shadow(14.dp, RoundedCornerShape(18.dp), ambientColor = tone, spotColor = tone)
+                            .background(Brush.linearGradient(listOf(tone, tone.copy(alpha = 0.78f))), RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(step.icon, null, Modifier.size(30.dp), tint = if (t < 0) Color(0xFF06261A) else scheme.onPrimary) }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (t < 0) "كل شيء جاهز" else "الخطوة التالية",
+                            style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            swashTitle(step.title), style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(step.note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Spacer(Modifier.height(16.dp))
+                StepMeter(ready, tone)
+                if (step.action != null && step.act != null) {
+                    Spacer(Modifier.height(18.dp))
+                    Button(
+                        onClick = step.act,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Icon(step.icon, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Text(step.action, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    }
+                    if (step.other != null && step.onOther != null) {
+                        TextButton(onClick = step.onOther, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text(step.other) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Three short bars, one for each of engine / source / output, lit when set; and the count. */
+@Composable
+private fun StepMeter(ready: List<Boolean>, tone: Color) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ready.forEachIndexed { k, ok ->
+                val c by animateColorAsState(if (ok) tone else scheme.outlineVariant.copy(alpha = 0.55f), Motion.quick(), label = "meter$k")
+                Box(Modifier.weight(1f).height(6.dp).background(c, RoundedCornerShape(3.dp)))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            "${ready.count { it }} من ${ready.size}",
+            style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
@@ -520,10 +617,10 @@ private fun SourceCard(
         val modes = listOf(SourceMode.IMAGE, SourceMode.FOLDER, SourceMode.MULTI, SourceMode.VIDEO)
         LiquidTiles(
             listOf(
-                TileSpec("🖼", "صورة", "صورة واحدة"),
-                TileSpec("📁", "مجلد صور", "صور بتوقيت في الاسم"),
-                TileSpec("🗂", "مجلدات متعددة", "حلقات كاملة دفعة واحدة"),
-                TileSpec("🎬", "فيديو", "اكتشاف تلقائي للترجمة")
+                TileSpec("🖼", "صورة", "صورة واحدة", icon = AppIcons.Image),
+                TileSpec("📁", "مجلد صور", "صور بتوقيت في الاسم", icon = AppIcons.Folder),
+                TileSpec("🗂", "مجلدات متعددة", "حلقات كاملة دفعة واحدة", icon = AppIcons.Folders),
+                TileSpec("🎬", "فيديو", "اكتشاف تلقائي للترجمة", icon = AppIcons.Movie)
             ),
             selected = modes.indexOf(vm.sourceMode),
             enabled = enabled
@@ -746,8 +843,8 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
     val danger = MaterialTheme.colorScheme.error
     AnimatedVisibility(
         visible = !kept,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Box(
             Modifier
@@ -756,7 +853,6 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                 .clip(RoundedCornerShape(16.dp))
                 .background(danger.copy(alpha = if (confirm) 0.14f else 0.07f))
                 .border(1.dp, danger.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                .animateContentSize(Motion.soft())
         ) {
             AnimatedContent(
                 targetState = if (deleting) 2 else if (confirm) 1 else 0,

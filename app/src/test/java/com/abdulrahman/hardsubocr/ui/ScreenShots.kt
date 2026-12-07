@@ -259,11 +259,89 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_000)
     }
 
-    /** The deck on the extraction tab: the engine card opened from the ready card's line. */
+    /** The deck on the extraction tab: the engine card opened by its own header. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29_deck_engine() = shot("phone_29_deck_engine", Tab.EXTRACT) {
-        rule.onNodeWithText("المحرك").performClick()
+        rule.onNodeWithText("محرك القراءة").performClick()
         rule.mainClock.advanceTimeBy(1_500)
     }
+
+    // ------------------------------------------------------------------ 3.0.27: home, motion, the glow, the glass
+
+    /** A folder of pictures chosen: the next-step card says all is set. */
+    private val folderChosen: (MainViewModel) -> Unit = { vm ->
+        vm.sourceMode = com.abdulrahman.hardsubocr.data.SourceMode.FOLDER
+        vm.folder = com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:eps", "الحلقة 12_RGBImages")
+        vm.folderImages = 612
+    }
+
+    /**
+     * Frames of a motion: [act] at time 0, then a picture every [stepMs] ms, side by side at a third of
+     * their size, in build/shots/[name].png.
+     */
+    private fun filmstrip(name: String, frames: Int, stepMs: Long, act: () -> Unit) {
+        val view = rule.activity.window.decorView
+        rule.mainClock.autoAdvance = false
+        val pics = ArrayList<Bitmap>()
+        try {
+            act()
+            for (k in 0 until frames) {
+                if (k > 0) rule.mainClock.advanceTimeBy(stepMs) else rule.mainClock.advanceTimeByFrame()
+                val full = hardwareShot(view)
+                pics += Bitmap.createScaledBitmap(full, full.width / 3, full.height / 3, true)
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        val w = pics.sumOf { it.width } + (pics.size - 1) * 6
+        val out = Bitmap.createBitmap(w, pics[0].height + 40, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.WHITE)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = android.graphics.Color.BLACK }
+        var x = 0f
+        pics.forEachIndexed { k, b ->
+            c.drawBitmap(b, x, 40f, null)
+            c.drawText(if (k == 0) "0 ms" else "${k * stepMs} ms", x + 8f, 30f, p)
+            x += b.width + 6
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_31_ready() = shot("phone_31_ready", Tab.EXTRACT, setup = folderChosen)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_31b_ready_light() =
+        shot("phone_31b_ready_light", Tab.EXTRACT, setup = folderChosen)
+
+    /** The source card open and the tab scrolled: its content passes under the glass bar. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_32_bar_over_content() = shot("phone_32_bar_over_content", Tab.EXTRACT) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_32b_bar_over_content_light() = shot("phone_32b_bar_over_content_light", Tab.EXTRACT) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** A card of the deck opening (the engine card, while the source card closes), frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_33_deck_motion_open() = shot("phone_33_deck_motion_open", Tab.EXTRACT) {
+        filmstrip("phone_33_strip_open", 9, 50) { rule.onNodeWithText("محرك القراءة").performClick() }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** The open card closing by its header, frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_34_deck_motion_close() = shot("phone_34_deck_motion_close", Tab.EXTRACT) {
+        filmstrip("phone_34_strip_close", 9, 50) { rule.onNodeWithText("المصدر").performClick() }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** A finger held on a closed card: the glow fills that card's own rounded shape. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_35_press_glow() = shot("phone_35_press_glow", Tab.EXTRACT) {
+        rule.onNodeWithText("مكان حفظ الترجمات").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(400)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_8_home() = shot("land_8_home", Tab.EXTRACT)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_10_upright_home() = shot("tablet_10_upright_home", Tab.EXTRACT)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_11_home_light() = shot("tablet_11_home_light", Tab.EXTRACT, setup = folderChosen)
 
     /** A frame of a drama with a two-line subtitle, the upper line high in the picture. */
     private fun sampleFrame(w: Int, h: Int, shade: Int = 0): Bitmap {

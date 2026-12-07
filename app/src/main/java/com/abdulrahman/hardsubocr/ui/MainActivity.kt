@@ -218,18 +218,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     }
                 }
             }
-            // 3.0.26: under the bar the page fades into the background (as content does under a glass bar
-            // on iOS): what shows through the glass is colour, not a line of text cut by its edge
-            if (!wide) {
-                val bg = MaterialTheme.colorScheme.background
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(navBottom + 12.dp + 66.dp + 40.dp)
-                        .background(Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.45f to bg.copy(alpha = 0.55f), 1f to bg.copy(alpha = 0.92f)))
-                )
-            }
+            // 3.0.27: nothing veils the page under the bar: the glass itself shows what scrolls beneath it
         }
 
         if (wide) {
