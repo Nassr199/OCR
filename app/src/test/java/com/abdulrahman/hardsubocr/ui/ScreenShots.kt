@@ -284,6 +284,9 @@ class ScreenShots {
             act()
             for (k in 0 until frames) {
                 if (k > 0) rule.mainClock.advanceTimeBy(stepMs) else rule.mainClock.advanceTimeByFrame()
+                // the clock stays where it is; what the main thread still has to do is done (the renderer's buffer)
+                rule.waitForIdle()
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
                 val full = hardwareShot(view)
                 pics += Bitmap.createScaledBitmap(full, full.width / 3, full.height / 3, true)
             }
@@ -413,7 +416,10 @@ class ScreenShots {
             for (attempt in 0 until 3) {
                 renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
                 image = reader.acquireNextImage()
-                if (image != null) break
+                if (image?.hardwareBuffer != null) break
+                image?.close()
+                image = null
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
             }
             if (image == null) error("no frame from the renderer")
             try {
