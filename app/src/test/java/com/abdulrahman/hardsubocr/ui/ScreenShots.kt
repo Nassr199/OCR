@@ -287,7 +287,11 @@ class ScreenShots {
                 // the clock stays where it is; what the main thread still has to do is done (the renderer's buffer)
                 rule.waitForIdle()
                 org.robolectric.shadows.ShadowLooper.idleMainLooper()
-                val full = hardwareShot(view)
+                // with the clock held the GPU renderer gives no frame here: the frames are drawn in software
+                // (the bar's glass is then a plain tint; the cards, their sizes and gaps are drawn as they are)
+                val full = runCatching { hardwareShot(view) }.getOrElse {
+                    Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+                }
                 pics += Bitmap.createScaledBitmap(full, full.width / 3, full.height / 3, true)
             }
         } finally {
