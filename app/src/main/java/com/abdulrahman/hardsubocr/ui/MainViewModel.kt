@@ -851,6 +851,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Tests only: the first-run card shown or not, whatever an earlier test left in the settings. */
+    /** A folder of pictures chosen, for the pictures of a ready extraction tab (not saved in the settings). */
+    @androidx.annotation.VisibleForTesting
+    internal fun setFolderForTest(f: FolderRef, images: Int) {
+        sourceMode = SourceMode.FOLDER
+        folder = f
+        folderImages = images
+    }
+
     @androidx.annotation.VisibleForTesting
     internal fun setBackgroundCardForTest(off: Boolean) {
         backgroundCardOff = off; s.backgroundCardOff = off

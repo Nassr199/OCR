@@ -269,9 +269,7 @@ class ScreenShots {
 
     /** A folder of pictures chosen: the next-step card says all is set. */
     private val folderChosen: (MainViewModel) -> Unit = { vm ->
-        vm.sourceMode = com.abdulrahman.hardsubocr.data.SourceMode.FOLDER
-        vm.folder = com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:eps", "الحلقة 12_RGBImages")
-        vm.folderImages = 612
+        vm.setFolderForTest(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:eps", "الحلقة 12_RGBImages"), 612)
     }
 
     /**
