@@ -159,7 +159,7 @@ object Motion {
      * The container around it must not animate its own size as well.
      */
     fun expandIn(): EnterTransition =
-        expandVertically(size, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 50, easing = LinearOutSlowInEasing))
+        expandVertically(size, expandFrom = Alignment.Top) + fadeIn(tween(200, easing = LinearOutSlowInEasing))
 
     fun collapseOut(): ExitTransition =
         shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(tween(180, easing = FastOutLinearInEasing))
