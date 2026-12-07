@@ -173,12 +173,13 @@ object Motion {
      * Material fade-through between tabs and between the states of a card: the old content fades out
      * in 90 ms, the new one fades in and grows from 94 %.
      */
-    fun fadeThrough(): ContentTransform =
-        ((fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
-            scaleIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
-            fadeOut(tween(90, easing = FastOutLinearInEasing)))
-            // the space changes on the same spring as every size in the app
-            .using(SizeTransform { _, _ -> size })
+    fun fadeThrough(): ContentTransform = ContentTransform(
+        fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+            scaleIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.94f),
+        fadeOut(tween(90, easing = FastOutLinearInEasing)),
+        // the space changes on the same spring as every size in the app
+        sizeTransform = SizeTransform { _, _ -> size }
+    )
 
     fun sharedAxisX(forward: Boolean, rtl: Boolean, distancePx: Int): ContentTransform {
         val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
