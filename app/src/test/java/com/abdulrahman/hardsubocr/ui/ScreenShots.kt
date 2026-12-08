@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
@@ -352,6 +353,46 @@ class ScreenShots {
         rule.onNodeWithText("محرك القراءة").performClick()
         rule.mainClock.advanceTimeBy(1_500)
     }
+
+    // ------------------------------------------------------------------ 3.0.30: the key step, the key dialog, Thmanyah everywhere
+
+    private val visionNoKey: (MainViewModel) -> Unit = { vm -> vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_44_vision_key_step() =
+        shot("phone_44_vision_key_step", Tab.EXTRACT, setup = visionNoKey)
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_45_key_entry() =
+        shot("phone_45_key_entry", Tab.EXTRACT, setup = visionNoKey) {
+            rule.onNodeWithText("إدخال المفتاح").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            // 3.0.29's button opened the engine card, open already: nothing seemed to happen
+            rule.onNodeWithText("مفتاح Google Vision").assertExists()
+        }
+
+    /** A key typed and saved in the card: the card moves on to the source by itself. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_47_key_saved_moves_on() {
+        var model: MainViewModel? = null
+        shot("phone_47_key_saved_moves_on", Tab.EXTRACT, setup = { vm ->
+            model = vm
+            vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI)
+            vm.setKey(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI, ""); vm.saveKeys()
+        }) {
+            rule.onNodeWithText("أدخل مفتاح Gemini").assertExists()
+            rule.onNodeWithText("إدخال المفتاح").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.onNodeWithText("مفتاح Gemini").performTextInput("AIza-test-only")
+            rule.onNodeWithText("مفتاح Gemini").performImeAction()
+            rule.mainClock.advanceTimeBy(1_500)
+            rule.onNodeWithText("اختر فيديو").assertExists()
+        }
+        model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI, ""); it.saveKeys() }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_46_engine_tiles() =
+        shot("phone_46_engine_tiles", Tab.EXTRACT, setup = visionNoKey) {
+            rule.onNodeWithText("محرك القراءة").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
 
     // ------------------------------------------------------------------ 3.0.27: home, motion, the glow, the glass
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -548,6 +550,66 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
                     Text(id, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+/**
+ * 3.0.30: the key of [e] entered right in the next-step card: the field (hidden, shown on demand), paste
+ * and save. Saved, the card moves on to the next step by itself (and Vision's key is tested). The card's
+ * button only opened the engine card before, open already, so it seemed to do nothing.
+ */
+@Composable
+internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onCancel: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var key by remember(e) { mutableStateOf(vm.keyOf(e).trim()) }
+    var show by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(e) { runCatching { focus.requestFocus() } }
+    val save = {
+        if (key.isBlank()) vm.message = "الصق المفتاح أولاً"
+        else {
+            vm.setKey(e, key)
+            vm.saveKeys()
+            if (e == EngineKind.VISION) vm.testKey()
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it.trim() },
+            label = { Text("مفتاح ${engineName(e)}") },
+            placeholder = { Text(if (e == EngineKind.OPENROUTER) "sk-or-…" else "AIza…") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            trailingIcon = {
+                IconButton(onClick = { show = !show }) { Icon(Icons.Filled.Lock, contentDescription = if (show) "إخفاء" else "إظهار") }
+            },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus)
+        )
+        Spacer(Modifier.height(10.dp))
+        RowSpaced {
+            OutlinedButton(
+                onClick = {
+                    val c = clipboard.getText()?.text?.trim().orEmpty()
+                    if (c.isEmpty()) vm.message = "الحافظة لا تحتوي على نص." else key = c
+                },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("لصق") }
+            androidx.compose.material3.Button(
+                onClick = save,
+                enabled = key.isNotBlank(),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+        }
+        RowSpaced {
+            TextButton(onClick = onGuide, modifier = Modifier.weight(1f)) { Text("طريقة الحصول عليه") }
+            TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("إلغاء") }
         }
     }
 }

@@ -156,6 +156,10 @@ fun LiquidTabs(
     }
     var currentIndex by remember { mutableIntStateOf(selected) }
     val padPx = with(density) { pad.toPx() }
+    // 3.0.30: where the finger means the lens to be, kept here at once. The animation's own target is
+    // set a moment later (its coroutine starts on the next turn): a quick tap ended before that, so the
+    // lens went back to the old tab — a tab changed only by a swipe, never by a tap.
+    val aim = remember { floatArrayOf(selected.toFloat()) }
     val drag = remember(scope, count, tabPx, vertical, dir) {
         DampedDragAnimation(
             animationScope = scope,
@@ -167,23 +171,26 @@ fun LiquidTabs(
             // as on iOS: a finger anywhere on the bar takes the lens there, and it follows the finger
             onDragStarted = { at ->
                 val along = if (vertical) at.y else if (dir > 0) at.x else lengthPx - at.x
-                updateValue(((along - padPx) / tabPx - 0.5f).coerceIn(0f, (count - 1).toFloat()))
+                aim[0] = ((along - padPx) / tabPx - 0.5f).coerceIn(0f, (count - 1).toFloat())
+                updateValue(aim[0])
             },
             onDragStopped = {
-                val target = targetValue.roundToInt().coerceIn(0, count - 1)
+                val target = aim[0].roundToInt().coerceIn(0, count - 1)
+                aim[0] = target.toFloat()
                 currentIndex = target
                 animateToValue(target.toFloat())
                 scope.launch { offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f)) }
             },
             onDrag = { _, amount ->
                 val a = if (vertical) amount.y else amount.x
-                updateValue((targetValue + a / tabPx * dir).coerceIn(0f, (count - 1).toFloat()))
+                aim[0] = (aim[0] + a / tabPx * dir).coerceIn(0f, (count - 1).toFloat())
+                updateValue(aim[0])
                 scope.launch { offsetAnimation.snapTo(offsetAnimation.value + a) }
             }
         )
     }
     // chosen from outside (a job that starts brings its tab forward)
-    LaunchedEffect(selected) { currentIndex = selected }
+    LaunchedEffect(selected) { currentIndex = selected; aim[0] = selected.toFloat() }
     LaunchedEffect(drag) {
         snapshotFlow { currentIndex }
             .drop(1)
@@ -208,7 +215,7 @@ fun LiquidTabs(
 
     val tabs: @Composable () -> Unit = {
         items.forEachIndexed { i, item ->
-            LiquidTab(item, extent, vertical, onClick = { currentIndex = i })
+            LiquidTab(item, extent, vertical, onClick = { aim[0] = i.toFloat(); currentIndex = i })
         }
     }
     val panelShift: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {

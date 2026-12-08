@@ -116,6 +116,13 @@ class UiOnDeviceTest {
         note("draws while still ($label, ${ms} ms): $n")
     }
 
+    /** Frames the app has drawn so far, all its windows (a dialog's too), as `dumpsys gfxinfo` counts them. */
+    private fun framesDrawn(): Long {
+        val pfd = inst.uiAutomation.executeShellCommand("dumpsys gfxinfo ${inst.targetContext.packageName}")
+        val text = android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+        return Regex("Total frames rendered: (\\d+)").find(text)?.groupValues?.get(1)?.toLongOrNull() ?: -1
+    }
+
     private fun note(s: String) {
         report.append(s).append('\n')
         File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
@@ -132,6 +139,30 @@ class UiOnDeviceTest {
      * which a screen with a running animation or a video never is).
      */
     private fun send(e: MotionEvent) { inst.uiAutomation.injectInputEvent(e, true); e.recycle() }
+
+    /** A quick tap (down, up 40 ms later) at the middle of the lowest text on screen that reads [label] (the bar's). */
+    private fun tapText(label: String): Boolean {
+        val r = android.graphics.Rect()
+        // Compose answers no search by text: walk its tree
+        val nodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+        val seen = ArrayList<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60) return
+            n.text?.toString()?.let { if (seen.size < 60) seen += it }
+            if (n.text?.toString() == label || n.contentDescription?.toString() == label) nodes += n
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        val node = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
+            ?: return false.also { note("no «$label» among: ${seen.joinToString(" | ")}") }
+        node.getBoundsInScreen(r)
+        val p = r.exactCenterX() to r.exactCenterY()
+        val down = SystemClock.uptimeMillis()
+        send(touch(MotionEvent.ACTION_DOWN, down, listOf(p)))
+        Thread.sleep(40)
+        send(touch(MotionEvent.ACTION_UP, down, listOf(p)))
+        return true
+    }
 
     /** One finger from [from] to [to] in [steps] moves. */
     private fun drag(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int = 24) {
@@ -186,6 +217,29 @@ class UiOnDeviceTest {
             Thread.sleep(6000)
             shot("dev_1_home")
             drawsWhileStill("home")
+            // 3.0.30: quick taps on the bar's tabs choose them (3.0.29 moved only with a swipe)
+            for ((label, want) in listOf("المعالجة" to Tab.PROCESS, "الإعدادات" to Tab.SETTINGS, "الاستخراج" to Tab.EXTRACT)) {
+                val found = tapText(label)
+                Thread.sleep(1200)
+                var now: Tab? = null
+                inst.runOnMainSync { now = tab }
+                note("tap $label: found=$found tab=$now ok=${now == want}")
+            }
+            // 3.0.30: Vision with no key: the step card's button opens the key dialog; nothing redraws under it
+            inst.runOnMainSync { vm!!.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
+            Thread.sleep(1500)
+            val keyButton = tapText("إدخال المفتاح")
+            note("key button found: $keyButton")
+            Thread.sleep(1500)
+            shot("dev_1b_key_entry")
+            val f0 = framesDrawn()
+            Thread.sleep(3000)
+            note("frames drawn in 3 s with the key entry open (all windows, the field's cursor blinks): ${framesDrawn() - f0}")
+            // the keyboard down, the engine back to Lens: the card leaves the key step
+            if (keyButton) inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            Thread.sleep(800)
+            inst.runOnMainSync { vm!!.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS) }
+            Thread.sleep(800)
             // the editor with the clip linked, a line open at 12 s
             inst.runOnMainSync {
                 val m = vm!!

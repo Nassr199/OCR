@@ -154,8 +154,14 @@ fun ExtractTab(
     // are one group of cards, one open at a time (at first the first that is not ready)
     val readiness = readiness(vm)
     var deckOpen by rememberSaveable { mutableStateOf(readiness.indexOfFirst { !it }) }
+    // 3.0.30: the key typed right in the next-step card
+    var keyEntry by remember { mutableStateOf(false) }
+    LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
     val acts = StepActs(
         openCard = { deckOpen = it },
+        enterKey = { keyEntry = true },
+        keyEntry = keyEntry,
+        closeKey = { keyEntry = false },
         pickImage = { pickImage.launch(arrayOf("image/*")) },
         pickFolder = { pickFolder.launch(null) },
         pickParent = { pickParent.launch(null) },
@@ -342,12 +348,10 @@ fun startLabel(vm: MainViewModel): String =
 /** Whether the engine (and its key), the source and the output are set, in that order. */
 private fun readiness(vm: MainViewModel): List<Boolean> {
     val imagesOnly = vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY
-    val keyOk = imagesOnly || when (vm.engine) {
-        EngineKind.GEMINI -> vm.geminiKey.isNotBlank()
-        EngineKind.OPENROUTER -> vm.openRouterKey.isNotBlank()
-        EngineKind.VISION -> vm.visionKey.isNotBlank()
-        EngineKind.LENS -> true
-    }
+    // 3.0.30: a key counts once saved (a key half typed in the field flipped the card at each letter).
+    // Each engine has its own key: Gemini's saved key says nothing of Vision's; Lens needs none.
+    val keyOk = imagesOnly || vm.engine == EngineKind.LENS ||
+        (vm.keyVersion >= 0 && vm.savedKey(vm.engine).isNotBlank())
     val sourceOk = when (vm.sourceMode) {
         SourceMode.IMAGE -> vm.image != null
         SourceMode.FOLDER -> vm.folder != null
@@ -369,6 +373,9 @@ internal fun sourceIcon(m: SourceMode): androidx.compose.ui.graphics.vector.Imag
 /** What the next-step card can do: open a card of the group, or ask for a file or a folder. */
 private class StepActs(
     val openCard: (Int) -> Unit,
+    val enterKey: () -> Unit,
+    val keyEntry: Boolean,
+    val closeKey: () -> Unit,
     val pickImage: () -> Unit,
     val pickFolder: () -> Unit,
     val pickParent: () -> Unit,
@@ -390,8 +397,8 @@ private class Step(
 private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (todo) {
     0 -> Step(
         AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
-        "المحرك المختار يقرأ بمفتاح API منك. وGoogle Lens يقرأ بلا مفتاح.",
-        "إدخال المفتاح", { acts.openCard(0) }
+        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens يقرأ بلا مفتاح.",
+        "إدخال المفتاح", acts.enterKey, "طريقة الحصول عليه", { acts.openCard(0) }
     )
     1 -> when (vm.sourceMode) {
         SourceMode.IMAGE -> Step(
@@ -459,10 +466,10 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
             )
     ) {
         AnimatedContent(
-            targetState = todo to vm.sourceMode,
+            targetState = Triple(todo, vm.sourceMode, todo == 0 && acts.keyEntry),
             transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
             label = "step"
-        ) { (t, _) ->
+        ) { (t, _, entry) ->
             val step = stepOf(vm, t, acts)
             val tone = if (t < 0) Good else scheme.primary
             Column(Modifier.fillMaxWidth().padding(20.dp)) {
@@ -490,7 +497,11 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                 Text(step.note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))
                 StepMeter(ready, tone)
-                if (step.action != null && step.act != null) {
+                if (t == 0 && entry) {
+                    // 3.0.30: the key entered here, the card moves on once it is saved
+                    Spacer(Modifier.height(18.dp))
+                    KeyEntry(vm, vm.engine, onGuide = { acts.closeKey(); acts.openCard(0) }, onCancel = acts.closeKey)
+                } else if (step.action != null && step.act != null) {
                     Spacer(Modifier.height(18.dp))
                     Button(
                         onClick = step.act,
@@ -523,7 +534,8 @@ private fun StepMeter(ready: List<Boolean>, tone: Color) {
         }
         Spacer(Modifier.width(12.dp))
         Text(
-            "${ready.count { it }} من ${ready.size}",
+            // 3.0.30: what is set, not the step's number («1 من 3» read as the first step)
+            "جاهز ${ready.count { it }} من ${ready.size}",
             style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold
         )
     }

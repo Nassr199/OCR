@@ -305,7 +305,9 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
             val fontPx = look.size * hPx
             val fontSp = with(density) { fontPx.toSp() }
             val display = remember(shown) { subtitleText(if (Rtl.hasRtlLetter(shown)) Rtl.embed(shown) else shown) }
+            // the subtitle in the phone's own font, as a player shows it (not the app's Thmanyah)
             val base = TextStyle(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
                 fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 textDirection = TextDirection.Content, platformStyle = PlatformTextStyle(includeFontPadding = false)
             )

@@ -140,6 +140,39 @@ class LiquidTest {
         assertEquals("extraction → settings", 2, tab)
     }
 
+    /** 3.0.30: a quick tap on a tab chooses it (3.0.29's bar moved only with a swipe: a tap went back). */
+    private fun barTapReachesEveryTab(vertical: Boolean) {
+        var tab by mutableIntStateOf(0)
+        rule.setContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { AppBackground() }
+                    LiquidTabs(
+                        backdrop, tabs, tab, { tab = it }, vertical = vertical,
+                        modifier = Modifier.align(if (vertical) Alignment.CenterStart else Alignment.BottomCenter)
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        for ((label, want) in listOf("الإعدادات" to 2, "المعالجة" to 1, "الاستخراج" to 0, "المعالجة" to 1, "الإعدادات" to 2)) {
+            val at = center(label)
+            rule.onRoot().performTouchInput { down(at); advanceEventTime(40); up() }
+            rule.mainClock.advanceTimeBy(800)
+            rule.waitForIdle()
+            assertEquals("tap $label", want, tab)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
+    fun bar_tap_reaches_every_tab() = barTapReachesEveryTab(vertical = false)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
+    fun rail_tap_reaches_every_tab() = barTapReachesEveryTab(vertical = true)
+
     @Test
     @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
     fun bar_drag_reaches_every_tab() = barDragReachesEveryTab(vertical = false)

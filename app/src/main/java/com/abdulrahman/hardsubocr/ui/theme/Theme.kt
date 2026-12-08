@@ -68,7 +68,14 @@ fun AppTheme(content: @Composable () -> Unit) {
     val target = Appearance.scheme(dark)
     MaterialTheme(colorScheme = animatedScheme(target), typography = typography) {
         // The whole interface is Arabic: force right-to-left even on an English phone.
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        // 3.0.30: and every text that names no style of its own (a size and a weight only) is in
+        // Thmanyah too: Material gives such text no font, so it fell to the phone's own.
+        val family = typography.bodyMedium.fontFamily
+        val base = androidx.compose.material3.LocalTextStyle.current
+        CompositionLocalProvider(
+            LocalLayoutDirection provides LayoutDirection.Rtl,
+            androidx.compose.material3.LocalTextStyle provides if (family == null) base else base.merge(TextStyle(fontFamily = family, letterSpacing = 0.sp))
+        ) {
             content()
         }
     }
