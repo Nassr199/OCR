@@ -1,33 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A screen with burned-in subtitle lines and an OCR scan bracket -->
+<!-- 3.0.31: the app's mark (ui/AppMark.kt): a screen, its subtitle lifted out across its lower edge in
+     gold with Arabic-like writing, under a reader's line of light. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.8" android:scaleY="0.8">
-    <!-- screen -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#E8F5F3"
-        android:strokeWidth="3.5"
-        android:pathData="M30,34 h48 a6,6 0 0 1 6,6 v26 a6,6 0 0 1 -6,6 h-48 a6,6 0 0 1 -6,-6 v-26 a6,6 0 0 1 6,-6 z" />
-    <!-- subtitle lines -->
-    <path
-        android:fillColor="#F2B544"
-        android:pathData="M40,56 h28 a2.5,2.5 0 0 1 0,5 h-28 a2.5,2.5 0 0 1 0,-5 z" />
-    <path
-        android:fillColor="#F2B544"
-        android:pathData="M46,63 h16 a2,2 0 0 1 0,4 h-16 a2,2 0 0 1 0,-4 z" />
-    <!-- scan corners -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#5FD4C4"
-        android:strokeWidth="3"
-        android:strokeLineCap="round"
-        android:pathData="M34,50 v-6 h6 M74,50 v-6 h-6" />
-    <path
-        android:fillColor="#5FD4C4"
-        android:pathData="M51,40 h6 v3 h-6 z" />
+    <group android:translateX="4" android:translateY="4" android:pivotX="50" android:pivotY="50" android:scaleX="0.86" android:scaleY="0.86">
+        <!-- the line of light -->
+        <path android:pathData="M25.2,43.8 h49.6 a1.2,1.2 0 0 1 0,2.4 h-49.6 a1.2,1.2 0 0 1 0,-2.4 z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="24" android:startY="45" android:endX="76" android:endY="45">
+                    <item android:offset="0" android:color="#008AB4FF" />
+                    <item android:offset="0.5" android:color="#FF8AB4FF" />
+                    <item android:offset="1" android:color="#008AB4FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- the screen, open where the subtitle leaves it -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#F0FFFFFF"
+            android:strokeWidth="4.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M27.5,70 L30,70 Q18,70 18,58 L18,34 Q18,22 30,22 L70,22 Q82,22 82,34 L82,58 Q82,70 70,70 L72.5,70" />
+        <!-- the subtitle strip -->
+        <path android:fillColor="#4D000000" android:pathData="M32.5,64.2 h35 a7.5,7.5 0 0 1 0,15 h-35 a7.5,7.5 0 0 1 0,-15 z" />
+        <path android:pathData="M32.5,62.5 h35 a7.5,7.5 0 0 1 0,15 h-35 a7.5,7.5 0 0 1 0,-15 z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="50" android:startY="62.5" android:endX="50" android:endY="77.5">
+                    <item android:offset="0" android:color="#FFFFDA75" />
+                    <item android:offset="1" android:color="#FFF2A62E" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <!-- the writing on it, read from the right -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FF3A2508"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M65.5,65.6 L65.5,71 L35.5,71 M52,71 L52,68.2" />
+        <path android:fillColor="#FF3A2508" android:pathData="M59.2,67.2 m-1.35,0 a1.35,1.35 0 1 0 2.7,0 a1.35,1.35 0 1 0 -2.7,0" />
+        <path android:fillColor="#FF3A2508" android:pathData="M55.7,67.2 m-1.35,0 a1.35,1.35 0 1 0 2.7,0 a1.35,1.35 0 1 0 -2.7,0" />
+        <path android:fillColor="#FF3A2508" android:pathData="M43,74.4 m-1.35,0 a1.35,1.35 0 1 0 2.7,0 a1.35,1.35 0 1 0 -2.7,0" />
     </group>
 </vector>

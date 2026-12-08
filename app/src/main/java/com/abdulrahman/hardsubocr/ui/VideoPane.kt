@@ -268,7 +268,7 @@ private fun LineAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
     val ed = vm.editor
     val player = slot.player
-    BackHandler { ed.fullscreen = false }
+    BackHandler(enabled = LocalTabShown.current) { ed.fullscreen = false }
     // the phone's own bars leave while the video fills the screen
     val view = LocalView.current
     DisposableEffect(Unit) {

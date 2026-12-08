@@ -163,6 +163,16 @@ class LiquidTest {
             rule.waitForIdle()
             assertEquals("tap $label", want, tab)
         }
+        // 3.0.31: quick taps far apart, then rest: the lens is not left stretched nor pressed
+        for (label in listOf("الإعدادات", "الاستخراج", "المعالجة", "الإعدادات")) {
+            val at = center(label)
+            rule.onRoot().performTouchInput { down(at); advanceEventTime(30); up() }
+            rule.mainClock.advanceTimeBy(48)
+        }
+        rule.mainClock.advanceTimeBy(2_500)
+        rule.waitForIdle()
+        val (speed, press) = LiquidTabsProbe.rest()
+        assertTrue("lens at rest: speed $speed press $press", kotlin.math.abs(speed) < 0.01f && press < 0.01f)
     }
 
     @Test

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import android.os.SystemClock
 import kotlinx.coroutines.android.awaitFrame
@@ -99,20 +100,26 @@ class DampedDragAnimation(
             awaitFrame()
             if (value != targetValue) {
                 val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotFlow { valueAnimation.value }
-                    .filter { abs(it - valueAnimation.targetValue) < threshold }
-                    .first()
+                // this app: never waits for ever (a lens cut short on its way stayed pressed)
+                withTimeoutOrNull(1_000) {
+                    snapshotFlow { valueAnimation.value }
+                        .filter { abs(it - valueAnimation.targetValue) < threshold }
+                        .first()
+                }
             }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
+            launch { settleVelocity() }
         }
     }
 
     fun updateValue(value: Float) {
         val targetValue = value.coerceIn(valueRange)
         animationScope.launch {
-            launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() } }
+            valueAnimation.animateTo(targetValue, valueAnimationSpec) { updateVelocity() }
+            // this app: arrived, no speed is left in the lens's shape
+            settleVelocity()
         }
     }
 
@@ -121,14 +128,26 @@ class DampedDragAnimation(
             mutatorMutex.mutate {
                 press()
                 val targetValue = value.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-                }
+                val move = launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
+                launch { settleVelocity() }
                 release()
+                move.join()
+                settleVelocity()
             }
         }
     }
+
+    /**
+     * This app (3.0.31): the speed eases back to none. The lens is stretched by its speed: a speed
+     * started a moment after the one that brought it back to none (each launched on its own) stayed —
+     * a lens left wide and flat on the tab until the bar was shown anew.
+     */
+    private suspend fun settleVelocity() {
+        velocityJob?.cancel()
+        velocityAnimation.animateTo(0f, velocityAnimationSpec)
+    }
+
+    private var velocityJob: kotlinx.coroutines.Job? = null
 
     private fun updateVelocity() {
         velocityTracker.addPosition(
@@ -136,6 +155,13 @@ class DampedDragAnimation(
             Offset(value, 0f)
         )
         val targetVelocity = velocityTracker.calculateVelocity().x / (valueRange.endInclusive - valueRange.start)
-        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
+        // started at once, in order: a later «none» always comes after it
+        velocityJob?.cancel()
+        velocityJob = animationScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec)
+        }
     }
+
+    /** This app's tests: the speed the lens is stretched by now. */
+    internal val velocityNow: Float get() = velocityAnimation.value
 }

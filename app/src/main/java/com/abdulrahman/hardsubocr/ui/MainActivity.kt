@@ -38,6 +38,14 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -164,6 +172,11 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
         }
     }
     LaunchedEffect(running) { if (running) onTab(Tab.PROCESS) }
+    // 3.0.31: the bar folds as the page scrolls on, and opens as it scrolls back (X's bar), or on a touch
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val foldDistance = with(LocalDensity.current) { 72.dp.toPx() }
+    val bar = remember(scope, foldDistance) { BarFold(scope, foldDistance) }
+    LaunchedEffect(tab, running) { bar.open() }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.start() }
     // 3.0.26: on the editor tab with a subtitle open, the main button saves it
@@ -208,10 +221,12 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             Chrome(top = top, bottom = navBottom + 12.dp + 66.dp + 24.dp, start = 0.dp, wide = false)
         }
 
-        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
             AppBackground()
             CompositionLocalProvider(LocalChrome provides chrome) {
-                AnimatedContent(targetState = tab, transitionSpec = { Motion.fadeThrough() }, label = "tab") { t ->
+                // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):
+                // back to it, the picture is there at once — no new player, no video opened anew
+                KeepTabs(tab, keep = { it == Tab.EDITOR && vm.editor.video != null }) { t ->
                     when (t) {
                         Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
                         Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
@@ -245,17 +260,18 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             val labelled = (tab == Tab.EXTRACT || saving) && (room - 150.dp) / 4 >= 64.dp
             val label = if (labelled) (if (saving) "حفظ" else if (running) "إيقاف" else startLabel(vm)) else null
             val tabW = ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
-            Row(
-                Modifier
+            FoldingBar(
+                fold = { bar.value },
+                modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
-                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW)
-                Spacer(Modifier.width(10.dp))
+                LiquidTabs(
+                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW,
+                    fold = { bar.value }, onUnfold = { bar.open() }
+                )
                 LiquidAction(backdrop, running, label, action, save = saving)
             }
         }
@@ -266,5 +282,143 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 .align(Alignment.BottomCenter)
                 .padding(bottom = chrome.bottom - (if (wide) 0.dp else 12.dp), start = chrome.start)
         )
+    }
+}
+
+/** Whether the tab around is the one shown (false: kept, hidden, under the shown one). */
+val LocalTabShown = androidx.compose.runtime.compositionLocalOf { true }
+
+/**
+ * 3.0.31: the tabs with Material's fade-through between them (the old one fades out, the new one fades
+ * and grows in), and those [keep] says to keep stay composed, hidden, once left: shown again at once,
+ * as they were. A hidden tab draws nothing, takes no touch and says nothing to TalkBack.
+ */
+@Composable
+fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, content: @Composable (Tab) -> Unit) {
+    val keepNow by rememberUpdatedState(keep)
+    val composed = remember { androidx.compose.runtime.mutableStateListOf(current) }
+    if (current !in composed) composed.add(current)
+    val first = remember { current }
+    Box(Modifier.fillMaxSize()) {
+        for (t in composed.toList()) {
+            androidx.compose.runtime.key(t) {
+                val shown = t == current
+                val p = remember { androidx.compose.animation.core.Animatable(if (t == first) 1f else 0f) }
+                LaunchedEffect(shown) {
+                    if (shown) {
+                        p.animateTo(1f, androidx.compose.animation.core.tween(220, delayMillis = if (p.value == 0f) 90 else 0, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                    } else {
+                        p.animateTo(0f, androidx.compose.animation.core.tween(90, easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                        if (!keepNow(t)) composed.remove(t)
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .zIndex(if (shown) 1f else 0f)
+                        .graphicsLayer {
+                            alpha = p.value
+                            // growing in (0.94 → 1) only on the way in; going out it only fades
+                            val s = if (shown) 0.94f + 0.06f * androidx.compose.animation.core.FastOutSlowInEasing.transform(p.value) else 1f
+                            scaleX = s; scaleY = s
+                        }
+                        .then(
+                            if (shown) Modifier
+                            else Modifier
+                                .clearAndSetSemantics { }
+                                .pointerInput(Unit) {
+                                    awaitPointerEventScope {
+                                        while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                                    }
+                                }
+                        )
+                ) {
+                    CompositionLocalProvider(LocalTabShown provides shown) { content(t) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 3.0.31: how folded the bar is (0 open, 1 folded), following the page: scrolled on by [distancePx] it
+ * is folded, scrolled back as far it is open, in between it follows the finger. Let go, it goes the way
+ * the page last moved (a page pushed on folds it, pulled back opens it), on a spring. Only what the page
+ * really scrolled counts: a page too short to scroll never folds it.
+ */
+@androidx.compose.runtime.Stable
+class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val distancePx: Float) {
+    var value by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    private var settle: kotlinx.coroutines.Job? = null
+    private var lastDir = 0
+
+    val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: androidx.compose.ui.geometry.Offset,
+            available: androidx.compose.ui.geometry.Offset,
+            source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
+        ): androidx.compose.ui.geometry.Offset {
+            val dy = consumed.y
+            if (dy != 0f) {
+                settle?.cancel()
+                lastDir = if (dy < 0f) 1 else -1
+                value = (value - dy / distancePx).coerceIn(0f, 1f)
+            }
+            return androidx.compose.ui.geometry.Offset.Zero
+        }
+
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            rest()
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    }
+
+    /** Where it comes to rest: the way the page last went, once it went a little that way. */
+    private fun rest() {
+        val target = when {
+            lastDir > 0 && value > 0.15f -> 1f
+            lastDir < 0 && value < 0.85f -> 0f
+            else -> if (value >= 0.5f) 1f else 0f
+        }
+        to(target)
+    }
+
+    fun open() = to(0f)
+
+    private fun to(target: Float) {
+        if (value == target) return
+        settle?.cancel()
+        settle = scope.launch {
+            androidx.compose.animation.core.animate(value, target, animationSpec = androidx.compose.animation.core.spring(0.82f, 420f)) { v, _ -> value = v }
+        }
+    }
+}
+
+/**
+ * 3.0.31: the bar's two pieces — the tabs, then the action button: open, side by side in the middle;
+ * folding, they part, the tabs' circle to the start edge, the button to the end edge (X's bar).
+ */
+@Composable
+fun FoldingBar(fold: () -> Float, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val placeables = measurables.map { it.measure(loose) }
+        val tabs = placeables[0]
+        val action = placeables.getOrNull(1)
+        val aw = action?.width ?: 0
+        val h = maxOf(tabs.height, action?.height ?: 0)
+        val w = c.maxWidth
+        layout(w, h) {
+            val f = fold().coerceIn(0f, 1f)
+            val group = tabs.width + (if (action != null) gap + aw else 0)
+            val centred = (w - group) / 2
+            val tabsX = (centred * (1f - f)).roundToInt()
+            val actionOpen = centred + tabs.width + gap
+            val actionX = (actionOpen + ((w - aw) - actionOpen) * f).roundToInt()
+            tabs.placeRelative(tabsX, (h - tabs.height) / 2)
+            action?.placeRelative(actionX, (h - action.height) / 2)
+        }
     }
 }

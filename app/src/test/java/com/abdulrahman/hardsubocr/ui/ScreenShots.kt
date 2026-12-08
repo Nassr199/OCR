@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -393,6 +394,52 @@ class ScreenShots {
             rule.onNodeWithText("محرك القراءة").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
+
+    // ------------------------------------------------------------------ 3.0.31: the bar folded, a page sliding in, the new card and mark
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_48_bar_folded() =
+        shot("phone_48_bar_folded", Tab.EXTRACT) {
+            rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.75f, endY = bottom * 0.35f, durationMillis = 400) }
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_49_settings_sliding_in() =
+        shot("phone_49_settings_sliding_in", Tab.SETTINGS) {
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(120)
+        }
+
+    /** A page pulled back by a finger still on it: it follows the finger, the list under it shows. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_51_page_pulled_back() =
+        shot("phone_51_page_pulled_back", Tab.SETTINGS) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.55f))
+                repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.035f, 0f)) }
+            }
+            rule.mainClock.advanceTimeBy(100)
+        }
+
+    /** Let go past a third of the way: the page goes, the list is back as it was. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_52_page_swiped_away() =
+        shot("phone_52_page_swiped_away", Tab.SETTINGS) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            org.junit.Assert.assertTrue("the page is open", rule.onAllNodesWithText("الوضع").fetchSemanticsNodes().isNotEmpty())
+            rule.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.55f))
+                repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.04f, 0f)) }
+                up()
+            }
+            rule.mainClock.advanceTimeBy(1_500)
+            org.junit.Assert.assertTrue("the page is gone", rule.onAllNodesWithText("الوضع").fetchSemanticsNodes().isEmpty())
+            rule.onNodeWithText("المظهر").assertExists()
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_50_step_source() =
+        shot("phone_50_step_source", Tab.EXTRACT)
 
     // ------------------------------------------------------------------ 3.0.27: home, motion, the glow, the glass
 

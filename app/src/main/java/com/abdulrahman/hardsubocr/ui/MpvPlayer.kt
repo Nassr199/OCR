@@ -166,6 +166,7 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     }
 
     private fun open(uri: Uri) {
+        opened++
         val fd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.detachFd() }.getOrNull()
         if (fd == null) { error = "تعذّر فتح الفيديو"; return }
         mpv.command(arrayOf("loadfile", "fdclose://$fd"))
@@ -212,7 +213,12 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
 
     companion object {
         /** A player, or null with the reason when mpv cannot start here (no native library, say). */
+        /** Tests: players made and videos opened so far (3.0.31: none again on going back to the editor). */
+        @Volatile var made = 0
+        @Volatile var opened = 0
+
         fun create(ctx: Context): Pair<MpvPlayer?, String?> = try {
+            made++
             val lib = MPVLib.create(ctx) ?: return null to "تعذّر تشغيل mpv"
             MpvPlayer(ctx.applicationContext, lib).also { it.setup() } to null
         } catch (t: Throwable) {

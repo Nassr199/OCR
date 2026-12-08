@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -112,6 +115,11 @@ private fun containerColor(): Color {
     else if (dark) Color(0xFF121212).copy(alpha = 0.4f) else Color(0xFFFAFAFA).copy(alpha = 0.4f)
 }
 
+/** Tests only: the last bar's lens — its speed and how pressed it is (both none at rest). */
+internal object LiquidTabsProbe {
+    var rest: () -> Pair<Float, Float> = { 0f to 0f }
+}
+
 /**
  * The tabs on liquid glass ([vertical]: the rail at the side of a wide screen). [extent]: one tab's
  * width (or height on the rail).
@@ -124,7 +132,9 @@ fun LiquidTabs(
     onSelect: (Int) -> Unit,
     vertical: Boolean,
     modifier: Modifier = Modifier,
-    extent: Dp = if (vertical) 62.dp else 70.dp
+    extent: Dp = if (vertical) 62.dp else 70.dp,
+    fold: () -> Float = { 0f },
+    onUnfold: () -> Unit = {}
 ) {
     val dark = isDarkScheme()
     val scheme = MaterialTheme.colorScheme
@@ -189,6 +199,8 @@ fun LiquidTabs(
             }
         )
     }
+    // tests: how the lens rests (3.0.31: it stayed stretched by a speed left over)
+    androidx.compose.runtime.SideEffect { LiquidTabsProbe.rest = { drag.velocityNow to drag.pressProgress } }
     // chosen from outside (a job that starts brings its tab forward)
     LaunchedEffect(selected) { currentIndex = selected; aim[0] = selected.toFloat() }
     LaunchedEffect(drag) {
@@ -222,17 +234,32 @@ fun LiquidTabs(
         if (vertical) translationY = panelOffset else translationX = panelOffset
     }
 
+    // 3.0.31: folded (the page scrolled on, as X folds its bar): the bar narrows to a circle at its start
+    // with the shown tab's icon in it; a touch there opens it again
+    val crossPx = with(density) { cross.toPx() }
+    val folded by remember { derivedStateOf { !vertical && fold() > 0.5f } }
+    val tabsAlpha: () -> Float = { if (vertical) 1f else (1f - fold() * 2.2f).coerceIn(0f, 1f) }
     Box(
         modifier
-            .size(if (vertical) cross else length, if (vertical) length else cross)
-            .then(highlight.gestureModifier)
-            .then(drag.modifier),
+            .layout { m, c ->
+                val w = if (vertical) crossPx else lengthPx + (crossPx - lengthPx) * fold().coerceIn(0f, 1f)
+                val h = if (vertical) lengthPx else crossPx
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w.roundToInt(), h.roundToInt()))
+                layout(p.width, p.height) { p.place(0, 0) }
+            }
+            .then(
+                if (folded) Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "إظهار الشريط") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUnfold()
+                }
+                else Modifier.then(highlight.gestureModifier).then(drag.modifier)
+            ),
         contentAlignment = Alignment.Center
     ) {
-        // the glass with the tabs on it
-        Lane(
-            vertical,
+        // the glass
+        Box(
             Modifier
+                .matchParentSize()
                 .graphicsLayer(panelShift)
                 .drawBackdrop(
                     backdrop = backdrop,
@@ -251,7 +278,15 @@ fun LiquidTabs(
                     onDrawSurface = { drawRect(container) }
                 )
                 .then(highlight.modifier)
-                .size(if (vertical) cross else length, if (vertical) length else cross)
+        )
+        // the tabs on it, as long as the bar unfolded, fading as it folds
+        Lane(
+            vertical,
+            Modifier
+                .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
+                .wrapContentWidth(Alignment.Start, unbounded = true)
+                .requiredSize(if (vertical) cross else length, if (vertical) length else cross)
+                .graphicsLayer { panelShift(); alpha = tabsAlpha() }
                 .padding(pad),
             tint = ink,
             content = tabs
@@ -281,7 +316,9 @@ fun LiquidTabs(
                         onDrawSurface = { drawRect(container) }
                     )
                     .then(highlight.modifier)
-                    .size(if (vertical) cross - pad * 2 else length, if (vertical) length else cross - pad * 2)
+                    .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
+                    .wrapContentWidth(Alignment.Start, unbounded = true)
+                    .requiredSize(if (vertical) cross - pad * 2 else length, if (vertical) length else cross - pad * 2)
                     .then(if (vertical) Modifier.padding(vertical = pad) else Modifier.padding(horizontal = pad)),
                 tint = accent,
                 content = tabs
@@ -296,6 +333,7 @@ fun LiquidTabs(
                     val along = drag.value * tabPx
                     if (vertical) translationY = along + panelOffset
                     else translationX = dir * along + panelOffset
+                    alpha = tabsAlpha()
                 }
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
@@ -336,6 +374,29 @@ fun LiquidTabs(
                 )
                 .size(if (vertical) cross - pad * 2 else extent, if (vertical) extent else cross - pad * 2)
         )
+        // folded: the shown tab's icon, in the accent, in the circle the bar became
+        if (!vertical) {
+            val item = items.getOrNull(selected)
+            if (item != null) Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .size(cross)
+                    .graphicsLayer {
+                        val a = ((fold() - 0.35f) / 0.5f).coerceIn(0f, 1f)
+                        alpha = a
+                        val s = 0.7f + 0.3f * a
+                        scaleX = s; scaleY = s
+                    }
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
+                    item.progress?.let { f -> TabProgress(f, accent) }
+                    Icon(item.icon, null, Modifier.size(if (item.progress != null) 18.dp else 26.dp), tint = accent)
+                    if (item.dot) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(com.abdulrahman.hardsubocr.ui.theme.Amber, CircleShape))
+                }
+            }
+        }
     }
 }
 

@@ -120,22 +120,13 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
         return
     }
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val back = rememberBackGesture(page != null) { page = null }
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
-
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = { Motion.sharedAxisX(forward = targetState != null, rtl = rtl, distancePx = distance) },
-        label = "settingsPage"
+    // 3.0.31: a page slides over the list (Telegram's way), and back follows the hand (SlideStack.kt)
+    SlideStack(
+        page = page,
+        onBack = { page = null },
+        base = { SettingsHub(vm, u, onBack = if (asTab) null else onBack, onOpen = { page = it }) }
     ) { p ->
-        if (p == null) {
-            SettingsHub(vm, u, onBack = if (asTab) null else onBack, onOpen = { page = it })
-        } else {
-            Box(Modifier.fillMaxSize().backGesture(back)) {
-                SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
-            }
-        }
+        SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
     }
 }
 

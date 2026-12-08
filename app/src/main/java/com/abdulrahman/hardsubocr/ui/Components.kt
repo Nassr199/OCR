@@ -532,14 +532,7 @@ fun AppHeader(statusText: String, statusColor: Color, onSettings: () -> Unit, bu
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .background(Color(0xFF0B3D3C), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-            }
+            AppMark(52.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("HardSub OCR", fontSize = 22.sp, fontWeight = FontWeight.Bold)

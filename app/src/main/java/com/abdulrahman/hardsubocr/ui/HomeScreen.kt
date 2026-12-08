@@ -295,18 +295,11 @@ fun TabHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (logo) {
-            Box(
-                Modifier
-                    .size(50.dp)
-                    .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = scheme.primary, spotColor = scheme.primary)
-                    .background(Appearance.design.logo().let { (a, b) -> Brush.linearGradient(listOf(a, b)) }, RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(com.abdulrahman.hardsubocr.R.drawable.ic_launcher_foreground), null,
-                    Modifier.fillMaxSize()
-                )
-            }
+            // 3.0.31: the app's new mark (AppMark.kt)
+            AppMark(
+                52.dp,
+                Modifier.shadow(12.dp, RoundedCornerShape(15.dp), ambientColor = scheme.primary, spotColor = scheme.primary)
+            )
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -436,9 +429,13 @@ private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (t
 }
 
 /**
- * 3.0.27: the head of the extraction tab — the one thing to do now, said plainly, with the button that
- * does it (a picker opens straight from here); all set, what will run and how to start it. Under its
- * title a short meter: how many of the three (engine, source, output) are set.
+ * The head of the extraction tab: the one thing to do now, said plainly, with the button that does it
+ * (a picker opens straight from here); all set, what will run and how to start it.
+ *
+ * 3.0.31, drawn anew on the deck's own lines: the same glass card (24 dp, 16 dp in), a 48 dp mark, the
+ * title on one line. The mark is a ring of three arcs — engine, source, place to save — each lit once
+ * set, the step's icon inside; above the title, which step of the three this is. The buttons side by
+ * side, 48 dp high.
  */
 @Composable
 private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs, modifier: Modifier = Modifier) {
@@ -446,24 +443,14 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
     val dark = isDarkScheme()
     val todo = ready.indexOfFirst { !it }
     val accent by animateColorAsState(if (todo < 0) Good else scheme.primary, Motion.quick(), label = "stepAccent")
-    val shape = RoundedCornerShape(28.dp)
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     Box(
         modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(scheme.surfaceContainer.copy(alpha = if (dark) 0.86f else 0.92f))
+            .glassCard(RoundedCornerShape(24.dp))
             .drawBehind {
-                // the accent glows from the card's top start corner
-                val r = size.width * 0.95f
-                val c = androidx.compose.ui.geometry.Offset(if (rtl) size.width else 0f, 0f)
-                drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = if (dark) 0.26f else 0.16f), Color.Transparent), c, r), r, c)
+                // a breath of the accent from the card's top, toward the ring
+                drawRect(Brush.verticalGradient(listOf(accent.copy(alpha = if (dark) 0.10f else 0.07f), Color.Transparent), 0f, size.height * 0.6f))
             }
-            .border(
-                1.dp,
-                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.14f else 0.85f), Color.White.copy(alpha = if (dark) 0.03f else 0.25f))),
-                shape
-            )
     ) {
         AnimatedContent(
             targetState = Triple(todo, vm.sourceMode, todo == 0 && acts.keyEntry),
@@ -472,48 +459,48 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
         ) { (t, _, entry) ->
             val step = stepOf(vm, t, acts)
             val tone = if (t < 0) Good else scheme.primary
-            Column(Modifier.fillMaxWidth().padding(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(56.dp)
-                            .shadow(14.dp, RoundedCornerShape(18.dp), ambientColor = tone, spotColor = tone)
-                            .background(Brush.linearGradient(listOf(tone, tone.copy(alpha = 0.78f))), RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(step.icon, null, Modifier.size(30.dp), tint = if (t < 0) Color(0xFF06261A) else scheme.onPrimary) }
+                    StepRing(ready, t, step.icon, tone)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (t < 0) "كل شيء جاهز" else "الخطوة التالية",
+                            if (t < 0) "كل شيء جاهز" else "الخطوة ${t + 1} من ${ready.size}",
                             style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            swashTitle(step.title), style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            swashTitle(step.title), style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(step.note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                Spacer(Modifier.height(16.dp))
-                StepMeter(ready, tone)
                 if (t == 0 && entry) {
                     // 3.0.30: the key entered here, the card moves on once it is saved
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     KeyEntry(vm, vm.engine, onGuide = { acts.closeKey(); acts.openCard(0) }, onCancel = acts.closeKey)
                 } else if (step.action != null && step.act != null) {
-                    Spacer(Modifier.height(18.dp))
-                    Button(
-                        onClick = step.act,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(step.icon, null, Modifier.size(20.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Text(step.action, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    }
-                    if (step.other != null && step.onOther != null) {
-                        TextButton(onClick = step.onOther, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) { Text(step.other) }
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = step.act,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp)
+                        ) {
+                            Icon(step.icon, null, Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(step.action, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (step.other != null && step.onOther != null) {
+                            OutlinedButton(
+                                onClick = step.onOther,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                contentPadding = PaddingValues(horizontal = 16.dp)
+                            ) { Text(step.other, maxLines = 1) }
+                        }
                     }
                 }
             }
@@ -521,23 +508,47 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
     }
 }
 
-/** Three short bars, one for each of engine / source / output, lit when set; and the count. */
+/**
+ * The step card's mark: three arcs round the step's icon — engine, source, place to save, from the
+ * top and on round the way the reading goes — each lit (in [tone]) once set; the arc of this step
+ * a little brighter while it waits.
+ */
 @Composable
-private fun StepMeter(ready: List<Boolean>, tone: Color) {
+private fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tone: Color) {
     val scheme = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ready.forEachIndexed { k, ok ->
-                val c by animateColorAsState(if (ok) tone else scheme.outlineVariant.copy(alpha = 0.55f), Motion.quick(), label = "meter$k")
-                Box(Modifier.weight(1f).height(6.dp).background(c, RoundedCornerShape(3.dp)))
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val track = scheme.outlineVariant.copy(alpha = 0.45f)
+    val lit = ready.mapIndexed { k, ok ->
+        animateColorAsState(
+            when {
+                ok -> tone
+                k == todo -> tone.copy(alpha = 0.35f)
+                else -> track
+            },
+            Motion.quick(), label = "ring$k"
+        ).value
+    }
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val sw = 3.5.dp.toPx()
+            val inset = sw / 2
+            val arc = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
+            val n = lit.size
+            val gap = 14f
+            val sweep = 360f / n - gap
+            lit.forEachIndexed { k, c ->
+                // clockwise from the top in left-to-right reading, the other way round in Arabic
+                val start = if (rtl) -90f - gap / 2 - (k + 1) * (360f / n) + gap else -90f + gap / 2 + k * (360f / n)
+                drawArc(
+                    c, start, sweep, false, androidx.compose.ui.geometry.Offset(inset, inset), arc,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Text(
-            // 3.0.30: what is set, not the step's number («1 من 3» read as the first step)
-            "جاهز ${ready.count { it }} من ${ready.size}",
-            style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold
-        )
+        Box(
+            Modifier.size(34.dp).background(tone.copy(alpha = if (isDarkScheme()) 0.18f else 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, Modifier.size(19.dp), tint = tone) }
     }
 }
 

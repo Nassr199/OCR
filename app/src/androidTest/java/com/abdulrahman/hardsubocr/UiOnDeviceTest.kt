@@ -61,6 +61,12 @@ class UiOnDeviceTest {
         File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
     }
 
+    /** `dumpsys gfxinfo` of the app ([arg]: "reset" to count anew, "" to read). */
+    private fun gfx(arg: String): String {
+        val pfd = inst.uiAutomation.executeShellCommand("dumpsys gfxinfo ${inst.targetContext.packageName} $arg".trim())
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }
+    }
+
     private fun waitFor(ms: Long, ok: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + ms
         while (SystemClock.uptimeMillis() < end) {
@@ -240,6 +246,50 @@ class UiOnDeviceTest {
             Thread.sleep(800)
             inst.runOnMainSync { vm!!.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS) }
             Thread.sleep(800)
+            // 3.0.31: the extraction tab scrolled on: the bar folds (shot), scrolled back: it opens
+            run {
+                val dm = inst.targetContext.resources.displayMetrics
+                val x = dm.widthPixels * 0.5f
+                drag(x to dm.heightPixels * 0.70f, x to dm.heightPixels * 0.35f)
+                Thread.sleep(1500)
+                shot("dev_1c_bar_folded")
+                drag(x to dm.heightPixels * 0.35f, x to dm.heightPixels * 0.70f)
+                Thread.sleep(1500)
+                shot("dev_1d_bar_open_again")
+                // a settings page, pulled halfway back by a finger still on it (the page follows the hand)
+                inst.runOnMainSync { tab = Tab.SETTINGS }
+                Thread.sleep(1200)
+                val found = tapText("المظهر")
+                if (!found) {
+                    // the list's first row, where the settings put it (the tree of the page is read a turn late)
+                    val p = dm.widthPixels * 0.5f to dm.heightPixels * 0.29f
+                    val d = SystemClock.uptimeMillis()
+                    send(touch(MotionEvent.ACTION_DOWN, d, listOf(p)))
+                    Thread.sleep(40)
+                    send(touch(MotionEvent.ACTION_UP, d, listOf(p)))
+                }
+                note("appearance found: $found")
+                Thread.sleep(1500)
+                shot("dev_1e0_page_open")
+                Thread.sleep(1500)
+                val y = dm.heightPixels * 0.55f
+                val from = dm.widthPixels * 0.80f to y
+                val to = dm.widthPixels * 0.35f to y
+                val down = SystemClock.uptimeMillis()
+                send(touch(MotionEvent.ACTION_DOWN, down, listOf(from)))
+                for (k in 1..20) {
+                    val f = k / 20f
+                    send(touch(MotionEvent.ACTION_MOVE, down, listOf(from.first + (to.first - from.first) * f to y)))
+                    Thread.sleep(16)
+                }
+                Thread.sleep(600)
+                shot("dev_1e_page_pulled_back")
+                send(touch(MotionEvent.ACTION_UP, down, listOf(to)))
+                Thread.sleep(1200)
+                shot("dev_1f_page_gone")
+                inst.runOnMainSync { tab = Tab.EXTRACT }
+                Thread.sleep(800)
+            }
             // the editor with the clip linked, a line open at 12 s
             inst.runOnMainSync {
                 val m = vm!!
@@ -252,6 +302,27 @@ class UiOnDeviceTest {
             }
             val loaded = waitFor(30_000) { vm!!.editor.playheadMs != null }
             note("editor video loaded: $loaded")
+            // 3.0.31: back to the editor from another tab with the video in it: how long the screen's thread
+            // is held, how long until the picture is there again, and the frames of that second
+            for (away in listOf(Tab.SETTINGS, Tab.EXTRACT)) {
+                inst.runOnMainSync { tab = away }
+                Thread.sleep(1500)
+                gfx("reset")
+                val made0 = com.abdulrahman.hardsubocr.ui.MpvPlayer.made
+                val opened0 = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened
+                val t0 = SystemClock.uptimeMillis()
+                inst.runOnMainSync { tab = Tab.EDITOR }
+                inst.runOnMainSync { }
+                val held = SystemClock.uptimeMillis() - t0
+                val back = waitFor(30_000) { vm!!.editor.playheadMs != null }
+                val ready = SystemClock.uptimeMillis() - t0
+                Thread.sleep(1500)
+                val stats = gfx("").lines().filter { l ->
+                    listOf("Total frames rendered", "Janky frames", "90th percentile", "99th percentile", "Slow UI thread", "Number Frame deadline missed").any { l.trim().startsWith(it) }
+                }.take(6).joinToString(" | ") { it.trim() }
+                val again = "players made ${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - made0}, videos opened ${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - opened0}"
+                note("editor again from $away: $again; main thread held ${held} ms, picture ready=$back in ${ready} ms; $stats")
+            }
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
             Thread.sleep(1500)
