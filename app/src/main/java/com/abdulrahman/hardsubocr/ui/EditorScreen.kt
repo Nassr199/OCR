@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,10 +191,16 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val chrome = LocalChrome.current
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(0) }  // 0 all, 1 to review
-    var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     var rtlDialog by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    // 3.0.28: the multiple replace page, over the list
+    var page by rememberSaveable { mutableStateOf(0) }
+    if (page == 1) {
+        MultipleReplacePage(vm, onClose = { page = 0 })
+        return
+    }
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) ed.linkImages(com.abdulrahman.hardsubocr.data.Saf.folderFromTree(context, uri))
     }
@@ -202,9 +209,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
     val save = { if (!vm.saveEditor()) saveAs.launch("${ed.name}.srt") }
 
-    // back: the open cue closes first, then the file (asking if it changed)
+    // back: the marks go first, then the find panel, the open cue, then the file (asking if it changed)
     BackHandler(enabled = true) {
         when {
+            ed.marking -> ed.endMarking()
+            searching -> { searching = false; ed.findHit = null }
             ed.selected != null && !chrome.twoPane -> ed.selected = null
             ed.dirty -> confirmClose = true
             else -> ed.close()
@@ -212,19 +221,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
 
     val review by remember { derivedStateOf { ed.cues.indices.filter { ed.flags(it).isNotEmpty() } } }
-    val shown by remember {
-        derivedStateOf {
-            val base = if (filter == 1) review else ed.cues.indices.toList()
-            val q = query.trim()
-            if (q.isEmpty()) base else base.filter { ed.cues[it].e.text.contains(q, ignoreCase = true) }
-        }
-    }
+    val shown by remember { derivedStateOf { if (filter == 1) review else ed.cues.indices.toList() } }
 
     val bar: @Composable () -> Unit = {
         EditorBar(
             vm, review = review.size, filter = filter, onFilter = { filter = it },
-            searching = searching, query = query, onQuery = { query = it },
-            onSearch = { searching = !searching; if (!searching) query = "" },
+            searching = searching,
+            onSearch = { searching = !searching; if (!searching) ed.findHit = null },
             onClose = { if (ed.dirty) confirmClose = true else ed.close() },
             onSaveAs = { saveAs.launch("${ed.name}.srt") },
             onShare = {
@@ -232,7 +235,9 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 ed.uri?.let { shareSrt(context, it) }
             },
             onLink = { pickImages.launch(null) },
-            onRtl = { rtlDialog = true }
+            onRtl = { rtlDialog = true },
+            onMultipleReplace = { page = 1 },
+            onDeleteMarked = { confirmDelete = true }
         )
     }
 
@@ -247,7 +252,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     items(shown, key = { ed.cues[it].id }) { i ->
                         CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
                     }
-                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter, query) }
+                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                 }
             }
             Box(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
@@ -274,7 +279,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     items(shown, key = { ed.cues[it].id }) { i ->
                         CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
                     }
-                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter, query) }
+                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                 }
             }
         }
@@ -298,6 +303,15 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     TextButton(onClick = { confirmClose = false; ed.close() }) { Text("إغلاق دون حفظ") }
                 }
             }
+        )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(swashTitle("حذف ${ed.marked.size} سطر؟")) },
+            text = { Text("تُحذف الأسطر المحددة، ويمكن التراجع عن ذلك.") },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; ed.deleteMarked() }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } }
         )
     }
     if (rtlDialog) {
@@ -336,23 +350,53 @@ private fun EditorBar(
     filter: Int,
     onFilter: (Int) -> Unit,
     searching: Boolean,
-    query: String,
-    onQuery: (String) -> Unit,
     onSearch: () -> Unit,
     onClose: () -> Unit,
     onSaveAs: () -> Unit,
     onShare: () -> Unit,
     onLink: () -> Unit,
-    onRtl: () -> Unit
+    onRtl: () -> Unit,
+    onMultipleReplace: () -> Unit,
+    onDeleteMarked: () -> Unit
 ) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(false) }
+    var markMenu by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = LocalChrome.current.top + 4.dp, bottom = 6.dp, start = 8.dp, end = 8.dp)
     ) {
+        // 3.0.28: lines picked by hand — Subtitle Edit's selected lines and its «(selected lines)» tools
+        AnimatedVisibility(ed.marking, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(scheme.primary.copy(alpha = 0.14f))
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { ed.endMarking() }) { Icon(Icons.Filled.Close, "إلغاء التحديد") }
+                Text("${ed.marked.size} محدد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (ed.marked.size < ed.cues.size) TextButton(onClick = { ed.markAll() }) { Text("الكل") }
+                else TextButton(onClick = { ed.markNone() }) { Text("لا شيء") }
+                Box {
+                    IconButton(onClick = { markMenu = true }, enabled = ed.marked.isNotEmpty()) { Icon(AppIcons.Direction, "اتجاه النص") }
+                    DropdownMenu(markMenu, onDismissRequest = { markMenu = false }) {
+                        RtlTool.entries.forEach { t ->
+                            DropdownMenuItem(
+                                text = { Column { Text(t.title + " (الأسطر المحددة)"); Text(t.note, fontSize = 11.sp, color = scheme.onSurfaceVariant) } },
+                                onClick = { markMenu = false; ed.rtlToolMarked(t); vm.message = "«${t.title}» على ${ed.marked.size} سطر" }
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = onDeleteMarked, enabled = ed.marked.isNotEmpty()) { Icon(Icons.Filled.Delete, "حذف المحدد", tint = scheme.error) }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق الملف") }
             Column(Modifier.weight(1f)) {
@@ -384,7 +428,11 @@ private fun EditorBar(
                         text = { Text(if (ed.imagesFolder == null) "ربط مجلد الصور…" else "تغيير مجلد الصور…") },
                         leadingIcon = { Icon(AppIcons.Image, null) }, onClick = { menu = false; onLink() }
                     )
-                    DropdownMenuItem(text = { Text("اتجاه النص في كل الأسطر…") }, leadingIcon = { Text("⇄", fontSize = 18.sp) }, onClick = { menu = false; onRtl() })
+                    DropdownMenuItem(text = { Text("تحديد أسطر") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.startMarking(ed.selected ?: -1) })
+                    DropdownMenuItem(text = { Text("تحديد الكل") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.markAll() })
+                    DropdownMenuItem(text = { Text("اتجاه النص في كل الأسطر…") }, leadingIcon = { Icon(AppIcons.Direction, null) }, onClick = { menu = false; onRtl() })
+                    DropdownMenuItem(text = { Text("بحث واستبدال") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, onClick = { menu = false; if (!searching) onSearch() })
+                    DropdownMenuItem(text = { Text("استبدال متعدد…") }, leadingIcon = { Icon(AppIcons.Sync, null) }, onClick = { menu = false; onMultipleReplace() })
                 }
             }
         }
@@ -411,25 +459,18 @@ private fun EditorBar(
                 modifier = Modifier.weight(1f)
             ) { onFilter(it) }
             Spacer(Modifier.width(6.dp))
-            IconButton(onClick = onSearch) { Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث") }
+            IconButton(onClick = onSearch) { Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث واستبدال") }
         }
-        AnimatedVisibility(searching, enter = fadeIn(Motion.quick()) + expandVertically(Motion.size), exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)) {
-            OutlinedTextField(
-                query, onQuery,
-                placeholder = { Text("ابحث في النص") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp),
-                shape = RoundedCornerShape(16.dp)
-            )
+        AnimatedVisibility(searching, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            FindReplacePanel(vm)
         }
     }
 }
 
 @Composable
-private fun EmptyFilter(filter: Int, query: String) {
+private fun EmptyFilter(filter: Int) {
     CenterNote(
         when {
-            query.isNotBlank() -> "لا يوجد سطر فيه «${query.trim()}»."
             filter == 1 -> "لا شيء للمراجعة: كل سطر فيه نص عربي بطول معقول، بلا تداخل."
             else -> "لا توجد مقاطع."
         }
@@ -439,21 +480,29 @@ private fun EmptyFilter(filter: Int, query: String) {
 // ============================================================================ one cue
 
 /** A cue on a phone: its picture, its times, its text; chosen, it opens in place to edit. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
     val ed = vm.editor
     val cue = ed.cues.getOrNull(i) ?: return
-    val selected = ed.selected == i
+    val selected = ed.selected == i && !ed.marking
+    val marked = ed.marking && ed.isMarked(i)
     val scheme = MaterialTheme.colorScheme
-    val ring by animateColorAsState(if (selected) scheme.primary.copy(alpha = 0.7f) else Color.Transparent, Motion.quick(), label = "cueRing")
-    val src = remember { MutableInteractionSource() }
+    val ring by animateColorAsState(if (selected || marked) scheme.primary.copy(alpha = 0.7f) else Color.Transparent, Motion.quick(), label = "cueRing")
     Column(
         modifier
             .fillMaxWidth()
             .glassCard(RoundedCornerShape(24.dp))
             .border(1.5.dp, ring, RoundedCornerShape(24.dp))
             .animateContentSize(Motion.soft())
-            .clickable(interactionSource = src, indication = null, enabled = !selected) { ed.selected = i }
+            // 3.0.28: a long press starts picking lines (Subtitle Edit's selection); then a tap picks
+            .then(
+                if (selected) Modifier
+                else Modifier.combinedClickable(
+                    onClick = { if (ed.marking) ed.toggleMark(i) else ed.selected = i },
+                    onLongClick = { if (ed.marking) ed.toggleMark(i) else ed.startMarking(i) }
+                )
+            )
             .padding(10.dp)
     ) {
         if (selected) CueEditor(vm, i, big = false)
@@ -463,7 +512,7 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
                 SubPicture(pic, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
             }
-            CueMeta(i, cue.e, ed.flags(i))
+            CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null)
             Spacer(Modifier.height(4.dp))
             CueText(cue.e.text)
         }
@@ -471,19 +520,24 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
 }
 
 /** A cue in the list beside the editor (wide screens): a small picture, its times and text. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
     val ed = vm.editor
     val cue = ed.cues.getOrNull(i) ?: return
     val selected = ed.selected == i
+    val marked = ed.marking && ed.isMarked(i)
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surfaceContainer.copy(alpha = 0.6f), Motion.quick(), label = "rowBg")
+    val bg by animateColorAsState(if (selected || marked) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surfaceContainer.copy(alpha = 0.6f), Motion.quick(), label = "rowBg")
     Column(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
-            .clickable { ed.selected = i }
+            .combinedClickable(
+                onClick = { if (ed.marking) ed.toggleMark(i) else ed.selected = i },
+                onLongClick = { if (ed.marking) ed.toggleMark(i) else ed.startMarking(i) }
+            )
             .padding(8.dp)
     ) {
         val pic = ed.picFor(cue.e)
@@ -491,15 +545,24 @@ private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             SubPicture(pic, Modifier.fillMaxWidth(), widthPx = 640)
             Spacer(Modifier.height(6.dp))
         }
-        CueMeta(i, cue.e, ed.flags(i))
+        CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null)
         CueText(cue.e.text, maxLines = 2)
     }
 }
 
 @Composable
-private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: Set<SubEdit.Flag>) {
+private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
+        if (mark != null) {
+            // picking lines: a round mark, filled when picked
+            val fill by animateColorAsState(if (mark) scheme.primary else Color.Transparent, Motion.quick(), label = "markFill")
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).background(fill).border(2.dp, if (mark) scheme.primary else scheme.outline, CircleShape),
+                contentAlignment = Alignment.Center
+            ) { if (mark) Icon(AppIcons.Done, null, Modifier.size(15.dp), tint = scheme.onPrimary) }
+            Spacer(Modifier.width(8.dp))
+        }
         Text(
             "${i + 1}", color = scheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
             modifier = Modifier.background(scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
@@ -560,6 +623,8 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             field,
             { v -> field = v; ed.setText(i, v.text) },
             modifier = Modifier.fillMaxWidth(),
+            // 3.0.28: the match of the find and replace, lit in place
+            visualTransformation = findHighlight(ed.findHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
             textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content, fontSize = if (big) 19.sp else 17.sp),
             minLines = 2,
             shape = RoundedCornerShape(16.dp),

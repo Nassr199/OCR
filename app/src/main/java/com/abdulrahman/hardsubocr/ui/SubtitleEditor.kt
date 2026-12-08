@@ -77,6 +77,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun cuesOf(list: List<SubEntry>) = list.map { Cue(nextId++, it) }
 
     private fun reset(entries: List<SubEntry>) {
+        marked.clear(); marking = false; findHit = null
         cues.clear(); cues.addAll(cuesOf(entries))
         undo.clear(); redo.clear(); typing = null
         canUndo = false; canRedo = false
@@ -114,8 +115,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
             reset(entries)
             name = display.removeSuffix(".srt").removeSuffix(".SRT"); uri = target; jobIndex = null; folderForSave = null
             val texts = entries.map { it.text }
-            openNote = noteOf(if (texts.any { t -> t.any { it == Rtl.RLE || it == Rtl.PDF } }) Rtl.Mode.UNICODE
-                else if (Rtl.looksReversed(texts)) Rtl.Mode.REVERSE else Rtl.Mode.NONE, texts)
+            // what the file holds, as it is: the marks of «Fix RTL via Unicode tags» can be seen in its text
+            openNote = noteOf(if (texts.any { t -> t.any { it == Rtl.RLE || it == Rtl.PDF } }) Rtl.Mode.UNICODE else Rtl.Mode.NONE, texts)
         }
     }
 
@@ -154,6 +155,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     fun close() {
+        marked.clear(); marking = false; findHit = null
         open = false; cues.clear(); pics = emptyList(); spans = emptyList(); imagesFolder = null
         undo.clear(); redo.clear(); canUndo = false; canRedo = false; dirty = false; selected = null
     }
@@ -208,17 +210,81 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         setTimes(i, p.startMs, p.endMs)
     }
 
+    private fun toolOn(tool: RtlTool, t: String) = when (tool) {
+        RtlTool.REVERSE -> Rtl.reverseStartEnd(t)
+        RtlTool.EMBED -> Rtl.embed(t)
+        RtlTool.REMOVE -> Rtl.removeControl(t)
+    }
+
     /** A right-to-left tool on the cue [i], or on every cue when [i] is null (Subtitle Edit's, by hand: no guard). */
     fun rtlTool(i: Int?, tool: RtlTool) {
-        fun one(t: String) = when (tool) {
-            RtlTool.REVERSE -> Rtl.reverseStartEnd(t)
-            RtlTool.EMBED -> Rtl.embed(t)
-            RtlTool.REMOVE -> Rtl.removeControl(t)
-        }
-        val list = entries()
-        val next = list.mapIndexed { k, e -> if (i == null || k == i) e.copy(text = one(e.text)) else e }
-        if (next != list) replace(next, i ?: selected)
+        setTexts(cues.mapIndexed { k, c -> if (i == null || k == i) toolOn(tool, c.e.text) else c.e.text })
     }
+
+    // ------------------------------------------------------------------ several lines (3.0.28)
+
+    /**
+     * The cues picked by hand (Subtitle Edit's selected lines), by id: the right-to-left tools run on
+     * them as Subtitle Edit's «… (selected lines)» commands do — every one of them, no condition.
+     */
+    val marked = mutableStateListOf<Long>()
+    var marking by mutableStateOf(false); private set
+
+    fun isMarked(i: Int) = cues.getOrNull(i)?.id?.let { it in marked } == true
+
+    fun startMarking(i: Int) {
+        marked.clear(); cues.getOrNull(i)?.let { marked.add(it.id) }
+        marking = true; selected = null
+    }
+
+    fun toggleMark(i: Int) {
+        val id = cues.getOrNull(i)?.id ?: return
+        if (id in marked) marked.remove(id) else marked.add(id)
+    }
+
+    fun markAll() { marked.clear(); marked.addAll(cues.map { it.id }); marking = true; selected = null }
+    fun markNone() { marked.clear() }
+    fun endMarking() { marked.clear(); marking = false }
+
+    fun rtlToolMarked(tool: RtlTool) {
+        val ids = marked.toHashSet()
+        setTexts(cues.map { c -> if (c.id in ids) toolOn(tool, c.e.text) else c.e.text })
+    }
+
+    fun deleteMarked() {
+        val ids = marked.toHashSet()
+        if (ids.isEmpty()) return
+        replace(cues.filter { it.id !in ids }.map { it.e }, null)
+        endMarking()
+    }
+
+    // ------------------------------------------------------------------ texts of every cue (3.0.28)
+
+    fun texts(): List<String> = cues.map { it.e.text }
+
+    /**
+     * New texts for the same cues — their ids, so the marks, kept — as one undo step, or as part of
+     * the last one ([joinLast]: the second pass of «replace all», as in Subtitle Edit).
+     */
+    fun setTexts(texts: List<String>, joinLast: Boolean = false) {
+        if (texts.size != cues.size || cues.indices.none { cues[it].e.text != texts[it] }) return
+        if (!joinLast || undo.isEmpty()) push()
+        typing = null
+        for (k in cues.indices) if (cues[k].e.text != texts[k]) cues[k] = cues[k].copy(e = cues[k].e.copy(text = texts[k]))
+        dirty = true
+    }
+
+    /** The ticked fixes of a multiple replace, each where its line still reads as it did: one undo step. */
+    fun applyFixes(fixes: List<com.abdulrahman.hardsubocr.core.MultiReplace.Fix>): Int {
+        val t = texts().toMutableList()
+        var n = 0
+        for (f in fixes) if (f.index in t.indices && t[f.index] == f.before) { t[f.index] = f.after; n++ }
+        setTexts(t)
+        return n
+    }
+
+    /** The match the find and replace stands on (its line opens with the match lit). */
+    var findHit by mutableStateOf<com.abdulrahman.hardsubocr.core.FindReplace.Found?>(null)
 
     fun mergeNext(i: Int) = replace(SubEdit.mergeNext(entries(), i), i)
     fun split(i: Int, at: Int? = null) = replace(SubEdit.split(entries(), i, at), i)

@@ -80,10 +80,29 @@ class RtlTest {
     }
 
     @Test
-    fun a_reversed_file_is_recognised() {
-        val plain = listOf("هل أنت بخير؟", "- نعم.\n- حسنًا.", "انتظر!", "لا أعرف")
-        assertFalse(Rtl.looksReversed(plain))
-        assertTrue(Rtl.looksReversed(Rtl.forSubtitle(plain, Rtl.Mode.REVERSE)))
-        assertFalse(Rtl.looksReversed(Rtl.forSubtitle(plain, Rtl.Mode.UNICODE)))
+    fun control_characters_as_subtitle_edit_removes_them() {
+        // tests/seconv/Core/RemoveUnicodeControlCharsTest.cs and StringExtensionsTest.cs
+        assertEquals("שלום עולם.", Rtl.removeControl("\u200Fשלום עולם.\u200F"))
+        assertEquals("מה? abc", Rtl.removeControl("\u202Bמה?\u202C \u200E\u202Dabc\u202C\u202E"))
+        assertEquals("Hello world", Rtl.removeControl("Hello\u00A0world"))
+        assertEquals("שורה אחת\nשורה שתיים", Rtl.removeControl("\u200Fשורה אחת\n\u200Fשורה שתיים"))
+        assertEquals("שלום (NASA) C:\\new", Rtl.removeControl("\u2067שלום \u2066(NASA)\u2069\u2069 C:\\\u2060new"))
+    }
+
+    @Test
+    fun line_breaks_as_subtitle_edit_splits_them() {
+        // SplitToLines: U+2028 breaks a line too, and "\r\r\n" is two breaks
+        assertEquals(".Hello -\n.Bye -", Rtl.reverseStartEnd("- Hello.\u2028- Bye."))
+        assertEquals(".a -\n\n.b -", Rtl.reverseStartEnd("- a.\r\r\n- b."))
+    }
+
+    @Test
+    fun every_line_given_is_reversed_with_no_condition_as_in_subtitle_edit() {
+        // Subtitle Edit's command runs ReverseStartAndEndingForRightToLeft on every selected line,
+        // whatever it reads like: what a line ends with of its edge characters goes to its start
+        assertEquals("..ما", Rtl.reverseStartEnd("ما.."))
+        assertEquals("ما..", Rtl.reverseStartEnd("..ما"))
+        assertEquals(". اتساءل .. اذا كانت رون تشان ستسعد", Rtl.reverseStartEnd("اتساءل .. اذا كانت رون تشان ستسعد ."))
+        assertEquals("!رون تشان", Rtl.reverseStartEnd("رون تشان!"))
     }
 }

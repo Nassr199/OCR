@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
@@ -226,6 +227,79 @@ class ScreenShots {
     /** A line reversed by hand (Subtitle Edit's «Reverse RTL start/end»): the dashes at the other end, the player's view right. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_30_editor_reverse_line() =
         shot("phone_30_editor_reverse_line", Tab.EDITOR, setup = { openEditor(it, 1); it.editor.rtlTool(1, RtlTool.REVERSE) })
+    // ------------------------------------------------------------------ 3.0.28: Subtitle Edit's tools
+
+    private val replaceEntries = listOf(
+        SubEntry(361000, 363000, "اتساءل .. اذا كانت رون تشان ستسعد ."),
+        SubEntry(363500, 365000, "هل أنت بخير ؟"),
+        SubEntry(365400, 367000, "- نعم ، أنا بخير\n- حقًا ؟"),
+        SubEntry(367500, 368600, "رون تشان !"),
+        SubEntry(369000, 371000, "لا شيء هنا يحتاج تعديلًا")
+    )
+
+    private fun openReplaceSample(vm: MainViewModel) {
+        val R = com.abdulrahman.hardsubocr.core.MultiReplace
+        ReplaceRules.save(
+            vm.getApplication(),
+            listOf(
+                R.Category("ترقيم عربي", true, listOf(
+                    R.Rule(" +([.؟!،])", "$1", "المسافة قبل علامة الترقيم", true, R.Type.RegularExpression),
+                    R.Rule("..", "…", "نقطتان", true, R.Type.CaseSensitive)
+                )),
+                R.Category("أسماء", false, listOf(R.Rule("رون تشان", "رون-تشان", "", true, R.Type.CaseInsensitive, wholeWord = true)))
+            )
+        )
+        vm.editor.previewForTest("الحلقة 3", replaceEntries, emptyList(), null)
+    }
+
+    /** Lines picked by a long press (Subtitle Edit's selection), the bar of their tools. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_36_editor_marks() =
+        shot("phone_36_editor_marks", Tab.EDITOR, setup = { openEditor(it, null); it.editor.startMarking(1); it.editor.toggleMark(3) })
+
+    /** «Reverse RTL start/end (selected lines)» on two picked lines; the others as they were. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_37_marks_reversed() =
+        shot("phone_37_marks_reversed", Tab.EDITOR, setup = {
+            openReplaceSample(it); it.editor.startMarking(0); it.editor.toggleMark(3); it.editor.rtlToolMarked(RtlTool.REVERSE)
+        })
+
+    /** Find and replace: «؟» found, lit in its line. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_38_find_replace() =
+        shot("phone_38_find_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("بحث واستبدال")).performClick()
+            rule.mainClock.advanceTimeBy(800)
+            rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(" ؟")
+            rule.onNodeWithText("التالي").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    /** Multiple replace: the rules. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_39_multiple_replace_rules() =
+        shot("phone_39_multiple_replace_rules", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+
+    /** Multiple replace: what the rules do, line by line. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_40_multiple_replace_preview() =
+        shot("phone_40_multiple_replace_preview", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+            rule.onNodeWithText("المعاينة", substring = true).performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12_multiple_replace() =
+        shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_7_editor() = shot("land_7_editor", Tab.EDITOR, setup = { openEditor(it, 3) })
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_7_editor() = shot("tablet_7_editor", Tab.EDITOR, setup = { openEditor(it, 1) })
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_8_upright_editor() = shot("tablet_8_upright_editor", Tab.EDITOR, setup = { openEditor(it, 0) })

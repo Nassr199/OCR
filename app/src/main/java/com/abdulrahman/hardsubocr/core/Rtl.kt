@@ -39,7 +39,8 @@ object Rtl {
 
     fun hasRtlLetter(s: CharSequence): Boolean = s.any { isRtlLetter(it) }
 
-    private fun lines(s: String): List<String> = s.split("\r\n", "\r", "\n")
+    /** Subtitle Edit's SplitToLines: \r\n, \r, \n and U+2028 break a line (3.0.28: U+2028 added). */
+    private fun lines(s: String): List<String> = SeRegex.splitToLines(s)
 
     // ------------------------------------------------------------------ Reverse RTL start/end
 
@@ -195,26 +196,5 @@ object Rtl {
         Mode.NONE -> text
         Mode.UNICODE -> embed(text)
         Mode.REVERSE -> reverseStartEnd(text)
-    }
-
-    /**
-     * Whether the lines of a subtitle read as if they had been reversed already: more of its Arabic lines
-     * begin with what a sentence ends with (. ! ? …) and end with a letter (or a dialogue dash) than the
-     * other way round, and at least three of them. «؟» is not counted: it never moves ([EDGE]). A file saved with «Reverse RTL start/end» opens in the editor as it would
-     * read; it is shown the right way and saved reversed again.
-     */
-    fun looksReversed(texts: List<String>): Boolean {
-        var reversed = 0
-        var plain = 0
-        val ends = ".!?…"
-        for (t in texts) for (raw in lines(removeControl(t))) {
-            val l = raw.trim()
-            if (l.length < 2 || !hasRtlLetter(l)) continue
-            val first = l.first()
-            val last = l.last()
-            if (first in ends && (last.isLetterOrDigit() || last == '-' || last == '"')) reversed++
-            if (last in ends && (first.isLetterOrDigit() || first == '-' || first == '"')) plain++
-        }
-        return reversed >= 3 && reversed > plain
     }
 }
