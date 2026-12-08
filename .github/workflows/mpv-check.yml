@@ -60,7 +60,9 @@ jobs:
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb push clip.mp4 /data/local/tmp/clip.mp4
+            adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files"
             adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
+            adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
             adb shell "run-as com.abdulrahman.hardsubocr cat files/mpv_shot.png" > mpv_shot.png || true
