@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -83,8 +84,9 @@ fun <T : Any> SlideStack(
         }
     }
 
-    // the system's back gesture moves the page with the finger
-    PredictiveBackHandler(enabled = page != null) { events ->
+    // the system's back gesture moves the page with the finger (not while the tab is kept hidden)
+    val tabShown = LocalTabShown.current
+    PredictiveBackHandler(enabled = page != null && tabShown) { events ->
         try {
             events.collect { e: BackEventCompat ->
                 held = true
@@ -126,7 +128,10 @@ fun <T : Any> SlideStack(
                     if (p > 0f) drawRect(Color.Black.copy(alpha = (if (dark) 0.5f else 0.28f) * p))
                 }
                 .then(if (shown != null) Modifier.clearAndSetSemantics { } else Modifier)
-        ) { base() }
+        ) {
+            // covered, the page under is not the one shown (its back, its bar folding stay out of it)
+            androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (tabShown && shown == null)) { base() }
+        }
 
         val current = shown
         if (current != null) {
@@ -170,8 +175,13 @@ fun <T : Any> SlideStack(
                         ) else Modifier
                     )
             ) {
-                AppBackground()
-                content(current)
+                // 3.0.32: the page's own background drawn inside the page only. Its glows (circles far
+                // larger than the screen) were drawn past its edges too: on its way out they lit the
+                // page under it, which then went dark at once when the page was gone.
+                Box(Modifier.fillMaxSize().clipToBounds()) {
+                    AppBackground()
+                    content(current)
+                }
             }
         }
     }

@@ -121,8 +121,11 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit) {
     val chrome = LocalChrome.current
     val results = vm.outputs().withIndex().filter { it.value.entries.isNotEmpty() }
     Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        FoldsBar(list)
         LazyColumn(
             Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
+            state = list,
             contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
         ) {
             item(key = "header") { TabHeader("التحرير", "طابق كل سطر بصورته وعدّله", modifier = Modifier.reveal(0)) }
@@ -262,6 +265,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val full = slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()
+    FoldsBar(listState)
     // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list)
     LaunchedEffect(Unit) {
         var auto = false

@@ -240,12 +240,14 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
             }
         }
     ) { padding ->
+        val scroll = rememberScrollState()
+        FoldsBar(scroll)
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = maxOf(32.dp, chrome.bottom))
                 .reveal(0),
             verticalArrangement = Arrangement.spacedBy(20.dp)

@@ -174,7 +174,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     LaunchedEffect(running) { if (running) onTab(Tab.PROCESS) }
     // 3.0.31: the bar folds as the page scrolls on, and opens as it scrolls back (X's bar), or on a touch
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val foldDistance = with(LocalDensity.current) { 72.dp.toPx() }
+    val foldDistance = with(LocalDensity.current) { 24.dp.toPx() }
     val bar = remember(scope, foldDistance) { BarFold(scope, foldDistance) }
     LaunchedEffect(tab, running) { bar.open() }
 
@@ -223,10 +223,13 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
 
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
             AppBackground()
-            CompositionLocalProvider(LocalChrome provides chrome) {
+            CompositionLocalProvider(LocalChrome provides chrome, LocalBarFold provides (if (wide) null else bar)) {
                 // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):
                 // back to it, the picture is there at once — no new player, no video opened anew
-                KeepTabs(tab, keep = { it == Tab.EDITOR && vm.editor.video != null }) { t ->
+                // 3.0.32: every tab is kept once made (and the others made, hidden, a moment after the start):
+                // a tab shown again is only faded in — nothing is built in the frame it appears (building
+                // the extraction tab there cost three or four frames, a jolt at the start of the change)
+                KeepTabs(tab, keep = { true }, ahead = Tab.entries) { t ->
                     when (t) {
                         Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
                         Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
@@ -270,7 +273,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             ) {
                 LiquidTabs(
                     backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW,
-                    fold = { bar.value }, onUnfold = { bar.open() }
+                    fold = { bar.value }, foldVelocity = { bar.velocity }, onUnfold = { bar.open() }
                 )
                 LiquidAction(backdrop, running, label, action, save = saving)
             }
@@ -294,11 +297,22 @@ val LocalTabShown = androidx.compose.runtime.compositionLocalOf { true }
  * as they were. A hidden tab draws nothing, takes no touch and says nothing to TalkBack.
  */
 @Composable
-fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, content: @Composable (Tab) -> Unit) {
+fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(), content: @Composable (Tab) -> Unit) {
     val keepNow by rememberUpdatedState(keep)
     val composed = remember { androidx.compose.runtime.mutableStateListOf(current) }
     if (current !in composed) composed.add(current)
     val first = remember { current }
+    // the tabs not yet shown are made hidden, one a frame, once the first is up
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(700)
+        for (t in ahead) {
+            if (t !in composed) {
+                composed.add(t)
+                androidx.compose.runtime.withFrameNanos { }
+                kotlinx.coroutines.delay(80)
+            }
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         for (t in composed.toList()) {
             androidx.compose.runtime.key(t) {
@@ -341,17 +355,22 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, content: @Composable (Tab) ->
 }
 
 /**
- * 3.0.31: how folded the bar is (0 open, 1 folded), following the page: scrolled on by [distancePx] it
- * is folded, scrolled back as far it is open, in between it follows the finger. Let go, it goes the way
- * the page last moved (a page pushed on folds it, pulled back opens it), on a spring. Only what the page
- * really scrolled counts: a page too short to scroll never folds it.
+ * How folded the bar is (0 open, 1 folded), as X folds its bar. 3.0.32: no longer drawn along by each
+ * pixel the page moves (the glass then changed its size on every frame of a scroll): the page pushed on
+ * by [thresholdPx] folds it, pulled back as far opens it, and the bar goes all the way on a spring —
+ * soft and a little past the end, as a drop settles. Open again too at the top of a page, on a page
+ * that cannot scroll at all (a card closed: nothing left to scroll the bar open with), when the page is
+ * pulled down at its top, on a touch, and on a change of tab.
  */
 @androidx.compose.runtime.Stable
-class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val distancePx: Float) {
-    var value by androidx.compose.runtime.mutableFloatStateOf(0f)
-        private set
-    private var settle: kotlinx.coroutines.Job? = null
-    private var lastDir = 0
+class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val thresholdPx: Float) {
+    private val anim = androidx.compose.animation.core.Animatable(0f)
+    val value: Float get() = anim.value
+    /** How fast it folds or opens now (folds a second): the glass leans with it. */
+    val velocity: Float get() = anim.velocity
+    private var target = 0f
+    /** The page's run in one direction: negative pushed on, positive pulled back. */
+    private var run = 0f
 
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPostScroll(
@@ -361,37 +380,43 @@ class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val 
         ): androidx.compose.ui.geometry.Offset {
             val dy = consumed.y
             if (dy != 0f) {
-                settle?.cancel()
-                lastDir = if (dy < 0f) 1 else -1
-                value = (value - dy / distancePx).coerceIn(0f, 1f)
+                run = if ((dy < 0f) == (run < 0f)) run + dy else dy
+                if (run <= -thresholdPx) fold() else if (run >= thresholdPx) open()
             }
+            // pulled down at the very top (nothing above to scroll to): open
+            if (available.y > 0f && dy == 0f && source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) open()
             return androidx.compose.ui.geometry.Offset.Zero
         }
-
-        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-            rest()
-            return androidx.compose.ui.unit.Velocity.Zero
-        }
     }
 
-    /** Where it comes to rest: the way the page last went, once it went a little that way. */
-    private fun rest() {
-        val target = when {
-            lastDir > 0 && value > 0.15f -> 1f
-            lastDir < 0 && value < 0.85f -> 0f
-            else -> if (value >= 0.5f) 1f else 0f
-        }
-        to(target)
-    }
-
+    fun fold() = to(1f)
     fun open() = to(0f)
 
-    private fun to(target: Float) {
-        if (value == target) return
-        settle?.cancel()
-        settle = scope.launch {
-            androidx.compose.animation.core.animate(value, target, animationSpec = androidx.compose.animation.core.spring(0.82f, 420f)) { v, _ -> value = v }
+    private fun to(t: Float) {
+        if (target == t) return
+        target = t
+        run = 0f
+        scope.launch {
+            anim.animateTo(t, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 480f))
         }
+    }
+}
+
+/** 3.0.32: the bar of the shown tab, for its pages to open when they are at their top. */
+val LocalBarFold = staticCompositionLocalOf<BarFold?> { null }
+
+/**
+ * 3.0.32: a page's scroll [state] tells the bar: at its top, or with nothing to scroll (a card closed
+ * that made it short), the bar opens — it is never left folded where no scroll can open it.
+ */
+@Composable
+fun FoldsBar(state: androidx.compose.foundation.gestures.ScrollableState) {
+    val bar = LocalBarFold.current ?: return
+    val shown = LocalTabShown.current
+    LaunchedEffect(state, bar, shown) {
+        if (!shown) return@LaunchedEffect
+        androidx.compose.runtime.snapshotFlow { state.canScrollBackward }
+            .collect { above -> if (!above) bar.open() }
     }
 }
 
@@ -411,6 +436,7 @@ fun FoldingBar(fold: () -> Float, modifier: Modifier = Modifier, content: @Compo
         val h = maxOf(tabs.height, action?.height ?: 0)
         val w = c.maxWidth
         layout(w, h) {
+            // the places part and meet within the ends; only the glass itself goes a little past (LiquidTabs)
             val f = fold().coerceIn(0f, 1f)
             val group = tabs.width + (if (action != null) gap + aw else 0)
             val centred = (w - group) / 2

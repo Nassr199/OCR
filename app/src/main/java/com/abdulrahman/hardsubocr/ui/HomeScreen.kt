@@ -256,8 +256,11 @@ fun ExtractTab(
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            FoldsBar(list)
             LazyColumn(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().imePadding(),
+                state = list,
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
                 header()

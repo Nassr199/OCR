@@ -134,6 +134,7 @@ fun LiquidTabs(
     modifier: Modifier = Modifier,
     extent: Dp = if (vertical) 62.dp else 70.dp,
     fold: () -> Float = { 0f },
+    foldVelocity: () -> Float = { 0f },
     onUnfold: () -> Unit = {}
 ) {
     val dark = isDarkScheme()
@@ -236,16 +237,37 @@ fun LiquidTabs(
 
     // 3.0.31: folded (the page scrolled on, as X folds its bar): the bar narrows to a circle at its start
     // with the shown tab's icon in it; a touch there opens it again
+    // 3.0.32: folding, the bar draws itself together like a drop: the glass narrows and lowers into a
+    // circle a little smaller than the bar is high (on a spring that goes a little past the end, so it
+    // settles as a drop does), leaning with its speed; the tabs on it close in on the shown one, blur
+    // and fade into it; the shown tab's icon comes up in the circle. All of it in layout and drawing:
+    // no frame builds anything anew.
     val crossPx = with(density) { cross.toPx() }
+    val drop = 56.dp
+    val dropPx = with(density) { drop.toPx() }
     val folded by remember { derivedStateOf { !vertical && fold() > 0.5f } }
-    val tabsAlpha: () -> Float = { if (vertical) 1f else (1f - fold() * 2.2f).coerceIn(0f, 1f) }
+    val f01: () -> Float = { if (vertical) 0f else fold().coerceIn(0f, 1f) }
+    val tabsAlpha: () -> Float = { (1f - f01() * 1.7f).coerceIn(0f, 1f) }
+    val lensAlpha: () -> Float = { (1f - f01() * 2.6f).coerceIn(0f, 1f) }
+    val selCentre = with(density) { pad.toPx() } + (selected + 0.5f) * tabPx
     Box(
         modifier
             .layout { m, c ->
-                val w = if (vertical) crossPx else lengthPx + (crossPx - lengthPx) * fold().coerceIn(0f, 1f)
-                val h = if (vertical) lengthPx else crossPx
+                val f = if (vertical) 0f else fold()
+                // past the end on the spring the glass narrows a touch more (never below 90 % of the circle)
+                val w = if (vertical) crossPx else (lengthPx + (dropPx - lengthPx) * f).coerceAtLeast(dropPx * 0.9f)
+                val h = if (vertical) lengthPx else crossPx + (dropPx - crossPx) * f01()
                 val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w.roundToInt(), h.roundToInt()))
                 layout(p.width, p.height) { p.place(0, 0) }
+            }
+            .graphicsLayer {
+                if (!vertical) {
+                    // leaning with its speed: a moving drop stretches along its way and flattens
+                    val s = (abs(foldVelocity()) * 0.018f).coerceAtMost(0.07f)
+                    scaleX = 1f + s * 0.6f
+                    scaleY = 1f - s
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (dir > 0) 0f else 1f, 0.5f)
+                }
             }
             .then(
                 if (folded) Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "إظهار الشريط") {
@@ -286,7 +308,23 @@ fun LiquidTabs(
                 .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
                 .wrapContentWidth(Alignment.Start, unbounded = true)
                 .requiredSize(if (vertical) cross else length, if (vertical) length else cross)
-                .graphicsLayer { panelShift(); alpha = tabsAlpha() }
+                .graphicsLayer {
+                    panelShift()
+                    val f = f01()
+                    alpha = tabsAlpha()
+                    if (f > 0f) {
+                        // the tabs close in on the shown one, which comes to the circle's middle
+                        val frac = (selCentre / lengthPx).coerceIn(0f, 1f)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (dir > 0) frac else 1f - frac, 0.5f)
+                        scaleX = 1f - 0.72f * f
+                        scaleY = 1f - 0.22f * f
+                        translationX += (dropPx / 2f - selCentre) * f * dir
+                        if (android.os.Build.VERSION.SDK_INT >= 31) {
+                            val r = 12.dp.toPx() * f
+                            renderEffect = if (r > 0.5f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+                        }
+                    } else renderEffect = null
+                }
                 .padding(pad),
             tint = ink,
             content = tabs
@@ -333,7 +371,7 @@ fun LiquidTabs(
                     val along = drag.value * tabPx
                     if (vertical) translationY = along + panelOffset
                     else translationX = dir * along + panelOffset
-                    alpha = tabsAlpha()
+                    alpha = lensAlpha()
                 }
                 .drawBackdrop(
                     backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
@@ -380,11 +418,11 @@ fun LiquidTabs(
             if (item != null) Box(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .size(cross)
+                    .size(drop)
                     .graphicsLayer {
-                        val a = ((fold() - 0.35f) / 0.5f).coerceIn(0f, 1f)
+                        val a = ((f01() - 0.42f) / 0.45f).coerceIn(0f, 1f)
                         alpha = a
-                        val s = 0.7f + 0.3f * a
+                        val s = 0.6f + 0.4f * a
                         scaleX = s; scaleY = s
                     }
                     .clearAndSetSemantics { },

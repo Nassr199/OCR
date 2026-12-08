@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -19,67 +20,102 @@ import androidx.compose.ui.unit.Dp
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 
 /**
- * 3.0.31: the app's mark: a screen, and the subtitle burned into it lifted out across its lower edge —
- * a gold strip of Arabic-like writing (the yellow of hard subtitles) — under the line of light of a
- * reader passing over the picture, in the look's own accent. On a tile of the look's dark colours, lit
- * from above like the app's glass. The launcher icon is the same drawing
- * (res/drawable/ic_launcher_foreground.xml).
+ * 3.0.32: the app's mark (the one Abdulrahman chose of three): two lines of a subtitle, words read from
+ * the right — the first white, the second in the gold of hard subtitles — and over their start a drop
+ * of glass, the app's own lens, that makes what is under it larger, with the faint coloured fringe a
+ * real lens gives. On a tile of the look's dark colours lit from above in its accent. The launcher icon
+ * is the same drawing (res/drawable/ic_launcher_*.xml).
  */
 @Composable
 fun AppMark(size: Dp, modifier: Modifier = Modifier) {
     val (top, bottom) = Appearance.design.logo()
-    val beam = Appearance.design.scheme(true).primary
-    Canvas(modifier.size(size)) { drawAppMark(top, bottom, beam) }
+    val glow = Appearance.design.scheme(true).primary
+    Canvas(modifier.size(size)) { drawAppMark(top, bottom, glow) }
 }
 
-/** Gold of a burned-in subtitle, light to deep, and its ink. */
-private val GoldLight = Color(0xFFFFDA75)
-private val GoldDeep = Color(0xFFF2A62E)
-private val Ink = Color(0xFF3A2508)
+private val GoldLight = Color(0xFFFFE08A)
+private val GoldDeep = Color(0xFFF3AE3A)
 
-internal fun DrawScope.drawAppMark(top: Color, bottom: Color, beam: Color) {
+/** The words of the two lines: (x, width) in a 100-unit square, read from the right. */
+private val LineOne = listOf(18f to 13f, 34f to 22f, 59f to 23f)
+private val LineTwo = listOf(31f to 19f, 53f to 29f)
+private const val Y1 = 42.5f
+private const val Y2 = 52.5f
+private const val H = 5.2f
+private const val LX = 63f
+private const val LY = 47f
+private const val LR = 17f
+
+private fun DrawScope.words(y: Float, segs: List<Pair<Float, Float>>, u: Float, brush: Brush?, color: Color = Color.White) {
+    for ((x, w) in segs) {
+        if (brush != null) drawRoundRect(brush, Offset(x * u, y * u), Size(w * u, H * u), CornerRadius(H / 2 * u))
+        else drawRoundRect(color, Offset(x * u, y * u), Size(w * u, H * u), CornerRadius(H / 2 * u))
+    }
+}
+
+internal fun DrawScope.drawAppMark(top: Color, bottom: Color, glow: Color) {
     val s = size.minDimension
     val u = s / 100f
-    val corner = CornerRadius(s * 0.29f)
-    // the tile, lit from above
-    drawRoundRect(Brush.linearGradient(listOf(top, bottom), Offset.Zero, Offset(s, s)), cornerRadius = corner)
-    drawRoundRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), 0f, s * 0.55f), cornerRadius = corner)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f))),
-        cornerRadius = corner, style = Stroke(width = 1.4f * u)
-    )
+    val corner = CornerRadius(23f * u)
+    val tile = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, s, s, corner)) }
+    clipPath(tile) {
+        // the tile, and the light of the accent from above
+        drawRect(Brush.linearGradient(listOf(top, bottom), Offset.Zero, Offset(s * 0.35f, s)))
+        drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = 0.42f), Color.Transparent), Offset(55f * u, 0f), 80f * u), 80f * u, Offset(55f * u, 0f))
 
-    // the reader's line of light, and its glow falling toward the subtitle
-    withTransform({ scale(1f, 0.34f, Offset(50f * u, 46f * u)) }) {
-        drawCircle(Brush.radialGradient(listOf(beam.copy(alpha = 0.30f), Color.Transparent), Offset(50f * u, 46f * u), 30f * u), 30f * u, Offset(50f * u, 46f * u))
-    }
-    drawRoundRect(
-        Brush.horizontalGradient(listOf(Color.Transparent, beam, Color.Transparent), 24f * u, 76f * u),
-        topLeft = Offset(24f * u, 43.8f * u), size = Size(52f * u, 2.4f * u), cornerRadius = CornerRadius(1.2f * u)
-    )
+        val gold = Brush.verticalGradient(listOf(GoldLight, GoldDeep), Y2 * u, (Y2 + H) * u)
+        words(Y1, LineOne, u, null)
+        words(Y2, LineTwo, u, gold)
 
-    // the screen, open where the subtitle leaves it
-    val screen = Path().apply {
-        moveTo(27.5f * u, 70f * u); lineTo(30f * u, 70f * u)
-        quadraticTo(18f * u, 70f * u, 18f * u, 58f * u); lineTo(18f * u, 34f * u)
-        quadraticTo(18f * u, 22f * u, 30f * u, 22f * u); lineTo(70f * u, 22f * u)
-        quadraticTo(82f * u, 22f * u, 82f * u, 34f * u); lineTo(82f * u, 58f * u)
-        quadraticTo(82f * u, 70f * u, 70f * u, 70f * u); lineTo(72.5f * u, 70f * u)
-    }
-    drawPath(screen, Color.White.copy(alpha = 0.94f), style = Stroke(width = 4.2f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // the lens's shadow on the tile
+        withTransform({ scale(1f, 0.2f, Offset((LX + 2f) * u, (LY + LR + 3.5f) * u)) }) {
+            drawCircle(
+                Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), Offset((LX + 2f) * u, (LY + LR + 3.5f) * u), 15f * u),
+                15f * u, Offset((LX + 2f) * u, (LY + LR + 3.5f) * u)
+            )
+        }
 
-    // the subtitle: a gold strip with its shadow, and the writing on it (read from the right)
-    drawRoundRect(Color.Black.copy(alpha = 0.30f), Offset(25f * u, 64.2f * u), Size(50f * u, 15f * u), CornerRadius(7.5f * u))
-    drawRoundRect(
-        Brush.verticalGradient(listOf(GoldLight, GoldDeep), 62.5f * u, 77.5f * u),
-        Offset(25f * u, 62.5f * u), Size(50f * u, 15f * u), CornerRadius(7.5f * u)
-    )
-    val writing = Path().apply {
-        moveTo(65.5f * u, 65.6f * u); lineTo(65.5f * u, 71f * u); lineTo(35.5f * u, 71f * u)
-        moveTo(52f * u, 71f * u); lineTo(52f * u, 68.2f * u)
+        // inside the lens: the words larger, a coloured fringe on either side
+        val c = Offset(LX * u, LY * u)
+        val lens = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, LR * u)) }
+        clipPath(lens) {
+            drawCircle(Color(0xFF0A1120).copy(alpha = 0.35f), LR * u, c)
+            withTransform({ scale(1.32f, 1.32f, c) }) {
+                withTransform({ translate(-0.7f * u, 0f) }) {
+                    words(Y1, LineOne, u, null, Color(0xFFFF5C7C).copy(alpha = 0.55f))
+                    words(Y2, LineTwo, u, null, Color(0xFFFF5C7C).copy(alpha = 0.55f))
+                }
+                withTransform({ translate(0.7f * u, 0f) }) {
+                    words(Y1, LineOne, u, null, Color(0xFF53C8FF).copy(alpha = 0.55f))
+                    words(Y2, LineTwo, u, null, Color(0xFF53C8FF).copy(alpha = 0.55f))
+                }
+                words(Y1, LineOne, u, null)
+                words(Y2, LineTwo, u, gold)
+            }
+            // the glass itself, a dark edge low on its far side, and its light high on the near side
+            drawCircle(
+                Brush.radialGradient(
+                    0f to Color.White.copy(alpha = 0.20f), 0.6f to Color(0xFFA9C2FF).copy(alpha = 0.07f), 1f to Color(0xFFA9C2FF).copy(alpha = 0.16f),
+                    center = Offset((LX - 0.4f * LR) * u, (LY - 0.5f * LR) * u), radius = 1.9f * LR * u
+                ),
+                LR * u, c
+            )
+            drawCircle(Color.Black.copy(alpha = 0.22f), LR * u, c + Offset(1f * u, 1.2f * u), style = Stroke(3f * u))
+            drawArc(
+                Color.White.copy(alpha = 0.85f), 180f + 12f, 75f, false,
+                Offset((LX - LR + 3.4f) * u, (LY - LR + 3.4f) * u), Size((LR - 3.4f) * 2f * u, (LR - 3.4f) * 2f * u),
+                style = Stroke(2.2f * u, cap = StrokeCap.Round)
+            )
+        }
+        // its rim, bright where the light falls
+        drawCircle(
+            Brush.linearGradient(
+                0f to Color.White.copy(alpha = 0.95f), 0.45f to Color.White.copy(alpha = 0.12f), 1f to Color(0xFFBFD3FF).copy(alpha = 0.6f),
+                start = Offset((LX - LR) * u, (LY - LR) * u), end = Offset((LX + LR) * u, (LY + LR) * u)
+            ),
+            (LR - 0.5f) * u, c, style = Stroke(1.2f * u)
+        )
+        // the tile's own rim
+        drawRoundRect(Color.White.copy(alpha = 0.13f), Offset(0.6f * u, 0.6f * u), Size(98.8f * u, 98.8f * u), CornerRadius(22.4f * u), style = Stroke(1.2f * u))
     }
-    drawPath(writing, Ink, style = Stroke(width = 2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawCircle(Ink, 1.35f * u, Offset(59.2f * u, 67.2f * u))
-    drawCircle(Ink, 1.35f * u, Offset(55.7f * u, 67.2f * u))
-    drawCircle(Ink, 1.35f * u, Offset(43f * u, 74.4f * u))
 }

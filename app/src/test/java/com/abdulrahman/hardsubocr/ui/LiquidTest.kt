@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.abdulrahman.hardsubocr.ui.theme.AppFonts
 import com.abdulrahman.hardsubocr.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -138,6 +139,42 @@ class LiquidTest {
         assertEquals("processing → extraction", 0, tab)
         drag("الاستخراج", "الإعدادات")
         assertEquals("extraction → settings", 2, tab)
+    }
+
+    /**
+     * 3.0.32: pushed on, the bar folds; a page that can no longer scroll (a card closed made it short)
+     * opens it again — it was left folded, with no scroll left to open it with.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
+    fun bar_folds_and_opens_when_the_page_cannot_scroll() {
+        var many by mutableStateOf(true)
+        var bar: BarFold? = null
+        rule.setContent {
+            AppTheme {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val b = androidx.compose.runtime.remember { BarFold(scope, 40f) }
+                bar = b
+                CompositionLocalProvider(LocalBarFold provides b) {
+                    Box(Modifier.fillMaxSize().nestedScroll(b.connection)) {
+                        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                        FoldsBar(list)
+                        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), state = list) {
+                            items(if (many) 60 else 2) { Text("سطر $it", Modifier.size(300.dp, 48.dp)) }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.3f, durationMillis = 300) }
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.waitForIdle()
+        assertTrue("folded: ${bar?.value}", (bar?.value ?: 0f) > 0.9f)
+        many = false
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.waitForIdle()
+        assertTrue("open again: ${bar?.value}", (bar?.value ?: 1f) < 0.1f)
     }
 
     /** 3.0.30: a quick tap on a tab chooses it (3.0.29's bar moved only with a swipe: a tap went back). */

@@ -136,8 +136,11 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            FoldsBar(list)
             LazyColumn(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
+                state = list,
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) { header(); main(); logs() }
         }
