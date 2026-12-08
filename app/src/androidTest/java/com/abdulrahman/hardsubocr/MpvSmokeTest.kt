@@ -63,9 +63,11 @@ class MpvSmokeTest {
             var waited = 0
             while (!p.loaded && waited < 30_000) { Thread.sleep(200); waited += 200 }
             report.append("loaded: ").append(p.loaded).append(" after ").append(waited).append(" ms; error: ").append(p.error).append('\n')
-            inst.runOnMainSync { p.seek(12.0); p.togglePause() }
+            // into the clip (12 s, or its middle when shorter), then playing on
+            val target = if (p.duration > 20.0) 12.0 else p.duration / 2
+            inst.runOnMainSync { p.seek(target); p.togglePause() }
             waited = 0
-            while (p.position < 14.0 && waited < 30_000) { Thread.sleep(200); waited += 200 }
+            while (p.position < target + 1.5 && waited < 30_000) { Thread.sleep(200); waited += 200 }
             report.append("position: ").append(p.position).append(" duration: ").append(p.duration).append(" paused: ").append(p.paused).append('\n')
             inst.runOnMainSync { p.pause() }
             Thread.sleep(1500)
@@ -74,7 +76,7 @@ class MpvSmokeTest {
             report.append("screenshot: ").append(shot != null).append('\n')
             File(ctx.filesDir, "mpv_result.txt").writeText(report.toString())
             assertTrue("not loaded: $report", p.loaded)
-            assertTrue("did not play: $report", p.position >= 13.0)
+            assertTrue("did not play: $report", p.position >= target + 1.0)
         } finally {
             File(ctx.filesDir, "mpv_result.txt").writeText(report.toString())
             inst.runOnMainSync { player?.release() }

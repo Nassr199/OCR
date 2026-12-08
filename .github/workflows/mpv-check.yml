@@ -38,7 +38,15 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 
       - name: A real clip
-        run: curl -fsSL -o clip.mp4 https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4 && ls -l clip.mp4
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ls -l clip.mp4
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
