@@ -3,9 +3,11 @@ name: mpv check
 # The editor's video player (libmpv) on a real Android, an x86_64 emulator: it starts, opens a real
 # clip (Big Buck Bunny 320x180, Blender Foundation, CC BY 3.0), plays it and draws an Arabic subtitle
 # line. The screen and the numbers go to the branch "mpv-check-results". Nothing is released from here.
+# It runs on the work-in-progress branch "ui-shots" (never built for release, see build-apk.yml) when the
+# commit message asks for it with "[mpv]".
 on:
   push:
-    branches: [ "mpv-check" ]
+    branches: [ "ui-shots" ]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,7 @@ permissions:
 
 jobs:
   mpv:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mpv]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

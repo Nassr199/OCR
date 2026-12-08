@@ -239,8 +239,9 @@ class ScreenShots {
     )
 
     private fun openReplaceSample(vm: MainViewModel) {
+        // the activity's own files (the view model's application can be an earlier test's)
         ReplaceRules.save(
-            vm.getApplication(),
+            rule.activity,
             listOf(
                 MultiReplace.Category("ترقيم عربي", true, listOf(
                     MultiReplace.Rule(" +([.؟!،])", "$1", "المسافة قبل علامة الترقيم", true, MultiReplace.Type.RegularExpression),

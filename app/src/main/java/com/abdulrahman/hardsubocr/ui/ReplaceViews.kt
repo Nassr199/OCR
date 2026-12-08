@@ -188,7 +188,8 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
     val rulesList: @Composable (Modifier) -> Unit = { mod ->
         LazyColumn(mod, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "how") {
-                Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن « +([.؟!،])» ويستبدل بـ «$1» يزيل المسافة قبل علامة الترقيم.")
+                // the patterns isolated left to right (U+2066 … U+2069), so "$1" does not read "1$"
+                Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن \u2066 +([.؟!،])\u2069 ويستبدل بـ \u2066$1\u2069 يزيل المسافة قبل علامة الترقيم.")
             }
             cats.forEachIndexed { ci, cat ->
                 item(key = "cat$ci") {
@@ -342,8 +343,10 @@ private fun CategoryCard(
             ) {
                 Checkbox(r.active, { onRuleActive(ri, it) })
                 Column(Modifier.weight(1f)) {
+                    // a pattern reads left to right (LRI), plain text by its first letter (FSI)
+                    val iso = if (r.type == MultiReplace.Type.RegularExpression) "\u2066" else "\u2068"
                     Text(
-                        "«${r.find}» ← «${r.replaceWith}»",
+                        "«$iso${r.find}\u2069» ← «$iso${r.replaceWith}\u2069»",
                         style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
                         maxLines = 2, overflow = TextOverflow.Ellipsis,
                         color = if (r.active && cat.active) scheme.onSurface else scheme.onSurfaceVariant
@@ -416,7 +419,7 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
                 OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                 Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
-                if (type == MultiReplace.Type.RegularExpression) Hint("صيغة .NET كما في Subtitle Edit: ‎$1‎ و‎${'$'}{name}‎ للمجموعات، و‎\\n‎ لفاصل السطر، و‎\\u \\l \\U \\L \\E‎ لحالة الأحرف.")
+                if (type == MultiReplace.Type.RegularExpression) Hint("صيغة .NET كما في Subtitle Edit: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
                 SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
                 SwitchRow("مفعّلة", null, active) { active = it }
             }
