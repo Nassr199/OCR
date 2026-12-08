@@ -452,6 +452,13 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 Hint("خط التطبيق: ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
             }
             Hint("الزجاج السائل: تظليل خاص بالتطبيق على معالج الجوال الرسومي، مستوحى من مشروع liquidglass مفتوح المصدر (Apache 2.0).")
+            Spacer(Modifier.height(8.dp))
+            // 3.0.28: the video player brings GPL-3.0 binaries; the app is distributed under GPL-3.0
+            Hint(
+                "مشغّل الفيديو في قسم التحرير: libmpv-android ‏(mpv ‏0.41، FFmpeg ‏8.1، libass، HarfBuzz، FriBidi، FreeType، fontconfig)، " +
+                    "وملفاته المبنية مرخّصة بـ GPL-3.0، فهذا التطبيق موزّع بترخيص GNU GPL-3.0، وكوده في github.com/Nassr199/OCR."
+            )
+            Hint("أدوات الاتجاه والاستبدال المتعدد والبحث والاستبدال منقولة عن Subtitle Edit (Nikolaj Olsson).")
         }
     }
 }
