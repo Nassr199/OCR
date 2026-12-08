@@ -8,23 +8,16 @@ import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.abdulrahman.hardsubocr.core.Rtl
-import com.abdulrahman.hardsubocr.core.SubEntry
 import dev.jdtech.mpv.MPVLib
-import java.io.File
 
 /**
  * 3.0.28: the editor's video player — libmpv, as Subtitle Edit plays video with mpv (its default
- * player). The subtitle being edited is shown on the video the way Subtitle Edit's MpvReloader shows
- * it: written to a temporary ASSA file in Subtitle Edit's preview style (bold 20, white, black outline
- * 2 and shadow 1, bottom centre, margin 10), added with "sub-add" and refreshed with "sub-reload" as
- * the lines change; each line with a right-to-left letter is put in a right-to-left embedding first
- * (FixRtlViaUnicodeChars), as Subtitle Edit does when its layout is right to left — the text in the
- * file itself is not touched.
- *
- * libass finds its fonts through fontconfig, pointed at the phone's own fonts (/system/fonts), so
- * Arabic, Latin and the rest are drawn with what the phone has.
+ * player). 3.0.29: mpv draws the picture alone; the subtitle on it is drawn by the app over the video
+ * (PlayerViews.kt), so it can be moved and sized by touch, at once, and follows every edit without
+ * rewriting a file. mpv shows no subtitle track of its own (sid=no), and reports the picture's size.
+ * Also the region screen's player.
  */
+@androidx.compose.runtime.Stable
 class MpvPlayer private constructor(private val ctx: Context, private val mpv: MPVLib) {
     var position by mutableStateOf(0.0); private set
     var duration by mutableStateOf(0.0); private set
@@ -32,17 +25,31 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     var speed by mutableStateOf(1.0); private set
     var loaded by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
+    /** The picture's width over its height as shown (pixel aspect and rotation applied); 0 before it is known. */
+    var aspect by mutableStateOf(0f); private set
 
     private val main = Handler(Looper.getMainLooper())
-    private var subFile: File? = null
-    private var subText: String? = null
-    private var subAdded = false
     /** Stop at this time (playing one line, Subtitle Edit's «play selected lines»). */
     private var stopAt: Double? = null
+    private var dw = 0L
+    private var dh = 0L
+    private var rotate = 0L
+    /** The surface mpv draws on now: a view that goes away detaches only its own. */
+    private var surface: Surface? = null
 
     private val observer = object : MPVLib.EventObserver {
         override fun eventProperty(property: String) {}
-        override fun eventProperty(property: String, value: Long) {}
+        override fun eventProperty(property: String, value: Long) {
+            main.post {
+                when (property) {
+                    "video-params/dw" -> dw = value
+                    "video-params/dh" -> dh = value
+                    "video-params/rotate" -> rotate = value
+                    else -> return@post
+                }
+                if (dw > 0 && dh > 0) aspect = if (rotate % 180L == 90L) dh.toFloat() / dw else dw.toFloat() / dh
+            }
+        }
         override fun eventProperty(property: String, value: Boolean) {
             main.post { if (property == "pause") paused = value }
         }
@@ -62,7 +69,7 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
         override fun event(eventId: Int) {
             main.post {
                 when (eventId) {
-                    MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null; subAdded = false; pushSubtitle(force = true) }
+                    MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null }
                     MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) error = "تعذّر فتح الفيديو"
                 }
             }
@@ -81,8 +88,9 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
         mpv.setOptionString("idle", "yes")
         mpv.setOptionString("keep-open", "always")
         mpv.setOptionString("hr-seek", "yes")
-        mpv.setOptionString("sub-font", "sans-serif")
-        mpv.setOptionString("sub-ass-override", "no")
+        // the subtitle is the app's: no track of the file's own on the picture
+        mpv.setOptionString("sid", "no")
+        mpv.setOptionString("sub-auto", "no")
         mpv.setOptionString("osd-level", "0")
         mpv.init()
         mpv.addObserver(observer)
@@ -90,19 +98,50 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
         mpv.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         mpv.observeProperty("speed", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        mpv.observeProperty("video-params/dw", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        mpv.observeProperty("video-params/dh", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        mpv.observeProperty("video-params/rotate", MPVLib.MpvFormat.MPV_FORMAT_INT64)
     }
+
+    /** Released: every call after it does nothing (a view going away after the player was let go, say). */
+    private var released = false
 
     // ------------------------------------------------------------------ the surface
 
-    fun attach(surface: Surface) {
-        mpv.attachSurface(surface)
+    fun attach(s: Surface) {
+        if (released) return
+        // another view still holds the picture (the inline one, going full screen): mpv lets go of that
+        // surface first, while it is still alive, and starts drawing anew on this one
+        if (surface != null && surface !== s) detach(surface)
+        surface = s
+        mpv.attachSurface(s)
         mpv.setOptionString("force-window", "yes")
         mpv.setPropertyString("vo", "gpu")
+        pending?.let { pending = null; open(it) }
     }
 
-    fun resize(width: Int, height: Int) = mpv.setPropertyString("android-surface-size", "${width}x$height")
+    fun resize(width: Int, height: Int) {
+        if (!released) mpv.setPropertyString("android-surface-size", "${width}x$height")
+    }
 
-    fun detach() {
+    /**
+     * The view of [s] went away (its texture already freed with it, so mpv's drawing there fails at
+     * once instead of waiting). On the next turn of the main thread — after a player being let go in the
+     * same frame has been: a view going away with its screen (a rotation, the editor closed) no longer
+     * asks a busy mpv to change its output first (vo=null), which stalled the screen's thread on the
+     * emulator. A view going away from a player that stays: mpv stops drawing there.
+     */
+    fun viewGone(s: Surface) {
+        main.post {
+            if (!released) detach(s)
+            s.release()
+        }
+    }
+
+    /** The view of [s] went away: mpv stops drawing there, unless it already draws on another. */
+    fun detach(s: Surface? = null) {
+        if (released || (s != null && s !== surface)) return
+        surface = null
         mpv.setPropertyString("vo", "null")
         mpv.setOptionString("force-window", "no")
         mpv.detachSurface()
@@ -110,132 +149,74 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
 
     // ------------------------------------------------------------------ playing
 
-    /** A video by its content uri: mpv reads it through a file descriptor it closes itself. */
+    /** A video waiting for a surface to draw on (mpv cannot open its video output without one). */
+    private var pending: Uri? = null
+
+    /**
+     * A video by its content uri: mpv reads it through a file descriptor it closes itself. Opened once
+     * the view's surface is there: opened before, mpv fails to open its video output and drops the
+     * video («No video or audio streams selected»), as the region screen showed on the emulator.
+     */
     fun load(uri: Uri) {
-        loaded = false; error = null
+        if (released) return
+        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0
+        if (surface == null) { pending = uri; return }
+        pending = null
+        open(uri)
+    }
+
+    private fun open(uri: Uri) {
         val fd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.detachFd() }.getOrNull()
         if (fd == null) { error = "تعذّر فتح الفيديو"; return }
         mpv.command(arrayOf("loadfile", "fdclose://$fd"))
         mpv.setPropertyBoolean("pause", true)
     }
 
-    fun togglePause() { stopAt = null; mpv.setPropertyBoolean("pause", !paused) }
-    fun pause() { stopAt = null; mpv.setPropertyBoolean("pause", true) }
+    fun togglePause() { if (released) return; stopAt = null; mpv.setPropertyBoolean("pause", !paused) }
+    fun pause() { if (released) return; stopAt = null; mpv.setPropertyBoolean("pause", true) }
 
-    /** To [seconds], exactly (Subtitle Edit seeks to the frame). */
-    fun seek(seconds: Double) {
-        position = seconds.coerceAtLeast(0.0)
-        mpv.command(arrayOf("seek", position.toString(), "absolute+exact"))
+    /**
+     * To [seconds]: exactly, to the frame (Subtitle Edit), or — while a finger drags the seek bar — to the
+     * nearest key frame, which a phone decodes at once.
+     */
+    fun seek(seconds: Double, exact: Boolean = true) {
+        if (released) return
+        position = seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE)
+        mpv.command(arrayOf("seek", position.toString(), if (exact) "absolute+exact" else "absolute+keyframes"))
     }
 
-    fun frameStep(forward: Boolean) { stopAt = null; mpv.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
+    fun frameStep(forward: Boolean) { if (released) return; stopAt = null; mpv.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
 
-    fun changeSpeed(s: Double) = mpv.setPropertyDouble("speed", s)
+    fun changeSpeed(s: Double) { if (!released) mpv.setPropertyDouble("speed", s) }
 
     /** From [fromMs] to [toMs], then a pause (Subtitle Edit's «play selected lines»). */
     fun playSpan(fromMs: Long, toMs: Long) {
+        if (released) return
         seek(fromMs / 1000.0)
         stopAt = toMs / 1000.0
         mpv.setPropertyBoolean("pause", false)
     }
 
-    // ------------------------------------------------------------------ the subtitle on the video
-
-    /** The lines to show (MpvReloader: rewritten and reloaded only when the text changed). */
-    fun showSubtitle(entries: List<SubEntry>) {
-        subText = assOf(entries)
-        pushSubtitle(force = false)
-    }
-
-    private var shown: String? = null
-
-    private fun pushSubtitle(force: Boolean) {
-        val text = subText ?: return
-        if (!loaded || (!force && text == shown && subAdded)) return
-        val f = subFile ?: File(ctx.cacheDir, "mpv_preview.ass").also { subFile = it }
-        runCatching { f.writeText(text) }
-        if (!subAdded) {
-            mpv.command(arrayOf("sub-remove"))
-            mpv.command(arrayOf("sub-add", f.absolutePath, "select"))
-            subAdded = true
-        } else mpv.command(arrayOf("sub-reload"))
-        shown = text
-    }
-
+    /**
+     * Lets mpv go, on a thread of its own: mpv waits for its decoder to stop before it returns, which
+     * may take a while (a hardware decoder being reopened, say) — never on the screen's thread.
+     */
     fun release() {
+        if (released) return
+        released = true
+        pending = null
         runCatching { mpv.removeObserver(observer) }
-        runCatching { mpv.destroy() }
-        subFile?.delete()
+        val m = mpv
+        Thread({ runCatching { m.destroy() } }, "mpv-release").start()
     }
 
     companion object {
         /** A player, or null with the reason when mpv cannot start here (no native library, say). */
         fun create(ctx: Context): Pair<MpvPlayer?, String?> = try {
-            prepareFonts(ctx)
             val lib = MPVLib.create(ctx) ?: return null to "تعذّر تشغيل mpv"
             MpvPlayer(ctx.applicationContext, lib).also { it.setup() } to null
         } catch (t: Throwable) {
             null to "تعذّر تشغيل mpv: ${t.message ?: t.javaClass.simpleName}"
         }
-
-        /** fontconfig, pointed at the phone's fonts, with its cache in the app's files. */
-        private fun prepareFonts(ctx: Context) {
-            val dir = File(ctx.filesDir, "fontconfig").apply { mkdirs() }
-            val conf = File(dir, "fonts.conf")
-            val cache = File(dir, "cache").apply { mkdirs() }
-            val text = """<?xml version="1.0"?>
-<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-<fontconfig>
-  <dir>/system/fonts</dir>
-  <dir>/product/fonts</dir>
-  <cachedir>${cache.absolutePath}</cachedir>
-  <alias><family>sans-serif</family><prefer><family>Roboto</family><family>Noto Naskh Arabic</family><family>Noto Sans Arabic</family></prefer></alias>
-  <alias><family>Arial</family><prefer><family>Roboto</family><family>Noto Naskh Arabic</family></prefer></alias>
-</fontconfig>
-"""
-            if (!conf.exists() || conf.readText() != text) conf.writeText(text)
-            runCatching { android.system.Os.setenv("FONTCONFIG_FILE", conf.absolutePath, true) }
-        }
-
-        // -------------------------------------------------------------- Subtitle Edit's preview file
-
-        /** HeaderNoStyles with the mpv preview style of Subtitle Edit's defaults (SeVideo.MpvPreview…). */
-        private const val HEADER = "[Script Info]\n" +
-            "; This is an Advanced Sub Station Alpha v4+ script.\n" +
-            "Title: MPV preview file\n" +
-            "ScriptType: v4.00+\n" +
-            "\n" +
-            "[V4+ Styles]\n" +
-            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" +
-            "Style: Default,Arial,20,&H00FFFFFF,&H0000FFFF,&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,2,10,10,10,1\n" +
-            "\n" +
-            "[Events]\n" +
-            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
-
-        internal fun assOf(entries: List<SubEntry>): String {
-            val sb = StringBuilder(HEADER)
-            for (e in entries) {
-                val text = if (Rtl.hasRtlLetter(e.text)) Rtl.embed(e.text) else e.text
-                sb.append("Dialogue: 0,").append(assTime(e.startMs)).append(',').append(assTime(e.endMs))
-                    .append(",Default,,0,0,0,,").append(assText(text)).append('\n')
-            }
-            return sb.toString()
-        }
-
-        /** H:MM:SS.cc (ASSA keeps centiseconds). */
-        private fun assTime(ms: Long): String {
-            val cs = (ms.coerceAtLeast(0) / 10)
-            val h = cs / 360000
-            val m = cs / 6000 % 60
-            val s = cs / 100 % 60
-            val c = cs % 100
-            return String.format(java.util.Locale.US, "%d:%02d:%02d.%02d", h, m, s, c)
-        }
-
-        /** SubRip text in ASSA: line breaks as \N, the SubRip tags as override tags. */
-        private fun assText(t: String): String = t.replace("\r\n", "\n").replace("\n", "\\N")
-            .replace("<i>", "{\\i1}").replace("</i>", "{\\i0}")
-            .replace("<b>", "{\\b1}").replace("</b>", "{\\b0}")
-            .replace("<u>", "{\\u1}").replace("</u>", "{\\u0}")
     }
 }

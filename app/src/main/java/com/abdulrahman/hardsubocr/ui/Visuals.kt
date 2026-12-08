@@ -176,6 +176,49 @@ object AppIcons {
         "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
     )
 
+    /**
+     * 3.0.29: the reading engines as the app's own marks, in two tones (the softer part at 45 %), drawn
+     * for this app — no company's logo: reading text in a frame (Lens), an eye on a cloud (Cloud Vision),
+     * sparkles (a model that writes: Gemini).
+     */
+    private fun duo(name: String, solid: List<String>, soft: List<String>, evenOdd: Boolean = false): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        val type = if (evenOdd) androidx.compose.ui.graphics.PathFillType.EvenOdd else androidx.compose.ui.graphics.PathFillType.NonZero
+        for (d in soft) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), fillAlpha = 0.45f, pathFillType = type)
+        for (d in solid) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), pathFillType = type)
+        return b.build()
+    }
+
+    val EngineLens: ImageVector = duo(
+        "engineLens",
+        solid = listOf(
+            "M3,8V5c0,-1.1 0.9,-2 2,-2h3v2H5v3H3z", "M16,3h3c1.1,0 2,0.9 2,2v3h-2V5h-3V3z",
+            "M3,16h2v3h3v2H5c-1.1,0 -2,-0.9 -2,-2v-3z", "M19,16h2v3c0,1.1 -0.9,2 -2,2h-3v-2h3v-3z",
+            "M8,9.25h8c0.55,0 1,0.45 1,1s-0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1z"
+        ),
+        soft = listOf("M8,12.75h5c0.55,0 1,0.45 1,1s-0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1z")
+    )
+
+    val EngineVision: ImageVector = duo(
+        "engineVision",
+        solid = listOf(
+            "M6.6,14.2C7.9,12.1 9.8,11 12,11s4.1,1.1 5.4,3.2C16.1,16.3 14.2,17.4 12,17.4s-4.1,-1.1 -5.4,-3.2zM10.3,14.2a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0z"
+        ),
+        soft = listOf(
+            "M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96z"
+        ),
+        evenOdd = true
+    )
+
+    val EngineAi: ImageVector = duo(
+        "engineAi",
+        solid = listOf("M11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5z"),
+        soft = listOf(
+            "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9z",
+            "M19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
+        )
+    )
+
     /** A globe: OpenRouter's many models. */
     val Globe: ImageVector = icon(
         "globe",
@@ -187,6 +230,17 @@ object AppIcons {
         "key",
         "M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"
     )
+
+    /** 3.0.29: the player — to the line before / after, a frame back / forward, the whole screen and back. */
+    val LineBack: ImageVector = icon("lineBack", "M6,6h2v12H6zM9.5,12l8.5,6V6z")
+    val LineNext: ImageVector = icon("lineNext", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
+    val FrameBack: ImageVector = icon("frameBack", "M15.41,16.59L10.83,12l4.58,-4.59L14,6l-6,6 6,6 1.41,-1.41z")
+    val FrameNext: ImageVector = icon("frameNext", "M8.59,16.59L13.17,12 8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41z")
+    val Fullscreen: ImageVector = icon("fullscreen", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z")
+    val FullscreenExit: ImageVector = icon("fullscreenExit", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,5v3h3v2h-5V5h2z")
+    /** A line's start and end set at the video's place: an edge with an arrow into it. */
+    val SetStart: ImageVector = icon("setStart", "M4,5h2v14H4zM20,11H11.83l3.58,-3.59L14,6l-6,6 6,6 1.41,-1.41L11.83,13H20z")
+    val SetEnd: ImageVector = icon("setEnd", "M18,5h2v14h-2zM4,11h8.17L8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41L12.17,13H4z")
 
     /** Two bars: pause. */
     val Pause: ImageVector = icon("pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")

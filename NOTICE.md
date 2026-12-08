@@ -25,6 +25,11 @@ licence is GPL-3.0-or-later.
 | mbedTLS | Apache-2.0 |
 | lua 5.2 | MIT |
 | libunibreak | Zlib |
+| Backdrop / AndroidLiquidGlass (Kyant), vendored in `app/src/main/java/com/kyant/backdrop` (commit e09a0cb, adapted) | Apache-2.0 |
+
+The liquid glass of the bar, the rail and the main button is Kyant's Backdrop library
+(github.com/Kyant0/AndroidLiquidGlass, Apache License 2.0, © Kyant): its source is included and adapted
+(Android only, Compose 1.7 and Kotlin 2.1 APIs); each file says so at its top.
 
 The right-to-left tools, the multiple replace and the find & replace are ports of Subtitle Edit
 (Nikolaj Olsson): its 4.x line is GPL-3.0, its 5.x line MIT.

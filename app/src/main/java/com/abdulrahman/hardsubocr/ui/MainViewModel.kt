@@ -571,6 +571,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Device tests only (3.0.29): a video file as the source, without the system's picker. */
+    @androidx.annotation.VisibleForTesting
+    internal fun useVideoForTest(uri: Uri, name: String) {
+        video = PickedFile(uri, name)
+        preview = null; maskOverlay = null
+        filmJob?.cancel(); filmKey = null; filmstrip = emptyList()
+        loadVideoInfo(uri)
+    }
+
     /** Tests only: the region screen with a given frame, video and strip (no video file in a test). */
     @androidx.annotation.VisibleForTesting
     internal fun showPreviewForTest(frame: Bitmap, info: VideoInfo, strip: List<Bitmap?>, atUs: Long) {

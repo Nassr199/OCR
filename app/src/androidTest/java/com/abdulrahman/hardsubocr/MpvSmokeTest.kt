@@ -9,7 +9,6 @@ import androidx.activity.ComponentActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.ui.MpvPlayer
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -20,8 +19,8 @@ import java.io.File
 /**
  * 3.0.28: the editor's mpv player on a real Android (an emulator in CI, workflow "mpv check"): it
  * starts, opens a real video (Big Buck Bunny, Blender Foundation, CC BY 3.0, pushed into the app's
- * files by the workflow), plays it, and draws an Arabic subtitle line through libass. The screen is
- * saved for a person to look at; the numbers go to a text file.
+ * files by the workflow), and plays it. 3.0.29: mpv draws the picture alone (the subtitle is the
+ * app's, see UiOnDeviceTest), and reports its shape. The numbers go to a text file.
  */
 @RunWith(AndroidJUnit4::class)
 class MpvSmokeTest {
@@ -45,17 +44,11 @@ class MpvSmokeTest {
                         p.attach(Surface(st)); p.resize(w, h)
                     }
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = p.resize(w, h)
-                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { p.detach(); return true }
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { p.detach(null); return true } // a no-op once released
                     override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                 }
                 act.setContentView(view)
                 p.load(Uri.fromFile(video))
-                p.showSubtitle(
-                    listOf(
-                        SubEntry(0, 30_000, "اتساءل .. اذا كانت رون تشان ستسعد ."),
-                        SubEntry(30_000, 60_000, "- هل أنت بخير؟\n- نعم، أنا بخير.")
-                    )
-                )
             }
             assertNotNull("mpv did not start: $report", player)
             val p = player!!
@@ -68,7 +61,8 @@ class MpvSmokeTest {
             inst.runOnMainSync { p.seek(target); p.togglePause() }
             waited = 0
             while (p.position < target + 1.5 && waited < 30_000) { Thread.sleep(200); waited += 200 }
-            report.append("position: ").append(p.position).append(" duration: ").append(p.duration).append(" paused: ").append(p.paused).append('\n')
+            report.append("position: ").append(p.position).append(" duration: ").append(p.duration).append(" paused: ").append(p.paused)
+                .append(" aspect: ").append(p.aspect).append('\n')
             inst.runOnMainSync { p.pause() }
             Thread.sleep(1500)
             val shot: Bitmap? = inst.uiAutomation.takeScreenshot()

@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.kyant.backdrop.backdrops.layerBackdrop
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -152,7 +153,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val context = LocalContext.current
     val state by vm.job.collectAsState()
     val running = state is JobState.Running
-    val backdrop = rememberBackdrop()
+    // 3.0.29: Kyant's Liquid Glass: the page recorded once, every glass over it draws it through its lens
+    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -206,7 +208,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             Chrome(top = top, bottom = navBottom + 12.dp + 66.dp + 24.dp, start = 0.dp, wide = false)
         }
 
-        Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             AppBackground()
             CompositionLocalProvider(LocalChrome provides chrome) {
                 AnimatedContent(targetState = tab, transitionSpec = { Motion.fadeThrough() }, label = "tab") { t ->
@@ -221,16 +223,20 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             // 3.0.27: nothing veils the page under the bar: the glass itself shows what scrolls beneath it
         }
 
-        if (wide) {
+        // 3.0.29: the editor's video on the whole screen: no bar, no rail
+        val immersive = tab == Tab.EDITOR && vm.editor.fullscreen && vm.editor.video != null
+        if (immersive) {
+            // nothing over the video
+        } else if (wide) {
             Column(
                 Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = safe.calculateStartPadding(ld) + 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                GlassTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true)
+                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true)
                 Spacer(Modifier.height(14.dp))
-                GlassAction(backdrop, running, null, action, save = saving)
+                LiquidAction(backdrop, running, null, action, save = saving)
             }
         } else {
             // four tabs as wide as fit beside the button (up to 70 dp); the button carries its label where the
@@ -248,9 +254,9 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlassTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, itemWidth = tabW)
+                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW)
                 Spacer(Modifier.width(10.dp))
-                GlassAction(backdrop, running, label, action, save = saving)
+                LiquidAction(backdrop, running, label, action, save = saving)
             }
         }
 

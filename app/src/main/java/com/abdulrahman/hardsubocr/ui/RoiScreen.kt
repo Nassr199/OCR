@@ -31,13 +31,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +87,7 @@ import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlin.math.abs
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 // ============================================================================ the region screen
@@ -108,6 +106,9 @@ private enum class Grip { TOP, BOTTOM, LEFT, RIGHT, TOP_LEFT, TOP_RIGHT, BOTTOM_
 
 @Composable
 fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
+    // 3.0.29: the source video plays here on mpv, under the region (the frame picture where mpv cannot run)
+    val slot = rememberPlayer(vm.video?.uri)
+    RoiPlayerSync(vm, slot?.player)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -128,9 +129,9 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
                         Modifier.weight(1.3f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        RegionPicture(vm, maxPictureHeight = screenH * 0.62f)
+                        RegionPicture(vm, slot, maxPictureHeight = screenH * 0.62f)
                         RegionReadout(vm)
-                        TimelineCard(vm)
+                        TimelineCard(vm, slot?.player)
                     }
                     Column(
                         Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
@@ -148,10 +149,10 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     GuideHint()
-                    RegionPicture(vm, maxPictureHeight = screenH * 0.55f)
+                    RegionPicture(vm, slot, maxPictureHeight = screenH * 0.55f)
                     RegionReadout(vm)
                     Presets(vm)
-                    TimelineCard(vm)
+                    TimelineCard(vm, slot?.player)
                     DetectorCard(vm)
                     Spacer(Modifier.height(16.dp))
                 }
@@ -169,10 +170,12 @@ private fun GuideHint() {
 
 /** The frame with the region on it: edges and corners have grips, the inside moves, outside draws anew. */
 @Composable
-private fun RegionPicture(vm: MainViewModel, maxPictureHeight: Dp) {
+private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight: Dp) {
     val info = vm.videoInfo
     val bmp = vm.preview
+    val player = slot?.player
     val aspect = when {
+        player != null && player.aspect > 0f -> player.aspect
         bmp != null -> bmp.width.toFloat() / bmp.height
         info != null && info.height > 0 -> info.width.toFloat() / info.height
         else -> 16f / 9f
@@ -197,7 +200,9 @@ private fun RegionPicture(vm: MainViewModel, maxPictureHeight: Dp) {
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.Black)
             ) {
-                if (img != null) {
+                if (player != null) {
+                    VideoBox(slot, Modifier.fillMaxSize(), fallbackAspect = aspect, shape = RoundedCornerShape(16.dp))
+                } else if (img != null) {
                     Image(img, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
                 }
                 Canvas(
@@ -211,7 +216,11 @@ private fun RegionPicture(vm: MainViewModel, maxPictureHeight: Dp) {
                                 val start = roi.normalized()
                                 val g = hit(down.position, start, sw, sh, 26.dp.toPx())
                                 val moved = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-                                    ?: return@awaitEachGesture
+                                if (moved == null) {
+                                    // a tap: the video plays or stops
+                                    if (currentEvent.changes.none { it.pressed }) player?.togglePause()
+                                    return@awaitEachGesture
+                                }
                                 grip = g
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 vm.setRoi(dragged(g, start, down.position, moved.position, sw, sh), persist = false)
@@ -234,7 +243,8 @@ private fun RegionPicture(vm: MainViewModel, maxPictureHeight: Dp) {
                     drawRect(dim, Offset(0f, box.bottom), Size(size.width, size.height - box.bottom))
                     drawRect(dim, Offset(0f, box.top), Size(box.left, box.height))
                     drawRect(dim, Offset(box.right, box.top), Size(size.width - box.right, box.height))
-                    if (vm.showMask && overlayImg != null && grip == null) {
+                    val still = player == null || (player.paused && abs((player.position * 1_000_000).toLong() - vm.previewTimeUs) < 120_000)
+                    if (vm.showMask && overlayImg != null && grip == null && still) {
                         drawImage(
                             overlayImg,
                             srcOffset = IntOffset.Zero,
@@ -264,7 +274,7 @@ private fun RegionPicture(vm: MainViewModel, maxPictureHeight: Dp) {
                         strokeWidth = 2.5.dp, color = Color.White
                     )
                 }
-                if (bmp == null && !vm.previewLoading) {
+                if (player == null && bmp == null && !vm.previewLoading) {
                     Text("لا توجد معاينة", color = Color.White, modifier = Modifier.align(Alignment.Center))
                 }
             }
@@ -373,40 +383,97 @@ private fun pct(f: Float) = String.format(java.util.Locale.US, "%.1f%%", f * 100
 
 // ---------------------------------------------------------------------------- the region in numbers
 
-/** Where the top and bottom edges are (% of the height and video px), each with fine steps of 0.5 %. */
+/**
+ * Where the top and bottom edges are (% of the height and video px). 3.0.29: each set on a ruler — a
+ * finger drags it as far and as finely as it likes (a whole ruler's width moves the edge 12 % of the
+ * height, a tick every half per cent felt in the hand); no arrows to press again and again.
+ */
 @Composable
 private fun RegionReadout(vm: MainViewModel) {
     val r = vm.roi.normalized()
     val videoH = vm.videoInfo?.height ?: 0
-    fun nudge(top: Boolean, by: Float) {
-        val n = if (top) r.copy(top = (r.top + by).coerceIn(0f, r.bottom - MIN_H))
-        else r.copy(bottom = (r.bottom + by).coerceIn(r.top + MIN_H, 1f))
-        vm.setRoi(n, persist = true)
+    fun set(top: Boolean, to: Float, persist: Boolean) {
+        val now = vm.roi.normalized()
+        val n = if (top) now.copy(top = to.coerceIn(0f, now.bottom - MIN_H))
+        else now.copy(bottom = to.coerceIn(now.top + MIN_H, 1f))
+        vm.setRoi(n, persist)
     }
-    Row(Modifier.fillMaxWidth().glassCard(RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        EdgeControl("الحد العلوي", r.top, videoH, Modifier.weight(1f), up = { nudge(true, -0.005f) }, down = { nudge(true, 0.005f) })
-        Box(Modifier.width(1.dp).height(36.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
-        Spacer(Modifier.width(12.dp))
-        EdgeControl("الحد السفلي", r.bottom, videoH, Modifier.weight(1f), up = { nudge(false, -0.005f) }, down = { nudge(false, 0.005f) })
+    Column(Modifier.fillMaxWidth().glassCard(RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        EdgeRuler("الحد العلوي", r.top, videoH, onMove = { set(true, it, false) }, onDone = { set(true, it, true) })
+        EdgeRuler("الحد السفلي", r.bottom, videoH, onMove = { set(false, it, false) }, onDone = { set(false, it, true) })
     }
 }
 
 @Composable
-private fun EdgeControl(label: String, at: Float, videoH: Int, modifier: Modifier, up: () -> Unit, down: () -> Unit) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(swashTitle(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("⁦" + pct(at) + "⁩", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-            if (videoH > 0) {
-                Text(
-                    "⁦${(at * videoH).roundToInt()} px⁩",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1
-                )
+private fun EdgeRuler(label: String, at: Float, videoH: Int, onMove: (Float) -> Unit, onDone: (Float) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val value by rememberUpdatedState(at)
+    var active by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(92.dp)) {
+            Text(swashTitle(label), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            Text("⁦" + pct(at) + "⁩", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (active) scheme.primary else scheme.onSurface, maxLines = 1)
+            if (videoH > 0) Text("⁦${(at * videoH).roundToInt()} px⁩", style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+        }
+        Spacer(Modifier.width(10.dp))
+        // a ruler of the edge's place, in half per cents
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Canvas(
+                Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.onSurface.copy(alpha = if (active) 0.10f else 0.06f))
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            active = true
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            var v = value
+                            var lastTick = (v * 200).roundToInt()
+                            val perPx = 0.12f / size.width.coerceAtLeast(1)
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!c.pressed) break
+                                val dx = c.positionChange().x
+                                if (dx != 0f) {
+                                    c.consume()
+                                    // the ruler follows the finger: pulled left, a lower edge comes to the middle mark
+                                    v = (v - dx * perPx).coerceIn(0f, 1f)
+                                    onMove(v)
+                                    val tick = (v * 200).roundToInt()
+                                    if (tick != lastTick) { lastTick = tick; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                }
+                            }
+                            onDone(v)
+                            active = false
+                        }
+                    }
+            ) {
+                val cx = size.width / 2
+                val step = size.width / 0.12f * 0.005f   // px between ticks of 0.5 %
+                val first = ((at * 200f) - (cx / step)).toInt() - 1
+                val count = (size.width / step).toInt() + 3
+                for (k in 0..count) {
+                    val tick = first + k
+                    if (tick < 0 || tick > 200) continue
+                    // the values grow to the right; the ruler moves with the finger
+                    val x = cx + (tick / 200f - at) * (size.width / 0.12f)
+                    val major = tick % 10 == 0
+                    val h = if (major) size.height * 0.42f else size.height * 0.22f
+                    drawLine(
+                        scheme.onSurfaceVariant.copy(alpha = if (major) 0.7f else 0.35f),
+                        Offset(x, size.height / 2 - h / 2), Offset(x, size.height / 2 + h / 2),
+                        (if (major) 1.6.dp else 1.dp).toPx(), StrokeCap.Round
+                    )
+                }
+                // the edge's place, fixed in the middle
+                drawLine(if (active) scheme.primary else Amber, Offset(cx, 6.dp.toPx()), Offset(cx, size.height - 6.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
             }
         }
-        FilledTonalIconButton(onClick = up, modifier = Modifier.size(34.dp)) { Icon(Icons.Filled.KeyboardArrowUp, "$label أعلى") }
-        Spacer(Modifier.width(4.dp))
-        FilledTonalIconButton(onClick = down, modifier = Modifier.size(34.dp)) { Icon(Icons.Filled.KeyboardArrowDown, "$label أسفل") }
     }
 }
 
@@ -429,25 +496,34 @@ private fun Presets(vm: MainViewModel) {
  * picture follows; tap to jump), and steps back and forward of 5 s, 1 s and one frame.
  */
 @Composable
-private fun TimelineCard(vm: MainViewModel) {
+private fun TimelineCard(vm: MainViewModel, player: MpvPlayer?) {
     val info = vm.videoInfo
     val dur = info?.durationUs ?: 0L
     val frameUs = info?.frameUs ?: 41_708L
+    // read where it is drawn: the playing video recomposes the clock alone and redraws the strip's playhead
+    val nowUs: () -> Long = { if (player != null && player.loaded) (player.position * 1_000_000).toLong() else vm.previewTimeUs }
     SectionCard("الوقت في الفيديو", "🎞") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
-            Text(
-                "⁦" + clock(vm.previewTimeUs) + "⁩",
-                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
-                color = MaterialTheme.colorScheme.primary
-            )
+            RoiClock(nowUs)
             Spacer(Modifier.width(8.dp))
             Text("⁦/ " + clock(dur).substringBefore('.') + "⁩", style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
         }
         Spacer(Modifier.height(10.dp))
-        FilmStrip(vm, dur)
+        FilmStrip(vm, dur, player, nowUs)
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (player != null) {
+            // 3.0.29: the video plays here: play / pause, a frame back and forward, five seconds back and forward
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                    StepPill("−5 ث", player.loaded) { player.seek(player.position - 5) }
+                    TransportButton(AppIcons.FrameBack, "إطار للخلف", player.loaded) { player.frameStep(false) }
+                    TransportButton(if (player.paused) AppIcons.Play else AppIcons.Pause, if (player.paused) "تشغيل" else "إيقاف مؤقت", player.loaded, main = true) { player.togglePause() }
+                    TransportButton(AppIcons.FrameNext, "إطار للأمام", player.loaded) { player.frameStep(true) }
+                    StepPill("+5 ث", player.loaded) { player.seek(player.position + 5) }
+                }
+            }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // in Arabic the timeline runs right to left: back is on the right, forward on the left
             StepGroup("للخلف", listOf("5 ث" to -5_000_000L, "1 ث" to -1_000_000L, "إطار" to -frameUs), Modifier.weight(1f)) {
                 vm.loadPreview(vm.previewTimeUs + it)
@@ -457,7 +533,47 @@ private fun TimelineCard(vm: MainViewModel) {
             }
         }
         Spacer(Modifier.height(6.dp))
-        Hint("اسحب على شريط اللقطات للتنقل، وتتبعك الصورة. ابحث عن لحظة فيها ترجمة من سطرين، وتأكد أن المنطقة تشملها كاملة.")
+        Hint(
+            if (player != null) "اسحب على شريط اللقطات ويتبعك الفيديو، أو شغّله واضغط على الصورة لإيقافه. ابحث عن لحظة فيها ترجمة من سطرين، وتأكد أن المنطقة تشملها كاملة. القناع الأحمر يظهر والفيديو متوقف."
+            else "اسحب على شريط اللقطات للتنقل، وتتبعك الصورة. ابحث عن لحظة فيها ترجمة من سطرين، وتأكد أن المنطقة تشملها كاملة."
+        )
+    }
+}
+
+@Composable
+private fun RoiClock(nowUs: () -> Long) {
+    Text(
+        "⁦" + clock(nowUs()) + "⁩",
+        style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp),
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
+private fun StepPill(text: String, enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.height(38.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
+        Text(text, fontSize = 12.sp, maxLines = 1)
+    }
+}
+
+/**
+ * 3.0.29: the region screen's video and the detector agree: the video starts where the frame picture
+ * was; whenever it rests on a frame, that frame is read for the red mask (the text the detector sees).
+ */
+@Composable
+private fun RoiPlayerSync(vm: MainViewModel, player: MpvPlayer?) {
+    val p = player ?: return
+    LaunchedEffect(p, p.loaded) {
+        if (p.loaded) p.seek(vm.previewTimeUs / 1_000_000.0)
+    }
+    LaunchedEffect(p) {
+        androidx.compose.runtime.snapshotFlow { if (p.loaded && p.paused) (p.position * 1_000_000).toLong() else null }
+            .collectLatest { t ->
+                if (t != null && abs(t - vm.previewTimeUs) > 20_000) {
+                    kotlinx.coroutines.delay(260)
+                    vm.loadPreview(t)
+                }
+            }
     }
 }
 
@@ -480,7 +596,7 @@ private fun StepGroup(title: String, steps: List<Pair<String, Long>>, modifier: 
 
 /** Frames across the whole video with the playhead on them. Right to left, as the app reads. */
 @Composable
-private fun FilmStrip(vm: MainViewModel, dur: Long) {
+private fun FilmStrip(vm: MainViewModel, dur: Long, player: MpvPlayer? = null, nowUs: () -> Long = { vm.previewTimeUs }) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val haptic = LocalHapticFeedback.current
     BoxWithConstraints(Modifier.fillMaxWidth().height(64.dp)) {
@@ -492,8 +608,12 @@ private fun FilmStrip(vm: MainViewModel, dur: Long) {
                 .fillMaxSize()
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF0C1413))
-                .pointerInput(dur, rtl) {
+                .pointerInput(dur, rtl, player) {
                     if (dur <= 0) return@pointerInput
+                    // with the player: the video follows the finger (key frames), and lands on the exact frame
+                    fun go(t: Long, exact: Boolean) {
+                        if (player != null && player.loaded) player.seek(t / 1_000_000.0, exact) else vm.loadPreview(t)
+                    }
                     fun timeAt(x: Float): Long {
                         var f = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
                         if (rtl) f = 1f - f
@@ -503,15 +623,18 @@ private fun FilmStrip(vm: MainViewModel, dur: Long) {
                         val down = awaitFirstDown()
                         down.consume()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        vm.loadPreview(timeAt(down.position.x))
+                        var last = timeAt(down.position.x)
+                        go(last, exact = false)
                         while (true) {
                             val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             if (!ch.pressed) break
                             if (ch.positionChange() != Offset.Zero) {
                                 ch.consume()
-                                vm.loadPreview(timeAt(ch.position.x))
+                                last = timeAt(ch.position.x)
+                                go(last, exact = false)
                             }
                         }
+                        go(last, exact = true)
                     }
                 }
         ) {
@@ -527,7 +650,7 @@ private fun FilmStrip(vm: MainViewModel, dur: Long) {
                 }
             }
             Canvas(Modifier.fillMaxSize()) {
-                val f = if (dur > 0) (vm.previewTimeUs.toFloat() / dur).coerceIn(0f, 1f) else 0f
+                val f = if (dur > 0) (nowUs().toFloat() / dur).coerceIn(0f, 1f) else 0f
                 val x = (if (rtl) 1f - f else f) * size.width
                 // what is behind the playhead is shaded
                 if (rtl) drawRect(Color.Black.copy(alpha = 0.35f), Offset(x, 0f), Size(size.width - x, size.height))

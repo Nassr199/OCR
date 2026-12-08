@@ -120,12 +120,14 @@ class ScreenShots {
         name: String, tab: Tab, state: JobState = JobState.Idle, bgCard: Boolean = false, fontScale: Float = 1f,
         setup: ((MainViewModel) -> Unit)? = null,
         look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        black: Boolean = false,
         before: (() -> Unit)? = null
     ) {
         JobManager.preview(state)
         // 3.0.26: the look of this picture (the Application keeps it between tests: put back after)
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = look?.first ?: com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
-        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = look?.second ?: com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = look?.second ?: com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = black
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -166,7 +168,8 @@ class ScreenShots {
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         JobManager.preview(JobState.Idle)
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
-        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
     }
 
     // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
@@ -305,6 +308,16 @@ class ScreenShots {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_7_editor() = shot("tablet_7_editor", Tab.EDITOR, setup = { openEditor(it, 1) })
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_8_upright_editor() = shot("tablet_8_upright_editor", Tab.EDITOR, setup = { openEditor(it, 0) })
 
+    /** 3.0.29: the night's true black (OLED), on the extraction tab and on the appearance page. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_41_night() =
+        shot("phone_41_night", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE, black = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_42_night_appearance() =
+        shot("phone_42_night_appearance", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE, black = true) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_43_graphite_light() =
+        shot("phone_43_graphite_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {
         rule.onNodeWithText("المظهر").performClick()
         rule.mainClock.advanceTimeBy(1_500)

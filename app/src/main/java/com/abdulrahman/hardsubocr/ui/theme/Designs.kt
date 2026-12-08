@@ -18,7 +18,9 @@ enum class ThemeMode(val title: String) { SYSTEM("النظام"), LIGHT("فات�
  * Status colours (ready, running, failed) stay the same in every look: they carry meaning.
  */
 enum class Design(val title: String, val note: String) {
-    EMERALD("زمرّد", "الأصلي: فيروزي وعنبري"),
+    // 3.0.29: the default — neutral graphite with a cool blue, as iOS and Pixel are
+    GRAPHITE("جرافيت", "محايد: رمادي وأزرق"),
+    EMERALD("زمرّد", "الأول: فيروزي وعنبري"),
     SAPPHIRE("ياقوت", "أزرق عميق ومرجاني"),
     SAND("رمل", "دافئ: ذهبي رملي وزيتوني"),
     DUSK("شفق", "بنفسجي ووردي هادئ");
@@ -27,6 +29,7 @@ enum class Design(val title: String, val note: String) {
 
     /** The tile behind the app's mark in the header (always dark: the mark is light). */
     fun logo(): Pair<Color, Color> = when (this) {
+        GRAPHITE -> Color(0xFF2B3A55) to Color(0xFF0E1320)
         EMERALD -> Color(0xFF0B4F4A) to Color(0xFF07201E)
         SAPPHIRE -> Color(0xFF1C3F86) to Color(0xFF0B1630)
         SAND -> Color(0xFF6B4A22) to Color(0xFF2A1C0D)
@@ -37,7 +40,12 @@ enum class Design(val title: String, val note: String) {
 /** The look in use, read by [AppTheme]; set from the settings at start and from the appearance page. */
 object Appearance {
     var mode by mutableStateOf(ThemeMode.SYSTEM)
-    var design by mutableStateOf(Design.EMERALD)
+    var design by mutableStateOf(Design.GRAPHITE)
+    /** 3.0.29: the dark is the night's true black (OLED): black page, near-black cards, the look's colours kept. */
+    var black by mutableStateOf(false)
+
+    /** The colours in use: the look, light or dark, and black when the dark is the night's. */
+    fun scheme(dark: Boolean): ColorScheme = design.scheme(dark).let { if (dark && black) night(it) else it }
 
     fun dark(system: Boolean): Boolean = when (mode) {
         ThemeMode.SYSTEM -> system
@@ -47,6 +55,17 @@ object Appearance {
 }
 
 private fun darkOf(d: Design): ColorScheme = when (d) {
+    Design.GRAPHITE -> darkColorScheme(
+        primary = Color(0xFF8AB4FF), onPrimary = Color(0xFF002F66), primaryContainer = Color(0xFF1F3A66), onPrimaryContainer = Color(0xFFD6E3FF),
+        secondary = Color(0xFF7CD4F5), onSecondary = Color(0xFF003548), secondaryContainer = Color(0xFF164D63), onSecondaryContainer = Color(0xFFC2E8FF),
+        tertiary = Color(0xFFC7B8FF),
+        background = Color(0xFF111214), onBackground = Color(0xFFE4E5E8), surface = Color(0xFF111214), onSurface = Color(0xFFE4E5E8),
+        surfaceVariant = Color(0xFF26282C), onSurfaceVariant = Color(0xFFC3C6CD),
+        surfaceContainerLowest = Color(0xFF0B0C0E), surfaceContainerLow = Color(0xFF17181B), surfaceContainer = Color(0xFF1C1D21),
+        surfaceContainerHigh = Color(0xFF24262A), surfaceContainerHighest = Color(0xFF2E3035),
+        outline = Color(0xFF8D9199), outlineVariant = Color(0xFF42454B),
+        error = Color(0xFFFFB4AB), onError = Color(0xFF690005), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6)
+    )
     Design.EMERALD -> darkColorScheme(
         primary = Teal, onPrimary = Color(0xFF00201C), primaryContainer = Color(0xFF0B4F4A), onPrimaryContainer = Color(0xFFB8F2E9),
         secondary = Amber, onSecondary = Color(0xFF2B1D00), secondaryContainer = Color(0xFF4A3A10), onSecondaryContainer = Color(0xFFFFE1A6),
@@ -94,6 +113,16 @@ private fun darkOf(d: Design): ColorScheme = when (d) {
 }
 
 private fun lightOf(d: Design): ColorScheme = when (d) {
+    Design.GRAPHITE -> lightColorScheme(
+        primary = Color(0xFF1F5FD1), onPrimary = Color.White, primaryContainer = Color(0xFFDCE6FF), onPrimaryContainer = Color(0xFF001A41),
+        secondary = Color(0xFF006782), onSecondary = Color.White, secondaryContainer = Color(0xFFC2E8FF), onSecondaryContainer = Color(0xFF001F2A),
+        tertiary = Color(0xFF6750A4),
+        background = Color(0xFFF6F7F9), onBackground = Color(0xFF1A1C1F), surface = Color(0xFFF6F7F9), onSurface = Color(0xFF1A1C1F),
+        surfaceVariant = Color(0xFFE0E2E8), onSurfaceVariant = Color(0xFF44474E),
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0F1F4), surfaceContainer = Color(0xFFEAEBEF),
+        surfaceContainerHigh = Color(0xFFE4E6EA), surfaceContainerHighest = Color(0xFFDEE0E5),
+        outline = Color(0xFF74777F), outlineVariant = Color(0xFFC4C6CF)
+    )
     Design.EMERALD -> lightColorScheme(
         primary = Color(0xFF006B62), onPrimary = Color.White, primaryContainer = Color(0xFF9FF2E5), onPrimaryContainer = Color(0xFF00201C),
         secondary = Color(0xFF7D5700), onSecondary = Color.White, secondaryContainer = Color(0xFFFFDEA8), onSecondaryContainer = Color(0xFF271900),
@@ -135,3 +164,16 @@ private fun lightOf(d: Design): ColorScheme = when (d) {
         outline = Color(0xFF79748A), outlineVariant = Color(0xFFCAC4D8)
     )
 }
+
+/**
+ * 3.0.29: the night (OLED) version of a dark scheme: the page pure black (a black pixel is off on an
+ * OLED screen), the cards and fields a step above it in neutral near-blacks, the outlines quieter; the
+ * look's own colours (what is chosen, its accents) unchanged.
+ */
+fun night(c: ColorScheme): ColorScheme = c.copy(
+    background = Color.Black, surface = Color.Black,
+    surfaceVariant = Color(0xFF17171A),
+    surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF09090A), surfaceContainer = Color(0xFF0F0F11),
+    surfaceContainerHigh = Color(0xFF161618), surfaceContainerHighest = Color(0xFF1E1E21),
+    outlineVariant = Color(0xFF2C2C30)
+)

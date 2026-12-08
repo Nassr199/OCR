@@ -65,7 +65,7 @@ fun AppTheme(content: @Composable () -> Unit) {
     val dark = Appearance.dark(isSystemInDarkTheme())
     val context = LocalContext.current
     val typography = remember { appTypography(AppFonts.family(context)) }
-    val target = Appearance.design.scheme(dark)
+    val target = Appearance.scheme(dark)
     MaterialTheme(colorScheme = animatedScheme(target), typography = typography) {
         // The whole interface is Arabic: force right-to-left even on an English phone.
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

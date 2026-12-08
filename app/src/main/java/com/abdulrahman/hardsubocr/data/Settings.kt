@@ -42,6 +42,10 @@ data class RoiRect(val left: Float, val top: Float, val right: Float, val bottom
 /** 3.0.14: what becomes of a full extraction's subtitle images once its SRT is saved. */
 enum class ImagesAfter { ASK, KEEP, DELETE }
 
+/** 3.0.29: the subtitle on the editor's video by default: 6.5 % of the height, its foot at 94 %. */
+const val PLAYER_SUB_SIZE = 0.065f
+const val PLAYER_SUB_Y = 0.94f
+
 class Settings(context: Context) {
     private val sp = context.getSharedPreferences("hardsubocr_settings", Context.MODE_PRIVATE)
 
@@ -52,6 +56,25 @@ class Settings(context: Context) {
     private fun putFloat(k: String, v: Float) = sp.edit().putFloat(k, v).apply()
     private inline fun <reified T : Enum<T>> enumOf(k: String, d: T): T =
         runCatching { enumValueOf<T>(str(k, d.name)) }.getOrDefault(d)
+
+    // 3.0.29: the subtitle drawn on the editor's video — its size (a share of the video's height) and
+    // where it sits (the middle of its bottom edge, as shares of the video's width and height) — and how
+    // much of the screen the video takes in the editor (upright, and beside the lines on a wide screen)
+    var playerSubSize: Float
+        get() = sp.getFloat("player_sub_size", PLAYER_SUB_SIZE)
+        set(v) = putFloat("player_sub_size", v)
+    var playerSubX: Float
+        get() = sp.getFloat("player_sub_x", 0.5f)
+        set(v) = putFloat("player_sub_x", v)
+    var playerSubY: Float
+        get() = sp.getFloat("player_sub_y", PLAYER_SUB_Y)
+        set(v) = putFloat("player_sub_y", v)
+    var editorVideoShare: Float
+        get() = sp.getFloat("editor_video_share", 0.34f)
+        set(v) = putFloat("editor_video_share", v)
+    var editorVideoSide: Float
+        get() = sp.getFloat("editor_video_side", 0.5f)
+        set(v) = putFloat("editor_video_side", v)
 
     var engine: EngineKind
         get() = enumOf("engine", EngineKind.LENS)
@@ -175,8 +198,13 @@ class Settings(context: Context) {
         set(v) = put("theme_mode", v.name)
 
     var design: com.abdulrahman.hardsubocr.ui.theme.Design
-        get() = enumOf("theme_design", com.abdulrahman.hardsubocr.ui.theme.Design.EMERALD)
+        get() = enumOf("theme_design", com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
         set(v) = put("theme_design", v.name)
+
+    /** 3.0.29: the dark is the night's true black (OLED). */
+    var themeBlack: Boolean
+        get() = sp.getBoolean("theme_black", false)
+        set(v) = putBool("theme_black", v)
 
     var rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
         get() = if (!sp.contains("srt_rtl_mode") && sp.getBoolean("srt_rtl", false)) com.abdulrahman.hardsubocr.core.Rtl.Mode.UNICODE

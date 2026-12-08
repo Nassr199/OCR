@@ -77,7 +77,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun cuesOf(list: List<SubEntry>) = list.map { Cue(nextId++, it) }
 
     private fun reset(entries: List<SubEntry>) {
-        marked.clear(); marking = false; findHit = null; video = null; videoName = null
+        marked.clear(); marking = false; findHit = null; video = null; videoName = null; playheadMs = null; fullscreen = false
         cues.clear(); cues.addAll(cuesOf(entries))
         undo.clear(); redo.clear(); typing = null
         canUndo = false; canRedo = false
@@ -295,7 +295,34 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         videoName = display ?: runCatching { Saf.displayName(ctx, target) }.getOrNull()
     }
 
-    fun unlinkVideo() { video = null; videoName = null }
+    fun unlinkVideo() { video = null; videoName = null; playheadMs = null; fullscreen = false }
+
+    /** 3.0.29: where the video is now (the finger's place while it drags the seek bar); null with no video. */
+    var playheadMs by mutableStateOf<Long?>(null)
+    /** 3.0.29: the video fills the screen. */
+    var fullscreen by mutableStateOf(false)
+    private var playHint = 0
+
+    /** 3.0.29: the line on the video now, as Subtitle Edit marks the current line while it plays. */
+    val playing: Int? by androidx.compose.runtime.derivedStateOf {
+        val ms = playheadMs ?: return@derivedStateOf null
+        val n = cues.size
+        if (n == 0) return@derivedStateOf null
+        val h = playHint.coerceIn(0, n - 1)
+        var found: Int? = null
+        for (k in h until minOf(n, h + 4)) { val e = cues[k].e; if (ms >= e.startMs && ms < e.endMs) { found = k; break } }
+        if (found == null) for (k in 0 until n) { val e = cues[k].e; if (ms >= e.startMs && ms < e.endMs) { found = k; break } }
+        if (found != null) playHint = found
+        found
+    }
+
+    /** 3.0.29: the line before or after the video's place (to go there): the next one that starts after it, or the one before. */
+    fun neighbourCue(forward: Boolean): Int? {
+        val ms = playheadMs ?: return null
+        if (cues.isEmpty()) return null
+        return if (forward) cues.indices.firstOrNull { cues[it].e.startMs > ms + 30 }
+        else cues.indices.lastOrNull { cues[it].e.startMs < ms - 250 }
+    }
 
     /** Subtitle Edit's «set start» / «set end» at the video's place (SetCueTimeHelper). */
     fun setStartAt(i: Int, ms: Long) = replace(SubEdit.setStartAt(entries(), i, ms), i)

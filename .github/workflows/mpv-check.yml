@@ -1,8 +1,10 @@
 name: mpv check
 
 # The editor's video player (libmpv) on a real Android, an x86_64 emulator: it starts, opens a real
-# clip (Big Buck Bunny 320x180, Blender Foundation, CC BY 3.0), plays it and draws an Arabic subtitle
-# line. The screen and the numbers go to the branch "mpv-check-results". Nothing is released from here.
+# clip (Big Buck Bunny, Blender Foundation, CC BY 3.0) and plays it. 3.0.29: also the app's screens on
+# that device's GPU (the liquid glass, the player in the editor and in the region screen, the subtitle
+# moved and sized by real touches). The pictures and the numbers go to the branch "mpv-check-results".
+# Nothing is released from here.
 # It runs on the work-in-progress branch "ui-shots" (never built for release, see build-apk.yml) when the
 # commit message asks for it with "[mpv]".
 on:
@@ -54,9 +56,13 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb push clip.mp4 /data/local/tmp/clip.mp4
@@ -64,17 +70,20 @@ jobs:
             adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
-            adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
-            adb shell "run-as com.abdulrahman.hardsubocr cat files/mpv_shot.png" > mpv_shot.png || true
-            adb shell "run-as com.abdulrahman.hardsubocr cat files/mpv_result.txt" > mpv_result.txt || true
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            timeout 600 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            mkdir -p shots
+            for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
+            ls -l shots
             adb logcat -d > logcat_all.txt || true
 
       - name: Publish
         if: always()
         run: |
           mkdir -p out
-          cp -f instrument.txt mpv_result.txt mpv_shot.png out/ 2>/dev/null || true
-          grep -iE "mpv|libass|fontconfig|ffmpeg|AndroidRuntime|FATAL" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
+          cp -f instrument.txt out/ 2>/dev/null || true
+          cp -f shots/* out/ 2>/dev/null || true
+          grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
           echo "${GITHUB_SHA}" > out/commit.txt
           cd out
           git init -q

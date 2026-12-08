@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +20,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -245,58 +250,149 @@ private fun EditorWorkspace(vm: MainViewModel) {
         )
     }
 
-    if (chrome.twoPane) {
-        Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-            Column(Modifier.weight(0.46f).fillMaxHeight()) {
-                bar()
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(bottom = chrome.bottom)
-                ) {
-                    items(shown, key = { ed.cues[it].id }) { i ->
-                        CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
-                    }
-                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+    // 3.0.29: the video's player lives as long as a video is linked, whatever the layout shows of it
+    val slot = rememberPlayer(ed.video)
+    val look = remember { SubtitleLook(vm.s) }
+    val ui = remember { EditorPlayerUi() }
+    if (slot != null) PlayerEffects(vm, slot, ui)
+    val full = slot != null && ed.fullscreen
+    val density = LocalDensity.current
+    val listState = rememberLazyListState()
+    // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list)
+    LaunchedEffect(Unit) {
+        var auto = false
+        snapshotFlow { ed.playing }
+            .collectLatest { now ->
+                if (now == null || ed.marking) return@collectLatest
+                if (listState.isScrollInProgress && !auto) return@collectLatest
+                val pos = shown.indexOf(now)
+                if (pos < 0) return@collectLatest
+                val visible = listState.layoutInfo.visibleItemsInfo
+                val first = visible.firstOrNull()?.index ?: 0
+                val last = visible.lastOrNull()?.index ?: 0
+                // one line before it stays in view, for its context
+                if (pos <= first || pos >= last - 1) {
+                    auto = true
+                    try { listState.animateScrollToItem((pos - 1).coerceAtLeast(0)) } finally { auto = false }
                 }
             }
-            Column(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
-                // 3.0.28: the video above the open line
-                VideoPane(vm, Modifier.fillMaxWidth().padding(bottom = 8.dp))
-                val sel = ed.selected
-                AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
-                    val i = ed.cues.indexOfFirst { it.id == id }
-                    if (i < 0) DetailPlaceholder(ed.pics.isEmpty(), onLink = { pickImages.launch(null) })
-                    else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-                        CueEditor(vm, i, big = true)
+    }
+    // the chosen cue comes to the top of the list when it opens
+    LaunchedEffect(ed.selected) {
+        val sel = ed.selected ?: return@LaunchedEffect
+        val pos = shown.indexOf(sel)
+        if (pos >= 0) listState.animateScrollToItem(pos)
+    }
+
+    // 3.0.29: the editor's box: its layout, and over it the video's one view (where its place is laid
+    // out, or the whole screen), and the whole screen's controls
+    Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.origin = it.positionInRoot() }) {
+        if (!full) {
+            if (slot != null && chrome.wide && chrome.short) {
+                // 3.0.29: a phone on its side with a video: the lines (opened in place) beside the video, the
+                // border between them dragged to give either more room
+                var side by remember { mutableStateOf(vm.s.editorVideoSide.coerceIn(0.32f, 0.68f)) }
+                BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start)) {
+                    val total = with(density) { maxWidth.toPx() }
+                    Row(Modifier.fillMaxSize()) {
+                        Column(Modifier.weight(1f - side).fillMaxHeight()) {
+                            bar()
+                            LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth().imePadding(),
+                                state = listState,
+                                contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
+                            ) {
+                                items(shown, key = { ed.cues[it].id }) { i ->
+                                    CueCard(vm, i, Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp))
+                                }
+                                if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                            }
+                        }
+                        SplitHandle(
+                            vertical = false,
+                            onDrag = { d -> side = (side - d / total).coerceIn(0.32f, 0.68f) },
+                            onDone = { vm.s.editorVideoSide = side },
+                            thickness = 18.dp
+                        )
+                        VideoPane(
+                            vm, slot, ui,
+                            Modifier.weight(side).fillMaxHeight().padding(top = chrome.top + 6.dp, bottom = 8.dp, end = 12.dp),
+                            fill = true, compact = true
+                        )
+                    }
+                }
+            } else if (chrome.twoPane) {
+                var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.2f, 0.7f)) }
+                Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
+                    Column(Modifier.weight(0.46f).fillMaxHeight()) {
+                        bar()
+                        LazyColumn(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            state = listState,
+                            contentPadding = PaddingValues(bottom = chrome.bottom)
+                        ) {
+                            items(shown, key = { ed.cues[it].id }) { i ->
+                                CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
+                            }
+                            if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                        }
+                    }
+                    BoxWithConstraints(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
+                        val colH = maxHeight
+                        Column(Modifier.fillMaxSize()) {
+                            // 3.0.28: the video above the open line; 3.0.29: its height dragged by the bar under it
+                            if (slot != null) {
+                                VideoPane(vm, slot, ui, Modifier.fillMaxWidth(), videoModifier = Modifier.heightIn(max = colH * share))
+                                SplitHandle(
+                                    vertical = true,
+                                    onDrag = { d -> share = (share + d / with(density) { colH.toPx() }).coerceIn(0.2f, 0.7f) },
+                                    onDone = { vm.s.editorVideoShare = share },
+                                    thickness = 16.dp
+                                )
+                            }
+                            val sel = ed.selected
+                            AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
+                                val i = ed.cues.indexOfFirst { it.id == id }
+                                if (i < 0) DetailPlaceholder(ed.pics.isEmpty(), onLink = { pickImages.launch(null) })
+                                else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+                                    CueEditor(vm, i, big = true)
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.16f, 0.62f)) }
+                BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+                    val screenH = maxHeight
+                    Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                        bar()
+                        // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
+                        if (slot != null) {
+                            VideoPane(vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp), videoModifier = Modifier.heightIn(max = screenH * share))
+                            SplitHandle(
+                                vertical = true,
+                                onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
+                                onDone = { vm.s.editorVideoShare = share },
+                                thickness = 14.dp
+                            )
+                        }
+                        LazyColumn(
+                            Modifier.weight(1f).fillMaxWidth().imePadding(),
+                            state = listState,
+                            contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
+                        ) {
+                            items(shown, key = { ed.cues[it].id }) { i ->
+                                CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
+                            }
+                            if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                        }
                     }
                 }
             }
         }
-    } else {
-        val listState = rememberLazyListState()
-        Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
-                bar()
-                // 3.0.28: the video, fixed above the lines
-                VideoPane(vm, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().imePadding(),
-                    state = listState,
-                    contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
-                ) {
-                    items(shown, key = { ed.cues[it].id }) { i ->
-                        CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
-                    }
-                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
-                }
-            }
-        }
-        // the chosen cue comes to the top of the list when it opens
-        LaunchedEffect(ed.selected) {
-            val sel = ed.selected ?: return@LaunchedEffect
-            val pos = shown.indexOf(sel)
-            if (pos >= 0) listState.animateScrollToItem(pos)
-        }
+        if (slot != null) VideoLayer(vm, slot, look, ui, full)
+        if (full && slot != null) FullscreenControls(vm, slot, ui)
     }
 
     if (confirmClose) {
@@ -500,8 +596,13 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
     val cue = ed.cues.getOrNull(i) ?: return
     val selected = ed.selected == i && !ed.marking
     val marked = ed.marking && ed.isMarked(i)
+    // 3.0.29: the line on the video now
+    val now = ed.playing == i
     val scheme = MaterialTheme.colorScheme
-    val ring by animateColorAsState(if (selected || marked) scheme.primary.copy(alpha = 0.7f) else Color.Transparent, Motion.quick(), label = "cueRing")
+    val ring by animateColorAsState(
+        when { selected || marked -> scheme.primary.copy(alpha = 0.7f); now -> scheme.tertiary.copy(alpha = 0.85f); else -> Color.Transparent },
+        Motion.quick(), label = "cueRing"
+    )
     Column(
         modifier
             .fillMaxWidth()
@@ -525,7 +626,7 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
                 SubPicture(pic, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
             }
-            CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null)
+            CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
             Spacer(Modifier.height(4.dp))
             CueText(cue.e.text)
         }
@@ -540,8 +641,12 @@ private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
     val cue = ed.cues.getOrNull(i) ?: return
     val selected = ed.selected == i
     val marked = ed.marking && ed.isMarked(i)
+    val now = ed.playing == i
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected || marked) scheme.primaryContainer.copy(alpha = 0.55f) else scheme.surfaceContainer.copy(alpha = 0.6f), Motion.quick(), label = "rowBg")
+    val bg by animateColorAsState(
+        when { selected || marked -> scheme.primaryContainer.copy(alpha = 0.55f); now -> scheme.tertiaryContainer.copy(alpha = 0.5f); else -> scheme.surfaceContainer.copy(alpha = 0.6f) },
+        Motion.quick(), label = "rowBg"
+    )
     Column(
         modifier
             .fillMaxWidth()
@@ -558,13 +663,13 @@ private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             SubPicture(pic, Modifier.fillMaxWidth(), widthPx = 640)
             Spacer(Modifier.height(6.dp))
         }
-        CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null)
+        CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
         CueText(cue.e.text, maxLines = 2)
     }
 }
 
 @Composable
-private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null) {
+private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null, now: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (mark != null) {
@@ -576,10 +681,15 @@ private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: 
             ) { if (mark) Icon(AppIcons.Done, null, Modifier.size(15.dp), tint = scheme.onPrimary) }
             Spacer(Modifier.width(8.dp))
         }
+        // the number; filled while the line is on the video
         Text(
-            "${i + 1}", color = scheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-            modifier = Modifier.background(scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
+            "${i + 1}", color = if (now) scheme.onTertiary else scheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+            modifier = Modifier.background(if (now) scheme.tertiary else scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
         )
+        if (now) {
+            Spacer(Modifier.width(4.dp))
+            Icon(AppIcons.Play, "على الفيديو الآن", Modifier.size(14.dp), tint = scheme.tertiary)
+        }
         Spacer(Modifier.width(8.dp))
         // times read left to right, as the file has them
         Text(

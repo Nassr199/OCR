@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.kyant.backdrop.backdrops.layerBackdrop
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -110,9 +111,10 @@ class LiquidTest {
         rule.setContent {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
-                    val backdrop = rememberBackdrop()
-                    Box(Modifier.fillMaxSize().backdropSource(backdrop)) { AppBackground() }
-                    GlassTabs(
+                    // 3.0.29: the bar on Kyant's liquid glass
+                    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { AppBackground() }
+                    LiquidTabs(
                         backdrop, tabs, tab, { tab = it }, vertical = vertical,
                         modifier = Modifier.align(if (vertical) Alignment.CenterStart else Alignment.BottomCenter)
                     )

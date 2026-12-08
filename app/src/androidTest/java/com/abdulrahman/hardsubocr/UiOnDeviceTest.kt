@@ -1,0 +1,255 @@
+package com.abdulrahman.hardsubocr
+
+import android.content.pm.ActivityInfo
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.TextureView
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.ui.MainViewModel
+import com.abdulrahman.hardsubocr.ui.RoiScreen
+import com.abdulrahman.hardsubocr.ui.Shell
+import com.abdulrahman.hardsubocr.ui.Tab
+import com.abdulrahman.hardsubocr.ui.theme.AppTheme
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * 3.0.29: the app's screens on a real Android (the CI emulator: its GPU draws the liquid glass, mpv
+ * plays a real clip — Big Buck Bunny, Blender Foundation, CC BY 3.0). Pictures for a person to look at:
+ * the home under the glass bar; the editor with the video, the subtitle on it, then moved up by a
+ * finger and made larger with two; the whole screen; a phone on its side; the region screen on mpv.
+ * Touches are real input events, through the same path a finger's take.
+ */
+@RunWith(AndroidJUnit4::class)
+class UiOnDeviceTest {
+    private val inst get() = InstrumentationRegistry.getInstrumentation()
+    private val report = StringBuilder()
+
+    // the clip may be a short one (10 s): the lines fit in its first ten seconds
+    private val entries = listOf(
+        SubEntry(300, 2_400, "كم أصبحت جميلة يا فتاة"),
+        SubEntry(2_600, 4_600, "- هل أنت بخير؟\n- نعم، أنا بخير."),
+        SubEntry(4_800, 7_200, "أول من يجد جوزة قطن تفتحت"),
+        SubEntry(7_400, 9_600, "سيربح مصروفه")
+    )
+
+    private fun shot(name: String) {
+        Thread.sleep(400)
+        val b: Bitmap? = inst.uiAutomation.takeScreenshot()
+        if (b != null) File(inst.targetContext.filesDir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        report.append("shot ").append(name).append(": ").append(b != null).append('\n')
+        File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
+    }
+
+    private fun waitFor(ms: Long, ok: () -> Boolean): Boolean {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            var r = false
+            inst.runOnMainSync { r = ok() }
+            if (r) return true
+            Thread.sleep(150)
+        }
+        return false
+    }
+
+    private fun findTexture(v: View): TextureView? {
+        if (v is TextureView) return v
+        if (v is ViewGroup) for (k in 0 until v.childCount) findTexture(v.getChildAt(k))?.let { return it }
+        return null
+    }
+
+    /**
+     * The activity on screen now. Not ActivityScenario.onActivity after the start: it waits for the main
+     * thread to be idle first, and a screen with a video on it need not ever be.
+     */
+    private fun current(): ComponentActivity? {
+        var a: ComponentActivity? = null
+        inst.runOnMainSync {
+            a = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull() as? ComponentActivity
+        }
+        return a
+    }
+
+    /** Where the video is on the screen: left, top, width, height (px). */
+    private fun videoRect(): IntArray? {
+        var r: IntArray? = null
+        inst.runOnMainSync {
+            val act = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
+            val tv = findTexture(act.window.decorView) ?: return@runOnMainSync
+            val loc = IntArray(2)
+            tv.getLocationOnScreen(loc)
+            r = intArrayOf(loc[0], loc[1], tv.width, tv.height)
+        }
+        return r
+    }
+
+    /** How many times the window drew in [ms] with nothing to do: a still screen should not keep drawing. */
+    private fun drawsWhileStill(label: String, ms: Long = 3000) {
+        val a = current() ?: return
+        var n = 0
+        val l = android.view.ViewTreeObserver.OnDrawListener { n++ }
+        inst.runOnMainSync { a.window.decorView.viewTreeObserver.addOnDrawListener(l) }
+        Thread.sleep(ms)
+        inst.runOnMainSync { a.window.decorView.viewTreeObserver.removeOnDrawListener(l) }
+        note("draws while still ($label, ${ms} ms): $n")
+    }
+
+    private fun note(s: String) {
+        report.append(s).append('\n')
+        File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
+    }
+
+    private fun touch(action: Int, down: Long, pts: List<Pair<Float, Float>>): MotionEvent {
+        val props = Array(pts.size) { i -> MotionEvent.PointerProperties().apply { id = i; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+        val coords = Array(pts.size) { i -> MotionEvent.PointerCoords().apply { x = pts[i].first; y = pts[i].second; pressure = 1f; size = 1f } }
+        return MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, pts.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    /**
+     * Injected as a finger's events are (not sendPointerSync: it waits for the main thread to be idle,
+     * which a screen with a running animation or a video never is).
+     */
+    private fun send(e: MotionEvent) { inst.uiAutomation.injectInputEvent(e, true); e.recycle() }
+
+    /** One finger from [from] to [to] in [steps] moves. */
+    private fun drag(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int = 24) {
+        val down = SystemClock.uptimeMillis()
+        send(touch(MotionEvent.ACTION_DOWN, down, listOf(from)))
+        for (k in 1..steps) {
+            val f = k / steps.toFloat()
+            send(touch(MotionEvent.ACTION_MOVE, down, listOf(from.first + (to.first - from.first) * f to from.second + (to.second - from.second) * f)))
+            Thread.sleep(12)
+        }
+        send(touch(MotionEvent.ACTION_UP, down, listOf(to)))
+    }
+
+    /** Two fingers about ([cx], [cy]) from [d0] apart to [d1] apart, side by side. */
+    private fun pinch(cx: Float, cy: Float, d0: Float, d1: Float, steps: Int = 24) {
+        val down = SystemClock.uptimeMillis()
+        fun pts(d: Float) = listOf(cx - d / 2 to cy, cx + d / 2 to cy)
+        send(touch(MotionEvent.ACTION_DOWN, down, pts(d0).take(1)))
+        send(touch(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), down, pts(d0)))
+        for (k in 1..steps) {
+            send(touch(MotionEvent.ACTION_MOVE, down, pts(d0 + (d1 - d0) * k / steps)))
+            Thread.sleep(12)
+        }
+        send(touch(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), down, pts(d1)))
+        send(touch(MotionEvent.ACTION_UP, down, pts(d1).take(1)))
+    }
+
+    @Test
+    fun screens() {
+        val ctx = inst.targetContext
+        val clip = File(ctx.filesDir, "clip.mp4")
+        assertTrue("no clip pushed", clip.exists())
+        var tab by mutableStateOf(Tab.EXTRACT)
+        var roi by mutableStateOf(false)
+        var vm: MainViewModel? = null
+        val scenario = ActivityScenario.launch(ComponentActivity::class.java)
+        val show: (ComponentActivity) -> Unit = { act ->
+            val model = ViewModelProvider(act)[MainViewModel::class.java]
+            vm = model
+            act.setContent {
+                AppTheme {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        if (roi) RoiScreen(model, onBack = {})
+                        else Shell(model, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {})
+                    }
+                }
+            }
+        }
+        try {
+            scenario.onActivity(show)
+            note("shown")
+            Thread.sleep(6000)
+            shot("dev_1_home")
+            drawsWhileStill("home")
+            // the editor with the clip linked, a line open at 12 s
+            inst.runOnMainSync {
+                val m = vm!!
+                m.s.playerSubSize = com.abdulrahman.hardsubocr.data.PLAYER_SUB_SIZE
+                m.s.playerSubX = 0.5f
+                m.s.playerSubY = com.abdulrahman.hardsubocr.data.PLAYER_SUB_Y
+                m.editor.previewForTest("clip", entries, emptyList(), null)
+                m.editor.linkVideo(Uri.fromFile(clip), "clip.mp4")
+                tab = Tab.EDITOR
+            }
+            val loaded = waitFor(30_000) { vm!!.editor.playheadMs != null }
+            note("editor video loaded: $loaded")
+            inst.runOnMainSync { vm!!.editor.selected = 2 }
+            waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
+            Thread.sleep(1500)
+            report.append("playhead: ").append(vm!!.editor.playheadMs).append(" playing line: ").append(vm!!.editor.playing).append('\n')
+            shot("dev_2_editor_video")
+            drawsWhileStill("editor, video paused")
+
+            // a finger moves the subtitle up a third of the picture
+            val r = videoRect()
+            report.append("video rect: ").append(r?.joinToString()).append('\n')
+            if (r != null) {
+                val (x, y, w, h) = r.toList()
+                val y0 = vm!!.s.playerSubY
+                val subY = y + h * (com.abdulrahman.hardsubocr.data.PLAYER_SUB_Y - com.abdulrahman.hardsubocr.data.PLAYER_SUB_SIZE * 0.6f)
+                drag(x + w / 2f to subY, x + w / 2f to subY - h * 0.33f)
+                Thread.sleep(600)
+                report.append("drag: y ").append(y0).append(" -> ").append(vm!!.s.playerSubY).append('\n')
+                shot("dev_3_subtitle_moved")
+                val s0 = vm!!.s.playerSubSize
+                pinch(x + w / 2f, y + h * 0.45f, w * 0.2f, w * 0.5f)
+                Thread.sleep(600)
+                report.append("pinch: size ").append(s0).append(" -> ").append(vm!!.s.playerSubSize).append('\n')
+                shot("dev_4_subtitle_larger")
+            }
+
+            // the whole screen
+            inst.runOnMainSync { vm!!.editor.fullscreen = true }
+            Thread.sleep(2500)
+            shot("dev_5_fullscreen")
+            inst.runOnMainSync { vm!!.editor.fullscreen = false }
+            Thread.sleep(1200)
+
+            // a phone on its side: the lines beside the video
+            note("to landscape")
+            current().let { a -> inst.runOnMainSync { a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE } }
+            Thread.sleep(3500)
+            current()?.let { a -> inst.runOnMainSync { show(a) } }
+            waitFor(30_000) { vm!!.editor.playheadMs != null }
+            Thread.sleep(2500)
+            shot("dev_6_editor_land")
+
+            // the region screen on mpv, upright
+            note("to portrait, region")
+            current().let { a -> inst.runOnMainSync { a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT } }
+            Thread.sleep(3500)
+            inst.runOnMainSync { vm!!.useVideoForTest(Uri.fromFile(clip), "clip.mp4"); roi = true }
+            current()?.let { a -> inst.runOnMainSync { show(a) } }
+            Thread.sleep(7000)
+            shot("dev_7_region")
+        } finally {
+            File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
+            current().let { a -> inst.runOnMainSync { a?.finish() } }
+        }
+    }
+}

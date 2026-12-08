@@ -84,10 +84,11 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
         val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER)
         LiquidTiles(
             listOf(
-                TileSpec("⚡", "Google Lens", "بلا مفتاح", icon = AppIcons.ImageSearch),
-                TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.Eye),
-                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4", icon = AppIcons.Sparkle),
-                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe)
+                // 3.0.29: each engine on a tile of its own colours (the app's marks, not the services' logos)
+                TileSpec("⚡", "Google Lens", "بلا مفتاح", icon = AppIcons.EngineLens, mark = Color(0xFFFFB547) to Color(0xFFF2663B)),
+                TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.EngineVision, mark = Color(0xFF4CC3F7) to Color(0xFF3F51D9)),
+                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4", icon = AppIcons.EngineAi, mark = Color(0xFFB18CFF) to Color(0xFFE0458F)),
+                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658))
             ),
             selected = engines.indexOf(vm.engine),
             enabled = enabled

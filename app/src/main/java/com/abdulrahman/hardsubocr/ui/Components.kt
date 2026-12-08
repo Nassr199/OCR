@@ -590,6 +590,7 @@ fun SelectTile(
     badge: String? = null,
     ringed: Boolean = false,
     icon: ImageVector? = null,
+    mark: Pair<Color, Color>? = null,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -612,7 +613,20 @@ fun SelectTile(
             .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (icon != null) {
+        if (icon != null && mark != null) {
+            // its own tile, lit from above, the glyph in white; a little larger when chosen
+            val lift by animateFloatAsState(if (selected) 1f else 0f, Motion.soft(), label = "tileMark")
+            Box(
+                Modifier
+                    .padding(2.dp)
+                    .size(42.dp)
+                    .graphicsLayer { val k = 1f + 0.06f * lift; scaleX = k; scaleY = k }
+                    .shadow((2 + 4 * lift).dp, RoundedCornerShape(13.dp), ambientColor = mark.second, spotColor = mark.second)
+                    .background(Brush.verticalGradient(listOf(mark.first, mark.second)), RoundedCornerShape(13.dp))
+                    .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, Modifier.size(25.dp), tint = Color.White) }
+        } else if (icon != null) {
             val tint by animateColorAsState(if (selected) scheme.primary else scheme.onSurfaceVariant, Motion.quick(), label = "tileIcon")
             Icon(icon, null, Modifier.padding(4.dp).size(28.dp), tint = tint)
         } else Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
@@ -1001,7 +1015,8 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
 }
 
 /** One choice of a [LiquidTiles] grid. */
-class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null, val icon: ImageVector? = null)
+/** [mark]: 3.0.29 — the icon on a tile of its own colours (top to bottom), as an app's icon is. */
+class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null, val icon: ImageVector? = null, val mark: Pair<Color, Color>? = null)
 
 /**
  * Big choice tiles (engine, source) in a grid. The chosen tile is ringed by the liquid lens, which
@@ -1038,7 +1053,7 @@ fun LiquidTiles(
                         val i = row * columns + col
                         SelectTile(
                             t.emoji, t.title, t.subtitle, i == selected, enabled,
-                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon
+                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
                         ) { onSelect(i) }
                     }
                     repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
