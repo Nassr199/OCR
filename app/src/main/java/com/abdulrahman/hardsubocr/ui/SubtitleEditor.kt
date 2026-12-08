@@ -77,7 +77,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun cuesOf(list: List<SubEntry>) = list.map { Cue(nextId++, it) }
 
     private fun reset(entries: List<SubEntry>) {
-        marked.clear(); marking = false; findHit = null
+        marked.clear(); marking = false; findHit = null; video = null; videoName = null
         cues.clear(); cues.addAll(cuesOf(entries))
         undo.clear(); redo.clear(); typing = null
         canUndo = false; canRedo = false
@@ -282,6 +282,24 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         setTexts(t)
         return n
     }
+
+    // ------------------------------------------------------------------ the video (3.0.28)
+
+    /** The video the subtitle is checked against in the player (Subtitle Edit's video). */
+    var video by mutableStateOf<Uri?>(null); private set
+    var videoName by mutableStateOf<String?>(null); private set
+
+    fun linkVideo(target: Uri, display: String? = null) {
+        runCatching { Saf.persist(ctx, target, write = false) }
+        video = target
+        videoName = display ?: runCatching { Saf.displayName(ctx, target) }.getOrNull()
+    }
+
+    fun unlinkVideo() { video = null; videoName = null }
+
+    /** Subtitle Edit's «set start» / «set end» at the video's place (SetCueTimeHelper). */
+    fun setStartAt(i: Int, ms: Long) = replace(SubEdit.setStartAt(entries(), i, ms), i)
+    fun setEndAt(i: Int, ms: Long) = replace(SubEdit.setEndAt(entries(), i, ms), i)
 
     /** The match the find and replace stands on (its line opens with the match lit). */
     var findHit by mutableStateOf<com.abdulrahman.hardsubocr.core.FindReplace.Found?>(null)

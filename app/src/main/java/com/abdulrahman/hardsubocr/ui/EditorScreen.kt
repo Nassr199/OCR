@@ -204,6 +204,9 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) ed.linkImages(com.abdulrahman.hardsubocr.data.Saf.folderFromTree(context, uri))
     }
+    val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) ed.linkVideo(uri)
+    }
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
         if (uri != null) ed.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it })
     }
@@ -237,7 +240,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
             onLink = { pickImages.launch(null) },
             onRtl = { rtlDialog = true },
             onMultipleReplace = { page = 1 },
-            onDeleteMarked = { confirmDelete = true }
+            onDeleteMarked = { confirmDelete = true },
+            onVideo = { if (ed.video == null) pickVideo.launch(arrayOf("video/*")) else ed.unlinkVideo() }
         )
     }
 
@@ -255,9 +259,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                 }
             }
-            Box(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
+            Column(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
+                // 3.0.28: the video above the open line
+                VideoPane(vm, Modifier.fillMaxWidth().padding(bottom = 8.dp))
                 val sel = ed.selected
-                AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
+                AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
                     val i = ed.cues.indexOfFirst { it.id == id }
                     if (i < 0) DetailPlaceholder(ed.pics.isEmpty(), onLink = { pickImages.launch(null) })
                     else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
@@ -271,6 +277,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                 bar()
+                // 3.0.28: the video, fixed above the lines
+                VideoPane(vm, Modifier.fillMaxWidth().padding(horizontal = 12.dp))
                 LazyColumn(
                     Modifier.weight(1f).fillMaxWidth().imePadding(),
                     state = listState,
@@ -357,7 +365,8 @@ private fun EditorBar(
     onLink: () -> Unit,
     onRtl: () -> Unit,
     onMultipleReplace: () -> Unit,
-    onDeleteMarked: () -> Unit
+    onDeleteMarked: () -> Unit,
+    onVideo: () -> Unit
 ) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
@@ -427,6 +436,10 @@ private fun EditorBar(
                     DropdownMenuItem(
                         text = { Text(if (ed.imagesFolder == null) "ربط مجلد الصور…" else "تغيير مجلد الصور…") },
                         leadingIcon = { Icon(AppIcons.Image, null) }, onClick = { menu = false; onLink() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (ed.video == null) "ربط فيديو…" else "إغلاق الفيديو") },
+                        leadingIcon = { Icon(AppIcons.VideoLink, null) }, onClick = { menu = false; onVideo() }
                     )
                     DropdownMenuItem(text = { Text("تحديد أسطر") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.startMarking(ed.selected ?: -1) })
                     DropdownMenuItem(text = { Text("تحديد الكل") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.markAll() })

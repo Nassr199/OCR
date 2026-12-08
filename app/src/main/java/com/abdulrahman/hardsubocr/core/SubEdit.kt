@@ -69,6 +69,27 @@ object SubEdit {
         return list.toMutableList().apply { this[i] = this[i].copy(startMs = s, endMs = e) }
     }
 
+    /**
+     * 3.0.28: Subtitle Edit's SetCueTimeHelper.SetStart («set start» at the video's place): the start
+     * there and the end kept; at or past the end, the end moves along so the line keeps its duration
+     * (or [minMs], Subtitle Edit's minimum display time, when it had none).
+     */
+    fun setStartAt(list: List<SubEntry>, i: Int, startMs: Long, minMs: Long = 1000): List<SubEntry> {
+        val e = list.getOrNull(i) ?: return list
+        val s = startMs.coerceAtLeast(0)
+        if (s < e.endMs) return retime(list, i, s, e.endMs)
+        val d = (e.endMs - e.startMs).takeIf { it > 0 } ?: minMs
+        return retime(list, i, s, s + d)
+    }
+
+    /** SetCueTimeHelper.SetEnd: the end there and the start kept; at or before the start, the start moves back (not below 0). */
+    fun setEndAt(list: List<SubEntry>, i: Int, endMs: Long, minMs: Long = 1000): List<SubEntry> {
+        val e = list.getOrNull(i) ?: return list
+        if (endMs > e.startMs) return retime(list, i, e.startMs, endMs)
+        val d = (e.endMs - e.startMs).takeIf { it > 0 } ?: minMs
+        return retime(list, i, (endMs - d).coerceAtLeast(0), endMs.coerceAtLeast(0))
+    }
+
     fun retext(list: List<SubEntry>, i: Int, text: String): List<SubEntry> =
         if (i in list.indices) list.toMutableList().apply { this[i] = this[i].copy(text = text) } else list
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.core.MultiReplace
 import com.abdulrahman.hardsubocr.job.JobManager
 import com.abdulrahman.hardsubocr.job.JobOutput
 import com.abdulrahman.hardsubocr.job.JobState
@@ -238,15 +239,14 @@ class ScreenShots {
     )
 
     private fun openReplaceSample(vm: MainViewModel) {
-        val R = com.abdulrahman.hardsubocr.core.MultiReplace
         ReplaceRules.save(
             vm.getApplication(),
             listOf(
-                R.Category("ترقيم عربي", true, listOf(
-                    R.Rule(" +([.؟!،])", "$1", "المسافة قبل علامة الترقيم", true, R.Type.RegularExpression),
-                    R.Rule("..", "…", "نقطتان", true, R.Type.CaseSensitive)
+                MultiReplace.Category("ترقيم عربي", true, listOf(
+                    MultiReplace.Rule(" +([.؟!،])", "$1", "المسافة قبل علامة الترقيم", true, MultiReplace.Type.RegularExpression),
+                    MultiReplace.Rule("..", "…", "نقطتان", true, MultiReplace.Type.CaseSensitive)
                 )),
-                R.Category("أسماء", false, listOf(R.Rule("رون تشان", "رون-تشان", "", true, R.Type.CaseInsensitive, wholeWord = true)))
+                MultiReplace.Category("أسماء", false, listOf(MultiReplace.Rule("رون تشان", "رون-تشان", "", true, MultiReplace.Type.CaseInsensitive, wholeWord = true)))
             )
         )
         vm.editor.previewForTest("الحلقة 3", replaceEntries, emptyList(), null)

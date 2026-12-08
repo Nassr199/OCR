@@ -766,6 +766,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openInEditor(index: Int) {
         val o = outputs().getOrNull(index) ?: return
         editor.openResult(index, o)
+        // 3.0.28: a result read from a video opens with that video in the player
+        if (sourceMode == SourceMode.VIDEO) video?.let { editor.linkVideo(it.uri, it.name) }
     }
 
     /** The editor wrote its file: a result it came from is kept in step, and it is said. */

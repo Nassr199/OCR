@@ -188,6 +188,15 @@ object AppIcons {
         "M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"
     )
 
+    /** Two bars: pause. */
+    val Pause: ImageVector = icon("pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")
+
+    /** A clapperboard with a link: a video for the editor. */
+    val VideoLink: ImageVector = icon(
+        "videoLink",
+        "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
+    )
+
     /** A tick: everything is ready. */
     val Done: ImageVector = icon(
         "done",

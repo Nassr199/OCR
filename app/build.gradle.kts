@@ -14,8 +14,8 @@ android {
         applicationId = "com.abdulrahman.hardsubocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "3.0.27"
+        versionCode = 50
+        versionName = "3.0.28"
     }
 
     // One fixed key for debug AND release, so every new APK installs over the old one
@@ -38,6 +38,8 @@ android {
             signingConfig = signingConfigs.getByName("shared")
         }
         release {
+            // the phones this app is for: mpv's libraries for the two ARM kinds only (the APK stays small)
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -56,6 +58,8 @@ android {
     }
 
     packaging {
+        // native libraries compressed in the APK (a smaller download; unpacked on install)
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -110,6 +114,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // 3.0.28: the editor's video player — libmpv, as Subtitle Edit plays video (GPL-3.0 binaries, see LICENSE)
+    implementation("dev.jdtech.mpv:libmpv:1.0.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
