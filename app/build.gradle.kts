@@ -16,6 +16,8 @@ android {
         targetSdk = 35
         versionCode = 50
         versionName = "3.0.28"
+        // 3.0.28: the device test of the video player (workflow "mpv check", on an emulator)
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // One fixed key for debug AND release, so every new APK installs over the old one
@@ -122,4 +124,8 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

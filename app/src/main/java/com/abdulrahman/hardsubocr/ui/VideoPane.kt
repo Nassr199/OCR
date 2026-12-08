@@ -143,7 +143,7 @@ private fun Controls(vm: MainViewModel, player: MpvPlayer) {
             TextButton(onClick = { speedMenu = true }) { Text("${fmt(player.speed)}×") }
             DropdownMenu(speedMenu, onDismissRequest = { speedMenu = false }) {
                 listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0).forEach { s ->
-                    DropdownMenuItem(text = { Text("${fmt(s)}×") }, onClick = { speedMenu = false; player.setSpeed(s) })
+                    DropdownMenuItem(text = { Text("${fmt(s)}×") }, onClick = { speedMenu = false; player.changeSpeed(s) })
                 }
             }
         }

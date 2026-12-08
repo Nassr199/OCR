@@ -130,7 +130,7 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
 
     fun frameStep(forward: Boolean) { stopAt = null; mpv.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
 
-    fun setSpeed(s: Double) = mpv.setPropertyDouble("speed", s)
+    fun changeSpeed(s: Double) = mpv.setPropertyDouble("speed", s)
 
     /** From [fromMs] to [toMs], then a pause (Subtitle Edit's «play selected lines»). */
     fun playSpan(fromMs: Long, toMs: Long) {
