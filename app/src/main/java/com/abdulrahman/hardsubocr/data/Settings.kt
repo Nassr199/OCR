@@ -325,6 +325,14 @@ class Settings(context: Context) {
         get() = sp.getBoolean("v_gpu", true)
         set(v) = putBool("v_gpu", v)
 
+    /**
+     * 3.0.34: the letters engine's per-frame stage in Rust (NEON on arm64), checked against the Kotlin code while
+     * it scans (any difference turns it off). Off: the Kotlin code only (to compare the two on a real video).
+     */
+    var rust: Boolean
+        get() = sp.getBoolean("v_rust", true)
+        set(v) = putBool("v_rust", v)
+
     /** Re-join one line cut into pieces (flash, scene cut, false change): 3.0.20, always — the engine's own work. */
     val repairSplits: Boolean get() = true
 

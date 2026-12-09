@@ -129,7 +129,7 @@ class JobRunner(
             .append(" • تحسين الصور ").append(req.enhance).append(" • استئناف ").append(req.resume)
         if (req.source is Source.Video) {
             append('\n').append("الفيديو: ").append(req.videoEngine).append(" • ").append(req.videoMode)
-                .append(" • كل ").append(req.analyzeEvery).append(" إطار • Vulkan ").append(req.gpu)
+                .append(" • كل ").append(req.analyzeEvery).append(" إطار • Vulkan ").append(req.gpu).append(" • Rust ").append(req.rust)
                 .append(" • ").append(req.scan)
             if (req.deleteImagesAfter) append(" • حذف الصور بعد SRT")
         }
@@ -715,6 +715,7 @@ class JobRunner(
                     withContext(Dispatchers.Default) {
                         val sc = VideoScanner(
                             context, u.uri, info, roi, req.scan, req.analyzeEvery, req.saveClean, req.videoEngine, req.gpu,
+                            useRust = req.rust,
                             readText = !imagesOnly,
                             onLog = { line -> addLog(line) },
                             onProgress = { f, frames, subs ->

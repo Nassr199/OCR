@@ -1,0 +1,301 @@
+//! ClassicViews.engineLetters: the letters of one picture — every light shape closed in all round by the
+//! dark outline (4-connected, not touching the picture's edge), letter-sized and light, on the lines of the
+//! tallest letters — as a mask (0xFF000000 letter pixel, −1 not).
+//!
+//! The shapes are found by runs (a row's stretch of pixels that are not dark) joined to the touching runs of
+//! the row above (union–find), instead of Kotlin's pixel-by-pixel BFS. A shape is the same set of pixels either
+//! way and its numbers (size, sum of luminance, rows, columns, edge) are sums, minima and maxima over it, so
+//! the result is the same whatever the order the pixels are met in. The lines (`bands_of`) do not depend on
+//! the shapes' order either (spans sorted, then merged; the rest are "any" / "max" over all shapes).
+//!
+//! Every buffer lives in [Letters] and is reused frame after frame without allocating; each is cleared or
+//! fully written before it is read in a frame, so nothing of a former frame can reach the next one.
+
+use crate::outline::{self, Outline};
+
+pub const OUTLINE: Outline = Outline { outline: LETTERS_OUTLINE, valley: LETTERS_VALLEY, cap: VALLEY_CAP };
+pub const LETTERS_OUTLINE: u8 = 90;
+pub const LETTERS_VALLEY: u8 = 60;
+pub const VALLEY_CAP: u8 = 170;
+pub const FILL: u64 = 110;
+pub const SPECK: u32 = 8;
+pub const MIN_INK: u64 = 60;
+
+/// Kotlin's mask values.
+pub const INK: i32 = 0xFF00_0000u32 as i32;
+pub const NONE: i32 = -1;
+
+#[derive(Default)]
+pub struct Letters {
+    dark: Vec<u8>,
+    // runs, in row order: columns, row, then the union–find parent and the shape's numbers (valid at a root)
+    x0: Vec<u32>,
+    x1: Vec<u32>,
+    ry: Vec<u32>,
+    parent: Vec<u32>,
+    size: Vec<u32>,
+    sum: Vec<u64>,
+    top: Vec<u32>,
+    bottom: Vec<u32>,
+    left: Vec<u32>,
+    right: Vec<u32>,
+    edge: Vec<bool>,
+    in_line: Vec<bool>,
+    // the shapes that pass as letters: root, top, bottom, left, right, size
+    shapes: Vec<Shape>,
+    boxes: Vec<[i32; 4]>,
+    bands: Bands,
+    /// the letter pixels: (first index, length) per run, for [Letters::mask_into]
+    ink_runs: Vec<(u32, u32)>,
+    mask_n: usize,
+    has_mask: bool,
+}
+
+#[derive(Clone, Copy)]
+struct Shape {
+    root: u32,
+    top: i32,
+    bottom: i32,
+    size: u64,
+}
+
+impl Letters {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The letters of a w × h luminance picture; true when it has some (then [Letters::mask_into] gives them).
+    pub fn find(&mut self, lum: &[u8], w: usize, h: usize) -> bool {
+        self.has_mask = false;
+        self.mask_n = w * h;
+        self.ink_runs.clear();
+        if w < 16 || h < 16 || lum.len() < w * h {
+            return false;
+        }
+        let (wi, hi) = (w as i64, h as i64);
+        let tallest = if wi >= 3 * hi { hi * 45 / 100 } else { hi / 8 };
+        let largest = tallest * tallest * 4;
+
+        self.runs(lum, w, h);
+
+        // the shapes that pass: closed (not on the edge), neither a speck nor too large, no taller than a line,
+        // light enough
+        self.shapes.clear();
+        let mut total = 0u64;
+        for r in 0..self.x0.len() {
+            if self.parent[r] as usize != r || self.edge[r] {
+                continue;
+            }
+            let size = self.size[r] as i64;
+            let tall = (self.bottom[r] - self.top[r] + 1) as i64;
+            if size < SPECK as i64 || size > largest || tall > tallest {
+                continue;
+            }
+            if self.sum[r] / (size as u64) < FILL {
+                continue;
+            }
+            self.shapes.push(Shape { root: r as u32, top: self.top[r] as i32, bottom: self.bottom[r] as i32, size: size as u64 });
+            total += size as u64;
+        }
+        if total < MIN_INK {
+            return false;
+        }
+        // the lines of the tallest letters, and the shapes on them (a third of a line's height around it)
+        self.boxes.clear();
+        for s in &self.shapes {
+            let r = s.root as usize;
+            self.boxes.push([s.top, s.bottom, self.left[r] as i32, self.right[r] as i32]);
+        }
+        self.bands.compute(&self.boxes, h);
+        self.in_line.clear();
+        self.in_line.resize(self.x0.len(), false);
+        let mut ink = 0u64;
+        for s in &self.shapes {
+            if self.bands.holds(s.top, s.bottom, 0.35) {
+                self.in_line[s.root as usize] = true;
+                ink += s.size;
+            }
+        }
+        if ink < MIN_INK {
+            return false;
+        }
+        for r in 0..self.x0.len() {
+            let root = find(&mut self.parent, r as u32) as usize;
+            if self.in_line[root] {
+                self.ink_runs.push((self.ry[r] * w as u32 + self.x0[r], self.x1[r] - self.x0[r] + 1));
+            }
+        }
+        self.has_mask = true;
+        true
+    }
+
+    /// Writes the mask of the last [Letters::find] that found letters; false when there is none or the size
+    /// differs. The mask is given once.
+    pub fn mask_into(&mut self, out: &mut [i32]) -> bool {
+        if !self.has_mask || out.len() != self.mask_n {
+            return false;
+        }
+        out.fill(NONE);
+        for &(s, l) in &self.ink_runs {
+            out[s as usize..(s + l) as usize].fill(INK);
+        }
+        self.has_mask = false;
+        true
+    }
+
+    /// The runs of every row and the shapes they make (union–find with the numbers kept at the roots).
+    fn runs(&mut self, lum: &[u8], w: usize, h: usize) {
+        for v in [&mut self.x0, &mut self.x1, &mut self.ry, &mut self.parent, &mut self.size, &mut self.top, &mut self.bottom, &mut self.left, &mut self.right] {
+            v.clear();
+        }
+        self.sum.clear();
+        self.edge.clear();
+        self.dark.clear();
+        self.dark.resize(w, 0);
+        let mut prev = 0..0usize;
+        for y in 0..h {
+            outline::row(lum, w, h, y, OUTLINE, &mut self.dark);
+            let row = &lum[y * w..y * w + w];
+            let start = self.x0.len();
+            let mut p = prev.start;
+            let mut x = 0;
+            while x < w {
+                if self.dark[x] != 0 {
+                    x += 1;
+                    continue;
+                }
+                let a = x;
+                let mut s = 0u64;
+                while x < w && self.dark[x] == 0 {
+                    s += row[x] as u64;
+                    x += 1;
+                }
+                let b = x - 1;
+                let id = self.x0.len() as u32;
+                self.x0.push(a as u32);
+                self.x1.push(b as u32);
+                self.ry.push(y as u32);
+                self.parent.push(id);
+                self.size.push((b - a + 1) as u32);
+                self.sum.push(s);
+                self.top.push(y as u32);
+                self.bottom.push(y as u32);
+                self.left.push(a as u32);
+                self.right.push(b as u32);
+                self.edge.push(y == 0 || y == h - 1 || a == 0 || b == w - 1);
+                // the runs of the row above that touch it (share a column): one shape
+                while p < prev.end && (self.x1[p] as usize) < a {
+                    p += 1;
+                }
+                let mut q = p;
+                while q < prev.end && (self.x0[q] as usize) <= b {
+                    self.union(id, q as u32);
+                    q += 1;
+                }
+            }
+            prev = start..self.x0.len();
+        }
+    }
+
+    fn union(&mut self, a: u32, b: u32) {
+        let ra = find(&mut self.parent, a);
+        let rb = find(&mut self.parent, b);
+        if ra == rb {
+            return;
+        }
+        let (keep, gone) = if ra < rb { (ra as usize, rb as usize) } else { (rb as usize, ra as usize) };
+        self.parent[gone] = keep as u32;
+        self.size[keep] += self.size[gone];
+        self.sum[keep] += self.sum[gone];
+        self.top[keep] = self.top[keep].min(self.top[gone]);
+        self.bottom[keep] = self.bottom[keep].max(self.bottom[gone]);
+        self.left[keep] = self.left[keep].min(self.left[gone]);
+        self.right[keep] = self.right[keep].max(self.right[gone]);
+        self.edge[keep] |= self.edge[gone];
+    }
+}
+
+#[inline]
+fn find(parent: &mut [u32], mut i: u32) -> u32 {
+    while parent[i as usize] != i {
+        let g = parent[parent[i as usize] as usize];
+        parent[i as usize] = g;
+        i = g;
+    }
+    i
+}
+
+/// ClassicViews.bandsOf: the rows of the subtitle's lines among letter shapes (top, bottom, left, right).
+#[derive(Default)]
+pub struct Bands {
+    pub bands: Vec<[i32; 2]>,
+    spans: Vec<[i32; 2]>,
+    local: Vec<usize>,
+    row_max: Vec<i32>,
+}
+
+impl Bands {
+    pub fn compute(&mut self, shapes: &[[i32; 4]], h: usize) {
+        self.bands.clear();
+        self.spans.clear();
+        self.local.clear();
+        if shapes.is_empty() {
+            return;
+        }
+        let ht = |s: &[i32; 4]| s[1] - s[0] + 1;
+        let tallest = shapes.iter().map(ht).max().unwrap_or(0);
+        for s in shapes {
+            if ht(s) * 10 >= tallest * 4 {
+                self.spans.push([s[0], s[1]]);
+            }
+        }
+        // the tallest shape on each row: the tallest of the shapes a row span meets is the largest of these
+        // over its rows (a shape meets rows s0…s1 exactly when it covers one of them)
+        self.row_max.clear();
+        self.row_max.resize(h, 0);
+        for s in shapes {
+            let t = ht(s);
+            for r in s[0].max(0) as usize..=(s[1].max(0) as usize).min(h - 1) {
+                if self.row_max[r] < t {
+                    self.row_max[r] = t;
+                }
+            }
+        }
+        for (k, s) in shapes.iter().enumerate() {
+            let t = ht(s);
+            if t * 10 < tallest * 4 && t >= 6 {
+                let here = self.row_max[s[0] as usize..=s[1] as usize].iter().copied().max().unwrap_or(0);
+                if t * 10 >= here * 4 {
+                    self.local.push(k);
+                }
+            }
+        }
+        // a shape of its own rows' height with another such beside it: a line of letters
+        for &k in &self.local {
+            let s = &shapes[k];
+            let gap = ht(s) * 3 / 2;
+            let beside = self.local.iter().any(|&j| {
+                let o = &shapes[j];
+                j != k && o[1] >= s[0] && o[0] <= s[1] && o[2] <= s[3] + gap && o[3] >= s[2] - gap
+            });
+            if beside {
+                self.spans.push([s[0], s[1]]);
+            }
+        }
+        self.spans.sort_by_key(|sp| sp[0]);
+        for sp in &self.spans {
+            match self.bands.last_mut() {
+                Some(last) if sp[0] <= last[1] + 2 => last[1] = last[1].max(sp[1]),
+                _ => self.bands.push(*sp),
+            }
+        }
+    }
+
+    /// inBand(p, grow): a shape whose rows meet a band grown by `grow` of its height (Kotlin's Float maths).
+    pub fn holds(&self, top: i32, bottom: i32, grow: f32) -> bool {
+        self.bands.iter().any(|b| {
+            let g = ((b[1] - b[0] + 1) as f32 * grow) as i32;
+            bottom >= b[0] - g && top <= b[1] + g
+        })
+    }
+}

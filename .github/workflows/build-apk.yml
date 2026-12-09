@@ -50,6 +50,13 @@ jobs:
         continue-on-error: true
         run: bash native/test_lavapipe.sh
 
+      # 3.0.34: the letters engine's per-frame stage in Rust (NEON on arm64); its tests compare it with a
+      # line-by-line port of the Kotlin code first (the full check against the app's Kotlin: rust-check.yml)
+      - name: Rust letters engine (tests, then the NDK build for all ABIs, 16 KB pages)
+        run: |
+          (cd native/rust && cargo test --release --quiet)
+          bash native/rust/build_android.sh
+
       - name: Build debug APK
         env:
           HSOCR_STORE_PASSWORD: ${{ secrets.HSOCR_STORE_PASSWORD }}
