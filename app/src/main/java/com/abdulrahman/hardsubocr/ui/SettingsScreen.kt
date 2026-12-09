@@ -105,6 +105,7 @@ class SettingsUi(s: Settings) {
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
     var gpu by mutableStateOf(s.gpu)
+    var rust by mutableStateOf(s.rust)
 }
 
 /**
@@ -168,8 +169,8 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.READING, onOpen, selected,
                 "Lens وVision ${u.workersLens} • الذكاء الاصطناعي ${u.workersAi} • إعادة ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "السطر يُعرف بحروفه", if (u.gpu) "Vulkan" else "المعالج المركزي"
-            ).joinToString(" • "))
+                "كل إطار", "السطر يُعرف بحروفه", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
+            ).filterNotNull().joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
                 if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج ضبطًا ليكمل والشاشة مطفأة", last = true)
@@ -309,6 +310,15 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                     ),
                     vm.imagesAfter
                 ) { vm.chooseImagesAfter(it) }
+            }
+            SettingsCard("المعالج المركزي") {
+                SwitchRow(
+                    "المحرك السريع (Rust)",
+                    "تحليل كل إطار بكود Rust أصلي على أنوية جوالك (تعليمات NEON على arm64)، ومتابعة الأسطر على خيط مستقل بينما يُفك ترميز الإطار التالي. يُقارن Rust بكود Kotlin بكسلًا بكسل أثناء التحليل، وأي اختلاف يوقفه، ولا يبقى إلا إن كان أسرع. أطفئه لتعود إلى طريقة 3.0.33 كما هي وتقارن السرعة على الحلقة نفسها.",
+                    u.rust
+                ) { u.rust = it; s.rust = it }
+                val info = remember { com.abdulrahman.hardsubocr.core.RustLetters.info }
+                Hint(info ?: "مكتبة Rust غير متاحة على هذا الجهاز: يعمل Kotlin.")
             }
             SettingsCard("المعالج الرسومي") {
                 SwitchRow(

@@ -57,6 +57,8 @@ data class JobRequest(
     val videoMode: VideoMode,
     val videoEngine: VideoEngine,
     val gpu: Boolean,
+    /** 3.0.34: the letters engine's per-frame stage in Rust, checked against Kotlin while it scans. */
+    val rust: Boolean = true,
     val saveClean: Boolean,
     /** «استخراج كامل»: delete the subtitle images once the SRT is saved and every image was read (3.0.13). */
     val deleteImagesAfter: Boolean = false,

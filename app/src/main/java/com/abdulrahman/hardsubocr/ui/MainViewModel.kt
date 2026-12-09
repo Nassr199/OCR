@@ -748,6 +748,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videoMode = s.videoMode,
             videoEngine = s.videoEngine,
             gpu = s.gpu,
+            rust = s.rust,
             saveClean = s.saveClean,
             deleteImagesAfter = s.imagesAfter == com.abdulrahman.hardsubocr.data.ImagesAfter.DELETE,
             lang = s.subLang,

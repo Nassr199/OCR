@@ -200,16 +200,32 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private val freeAt = BooleanArray(w * h)    // letters of this frame no open line holds
     private var pushes = 0L
 
-    /** One frame: [mask] from [ClassicViews.letters] (null when it found none). Returns the subtitles finished so far. */
-    fun push(us: Long, argb: IntArray, mask: IntArray?): List<Line> {
+    /**
+     * 3.0.34: what [push] takes of a frame on its own — its luminance and the patches of its letters — made
+     * beforehand by the very same code ([prepare]) on the scanner's workers, all at once, instead of here, in
+     * order, on one thread. The lines come out the same either way.
+     */
+    class Prep(val lum: ByteArray, val comps: List<IntArray>?)
+
+    /**
+     * One frame: [mask] from [ClassicViews.letters] (null when it found none); [prep]: [prepare] of the same
+     * frame (null: made here). Returns the subtitles finished so far.
+     */
+    fun push(us: Long, argb: IntArray, mask: IntArray?, prep: Prep? = null): List<Line> {
         pushes++
-        // the oldest luminance buffer is reused once the ring is full
-        val lum = if (lumRing.size >= ringN) { lumUs.removeFirst(); lumRing.removeFirst() } else ByteArray(w * h)
-        for (i in 0 until w * h) { val c = argb[i]; lum[i] = ((((c shr 16) and 255) * 3 + ((c shr 8) and 255) * 6 + (c and 255)) / 10).toByte() }
+        val lum: ByteArray
+        if (prep != null && prep.lum.size == w * h) {
+            if (lumRing.size >= ringN) { lumUs.removeFirst(); lumRing.removeFirst() }
+            lum = prep.lum
+        } else {
+            // the oldest luminance buffer is reused once the ring is full
+            lum = if (lumRing.size >= ringN) { lumUs.removeFirst(); lumRing.removeFirst() } else ByteArray(w * h)
+            lumOf(argb, w, h, lum)
+        }
         lumUs.addLast(us); lumRing.addLast(lum)
         var score = 0; var scoreAll = 0
         val f = if (mask != null) Frame(us, argb, mask) else null
-        val places = if (mask != null) placesOf(groupsOf(components(mask).filter { stroke(it) }, argb, mask)) else emptyList()
+        val places = if (mask != null) placesOf(groupsOf((prep?.comps ?: components(mask)).filter { stroke(it) }, argb, mask)) else emptyList()
         val placeBox = places.map { boxOf(it) }
         nowBoxes = null; nowMask = null
         java.util.Arrays.fill(placeAt, -1)
@@ -678,27 +694,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         return m
     }
 
-    private fun components(mask: IntArray): List<IntArray> {
-        val seen = BooleanArray(w * h)
-        val list = ArrayList<IntArray>()
-        val stack = IntArray(w * h)
-        val buf = IntArray(w * h)
-        for (s in 0 until w * h) {
-            if (seen[s] || mask[s] == -1) continue
-            var sp = 0; var n = 0
-            stack[sp++] = s; seen[s] = true
-            while (sp > 0) {
-                val i = stack[--sp]; buf[n++] = i
-                val x = i % w; val y = i / w
-                if (x > 0 && !seen[i - 1] && mask[i - 1] != -1) { seen[i - 1] = true; stack[sp++] = i - 1 }
-                if (x < w - 1 && !seen[i + 1] && mask[i + 1] != -1) { seen[i + 1] = true; stack[sp++] = i + 1 }
-                if (y > 0 && !seen[i - w] && mask[i - w] != -1) { seen[i - w] = true; stack[sp++] = i - w }
-                if (y < h - 1 && !seen[i + w] && mask[i + w] != -1) { seen[i + w] = true; stack[sp++] = i + w }
-            }
-            list.add(buf.copyOf(n))
-        }
-        return list
-    }
+    private fun components(mask: IntArray): List<IntArray> = components(mask, w, h)
 
     /**
      * The lines of text among [all] patches: each grows from its tallest letter sideways to patches less than
@@ -792,6 +788,39 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     }
 
     companion object {
+        /** 3.0.34: [push]'s own work on one frame alone, for the workers (see [Prep]). */
+        fun prepare(argb: IntArray, mask: IntArray?, w: Int, h: Int): Prep =
+            Prep(lumOf(argb, w, h, ByteArray(w * h)), mask?.let { components(it, w, h) })
+
+        /** The luminance [push] keeps of a frame (its ring of the last frames, for how a line came in). */
+        fun lumOf(argb: IntArray, w: Int, h: Int, lum: ByteArray): ByteArray {
+            for (i in 0 until w * h) { val c = argb[i]; lum[i] = ((((c shr 16) and 255) * 3 + ((c shr 8) and 255) * 6 + (c and 255)) / 10).toByte() }
+            return lum
+        }
+
+        /** The 4-connected patches of a letters mask, in the order [push] has always taken them. */
+        fun components(mask: IntArray, w: Int, h: Int): List<IntArray> {
+            val seen = BooleanArray(w * h)
+            val list = ArrayList<IntArray>()
+            val stack = IntArray(w * h)
+            val buf = IntArray(w * h)
+            for (s in 0 until w * h) {
+                if (seen[s] || mask[s] == -1) continue
+                var sp = 0; var n = 0
+                stack[sp++] = s; seen[s] = true
+                while (sp > 0) {
+                    val i = stack[--sp]; buf[n++] = i
+                    val x = i % w; val y = i / w
+                    if (x > 0 && !seen[i - 1] && mask[i - 1] != -1) { seen[i - 1] = true; stack[sp++] = i - 1 }
+                    if (x < w - 1 && !seen[i + 1] && mask[i + 1] != -1) { seen[i + 1] = true; stack[sp++] = i + 1 }
+                    if (y > 0 && !seen[i - w] && mask[i - w] != -1) { seen[i - w] = true; stack[sp++] = i - w }
+                    if (y < h - 1 && !seen[i + w] && mask[i + w] != -1) { seen[i + w] = true; stack[sp++] = i + w }
+                }
+                list.add(buf.copyOf(n))
+            }
+            return list
+        }
+
         const val MIN_INK = 150
         const val AXIS_MIN_US = 600_000L  // a line that stayed this long tells the subtitles' alignment...
         const val AXIS_MIN = 6            // ...known from this many of them...

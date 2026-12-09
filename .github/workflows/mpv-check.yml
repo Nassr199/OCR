@@ -36,6 +36,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Rust letters engine (NDK, all ABIs)
+        run: bash native/rust/build_android.sh
+
       - name: Build the app and its device test
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 
@@ -49,6 +52,13 @@ jobs:
             if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
           done
           ls -l clip.mp4
+
+      - name: The clip with Arabic subtitles burnt in (libass; bench/rust/subs.ass, the project's own lines)
+        run: |
+          sudo apt-get -qq update >/dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
+          ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          ls -l clip_subs.mp4
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -81,10 +91,13 @@ jobs:
             adb push clip.mp4 /data/local/tmp/clip.mp4
             adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files"
             adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
+            adb push clip_subs.mp4 /data/local/tmp/clip_subs.mp4
+            adb shell "cat /data/local/tmp/clip_subs.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip_subs.mp4'"
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             timeout 600 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
             ls -l shots

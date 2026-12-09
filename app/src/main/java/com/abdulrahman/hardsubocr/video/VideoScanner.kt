@@ -22,6 +22,9 @@ import com.abdulrahman.hardsubocr.core.TextMask
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import com.abdulrahman.hardsubocr.data.RoiRect
+import com.abdulrahman.hardsubocr.core.ClassicViews
+import com.abdulrahman.hardsubocr.core.RustLetters
+import com.abdulrahman.hardsubocr.core.LetterTrack
 
 /** One finished subtitle image (composite) + where it came from (for VideoSubFinder-style names). */
 class SubImage(
@@ -64,6 +67,8 @@ class VideoScanner(
     private val saveClean: Boolean,
     private val engine: VideoEngine,
     private val useGpu: Boolean,
+    /** 3.0.34: the letters engine's per-frame stage in Rust ([com.abdulrahman.hardsubocr.core.RustLetters]). */
+    private val useRust: Boolean = true,
     private val readText: Boolean,
     private val onLog: (String) -> Unit,
     private val onProgress: (fraction: Float, analysedFrames: Int, subtitles: Int) -> Unit,
@@ -89,7 +94,9 @@ class VideoScanner(
     /** What the workers compute for one frame (GLYPHS: the area's pixels and their closed light patches). */
     private class Analysed(
         val mask: TextMask?, val argb: IntArray? = null, val glyphs: com.abdulrahman.hardsubocr.core.GlyphTrack.Frame? = null,
-        val letters: IntArray? = null
+        val letters: IntArray? = null,
+        /** 3.0.34: what the line tracker takes of this frame alone, made here on the worker ([LetterTrack.prepare]). */
+        val prep: LetterTrack.Prep? = null
     )
 
     private class Store {
@@ -197,12 +204,63 @@ class VideoScanner(
         val cmpAfterNanos = java.util.concurrent.atomic.AtomicLong(0) // the letters made of its result (on every worker)
         val cmpCpuNanos = java.util.concurrent.atomic.AtomicLong(0)
         val cmpFrames = java.util.concurrent.atomic.AtomicInteger(0)
-        fun lettersCpu(fr: RoiFrame): Analysed {
+        /** The 3.0.25 code, unchanged: the reference every other way of computing a frame is checked against. */
+        fun lettersKotlin(fr: RoiFrame): Analysed {
             val t0 = System.nanoTime()
             val a = fr.toArgb(capStep)
-            val m = com.abdulrahman.hardsubocr.core.ClassicViews.engineLetters(a, capW, capH)
+            val m = ClassicViews.engineLetters(a, capW, capH)
             lettersCpuNanos.addAndGet(System.nanoTime() - t0); lettersCpuFrames.incrementAndGet()
             return Analysed(null, a, null, m)
+        }
+        fun same(ref: Analysed, argb: IntArray, letters: IntArray?): Boolean =
+            ref.argb!!.contentEquals(argb) && (ref.letters == null && letters == null || ref.letters != null && letters != null && ref.letters.contentEquals(letters))
+        // 3.0.34: the same stage in Rust (NEON on arm64, native/rust): checked against the Kotlin code on the first
+        // 30 frames and then one in 256 — any difference turns it off and the scan goes on in Kotlin — and kept only
+        // where it is faster than Kotlin on the same frames
+        val rustOn = java.util.concurrent.atomic.AtomicBoolean(useLetters && useRust && RustLetters.usable)
+        // the fast engine (the setting on): Rust above, and the line tracker's own per-frame work made on the workers
+        // and the tracker on a thread of its own (below). Off: the 3.0.33 code exactly, to compare with.
+        val fast = useLetters && useRust
+        if (useLetters && useRust) onLog(RustLetters.info?.let { "🦀 Rust: $it — يُقارن بـ Kotlin بكسلًا بكسل أثناء التحليل" } ?: "🦀 مكتبة Rust غير متاحة على هذا الجهاز — Kotlin")
+        val rustVerified = java.util.concurrent.atomic.AtomicInteger(0)
+        val rustCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val rustNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val rustFrames = java.util.concurrent.atomic.AtomicInteger(0)
+        val cmpRustNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val cmpKotlinNanos = java.util.concurrent.atomic.AtomicLong(0)
+        val cmpRustFrames = java.util.concurrent.atomic.AtomicInteger(0)
+        fun rustOff(why: String) { if (rustOn.getAndSet(false)) onLog(why) }
+        fun lettersCpu(fr: RoiFrame): Analysed {
+            if (rustOn.get()) {
+                val t0 = System.nanoTime()
+                val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, capStep)
+                val ns = System.nanoTime() - t0
+                if (r != null && r.argb.size == capW * capH) {
+                    if (rustVerified.get() < 30 || rustCalls.incrementAndGet() % 256 == 0) {
+                        val k0 = System.nanoTime()
+                        val ref = lettersKotlin(fr)
+                        val kns = System.nanoTime() - k0
+                        if (!same(ref, r.argb, r.letters)) {
+                            rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار — تم إيقافه والمتابعة بـ Kotlin")
+                            return ref
+                        }
+                        val v = rustVerified.incrementAndGet()
+                        // the same frames timed both ways, after the first few (Kotlin's code is still being compiled)
+                        if (v > 5 && v <= 30) { cmpRustNanos.addAndGet(ns); cmpKotlinNanos.addAndGet(kns); cmpRustFrames.incrementAndGet() }
+                        if (v == 30) {
+                            val k = cmpRustFrames.get().coerceAtLeast(1)
+                            val rms = cmpRustNanos.get() / 1e6 / k
+                            val kms = cmpKotlinNanos.get() / 1e6 / k
+                            if (rms >= kms) rustOff("🦀 Rust مطابق لـ Kotlin ✓ لكنه هنا ليس أسرع (%.2f مقابل %.2f مللي ث للإطار) — المتابعة بـ Kotlin".format(rms, kms))
+                            else onLog("🦀 Rust مطابق لـ Kotlin بكسلًا بكسل في 30 إطارًا ✓ — %.2f مللي ث للإطار مقابل %.2f (أسرع ×%.1f) — يتابع التحقق في إطار من كل 256".format(rms, kms, kms / rms))
+                        }
+                    }
+                    rustNanos.addAndGet(ns); rustFrames.incrementAndGet()
+                    return Analysed(null, r.argb, null, r.letters)
+                }
+                rustOff("🦀 خطأ في Rust — المتابعة بـ Kotlin")
+            }
+            return lettersKotlin(fr)
         }
         fun lettersOf(fr: RoiFrame): Analysed {
             val g = gpu
@@ -210,16 +268,25 @@ class VideoScanner(
                 val res = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()
                 if (res != null) {
                     val b0 = System.nanoTime()
-                    val mask = com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots(res.roots, capW, capH)
+                    val mask = ClassicViews.lettersFromRoots(res.roots, capW, capH)
                     val afterNs = System.nanoTime() - b0
                     val gpuNs = res.nanos
                     lettersGpuNanos.addAndGet(gpuNs + afterNs); lettersGpuFrames.incrementAndGet()
                     if (lettersVerified.get() < 30 || lettersCalls.incrementAndGet() % 256 == 0) {
+                        // checked against the Kotlin code itself; timed against the CPU path the scan would use
+                        // instead (Rust when it is on, on the same frame)
                         val c0 = System.nanoTime()
-                        val cpu = lettersCpu(fr)
-                        val cpuNs = System.nanoTime() - c0
-                        val same = cpu.argb!!.contentEquals(res.argb) && (cpu.letters == null && mask == null || cpu.letters != null && mask != null && cpu.letters.contentEquals(mask))
-                        if (!same) {
+                        val cpu = lettersKotlin(fr)
+                        var cpuNs = System.nanoTime() - c0
+                        if (rustOn.get()) {
+                            val r0 = System.nanoTime()
+                            val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, capStep)
+                            val rNs = System.nanoTime() - r0
+                            if (r == null) rustOff("🦀 خطأ في Rust — المتابعة بـ Kotlin")
+                            else if (same(cpu, r.argb, r.letters)) cpuNs = rNs
+                            else rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار — تم إيقافه والمتابعة بـ Kotlin")
+                        }
+                        if (!same(cpu, res.argb, mask)) {
                             if (lettersGpuOn.getAndSet(false)) onLog("🖥 Vulkan أعطى حروفًا مختلفة عن المعالج المركزي — تم إيقافه والمتابعة على المعالج")
                             return cpu
                         }
@@ -246,7 +313,7 @@ class VideoScanner(
         }
         val pool = Executors.newFixedThreadPool(workers) { r -> Thread(r, "subscan").apply { isDaemon = true } }
         val inflight = ArrayDeque<Pair<RoiFrame, Future<Analysed>>>()
-        val free = ArrayDeque<RoiFrame>()
+        val free = java.util.concurrent.ConcurrentLinkedDeque<RoiFrame>()
 
         fun image(st: Store, mask: TextMask?): SubImage? {
             // ONE real frame, the one with the most subtitle text (like VideoSubFinder): a multi-frame
@@ -348,7 +415,7 @@ class VideoScanner(
             analysed++
             if (useLetters) {
                 val t = letterTrack ?: com.abdulrahman.hardsubocr.core.LetterTrack(capW, capH, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { letterTrack = it }
-                for (l in t.push(fr.ptsUs, an.argb!!, an.letters)) letterLine(l)
+                for (l in t.push(fr.ptsUs, an.argb!!, an.letters, an.prep)) letterLine(l)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt > 250) {
                     lastProgressAt = now
@@ -394,11 +461,27 @@ class VideoScanner(
         }
 
         val grids = ArrayDeque<com.abdulrahman.hardsubocr.core.LumaGrid>()
+        // 3.0.34: where the decoding thread's time goes (it decodes, copies each frame, and follows the lines in
+        // order): copying, waiting for the workers, the tracker — to see what limits the speed on each phone
+        var copyNanos = 0L
+        var waitNanos = 0L
+        var trackNanos = 0L
         fun drainOne() {
             val (fr, fut) = inflight.removeFirst()
-            process(fr, fut.get(), grids.removeFirst())
+            val w0 = System.nanoTime()
+            val an = fut.get()
+            val p0 = System.nanoTime()
+            process(fr, an, grids.removeFirst())
+            trackNanos += System.nanoTime() - p0
+            waitNanos += p0 - w0
             free.addLast(fr)
         }
+        // 3.0.34, the fast engine: the line tracker on a thread of its own, taking the frames in their order while
+        // this thread decodes and copies the next ones; at most workers + 2 frames on their way
+        val tracker = if (fast) Executors.newSingleThreadExecutor { r -> Thread(r, "tracker").apply { isDaemon = true } } else null
+        val slots = java.util.concurrent.Semaphore(workers + 2)
+        val trackFail = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+        var slotNanos = 0L
 
         var report = ""
         var fus = 0L
@@ -438,27 +521,62 @@ class VideoScanner(
                         gridW = maxOf(1, it.width() / gridStep)
                         gridH = maxOf(1, it.height() / gridStep)
                     }
-                    val fr = free.removeFirstOrNull() ?: RoiFrame(r.width(), r.height())
+                    if (tracker != null) {
+                        val s0 = System.nanoTime()
+                        slots.acquire()
+                        slotNanos += System.nanoTime() - s0
+                        trackFail.get()?.let { throw it }
+                    }
+                    val c0 = System.nanoTime()
+                    val fr = free.pollFirst() ?: RoiFrame(r.width(), r.height())
                     fr.fill(img, r)
                     fr.ptsUs = t
                     val grid = fr.grid(gridStep)
-                    grids.addLast(grid)
-                    inflight.addLast(fr to pool.submit<Analysed> {
+                    copyNanos += System.nanoTime() - c0
+                    val fut = pool.submit<Analysed> {
                         if (useLetters) {
                             // the area's pixels and their letters (every light shape in a dark outline, any colour:
                             // the tracker keeps the line's own), on the GPU or the workers; followed in order in process()
-                            lettersOf(fr)
+                            val a = lettersOf(fr)
+                            if (fast) Analysed(null, a.argb, null, a.letters, LetterTrack.prepare(a.argb!!, a.letters, capW, capH)) else a
                         } else if (useGlyphs) {
                             // the area's pixels and their patches, on the workers; followed in order in process()
                             val a = fr.toArgb(capStep)
                             Analysed(null, a, com.abdulrahman.hardsubocr.core.GlyphTrack.extract(a, capW, capH))
                         } else Analysed(mask(grid))
-                    })
-                    while (inflight.size > workers + 1) drainOne()
+                    }
+                    if (tracker != null) {
+                        tracker.execute {
+                            try {
+                                // waited for even when the scan stops: the frame's buffers are the worker's until then
+                                val w0 = System.nanoTime()
+                                val an = fut.get()
+                                val p0 = System.nanoTime()
+                                if (trackFail.get() == null && isActive()) {
+                                    process(fr, an, grid)
+                                    trackNanos += System.nanoTime() - p0
+                                    waitNanos += p0 - w0
+                                }
+                            } catch (e: Throwable) {
+                                trackFail.compareAndSet(null, e)
+                            } finally {
+                                free.addLast(fr)
+                                slots.release()
+                            }
+                        }
+                    } else {
+                        grids.addLast(grid)
+                        inflight.addLast(fr to fut)
+                        while (inflight.size > workers + 1) drainOne()
+                    }
                     isActive()
                 }
             )
-            while (inflight.isNotEmpty() && isActive()) drainOne()
+            if (tracker != null) {
+                // the frames still on their way, taken in order (or let go once the scan is stopped)
+                tracker.submit(Runnable { }).get()
+                trackFail.get()?.let { throw it }
+            } else while (inflight.isNotEmpty() && isActive()) drainOne()
             if (isActive()) {
                 val endUs = lastNormPts + info.frameUs * every
                 t22?.let { t -> closeScan(0, t.finish(endUs).closed) }
@@ -484,16 +602,28 @@ class VideoScanner(
                     val secs = (System.nanoTime() - scanStart) / 1e9
                     onLog("⏱ حُلّل %d إطارًا في %.0f ثانية — %.0f إطار/ث (فك الترميز والتحليل معًا)".format(analysed, secs, analysed / secs.coerceAtLeast(0.001)))
                     onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
-                    val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get()
+                    val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get(); val rf = rustFrames.get()
                     val gms = if (gf > 0) lettersGpuNanos.get() / 1e6 / gf else 0.0
                     val cms = if (cf > 0) lettersCpuNanos.get() / 1e6 / cf else 0.0
+                    val rms = if (rf > 0) rustNanos.get() / 1e6 / rf else 0.0
                     val line = when {
                         gf > 0 && cf > 0 -> "🖥 الحروف: المعالج الرسومي (${gpu?.device ?: "GPU"}) %.2f مللي ث للإطار في %d إطارًا، والمعالج المركزي %.2f مللي ث للإطار في %d إطار مطابقة — أسرع ×%.1f".format(gms, gf, cms, cf, if (gms > 0) cms / gms else 0.0)
                         gf > 0 -> "🖥 الحروف: المعالج الرسومي (${gpu?.device ?: "GPU"}) %.2f مللي ث للإطار في %d إطارًا".format(gms, gf)
-                        else -> "🖥 الحروف: المعالج المركزي %.2f مللي ث للإطار في %d إطارًا (على $workers أنوية معًا)".format(cms, cf)
+                        rf > 0 -> "🦀 الحروف: Rust %.2f مللي ث للإطار في %d إطارًا (على $workers أنوية معًا)".format(rms, rf) +
+                            (if (cf > 0) "، وKotlin %.2f مللي ث للإطار في %d إطار تحقّق".format(cms, cf) else "")
+                        else -> "🖥 الحروف: المعالج المركزي (Kotlin) %.2f مللي ث للإطار في %d إطارًا (على $workers أنوية معًا)".format(cms, cf)
                     }
                     onLog(line)
                     report = "== $line\n" + report
+                    if (analysed > 0) {
+                        val pipe = if (tracker != null) "⏱ لكل إطار: خيط فك الترميز نسخ %.2f وانتظر المتتبّع %.2f، والمتتبّع على خيطه %.2f وانتظر الأنوية %.2f مللي ث".format(
+                            copyNanos / 1e6 / analysed, slotNanos / 1e6 / analysed, trackNanos / 1e6 / analysed, waitNanos / 1e6 / analysed
+                        ) else "⏱ خيط فك الترميز لكل إطار: نسخ %.2f، انتظار الأنوية %.2f، المتتبّع %.2f مللي ث (الباقي فك الترميز نفسه)".format(
+                            copyNanos / 1e6 / analysed, waitNanos / 1e6 / analysed, trackNanos / 1e6 / analysed
+                        )
+                        onLog(pipe)
+                        report = "== $pipe\n" + report
+                    }
                 }
                 // 3.0.5: how often 2.1 kept a line whole that moving scenery had cut (for the report)
                 t21?.let { t ->
@@ -515,6 +645,7 @@ class VideoScanner(
                 onProgress(1f, analysed, segments)
             }
         } finally {
+            tracker?.shutdownNow()
             pool.shutdownNow()
             gpu?.close()
             gpu = null
