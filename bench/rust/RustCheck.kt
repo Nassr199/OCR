@@ -110,7 +110,38 @@ fun compare(p: Planes, step: Int): Boolean {
 
 fun ms(ns: Long, n: Int) = ns / 1e6 / maxOf(1, n)
 
+/** The tracker alone, many times over the subtitle frames (for a sampling profile of where its time goes). */
+fun trackerOnly(dir: File) {
+    val f = dir.listFiles { x -> x.name.startsWith("sintel_subs_") || x.name.startsWith("bbb_subs_") }!!.first()
+    val frames = readFrames(f)
+    val p0 = frames.first()
+    val outs = frames.map { viaKotlin(it, it.step) }
+    val (w, h) = maxOf(1, p0.w / p0.step) to maxOf(1, p0.h / p0.step)
+    // its parts that are plain loops over every pixel, timed alone
+    val lum = ByteArray(w * h)
+    var lumNs = 0L; var fillNs = 0L
+    val placeAt = IntArray(w * h)
+    repeat(5) { for (o in outs) {
+        val a = System.nanoTime()
+        for (i in 0 until w * h) { val c = o.argb[i]; lum[i] = ((((c shr 16) and 255) * 3 + ((c shr 8) and 255) * 6 + (c and 255)) / 10).toByte() }
+        val b = System.nanoTime()
+        java.util.Arrays.fill(placeAt, -1)
+        val c = System.nanoTime()
+        lumNs += b - a; fillNs += c - b
+    } }
+    var ns = 0L
+    repeat(20) {
+        val t = LetterTrack(w, h, 440_000L, 125_000L)
+        val s = System.nanoTime()
+        for ((i, o) in outs.withIndex()) t.push(i * 125_000L, o.argb, o.letters)
+        t.finish(outs.size * 125_000L)
+        if (it >= 5) ns += System.nanoTime() - s
+    }
+    println("tracker ${w}x$h: push %.2f ms per frame; of which its luminance loop %.2f, Arrays.fill %.2f".format(ns / 1e6 / (15 * outs.size), lumNs / 1e6 / (5 * outs.size), fillNs / 1e6 / (5 * outs.size)))
+}
+
 fun main(args: Array<String>) {
+    if (args.getOrNull(1) == "tracker") { trackerOnly(File(args[0])); return }
     val info = RustLetters.info ?: run { println("✖ libhsocr_letters not loaded (java.library.path=${System.getProperty("java.library.path")})"); exitProcess(2) }
     val report = StringBuilder()
     fun out(s: String) { println(s); report.append(s).append('\n') }

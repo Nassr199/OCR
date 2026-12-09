@@ -66,6 +66,12 @@ jobs:
       - name: Rust against Kotlin
         run: java -Xmx6g -Djava.library.path=native/rust/target/release -cp check.jar:libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar RustCheckKt frames
 
+      - name: Where the tracker's time goes (one thread in the app; sampled by JFR)
+        run: |
+          CP=check.jar:libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar
+          java -Xmx4g -XX:StartFlightRecording=filename=t.jfr,settings=profile -Djava.library.path=native/rust/target/release -cp $CP RustCheckKt frames tracker
+          jfr print --json --events jdk.ExecutionSample t.jfr | python3 bench/rust/hot.py
+
       - name: Android libraries (NDK, all ABIs, 16 KB pages)
         if: matrix.runner == 'ubuntu-latest'
         run: bash native/rust/build_android.sh
