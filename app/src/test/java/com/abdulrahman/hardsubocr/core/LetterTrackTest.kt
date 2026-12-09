@@ -25,10 +25,10 @@ class LetterTrackTest {
     }
 
     /** Letters: tall and short strokes of [fill] in a 2-pixel dark outline, starting at [x0], line at [y0]. */
-    private fun write(px: IntArray, x0: Int, y0: Int, strokes: List<Int>, fill: Int = 0xFFE8D8D8.toInt()) {
+    private fun write(px: IntArray, x0: Int, y0: Int, strokes: List<Int>, fill: Int = 0xFFE8D8D8.toInt(), outline: Int = 0xFF101010.toInt()) {
         var x = x0
         for (hgt in strokes) {
-            for (y in y0 - hgt - 2 until y0 + 2) for (xx in x - 2 until x + 6) if (y in 0 until h && xx in 0 until w) px[y * w + xx] = 0xFF101010.toInt()
+            for (y in y0 - hgt - 2 until y0 + 2) for (xx in x - 2 until x + 6) if (y in 0 until h && xx in 0 until w) px[y * w + xx] = outline
             for (y in y0 - hgt until y0) for (xx in x until x + 4) if (y in 0 until h && xx in 0 until w) px[y * w + xx] = fill
             x += 12
         }
@@ -189,5 +189,66 @@ class LetterTrackTest {
         assertEquals(10 * f, lines[1].startUs)
         assertEquals(20 * f, lines[1].endUs)
         assertTrue(lines[1].box[2] >= 330)
+    }
+
+    /**
+     * 3.0.35: letters in a thin grey outline (a fansub's pink song lines) seen while the wall behind them is light;
+     * over a mid-grey one the outline no longer parts them from it and no letter is seen, yet the letters' own
+     * pixels never change: the line goes on to the frame they leave (Lucky Star: «الاستنتاج» over a moving dress
+     * ended half a second early).
+     */
+    private fun greyOutlined(bg: Int, text: List<Int>?, x0: Int = 260): IntArray {
+        val px = IntArray(w * h) { (0xFF shl 24) or (bg shl 16) or (bg shl 8) or bg }
+        if (text != null) write(px, x0, 90, text, outline = 0xFF646464.toInt())
+        return px
+    }
+
+    @Test
+    fun a_line_the_scene_hides_lasts_until_its_letters_leave() {
+        assertTrue(ClassicViews.engineLetters(greyOutlined(200, lineA), w, h) != null)
+        assertTrue(ClassicViews.engineLetters(greyOutlined(130, lineA), w, h) == null)
+        val frames = List(30) { greyOutlined(200, lineA) } + List(10) { greyOutlined(130, lineA) } + List(10) { greyOutlined(130, null) }
+        val lines = run(frames)
+        assertEquals(1, lines.size)
+        assertEquals(0L, lines[0].startUs)
+        assertEquals(40 * f, lines[0].endUs)
+    }
+
+    @Test
+    fun other_letters_in_its_place_do_not_make_a_hidden_line_last() {
+        // in the frames the line is not seen, other letters stand where it was: its own pixels changed, it ended
+        val frames = List(30) { greyOutlined(200, lineA) } + List(10) { greyOutlined(130, lineB, 264) } + List(10) { greyOutlined(130, null) }
+        val lines = run(frames)
+        assertEquals(1, lines.size)
+        assertEquals(30 * f, lines[0].endUs)
+    }
+
+    /** Seven centred lines over the light wall: the subtitles' alignment and size are known after them. */
+    private val learnGrey = (0 until 7).flatMap { k ->
+        List(16) { greyOutlined(200, if (k % 2 == 0) lineA else lineB, if (k % 2 == 0) 260 else 272) } + List(4) { greyOutlined(200, null) }
+    } + List(12) { greyOutlined(200, null) }
+
+    @Test
+    fun once_the_alignment_is_known_a_line_on_it_still_lasts_while_hidden() {
+        val frames = learnGrey + List(30) { greyOutlined(200, lineA) } + List(10) { greyOutlined(130, lineA) } + List(10) { greyOutlined(130, null) }
+        val lines = run(frames)
+        assertEquals(8, lines.size)
+        val t0 = learnGrey.size * f
+        assertEquals(t0, lines[7].startUs)
+        assertEquals(t0 + 40 * f, lines[7].endUs)
+    }
+
+    /**
+     * 3.0.35: a shape that came at once over the subtitles' centre but whose own centre lies off it (the edges of
+     * desks above an A-Channel subtitle) is not kept on while unseen: it ends when it is no longer seen, as before.
+     */
+    @Test
+    fun a_shape_off_the_alignment_does_not_last_while_hidden() {
+        val frames = learnGrey + List(30) { greyOutlined(200, lineA, 300) } + List(10) { greyOutlined(130, lineA, 300) } + List(10) { greyOutlined(130, null) }
+        val lines = run(frames)
+        val t0 = learnGrey.size * f
+        val last = lines.last()
+        assertEquals(t0, last.startUs)
+        assertEquals(t0 + 30 * f, last.endUs)
     }
 }

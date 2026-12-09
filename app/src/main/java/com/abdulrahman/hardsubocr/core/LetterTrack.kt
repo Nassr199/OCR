@@ -92,6 +92,12 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         var off = false            // away from the subtitles' alignment: not a subtitle line
         var shown = true           // may make a picture when alone: on the alignment, or a part of a line (below)
         var learned = false
+        // 3.0.35: where it was last seen, its letters' inner pixels then the outline right around them ([still]
+        // of them inner), and their luminance there ([present])
+        var still: IntArray? = null
+        var stillN = 0
+        var stillLum: IntArray? = null
+        var row: IntArray? = null  // 3.0.35: the line it began in ([lineOf]), for [subtitleLike]
     }
 
     /** A frame waiting for its lines to be known: they are once no line can begin or end before it any more. */
@@ -262,6 +268,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
                 t.bestScore = Int.MIN_VALUE // its picture from now on: the one that shows these letters best
             }
             if (stays && f != null) {
+                t.still = null
                 t.lost = 0; t.endUs = us; t.last = f
                 // the letters of its place that lie on its own are its own; any other, beside it, under it or over
                 // it, is left to the lines that may begin (3.0.23: a small «ما..» appearing in the place of a larger shape
@@ -271,6 +278,12 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
                 for (q in t.anchor.patches) for (i in q) scratch[i] = false
                 if (!t.fade) score += keptAll
                 scoreAll += keptAll
+            } else if (!lineGone && subtitleLike(t) && present(t, lum)) {
+                // 3.0.35: not seen, yet its letters' own pixels — inside them and the outline right around them — are
+                // as they were where it was last seen: still on screen; the scene behind took part of their outline
+                // (Lucky Star: pink «أنا ماليّ» over a scene cut, «الاستنتاج» over a moving dress). It ends when they change.
+                t.lost = 0; t.endUs = us
+                debug?.invoke("$us unseen ${t.startUs}")
             } else {
                 if (t.lost == 0) t.lostAt = us
                 t.lost++
@@ -422,6 +435,20 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         // letters inside the box of a line on screen are that line's, grouped anew (after a scene cut «هنا» of
         // «هناك» and «مباشر ع» of «المباشر على» came out as lines of their own), not a line that came
         val kind = fadedIn(t.ramp)
+        // 3.0.35: letters there already, where a line that came at once left a moment ago while its own letters
+        // stayed on screen, are that line again, seen as other shapes: the scene behind took part of its outline
+        // (Lucky Star's pink «أنا ماليّ» over a scene cut came out in two pictures with a hole between them, and
+        // «الاستنتاج» over a moving dress ended half a second early). Its letters' own pixels never left, so it
+        // never ended: it goes on with these shapes. A new subtitle in its place changes those pixels.
+        if (kind == 1) {
+            val again = held.lastOrNull { o -> subtitleLike(o) && start - o.endUs <= bridgeUs && samePlace(o.anchor, anchor) && stayed(o) }
+            if (again != null) {
+                held.remove(again); again.anchor = anchor; again.lost = 0; again.endUs = now.us; again.last = now; again.born = pushes
+                tracks.add(again)
+                debug?.invoke("${now.us} again ${again.startUs} as $start ink ${anchor.ink} box ${bx(anchor.box)}")
+                return
+            }
+        }
         // letters there already are what they were: those of a credit that faded in, regrouped, are a credit
         t.faded = kind == 2 || (kind == 1 && (tracks + held).any { o -> o !== t && o.faded && onGroup(anchor, o.anchor) * 2 >= anchor.ink })
         t.kind = kind
@@ -436,6 +463,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         // credit fading in at the side, does not
         t.shown = !t.off || (kind == 0 && textSized(tall))
         t.fade = t.faded || kind == 1 || t.inner || t.off
+        if (!t.fade && t.shown) t.row = lineOf(t)
         debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} off ${t.off}${if (t.shown) "" else "H"} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
         tracks.add(t); known.add(t)
     }
@@ -469,6 +497,136 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             r[0] = minOf(r[0], o[0]); r[2] = maxOf(r[2], o[2])
         }
         return r
+    }
+
+    /**
+     * 3.0.35: a line that may go on unseen ([present]) or be found again ([stayed]): one that came at once, and
+     * (once the subtitles' alignment is known) on it — its own centre or edge there, or its line's when it began
+     * ([lineOf]: a word of a line that came a frame after the rest, «قم» of Lucky Star's «قم بالأفضل»), not only
+     * crossing it — with letters of their size; not a shape of the scene that came at once (the edges of desks
+     * above an A-Channel subtitle, 87 px off its centre, came back as a picture of their own between two subtitles).
+     */
+    private fun subtitleLike(t: Track): Boolean {
+        if (t.fade || t.off || !t.shown) return false
+        if (!axisOn || axisMode < 0) return true
+        return (onAxis(t.anchor.box) || t.row?.let { onAxis(it) } == true) && textSized(tallOf(t.anchor))
+    }
+
+    /**
+     * 3.0.35: the line [t] began in: its row ([rowOf]) and the lines on screen on its rows (half of the lower
+     * one's height or more), of its colour and font size — a word that came a frame after the rest of its line.
+     */
+    private fun lineOf(t: Track): IntArray {
+        val g = t.anchor
+        val r = rowOf(g)
+        val b = g.box
+        val tall = tallOf(g)
+        val c = colourOf(g)
+        for (o in tracks) {
+            if (o === t || o.fade || !o.shown) continue
+            val ob = o.anchor.box
+            val rows = minOf(b[3], ob[3]) - maxOf(b[1], ob[1]) + 1
+            if (rows * 2 < minOf(b[3] - b[1], ob[3] - ob[1]) + 1) continue
+            val ot = tallOf(o.anchor)
+            if (maxOf(tall, ot) * 2 > minOf(tall, ot) * 3) continue
+            val oc = colourOf(o.anchor)
+            if (Math.abs(oc[0] - c[0]) + Math.abs(oc[1] - c[1]) + Math.abs(oc[2] - c[2]) > LINE_COLOUR) continue
+            r[0] = minOf(r[0], ob[0]); r[2] = maxOf(r[2], ob[2])
+        }
+        return r
+    }
+
+    /** A box whose own centre (or edge) lies on the subtitles' alignment, to the tolerance of [offAxis]. */
+    private fun onAxis(b: IntArray): Boolean {
+        val tl = maxOf(2 * axisTol, (b[2] - b[0] + 1) / 4)
+        return Math.abs(axisOf(axisMode, b[0], b[2]) - axisAt) <= (if (axisMode == 1) 2 * tl else tl)
+    }
+
+    /**
+     * 3.0.35: two groups of letters in one place: their boxes share half of each or more (not a word of a line
+     * that stands for the whole of it), and their letters are of one colour (within [LINE_COLOUR]).
+     */
+    private fun samePlace(a: Group, b: Group): Boolean {
+        val ix = minOf(a.box[2], b.box[2]) - maxOf(a.box[0], b.box[0]) + 1
+        val iy = minOf(a.box[3], b.box[3]) - maxOf(a.box[1], b.box[1]) + 1
+        if (ix <= 0 || iy <= 0) return false
+        val area = { g: Group -> (g.box[2] - g.box[0] + 1).toLong() * (g.box[3] - g.box[1] + 1) }
+        if (ix.toLong() * iy * 2 < maxOf(area(a), area(b))) return false
+        val ca = colourOf(a); val cb = colourOf(b)
+        return Math.abs(ca[0] - cb[0]) + Math.abs(ca[1] - cb[1]) + Math.abs(ca[2] - cb[2]) <= LINE_COLOUR
+    }
+
+    private fun colourOf(g: Group): IntArray {
+        var r = 0L; var gg = 0L; var b = 0L; var n = 0
+        for (p in g.patches) for (i in p) { val c = g.f.argb[i]; r += (c shr 16) and 255; gg += (c shr 8) and 255; b += c and 255; n++ }
+        n = maxOf(1, n)
+        return intArrayOf((r / n).toInt(), (gg / n).toInt(), (b / n).toInt())
+    }
+
+    /**
+     * 3.0.35: a line that ended whose letters never left: the luminance of its letters' inner pixels (all four
+     * neighbours letters too, so nothing of the scene around them) moved 15 of 255 or less, on average, in every
+     * frame since its last one, as [rampOf] measures letters there already. False when those frames are no longer
+     * kept, or the letters have no inner pixels.
+     */
+    private fun stayed(t: Track): Boolean {
+        val a = t.anchor
+        val k0 = lumUs.indexOfLast { it < t.endUs }
+        if (k0 < 0) return false
+        for (p in a.patches) for (i in p) scratch[i] = true
+        val core = ArrayList<Int>()
+        for (p in a.patches) for (i in p) { val x = i % w; val y = i / w
+            if (x > 0 && x < w - 1 && y > 0 && y < h - 1 && scratch[i - 1] && scratch[i + 1] && scratch[i - w] && scratch[i + w]) core.add(i) }
+        for (p in a.patches) for (i in p) scratch[i] = false
+        if (core.isEmpty()) return false
+        val base = lumRing.elementAt(k0)
+        for (j in k0 + 1 until lumRing.size) {
+            val l = lumRing.elementAt(j)
+            var m = 0L
+            for (i in core) m += Math.abs((l[i].toInt() and 255) - (base[i].toInt() and 255))
+            if (m > 15L * core.size) return false
+        }
+        return true
+    }
+
+    /**
+     * 3.0.35: line [t], not seen in this frame ([lum]), still on screen: the luminance of its letters' inner pixels
+     * (all four neighbours letters too) and, apart, of the pixels right around them (their outline) moved 10 of
+     * 255 or less on average from the last frame that showed it. A new line in its place, the line gone or fading
+     * out changes them; the scene behind it does not.
+     */
+    private fun present(t: Track, lum: ByteArray): Boolean {
+        if (t.still == null) {
+            val k = lumUs.indexOf(t.last.us)
+            if (k < 0) return false
+            val base = lumRing.elementAt(k)
+            val a = t.anchor
+            for (p in a.patches) for (i in p) scratch[i] = true
+            val core = ArrayList<Int>(); val edge = ArrayList<Int>()
+            for (p in a.patches) for (i in p) {
+                val x = i % w; val y = i / w
+                if (x > 0 && x < w - 1 && y > 0 && y < h - 1 && scratch[i - 1] && scratch[i + 1] && scratch[i - w] && scratch[i + w]) core.add(i)
+                for (dy in -1..1) for (dx in -1..1) {
+                    val xx = x + dx; val yy = y + dy
+                    if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue
+                    val j = yy * w + xx
+                    if (!scratch[j] && !ringAt[j]) { ringAt[j] = true; edge.add(j) }
+                }
+            }
+            for (p in a.patches) for (i in p) scratch[i] = false
+            for (j in edge) ringAt[j] = false
+            if (core.size < 10 || edge.size < 10) return false
+            val idx = IntArray(core.size + edge.size)
+            for ((n, i) in core.withIndex()) idx[n] = i
+            for ((n, j) in edge.withIndex()) idx[core.size + n] = j
+            t.still = idx; t.stillN = core.size
+            t.stillLum = IntArray(idx.size) { base[idx[it]].toInt() and 255 }
+        }
+        val idx = t.still!!; val ref = t.stillLum!!; val n = t.stillN
+        var dc = 0L; var de = 0L
+        for (q in 0 until n) dc += Math.abs((lum[idx[q]].toInt() and 255) - ref[q])
+        for (q in n until idx.size) de += Math.abs((lum[idx[q]].toInt() and 255) - ref[q])
+        return dc <= 10L * n && de <= 10L * (idx.size - n)
     }
 
     /** Box [a] within box [b] (2 px of slack). */
