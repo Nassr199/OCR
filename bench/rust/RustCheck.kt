@@ -218,6 +218,27 @@ fun main(args: Array<String>) {
         if (pass == 1) trackNs = System.nanoTime() - s
     }
     out("| LetterTrack.push, one thread (ms per frame) | %.2f | — | |".format(ms(trackNs, outs.size)))
+    // 3.0.34: the tracker fed what the workers prepare (LetterTrack.prepare): the same lines, less work on its thread
+    val (tw, th) = maxOf(1, p0.w / p0.step) to maxOf(1, p0.h / p0.step)
+    val preps = outs.map { LetterTrack.prepare(it.argb, it.letters, tw, th) }
+    fun lines(prep: Boolean): Pair<List<LetterTrack.Line>, Long> {
+        val t = LetterTrack(tw, th, 440_000L, 125_000L)
+        val got = ArrayList<LetterTrack.Line>()
+        val s = System.nanoTime()
+        for ((i, o) in outs.withIndex()) got += t.push(i * 125_000L, o.argb, o.letters, if (prep) preps[i] else null)
+        got += t.finish(outs.size * 125_000L)
+        return got to System.nanoTime() - s
+    }
+    lines(true); lines(false)
+    val (plain, plainNs) = lines(false)
+    val (fed, fedNs) = lines(true)
+    val sameLines = plain.size == fed.size && plain.indices.all { k ->
+        val a = plain[k]; val b = fed[k]
+        a.startUs == b.startUs && a.endUs == b.endUs && a.ink == b.ink && a.box.contentEquals(b.box) && a.argb.contentEquals(b.argb)
+    }
+    if (!sameLines) mismatches++
+    out("| LetterTrack.push fed by the workers (ms per frame) | %.2f (was %.2f) | | |".format(ms(fedNs, outs.size), ms(plainNs, outs.size)))
+    out("- tracker: ${plain.size} lines without, ${fed.size} with the workers' preparation: " + if (sameLines) "**the same lines, times and pictures**" else "**✖ DIFFERENT**")
     out("")
     out(if (mismatches == 0) "✓ Rust = Kotlin on every picture" else "✖ $mismatches pictures differ")
     System.getenv("GITHUB_STEP_SUMMARY")?.let { File(it).appendText(report.toString()) }

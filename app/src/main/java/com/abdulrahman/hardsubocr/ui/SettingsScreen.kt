@@ -313,8 +313,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             }
             SettingsCard("المعالج المركزي") {
                 SwitchRow(
-                    "محرك Rust",
-                    "تحليل كل إطار بكود Rust أصلي على أنوية جوالك (تعليمات NEON على arm64). يُقارن بكود Kotlin بكسلًا بكسل أثناء التحليل، وأي اختلاف يوقفه، ولا يبقى إلا إن كان أسرع. أطفئه لتقارن السرعة على الحلقة نفسها.",
+                    "المحرك السريع (Rust)",
+                    "تحليل كل إطار بكود Rust أصلي على أنوية جوالك (تعليمات NEON على arm64)، ومتابعة الأسطر على خيط مستقل بينما يُفك ترميز الإطار التالي. يُقارن Rust بكود Kotlin بكسلًا بكسل أثناء التحليل، وأي اختلاف يوقفه، ولا يبقى إلا إن كان أسرع. أطفئه لتعود إلى طريقة 3.0.33 كما هي وتقارن السرعة على الحلقة نفسها.",
                     u.rust
                 ) { u.rust = it; s.rust = it }
                 val info = remember { com.abdulrahman.hardsubocr.core.RustLetters.info }

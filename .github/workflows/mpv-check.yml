@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo apt-get -qq update >/dev/null
           sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
-          ffmpeg -v error -y -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
           ls -l clip_subs.mp4
 
       - name: Run on the emulator
