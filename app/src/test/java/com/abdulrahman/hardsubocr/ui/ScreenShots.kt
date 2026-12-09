@@ -712,6 +712,14 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_500)
     }
 
+    /** 3.0.34: Settings → الفيديو, scrolled to the processor cards: the fast engine (Rust) switch. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_53_settings_rust() = shot("phone_53_settings_rust", Tab.SETTINGS) {
+        rule.onNodeWithText("الفيديو").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_10_settings_video_light() = shot("phone_10_settings_video_light", Tab.SETTINGS) {
         rule.onNodeWithText("الفيديو").performClick()
         rule.mainClock.advanceTimeBy(1_500)

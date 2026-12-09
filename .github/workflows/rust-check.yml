@@ -42,6 +42,13 @@ jobs:
           cd native/rust && cargo test --release
           cargo test --release -- --ignored --nocapture timing
 
+      - name: The same tests as 32-bit code (armeabi-v7a phones run the portable code in 32 bits)
+        if: matrix.runner == 'ubuntu-latest'
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y gcc-multilib >/dev/null
+          rustup target add i686-unknown-linux-gnu
+          cd native/rust && cargo test --release --target i686-unknown-linux-gnu
+
       - name: The library for this machine (for the JVM)
         run: cd native/rust && cargo build --release
 
