@@ -124,6 +124,10 @@ class VideoScanner(
         var letterTrack: com.abdulrahman.hardsubocr.core.LetterTrack? = null
         var letterLines = 0
         val letterNames = HashSet<Long>()
+        // 3.0.35: a fingerprint of the lines found (their times), to tell at a glance whether two scans of a video
+        // gave the same; and the time spent handing each picture over (saving it, while the lines wait)
+        val linePrint = java.util.zip.CRC32()
+        var saveNanos = 0L
         // 2.2 is evidence only: the proof that a line never left the screen is needed on 2.1's pieces
         val t22 = if (use22) SubtitleTracker(params.copy(joinUnbroken = false)) else null
         val t21 = if (use21) SubtitleTracker(params.legacy21()) else null
@@ -212,11 +216,22 @@ class VideoScanner(
             lettersCpuNanos.addAndGet(System.nanoTime() - t0); lettersCpuFrames.incrementAndGet()
             return Analysed(null, a, null, m)
         }
+        /** What differs between two results of a frame, for the log: picture ints, letter pixels each way. */
+        fun diffOf(fr: RoiFrame, ref: Analysed, argb: IntArray, letters: IntArray?): String {
+            val a = ref.argb!!
+            var px = 0
+            for (i in 0 until minOf(a.size, argb.size)) if (a[i] != argb[i]) px++
+            val k = ref.letters?.count { it != -1 } ?: 0
+            val r = letters?.count { it != -1 } ?: 0
+            return "%s: %d بكسل مختلفًا في الصورة، والحروف %d بكسل في Kotlin و%d في Rust".format(
+                com.abdulrahman.hardsubocr.core.Timestamps.srt(fr.ptsUs / 1000), px, k, r
+            )
+        }
         fun same(ref: Analysed, argb: IntArray, letters: IntArray?): Boolean =
             ref.argb!!.contentEquals(argb) && (ref.letters == null && letters == null || ref.letters != null && letters != null && ref.letters.contentEquals(letters))
         // 3.0.34: the same stage in Rust (NEON on arm64, native/rust): checked against the Kotlin code on the first
-        // 30 frames and then one in 256 — any difference turns it off and the scan goes on in Kotlin — and kept only
-        // where it is faster than Kotlin on the same frames
+        // 30 frames and then one in 32 (3.0.35; 256 before) — any difference turns it off and the scan goes on in
+        // Kotlin — and kept only where it is faster than Kotlin on the same frames
         val rustOn = java.util.concurrent.atomic.AtomicBoolean(useLetters && useRust && RustLetters.usable)
         // the fast engine (the setting on): Rust above, and the line tracker's own per-frame work made on the workers
         // and the tracker on a thread of its own (below). Off: the 3.0.33 code exactly, to compare with.
@@ -236,12 +251,13 @@ class VideoScanner(
                 val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, capStep)
                 val ns = System.nanoTime() - t0
                 if (r != null && r.argb.size == capW * capH) {
-                    if (rustVerified.get() < 30 || rustCalls.incrementAndGet() % 256 == 0) {
+                    // 3.0.35: one in 32 after the first 30 (was 256): Kotlin's few milliseconds on one worker now and then
+                    if (rustVerified.get() < 30 || rustCalls.incrementAndGet() % 32 == 0) {
                         val k0 = System.nanoTime()
                         val ref = lettersKotlin(fr)
                         val kns = System.nanoTime() - k0
                         if (!same(ref, r.argb, r.letters)) {
-                            rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار — تم إيقافه والمتابعة بـ Kotlin")
+                            rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار (${diffOf(fr, ref, r.argb, r.letters)}) — تم إيقافه والمتابعة بـ Kotlin")
                             return ref
                         }
                         val v = rustVerified.incrementAndGet()
@@ -252,7 +268,7 @@ class VideoScanner(
                             val rms = cmpRustNanos.get() / 1e6 / k
                             val kms = cmpKotlinNanos.get() / 1e6 / k
                             if (rms >= kms) rustOff("🦀 Rust مطابق لـ Kotlin ✓ لكنه هنا ليس أسرع (%.2f مقابل %.2f مللي ث للإطار) — المتابعة بـ Kotlin".format(rms, kms))
-                            else onLog("🦀 Rust مطابق لـ Kotlin بكسلًا بكسل في 30 إطارًا ✓ — %.2f مللي ث للإطار مقابل %.2f (أسرع ×%.1f) — يتابع التحقق في إطار من كل 256".format(rms, kms, kms / rms))
+                            else onLog("🦀 Rust مطابق لـ Kotlin بكسلًا بكسل في 30 إطارًا ✓ — %.2f مللي ث للإطار مقابل %.2f (أسرع ×%.1f) — يتابع التحقق في إطار من كل 32".format(rms, kms, kms / rms))
                         }
                     }
                     rustNanos.addAndGet(ns); rustFrames.incrementAndGet()
@@ -284,7 +300,7 @@ class VideoScanner(
                             val rNs = System.nanoTime() - r0
                             if (r == null) rustOff("🦀 خطأ في Rust — المتابعة بـ Kotlin")
                             else if (same(cpu, r.argb, r.letters)) cpuNs = rNs
-                            else rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار — تم إيقافه والمتابعة بـ Kotlin")
+                            else rustOff("🦀 Rust أعطى نتيجة مختلفة عن Kotlin في إطار (${diffOf(fr, cpu, r.argb, r.letters)}) — تم إيقافه والمتابعة بـ Kotlin")
                         }
                         if (!same(cpu, res.argb, mask)) {
                             if (lettersGpuOn.getAndSet(false)) onLog("🖥 Vulkan أعطى حروفًا مختلفة عن المعالج المركزي — تم إيقافه والمتابعة على المعالج")
@@ -386,7 +402,10 @@ class VideoScanner(
             // own picture, so each its own name (the name is the time) — the second a millisecond longer
             var endUs = l.endUs
             while (!letterNames.add((l.startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
+            for (v in longArrayOf(l.startUs, endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
+            val s0 = System.nanoTime()
             onSegment(l.startUs, endUs, SubImage(l.argb, capW, capH, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), null)
+            saveNanos += System.nanoTime() - s0
         }
 
         /** A line the letters engine found: one subtitle, its picture (its own band when another line shared its time). */
@@ -602,6 +621,7 @@ class VideoScanner(
                     val secs = (System.nanoTime() - scanStart) / 1e9
                     onLog("⏱ حُلّل %d إطارًا في %.0f ثانية — %.0f إطار/ث (فك الترميز والتحليل معًا)".format(analysed, secs, analysed / secs.coerceAtLeast(0.001)))
                     onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
+                    onLog("🔏 بصمة الأسطر: %08X — %d سطرًا (فحصان للفيديو نفسه أعطيا الأسطر نفسها إذا تساوت البصمتان)".format(linePrint.value, letterLines))
                     val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get(); val rf = rustFrames.get()
                     val gms = if (gf > 0) lettersGpuNanos.get() / 1e6 / gf else 0.0
                     val cms = if (cf > 0) lettersCpuNanos.get() / 1e6 / cf else 0.0
@@ -616,11 +636,11 @@ class VideoScanner(
                     onLog(line)
                     report = "== $line\n" + report
                     if (analysed > 0) {
-                        val pipe = if (tracker != null) "⏱ لكل إطار: خيط فك الترميز نسخ %.2f وانتظر المتتبّع %.2f، والمتتبّع على خيطه %.2f وانتظر الأنوية %.2f مللي ث".format(
+                        val pipe = (if (tracker != null) "⏱ لكل إطار: خيط فك الترميز نسخ %.2f وانتظر المتتبّع %.2f، والمتتبّع على خيطه %.2f وانتظر الأنوية %.2f مللي ث".format(
                             copyNanos / 1e6 / analysed, slotNanos / 1e6 / analysed, trackNanos / 1e6 / analysed, waitNanos / 1e6 / analysed
                         ) else "⏱ خيط فك الترميز لكل إطار: نسخ %.2f، انتظار الأنوية %.2f، المتتبّع %.2f مللي ث (الباقي فك الترميز نفسه)".format(
                             copyNanos / 1e6 / analysed, waitNanos / 1e6 / analysed, trackNanos / 1e6 / analysed
-                        )
+                        )) + "؛ منها حفظ %d صورة %.1f ثانية".format(letterLines, saveNanos / 1e9)
                         onLog(pipe)
                         report = "== $pipe\n" + report
                     }
