@@ -27,7 +27,7 @@ get bbb.mp4 \
 
 cp "$(dirname "$0")/subs.ass" "$WORK/subs.ass"
 
-read -r W H < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=' ' "$WORK/sintel.mp4")
+IFS=, read -r W H < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$WORK/sintel.mp4")
 SH=$(( (H * 28 / 100) / 2 * 2 )); SY=$(( (H - SH) / 2 * 2 ))
 echo "sintel: ${W}x${H}, subtitle area ${W}x${SH} from row $SY"
 SUBS="subtitles=$WORK/subs.ass:original_size=${W}x${H}"
@@ -35,7 +35,7 @@ ffmpeg -v error -i "$WORK/sintel.mp4" -vf "$SUBS,fps=8,crop=$W:$SH:0:$SY,format=
 ffmpeg -v error -i "$WORK/sintel.mp4" -vf "$SUBS,fps=1,format=yuv420p" -frames:v 24 -f rawvideo "$OUT/sintel_whole_${W}x${H}.yuv"
 K=$(( (2160 * 28 / 100) / 2 * 2 ))
 ffmpeg -v error -i "$WORK/sintel.mp4" -vf "$SUBS,fps=1,scale=3840:2160,crop=3840:$K:0:$((2160 - K)),format=yuv420p" -frames:v 30 -f rawvideo "$OUT/sintel_4k_3840x${K}.yuv"
-read -r BW BH < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0:s=' ' "$WORK/bbb.mp4")
+IFS=, read -r BW BH < <(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$WORK/bbb.mp4")
 BW=$(( BW / 2 * 2 )); BH=$(( BH / 2 * 2 ))
 ffmpeg -v error -i "$WORK/bbb.mp4" -vf "fps=6,crop=$BW:$BH:0:0,format=yuv420p" -frames:v 60 -f rawvideo "$OUT/bbb_whole_${BW}x${BH}.yuv"
 ls -l "$OUT"

@@ -28,18 +28,10 @@ pub const NONE: i32 = -1;
 #[derive(Default)]
 pub struct Letters {
     dark: Vec<u8>,
-    // runs, in row order: columns, row, then the union–find parent and the shape's numbers (valid at a root)
-    x0: Vec<u32>,
-    x1: Vec<u32>,
-    ry: Vec<u32>,
+    // runs, in row order; the union–find parent of each; the shape's numbers (valid at a root)
+    runs: Vec<Run>,
     parent: Vec<u32>,
-    size: Vec<u32>,
-    sum: Vec<u64>,
-    top: Vec<u32>,
-    bottom: Vec<u32>,
-    left: Vec<u32>,
-    right: Vec<u32>,
-    edge: Vec<bool>,
+    stat: Vec<Stat>,
     in_line: Vec<bool>,
     // the shapes that pass as letters: root, top, bottom, left, right, size
     shapes: Vec<Shape>,
@@ -49,6 +41,26 @@ pub struct Letters {
     ink_runs: Vec<(u32, u32)>,
     mask_n: usize,
     has_mask: bool,
+}
+
+/// A row's stretch of pixels that are not dark: columns x0…x1 of row y.
+#[derive(Clone, Copy)]
+struct Run {
+    x0: u32,
+    x1: u32,
+    y: u32,
+}
+
+/// A shape's numbers: Kotlin's qt, sum, top, bottom, left, right and edge of its BFS.
+#[derive(Clone, Copy)]
+struct Stat {
+    size: u32,
+    sum: u64,
+    top: u32,
+    bottom: u32,
+    left: u32,
+    right: u32,
+    edge: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -82,19 +94,20 @@ impl Letters {
         // light enough
         self.shapes.clear();
         let mut total = 0u64;
-        for r in 0..self.x0.len() {
-            if self.parent[r] as usize != r || self.edge[r] {
+        for r in 0..self.runs.len() {
+            let st = self.stat[r];
+            if self.parent[r] as usize != r || st.edge {
                 continue;
             }
-            let size = self.size[r] as i64;
-            let tall = (self.bottom[r] - self.top[r] + 1) as i64;
+            let size = st.size as i64;
+            let tall = (st.bottom - st.top + 1) as i64;
             if size < SPECK as i64 || size > largest || tall > tallest {
                 continue;
             }
-            if self.sum[r] / (size as u64) < FILL {
+            if st.sum / (size as u64) < FILL {
                 continue;
             }
-            self.shapes.push(Shape { root: r as u32, top: self.top[r] as i32, bottom: self.bottom[r] as i32, size: size as u64 });
+            self.shapes.push(Shape { root: r as u32, top: st.top as i32, bottom: st.bottom as i32, size: size as u64 });
             total += size as u64;
         }
         if total < MIN_INK {
@@ -103,12 +116,12 @@ impl Letters {
         // the lines of the tallest letters, and the shapes on them (a third of a line's height around it)
         self.boxes.clear();
         for s in &self.shapes {
-            let r = s.root as usize;
-            self.boxes.push([s.top, s.bottom, self.left[r] as i32, self.right[r] as i32]);
+            let st = &self.stat[s.root as usize];
+            self.boxes.push([s.top, s.bottom, st.left as i32, st.right as i32]);
         }
         self.bands.compute(&self.boxes, h);
         self.in_line.clear();
-        self.in_line.resize(self.x0.len(), false);
+        self.in_line.resize(self.runs.len(), false);
         let mut ink = 0u64;
         for s in &self.shapes {
             if self.bands.holds(s.top, s.bottom, 0.35) {
@@ -119,14 +132,20 @@ impl Letters {
         if ink < MIN_INK {
             return false;
         }
-        for r in 0..self.x0.len() {
+        for r in 0..self.runs.len() {
             let root = find(&mut self.parent, r as u32) as usize;
             if self.in_line[root] {
-                self.ink_runs.push((self.ry[r] * w as u32 + self.x0[r], self.x1[r] - self.x0[r] + 1));
+                let run = self.runs[r];
+                self.ink_runs.push((run.y * w as u32 + run.x0, run.x1 - run.x0 + 1));
             }
         }
         self.has_mask = true;
         true
+    }
+
+    #[cfg(test)]
+    pub fn run_count(&self) -> usize {
+        self.runs.len()
     }
 
     /// Writes the mask of the last [Letters::find] that found letters; false when there is none or the size
@@ -145,55 +164,54 @@ impl Letters {
 
     /// The runs of every row and the shapes they make (union–find with the numbers kept at the roots).
     fn runs(&mut self, lum: &[u8], w: usize, h: usize) {
-        for v in [&mut self.x0, &mut self.x1, &mut self.ry, &mut self.parent, &mut self.size, &mut self.top, &mut self.bottom, &mut self.left, &mut self.right] {
-            v.clear();
-        }
-        self.sum.clear();
-        self.edge.clear();
+        self.runs.clear();
+        self.parent.clear();
+        self.stat.clear();
         self.dark.clear();
-        self.dark.resize(w, 0);
+        // the row's outline, then 8 bytes of 0xFF past its end: the word scan below stops there
+        self.dark.resize(w + 8, 0xFF);
         let mut prev = 0..0usize;
         for y in 0..h {
-            outline::row(lum, w, h, y, OUTLINE, &mut self.dark);
+            outline::row(lum, w, h, y, OUTLINE, &mut self.dark[..w]);
             let row = &lum[y * w..y * w + w];
-            let start = self.x0.len();
+            let start = self.runs.len();
             let mut p = prev.start;
             let mut x = 0;
-            while x < w {
-                if self.dark[x] != 0 {
-                    x += 1;
-                    continue;
+            loop {
+                // the next pixel that is not dark (0x00 among 0xFF), 8 at a time
+                x = next_byte(&self.dark, x, 0x00);
+                if x >= w {
+                    break;
                 }
                 let a = x;
-                let mut s = 0u64;
-                while x < w && self.dark[x] == 0 {
-                    s += row[x] as u64;
-                    x += 1;
-                }
-                let b = x - 1;
-                let id = self.x0.len() as u32;
-                self.x0.push(a as u32);
-                self.x1.push(b as u32);
-                self.ry.push(y as u32);
+                // and the next dark one after it: the run is a…b
+                let b = next_byte(&self.dark, a, 0xFF).min(w) - 1;
+                x = b + 1;
+                // ≤ 1920 · 255 per run: u32 (vectorised by the compiler)
+                let s: u32 = row[a..=b].iter().map(|&v| v as u32).sum();
+                let id = self.runs.len() as u32;
+                self.runs.push(Run { x0: a as u32, x1: b as u32, y: y as u32 });
                 self.parent.push(id);
-                self.size.push((b - a + 1) as u32);
-                self.sum.push(s);
-                self.top.push(y as u32);
-                self.bottom.push(y as u32);
-                self.left.push(a as u32);
-                self.right.push(b as u32);
-                self.edge.push(y == 0 || y == h - 1 || a == 0 || b == w - 1);
+                self.stat.push(Stat {
+                    size: (b - a + 1) as u32,
+                    sum: s as u64,
+                    top: y as u32,
+                    bottom: y as u32,
+                    left: a as u32,
+                    right: b as u32,
+                    edge: y == 0 || y == h - 1 || a == 0 || b == w - 1,
+                });
                 // the runs of the row above that touch it (share a column): one shape
-                while p < prev.end && (self.x1[p] as usize) < a {
+                while p < prev.end && (self.runs[p].x1 as usize) < a {
                     p += 1;
                 }
                 let mut q = p;
-                while q < prev.end && (self.x0[q] as usize) <= b {
+                while q < prev.end && (self.runs[q].x0 as usize) <= b {
                     self.union(id, q as u32);
                     q += 1;
                 }
             }
-            prev = start..self.x0.len();
+            prev = start..self.runs.len();
         }
     }
 
@@ -205,14 +223,35 @@ impl Letters {
         }
         let (keep, gone) = if ra < rb { (ra as usize, rb as usize) } else { (rb as usize, ra as usize) };
         self.parent[gone] = keep as u32;
-        self.size[keep] += self.size[gone];
-        self.sum[keep] += self.sum[gone];
-        self.top[keep] = self.top[keep].min(self.top[gone]);
-        self.bottom[keep] = self.bottom[keep].max(self.bottom[gone]);
-        self.left[keep] = self.left[keep].min(self.left[gone]);
-        self.right[keep] = self.right[keep].max(self.right[gone]);
-        self.edge[keep] |= self.edge[gone];
+        let g = self.stat[gone];
+        let k = &mut self.stat[keep];
+        k.size += g.size;
+        k.sum += g.sum;
+        k.top = k.top.min(g.top);
+        k.bottom = k.bottom.max(g.bottom);
+        k.left = k.left.min(g.left);
+        k.right = k.right.max(g.right);
+        k.edge |= g.edge;
     }
+}
+
+/// The first index ≥ `from` whose byte is `want` (bytes are 0x00 or 0xFF), 8 bytes at a time; `bytes` ends in
+/// 8 bytes of 0xFF, so a search for 0x00 always stops by its end and one for 0xFF by its padding.
+#[inline(always)]
+fn next_byte(bytes: &[u8], from: usize, want: u8) -> usize {
+    let mut i = from;
+    let flip: u64 = if want == 0 { !0 } else { 0 };
+    while i + 8 <= bytes.len() {
+        let word = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap()) ^ flip;
+        if word != 0 {
+            return i + (word.trailing_zeros() / 8) as usize;
+        }
+        i += 8;
+    }
+    while i < bytes.len() && bytes[i] != want {
+        i += 1;
+    }
+    i
 }
 
 #[inline]

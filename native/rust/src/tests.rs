@@ -286,3 +286,19 @@ fn timing_stages() {
     }
     println!("all {:.2} ms", t.elapsed().as_secs_f64() * 1000.0 / 20.0);
 }
+
+#[test]
+#[ignore]
+fn run_counts() {
+    let mut r = Rng(5);
+    let mut l = crate::letters::Letters::new();
+    let (ow, oh) = (1920, 300);
+    let mut argb = vec![0i32; ow * oh];
+    let mut lum = vec![0u8; ow * oh];
+    for _ in 0..6 {
+        let p = subtitle_frame(&mut r, 1920, 300);
+        yuv::argb_lum(&p.y, &p.u, &p.v, p.w, p.h, 1, &mut argb, &mut lum);
+        l.find(&lum, ow, oh);
+        println!("runs {}", l.run_count());
+    }
+}
