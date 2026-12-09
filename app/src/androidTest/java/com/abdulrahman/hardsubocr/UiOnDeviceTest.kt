@@ -61,6 +61,39 @@ class UiOnDeviceTest {
         File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
     }
 
+    /**
+     * 3.0.33: what the screen's thread spent on each frame while [block] runs and a moment after —
+     * input, animation (recomposition is there), layout and the recording of the drawing — as Android
+     * reports it per frame (FrameMetrics): the work of the app itself, whatever the emulator's slow GPU.
+     */
+    private fun uiFrames(label: String, block: () -> Unit) {
+        val frames = java.util.concurrent.ConcurrentLinkedQueue<LongArray>()
+        val worker = android.os.HandlerThread("frames").apply { start() }
+        val listener = android.view.Window.OnFrameMetricsAvailableListener { _, m, _ ->
+            frames += longArrayOf(
+                m.getMetric(android.view.FrameMetrics.INPUT_HANDLING_DURATION),
+                m.getMetric(android.view.FrameMetrics.ANIMATION_DURATION),
+                m.getMetric(android.view.FrameMetrics.LAYOUT_MEASURE_DURATION),
+                m.getMetric(android.view.FrameMetrics.DRAW_DURATION)
+            )
+        }
+        val a = current() ?: return
+        inst.runOnMainSync { a.window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(worker.looper)) }
+        block()
+        Thread.sleep(1500)
+        inst.runOnMainSync { runCatching { a.window.removeOnFrameMetricsAvailableListener(listener) } }
+        worker.quitSafely()
+        val list = frames.toList()
+        fun ms(n: Long) = String.format(java.util.Locale.US, "%.1f", n / 1e6)
+        val ui = list.map { it.sum() }
+        val worst = list.maxByOrNull { it.sum() }
+        note(
+            "ui frames $label: ${list.size} frames, over 8 ms ${ui.count { it > 8_000_000 }}, worst " +
+                (worst?.let { "${ms(it.sum())} ms (input ${ms(it[0])}, anim ${ms(it[1])}, layout ${ms(it[2])}, draw ${ms(it[3])})" } ?: "-") +
+                ", all ${ms(ui.sum())} ms"
+        )
+    }
+
     /** `dumpsys gfxinfo` of the app ([arg]: "reset" to count anew, "" to read). */
     private fun gfx(arg: String): String {
         val pfd = inst.uiAutomation.executeShellCommand("dumpsys gfxinfo ${inst.targetContext.packageName} $arg".trim())
@@ -323,6 +356,46 @@ class UiOnDeviceTest {
                 val again = "players made ${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - made0}, videos opened ${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - opened0}"
                 note("editor again from $away: $again; main thread held ${held} ms, picture ready=$back in ${ready} ms; $stats")
             }
+            // 3.0.33: the screen's thread frame by frame, to the editor with its video and away from it
+            for (away in listOf(Tab.SETTINGS, Tab.EXTRACT)) {
+                uiFrames("editor -> $away") { inst.runOnMainSync { tab = away } }
+                uiFrames("$away -> editor") { inst.runOnMainSync { tab = Tab.EDITOR } }
+            }
+            uiFrames("settings -> extract") {
+                inst.runOnMainSync { tab = Tab.SETTINGS }
+                Thread.sleep(1200)
+                inst.runOnMainSync { tab = Tab.EXTRACT }
+            }
+            // the bar folding and opening (the extraction tab)
+            uiFrames("bar folds") { inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.bar?.fold() } }
+            uiFrames("bar opens") { inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.bar?.open() } }
+            // the same changes of tab without the glass (no bar, no recording of the page for it): what the glass costs
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = true }
+            Thread.sleep(1500)
+            uiFrames("no glass: extract -> editor") { inst.runOnMainSync { tab = Tab.EDITOR } }
+            uiFrames("no glass: editor -> settings") { inst.runOnMainSync { tab = Tab.SETTINGS } }
+            uiFrames("no glass: settings -> extract") { inst.runOnMainSync { tab = Tab.EXTRACT } }
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = false }
+            Thread.sleep(1500)
+            // which piece of the glass costs a change of tab: the tabs, or the button
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "no tabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b },
+                "no button" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b }
+            )) {
+                inst.runOnMainSync { tab = Tab.EDITOR; set(true) }
+                Thread.sleep(1500)
+                uiFrames("$label: editor -> extract") { inst.runOnMainSync { tab = Tab.EXTRACT } }
+                uiFrames("$label: extract -> editor") { inst.runOnMainSync { tab = Tab.EDITOR } }
+                inst.runOnMainSync { set(false) }
+                Thread.sleep(1500)
+            }
+            // and with all of it again, twice, to see a first time from the next
+            uiFrames("again: editor -> extract") { inst.runOnMainSync { tab = Tab.EXTRACT } }
+            uiFrames("again: extract -> editor") { inst.runOnMainSync { tab = Tab.EDITOR } }
+            uiFrames("again 2: editor -> extract") { inst.runOnMainSync { tab = Tab.EXTRACT } }
+            uiFrames("again 2: extract -> editor") { inst.runOnMainSync { tab = Tab.EDITOR } }
+            inst.runOnMainSync { tab = Tab.EDITOR }
+            Thread.sleep(1000)
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
             Thread.sleep(1500)
@@ -363,6 +436,28 @@ class UiOnDeviceTest {
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
             shot("dev_6_editor_land")
+            // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
+            inst.runOnMainSync { tab = Tab.EXTRACT }
+            Thread.sleep(2000)
+            shot("dev_6b_extract_land")
+            run {
+                val px = inst.targetContext.resources.displayMetrics.widthPixels.coerceAtLeast(inst.targetContext.resources.displayMetrics.heightPixels)
+                val dpi = (px * 160f / 834f).toInt()
+                inst.uiAutomation.executeShellCommand("wm density $dpi").close()
+                Thread.sleep(3500)
+                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(2500)
+                note("834 dp wide: density $dpi for $px px")
+                shot("dev_6c_extract_land_834")
+                inst.runOnMainSync { tab = Tab.SETTINGS }
+                Thread.sleep(1500)
+                shot("dev_6d_settings_land_834")
+                inst.uiAutomation.executeShellCommand("wm density reset").close()
+                Thread.sleep(3500)
+                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                inst.runOnMainSync { tab = Tab.EDITOR }
+                Thread.sleep(2500)
+            }
 
             // the region screen on mpv, upright
             note("to portrait, region")

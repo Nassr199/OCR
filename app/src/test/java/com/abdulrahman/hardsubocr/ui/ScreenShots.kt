@@ -718,6 +718,10 @@ class ScreenShots {
     }
 
     // phone on its side (2340 × 1080, dark)
+    @Test @Config(qualifiers = "w834dp-h380dp-land-night-xxhdpi") fun land_9_extract_834() = shot("land_9_extract_834", Tab.EXTRACT)
+
+    @Test @Config(qualifiers = "w834dp-h380dp-land-night-xxhdpi") fun land_10_settings_834() = shot("land_10_settings_834", Tab.SETTINGS)
+
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_1_extract() = shot("land_1_extract", Tab.EXTRACT)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_2_running() = shot("land_2_running", Tab.PROCESS, running)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_3_settings() = shot("land_3_settings", Tab.SETTINGS)

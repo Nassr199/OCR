@@ -85,20 +85,8 @@ fun <T : Any> SlideStack(
     }
 
     // the system's back gesture moves the page with the finger (not while the tab is kept hidden)
-    val tabShown = LocalTabShown.current
-    PredictiveBackHandler(enabled = page != null && tabShown) { events ->
-        try {
-            events.collect { e: BackEventCompat ->
-                held = true
-                away.snapTo(e.progress.coerceIn(0f, 1f))
-            }
-            held = false
-            back()
-        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
-            held = false
-            scope.launch { away.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 500f)) }
-            throw c
-        }
+    StackBack(page != null, onHeld = { held = it }, onProgress = { away.snapTo(it) }, onBack = { back() }) {
+        scope.launch { away.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = 500f)) }
     }
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -130,7 +118,7 @@ fun <T : Any> SlideStack(
                 .then(if (shown != null) Modifier.clearAndSetSemantics { } else Modifier)
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
-            androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (tabShown && shown == null)) { base() }
+            Covered(shown != null, base)
         }
 
         val current = shown
@@ -185,4 +173,38 @@ fun <T : Any> SlideStack(
             }
         }
     }
+}
+
+/**
+ * The system's back gesture for a [SlideStack] while [enabled] and its tab is shown. 3.0.33: it reads
+ * which tab is shown by itself, so a change of tab recomposes this alone, not the pages.
+ */
+@Composable
+private fun StackBack(
+    enabled: Boolean,
+    onHeld: (Boolean) -> Unit,
+    onProgress: suspend (Float) -> Unit,
+    onBack: () -> Unit,
+    onCancel: () -> Unit
+) {
+    PredictiveBackHandler(enabled = enabled && LocalTabShown.current) { events ->
+        try {
+            events.collect { e: BackEventCompat ->
+                onHeld(true)
+                onProgress(e.progress.coerceIn(0f, 1f))
+            }
+            onHeld(false)
+            onBack()
+        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+            onHeld(false)
+            onCancel()
+            throw c
+        }
+    }
+}
+
+/** The page under a [SlideStack]'s page: shown only when its tab is and nothing covers it. 3.0.33: reads the tab by itself. */
+@Composable
+private fun Covered(covered: Boolean, content: @Composable () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && !covered), content = content)
 }

@@ -222,7 +222,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
 
     // back: the marks go first, then the find panel, the open cue, then the file (asking if it changed).
     // 3.0.31: only while the editor is the tab shown (kept hidden under another tab, back is that tab's)
-    BackHandler(enabled = LocalTabShown.current) {
+    TabBackHandler {
         when {
             ed.marking -> ed.endMarking()
             searching -> { searching = false; ed.findHit = null }
@@ -257,8 +257,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.29: the video's player lives as long as a video is linked, whatever the layout shows of it
     val slot = rememberPlayer(ed.video)
     // 3.0.31: kept while another tab is shown: its video waits, paused
-    val tabShown = LocalTabShown.current
-    LaunchedEffect(tabShown, slot) { if (!tabShown) slot?.player?.pause() }
+    PauseWhenHidden(slot)
     val look = remember { SubtitleLook(vm.s) }
     val ui = remember { EditorPlayerUi() }
     if (slot != null) PlayerEffects(vm, slot, ui)
@@ -933,4 +932,11 @@ internal fun SubPicture(pic: EditorPic, modifier: Modifier = Modifier, widthPx: 
     } else {
         Box(modifier.aspectRatio(5.8f).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)))
     }
+}
+
+/** 3.0.31: the video waits, paused, while the editor's tab is hidden. 3.0.33: on its own, so a change of tab recomposes this alone. */
+@Composable
+private fun PauseWhenHidden(slot: PlayerSlot?) {
+    val shown = LocalTabShown.current
+    LaunchedEffect(shown, slot) { if (!shown) slot?.player?.pause() }
 }

@@ -122,7 +122,7 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
     var renaming by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = LocalTabShown.current, onBack = onClose)
+    TabBackHandler(onBack = onClose)
 
     // the rules saved as they change; the preview made again (off the main thread, as SE's timer does)
     LaunchedEffect(cats.toList()) {

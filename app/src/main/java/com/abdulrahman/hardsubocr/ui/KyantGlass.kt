@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -237,11 +241,14 @@ fun LiquidTabs(
 
     // 3.0.31: folded (the page scrolled on, as X folds its bar): the bar narrows to a circle at its start
     // with the shown tab's icon in it; a touch there opens it again
-    // 3.0.32: folding, the bar draws itself together like a drop: the glass narrows and lowers into a
-    // circle a little smaller than the bar is high (on a spring that goes a little past the end, so it
-    // settles as a drop does), leaning with its speed; the tabs on it close in on the shown one, blur
-    // and fade into it; the shown tab's icon comes up in the circle. All of it in layout and drawing:
-    // no frame builds anything anew.
+    // Folding, the bar draws itself together like a drop: it narrows and lowers into a circle a little
+    // smaller than the bar is high (on a spring that goes a little past the end, so it settles as a drop
+    // does), leaning with its speed; the tabs on it close in on the shown one, blur and fade into it; the
+    // shown tab's icon comes up in the circle.
+    // 3.0.33: the glass keeps its full size all the way — only the part of it that shows narrows (a clip
+    // of the bar's own shape, moved each frame) — so no frame makes the glass's effects anew (a new size
+    // made blur and lens anew on every frame of 3.0.32's fold); what the bar reports as its size (for
+    // touches, and for the button beside it) is the part that shows.
     val crossPx = with(density) { cross.toPx() }
     val drop = 56.dp
     val dropPx = with(density) { drop.toPx() }
@@ -250,18 +257,37 @@ fun LiquidTabs(
     val tabsAlpha: () -> Float = { (1f - f01() * 1.7f).coerceIn(0f, 1f) }
     val lensAlpha: () -> Float = { (1f - f01() * 2.6f).coerceIn(0f, 1f) }
     val selCentre = with(density) { pad.toPx() } + (selected + 0.5f) * tabPx
+    val fullW = if (vertical) crossPx else lengthPx
+    val fullH = if (vertical) lengthPx else crossPx
+    // the part that shows: past the end on the spring a touch narrower (never below 90 % of the circle)
+    val shownW: () -> Float = { if (vertical) fullW else (lengthPx + (dropPx - lengthPx) * fold()).coerceIn(dropPx * 0.9f, lengthPx) }
+    val shownH: () -> Float = { if (vertical) fullH else crossPx + (dropPx - crossPx) * f01() }
+    val rimTop = Color.White.copy(alpha = if (dark) 0.22f else 0.6f)
+    val rimBottom = Color.White.copy(alpha = if (dark) 0.05f else 0.18f)
     Box(
         modifier
-            .layout { m, c ->
-                val f = if (vertical) 0f else fold()
-                // past the end on the spring the glass narrows a touch more (never below 90 % of the circle)
-                val w = if (vertical) crossPx else (lengthPx + (dropPx - lengthPx) * f).coerceAtLeast(dropPx * 0.9f)
-                val h = if (vertical) lengthPx else crossPx + (dropPx - crossPx) * f01()
-                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(w.roundToInt(), h.roundToInt()))
-                layout(p.width, p.height) { p.place(0, 0) }
+            .then(
+                if (folded) Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "إظهار الشريط") {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUnfold()
+                }
+                else Modifier.then(highlight.gestureModifier).then(drag.modifier)
+            )
+            .layout { m, _ ->
+                // laid out whole, reported (and touched) as the part that shows, from the start side
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(fullW.roundToInt(), fullH.roundToInt()))
+                val w = shownW().roundToInt()
+                val h = shownH().roundToInt()
+                layout(w, h) { p.placeRelative(0, (h - p.height) / 2) }
             }
             .graphicsLayer {
                 if (!vertical) {
+                    val w = shownW()
+                    val h = shownH()
+                    if (w < fullW - 0.5f || h < fullH - 0.5f) {
+                        clip = true
+                        shape = FoldShape(w, h, fullH)
+                    } else clip = false
                     // leaning with its speed: a moving drop stretches along its way and flattens
                     val s = (abs(foldVelocity()) * 0.018f).coerceAtMost(0.07f)
                     scaleX = 1f + s * 0.6f
@@ -269,13 +295,18 @@ fun LiquidTabs(
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (dir > 0) 0f else 1f, 0.5f)
                 }
             }
-            .then(
-                if (folded) Modifier.clickable(interactionSource = null, indication = null, role = Role.Button, onClickLabel = "إظهار الشريط") {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUnfold()
+            .drawWithContent {
+                drawContent()
+                // the rim of the part that shows, where the clip cuts the glass
+                val f = f01()
+                if (f > 0.01f) {
+                    val o = FoldShape(shownW(), shownH(), fullH).createOutline(size, layoutDirection, this)
+                    drawOutline(
+                        o, Brush.verticalGradient(listOf(rimTop.copy(alpha = rimTop.alpha * f.coerceAtMost(1f)), rimBottom)),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())
+                    )
                 }
-                else Modifier.then(highlight.gestureModifier).then(drag.modifier)
-            ),
+            },
         contentAlignment = Alignment.Center
     ) {
         // the glass
@@ -522,6 +553,9 @@ fun LiquidAction(
                 layerBlock = {
                     val width = size.width
                     val height = size.height
+                    // 3.0.33: a size not known yet (or none) never makes the button's transform NaN — a
+                    // NaN scale or shift draws nothing at all, the button gone until something moved it
+                    if (!(width > 0f && height > 0f) || width.isNaN() || height.isNaN()) return@drawBackdrop
                     val progress = highlight.pressProgress
                     val scale = lerp(1f, 1f + 4f.dp.toPx() / size.height, progress)
                     val maxOffset = size.minDimension
@@ -552,26 +586,58 @@ fun LiquidAction(
             .widthIn(min = diameter),
         contentAlignment = Alignment.Center
     ) {
-        AnimatedContent(
-            targetState = Triple(stop, save, label),
-            transitionSpec = {
-                ((fadeIn(Motion.quick()) + scaleIn(spring(0.6f, Spring.StiffnessMedium), initialScale = 0.6f)) togetherWith
-                    (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f)))
-                    .using(SizeTransform(clip = false) { _, _ -> spring(0.8f, 500f, IntSize.VisibilityThreshold) })
-            },
-            label = "actionContent"
-        ) { (isRunning, isSave, text) ->
-            Row(Modifier.padding(horizontal = if (text != null) 20.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    when { isSave -> AppIcons.Save; isRunning -> AppIcons.Stop; else -> AppIcons.Play },
-                    when { isSave -> "حفظ"; isRunning -> "إيقاف"; else -> "استخراج" },
-                    Modifier.size(if (isSave) 24.dp else 26.dp), tint = onTint
-                )
-                if (text != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(text, color = onTint, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+        // 3.0.33: the three icons (start, stop, save) are always there, one shown: a change (the editor's
+        // save coming and going with its tab) only moves their light and size — drawn, not composed
+        // anew (an AnimatedContent composed the new icon in the frame of the change: the most of a tab
+        // change's own work). The label comes and goes with the room for it, as before.
+        val which = when { save -> 2; stop -> 1; else -> 0 }
+        val shown = List(3) { k ->
+            androidx.compose.animation.core.animateFloatAsState(
+                if (k == which) 1f else 0f,
+                if (k == which) spring<Float>(0.6f, Spring.StiffnessMedium) else Motion.quick<Float>(),
+                label = "actionIcon$k"
+            )
+        }
+        Row(
+            Modifier
+                .animateContentSize(spring(0.8f, 500f, IntSize.VisibilityThreshold))
+                .padding(horizontal = if (label != null) 20.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                listOf(AppIcons.Play to "استخراج", AppIcons.Stop to "إيقاف", AppIcons.Save to "حفظ").forEachIndexed { k, (icon, name) ->
+                    Icon(
+                        icon, if (k == which) name else null,
+                        Modifier
+                            .size(if (k == 2) 24.dp else 26.dp)
+                            .graphicsLayer {
+                                val a = shown[k].value
+                                alpha = a
+                                val s = 0.6f + 0.4f * a
+                                scaleX = s; scaleY = s
+                            },
+                        tint = onTint
+                    )
                 }
             }
+            if (label != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(label, color = onTint, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+            }
         }
+    }
+}
+
+/**
+ * 3.0.33: the part of the folding bar that shows, in the bar's own (whole) box: [w] by [h], round at
+ * both ends, from the start side (the right in Arabic), in the middle of its [fullH] height.
+ */
+private class FoldShape(private val w: Float, private val h: Float, private val fullH: Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: LayoutDirection, density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
+        val top = (size.height - h) / 2f
+        val left = if (layoutDirection == LayoutDirection.Rtl) size.width - w else 0f
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(left, top, left + w, top + h, androidx.compose.ui.geometry.CornerRadius(h / 2f))
+        )
     }
 }

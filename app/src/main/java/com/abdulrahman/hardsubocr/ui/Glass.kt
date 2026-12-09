@@ -183,7 +183,10 @@ fun glassTint(): Color {
 
 // ============================================================================ the liquid tab bar
 
-class NavItem(val label: String, val icon: ImageVector, val progress: Float? = null, val dot: Boolean = false)
+// 3.0.33: a data class — equal items are equal: a change of tab no longer makes every tab of the bar
+// (twice over: the tabs and their accent copy under the lens) and its label anew
+@androidx.compose.runtime.Immutable
+data class NavItem(val label: String, val icon: ImageVector, val progress: Float? = null, val dot: Boolean = false)
 
 /**
  * The bar's and the rail's glass: frosted in the middle, bending the page at its rim. 3.0.27: clear
