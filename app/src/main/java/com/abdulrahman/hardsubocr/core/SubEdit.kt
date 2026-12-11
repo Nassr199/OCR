@@ -16,7 +16,7 @@ object SubEdit {
             else -> a.text.trimEnd() + "\n" + b.text.trimStart()
         }
         return list.toMutableList().apply {
-            this[i] = SubEntry(a.startMs, maxOf(a.endMs, b.endMs), text)
+            this[i] = a.copy(endMs = maxOf(a.endMs, b.endMs), text = text)
             removeAt(i + 1)
         }
     }
@@ -36,8 +36,8 @@ object SubEdit {
         val dur = e.endMs - e.startMs
         val mid = e.startMs + dur * first.length / (first.length + second.length)
         return list.toMutableList().apply {
-            this[i] = SubEntry(e.startMs, mid, first)
-            add(i + 1, SubEntry(mid, e.endMs, second))
+            this[i] = e.copy(endMs = mid, text = first)
+            add(i + 1, e.copy(startMs = mid, text = second))
         }
     }
 
@@ -55,7 +55,9 @@ object SubEdit {
         val start = if (i in list.indices) list[i].endMs else 0L
         val next = list.getOrNull(i + 1)?.startMs
         val end = if (next != null && next - start >= 300) minOf(start + 1500, next) else start + 1500
-        return list.toMutableList().apply { add(if (i in list.indices) i + 1 else 0, SubEntry(start, end, "")) }
+        // the new line takes the style of the one it follows (an ASSA event's style, a cue's region), not its text
+        val info = list.getOrNull(i)?.info
+        return list.toMutableList().apply { add(if (i in list.indices) i + 1 else 0, SubEntry(start, end, "", info)) }
     }
 
     fun delete(list: List<SubEntry>, i: Int): List<SubEntry> =
