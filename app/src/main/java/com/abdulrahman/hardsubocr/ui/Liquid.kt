@@ -1,5 +1,16 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.VectorConverter
@@ -65,8 +76,13 @@ import kotlin.math.min
 // selected look. It moves between items on a spring, stretching along its path and squeezing across
 // it like a drop, and while it moves fast it turns into clear liquid glass. Pressed and held it lifts
 // out of the control, grows, magnifies what is under it and follows the finger; let go, it lands on
-// the nearest item and chooses it. On Android 13+ the glass is the shader of LiquidGlass.kt; earlier,
-// a light lens of tint and rim.
+// the nearest item and chooses it.
+//
+// 3.0.36: the glass is Kyant's Backdrop (vendored under com.kyant.backdrop, Apache License 2.0), as the
+// bar's: the control records its own content (layerBackdrop) and the lens draws it again through
+// Kyant's lens, with its highlight, shadow and inner shadow — built as Kyant's LiquidToggle and
+// LiquidBottomTabs are. The app's own shader (LiquidGlass.kt) is gone. Where Android cannot bend light
+// (before 13) Kyant draws the lens plain, with its rim and shadow.
 
 enum class LensAxis { Horizontal, Vertical, Both }
 
@@ -261,20 +277,46 @@ class LiquidSelectorScope internal constructor(private val state: SelectorState,
     val glass: Float get() = state.glass(densityValue)
 }
 
-/** Light clear glass for a lens; it magnifies while [held]. */
-internal fun lensLook(dark: Boolean, held: Float) = GlassLook(
-    tint = Color.White.copy(alpha = if (dark) 0.035f else 0.10f),
-    frost = 0f, band = 11.dp, depth = 7.dp, split = 0.15f, vibrance = 1.12f,
-    specular = 0.95f, edge = 1.2.dp, magnify = 0.15f * held,
-    fallbackTint = Color.White.copy(alpha = if (dark) 0.12f else 0.35f)
-)
-
-/** The lens without the shader (Android 8–12): a light wash with a lit rim. */
-internal fun DrawScope.fallbackLens(r: Rect, corner: Float, amount: Float, dark: Boolean) {
-    drawRoundRect(Color.White.copy(alpha = (if (dark) 0.12f else 0.35f) * amount), r.topLeft, r.size, CornerRadius(corner))
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f * amount), Color.White.copy(alpha = 0.08f * amount)), r.top, r.bottom),
-        r.topLeft, r.size, CornerRadius(corner), style = Stroke(1.dp.toPx())
+/**
+ * A piece of Kyant glass laid at [rect] (in the parent's pixels) and seen [alpha] much: the backdrop
+ * bent at its rim ([refraction], px), lit along its edge, with a soft shadow and an inner shadow — the
+ * look of Kyant's LiquidToggle thumb. Used for the lens of a choice and the thumb of a switch.
+ */
+@Composable
+internal fun BoxScope.KyantLens(
+    backdrop: com.kyant.backdrop.Backdrop,
+    rect: () -> Rect?,
+    corner: () -> Float,
+    alpha: () -> Float,
+    refraction: Float,
+    layerAlpha: () -> Float = alpha,
+    shadowAlpha: () -> Float = alpha,
+    surface: (DrawScope.() -> Unit)? = null
+) {
+    Box(
+        Modifier
+            .matchParentSize()
+            .layout { m, c ->
+                // the lens's own size, so Kyant's lens bends its own rim (it reads the shape at the node's size)
+                val r = rect()
+                val w = (r?.width ?: 0f).roundToInt().coerceAtLeast(0)
+                val h = (r?.height ?: 0f).roundToInt().coerceAtLeast(0)
+                val pl = m.measure(Constraints.fixed(w, h))
+                layout(c.maxWidth, c.maxHeight) { pl.placeWithLayer((r?.left ?: 0f).roundToInt(), (r?.top ?: 0f).roundToInt()) }
+            }
+            .drawBackdrop(
+                backdrop = backdrop,
+                shape = { RoundedCornerShape(androidx.compose.foundation.shape.CornerSize(corner().coerceAtLeast(0f))) },
+                effects = {
+                    val a = alpha()
+                    if (a > 0.004f) lens(refraction * a, refraction * 1.4f * a, chromaticAberration = true)
+                },
+                highlight = { Highlight.Default.copy(alpha = alpha()) },
+                shadow = { Shadow(alpha = shadowAlpha().coerceIn(0f, 1f)) },
+                innerShadow = { InnerShadow(radius = 6.dp * alpha(), alpha = alpha()) },
+                layerBlock = { this.alpha = if (rect() == null) 0f else layerAlpha().coerceIn(0f, 1f) },
+                onDrawSurface = surface
+            )
     )
 }
 
@@ -283,8 +325,7 @@ internal fun DrawScope.fallbackLens(r: Rect, corner: Float, amount: Float, dark:
  * with `Modifier.liquidItem(i)`; the items handle their own taps (selectable), the lens handles
  * presses and drags. [axis]: the direction the lens may be dragged. [holdToDrag]: inside a scrolling
  * page, the lens is picked up by holding still, so a scroll is never mistaken for a drag. [under]:
- * what shows around the control when the held lens reaches past it (the page, for the tab bar).
- * [base]: the opaque ground under the control. [background]: the control's own surface, under the lens.
+ * [background]: the control's own surface, under the lens.
  */
 @Composable
 fun LiquidSelector(
@@ -298,8 +339,6 @@ fun LiquidSelector(
     corner: Dp? = null,
     growX: Float = 0.08f,
     growY: Float = 0.12f,
-    under: Backdrop? = null,
-    base: Color = MaterialTheme.colorScheme.surfaceContainer,
     background: Modifier = Modifier,
     content: @Composable LiquidSelectorScope.() -> Unit
 ) {
@@ -310,58 +349,51 @@ fun LiquidSelector(
     val currentEnabled by rememberUpdatedState(enabled)
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
-    val parts = rememberGlassParts()
-    val contentLayer = rememberGraphicsLayer()
-    var hostOrigin by remember { mutableStateOf(Offset.Zero) }
-    val dark = isDarkScheme()
+    // 3.0.36: the control's own content, recorded for Kyant's lens to bend
+    val contentBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     val itemScope = remember(state, density) { LiquidSelectorScope(state, density) }
     val restAlpha = if (enabled) 1f else 0.5f
 
     // a new choice (a tap, a restored setting) moves the lens there
     LaunchedEffect(selected) { if (!state.dragging && selected >= 0) state.moveTo(selected) }
 
+    val cornerPx = corner?.let { with(LocalDensity.current) { it.toPx() } }
     Box(
         modifier
-            .onGloballyPositioned { state.host = it; hostOrigin = it.positionInRoot() }
+            .onGloballyPositioned { state.host = it }
             .pointerInput(axis, holdToDrag) {
                 lensGestures(state, axis, holdToDrag, haptic, { currentEnabled }) { currentOnSelect(it) }
             }
             .drawWithContent {
-                val lens = state.lens(density, growX, growY)
-                val g = if (lens == null) 0f else state.glass(density)
-                val glassOn = lens != null && g > 0.004f
-                val hw = drawContext.canvas.nativeCanvas.isHardwareAccelerated
-                if (glassOn && parts != null && hw) {
-                    contentLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(contentLayer)
-                } else {
-                    drawContent()
-                }
-                if (lens == null) return@drawWithContent
-                val r = cornerOf(lens, corner?.toPx())
-                if (!rest.below) rest.draw(this, lens, r, (1f - g) * restAlpha)
-                if (glassOn) {
-                    if (parts != null && hw) {
-                        drawLiquid(parts, lens.topLeft, lens.size, r, lensLook(dark, state.held.value), base, dark, alpha = g) {
-                            under?.drawAt(this, hostOrigin)
-                            drawLayer(contentLayer)
-                        }
-                    } else {
-                        fallbackLens(lens, r, g, dark)
-                    }
+                drawContent()
+                // the quiet look of the choice drawn over its items (a ring), fading as the glass comes
+                if (!rest.below) {
+                    val lens = state.lens(density, growX, growY) ?: return@drawWithContent
+                    rest.draw(this, lens, cornerOf(lens, cornerPx), (1f - state.glass(density)) * restAlpha)
                 }
             }
     ) {
-        Box(Modifier.matchParentSize().then(background))
-        if (rest.below) {
-            Box(
-                Modifier.matchParentSize().drawBehind {
-                    val lens = state.lens(density, growX, growY) ?: return@drawBehind
-                    rest.draw(this, lens, cornerOf(lens, corner?.toPx()), (1f - state.glass(density)) * restAlpha)
-                }
-            )
+        // what the lens bends: the control's surface, its quiet choice and its items (they size the control)
+        Box(Modifier.layerBackdrop(contentBackdrop)) {
+            Box(Modifier.matchParentSize().then(background))
+            if (rest.below) {
+                Box(
+                    Modifier.matchParentSize().drawBehind {
+                        val lens = state.lens(density, growX, growY) ?: return@drawBehind
+                        rest.draw(this, lens, cornerOf(lens, cornerPx), (1f - state.glass(density)) * restAlpha)
+                    }
+                )
+            }
+            itemScope.content()
         }
-        itemScope.content()
+        // the glass: Kyant's lens over the choice while it is held or moving
+        KyantLens(
+            contentBackdrop,
+            rect = { state.lens(density, growX, growY) },
+            corner = { state.lens(density, growX, growY)?.let { cornerOf(it, cornerPx) } ?: 0f },
+            alpha = { if (state.lens(density, growX, growY) == null) 0f else state.glass(density) },
+            refraction = 10f * density
+        )
     }
 }
 
@@ -479,11 +511,10 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
     val currentChecked by rememberUpdatedState(checked)
     val currentOnChange by rememberUpdatedState(onCheckedChange)
     val currentEnabled by rememberUpdatedState(enabled)
-    val parts = rememberGlassParts()
+    val trackBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
     val onTrack = scheme.primary
     val offTrack = scheme.surfaceContainerHighest
     val offEdge = scheme.outline
-    val base = scheme.surfaceContainer
     val alpha = if (enabled) 1f else 0.45f
 
     // a new value (a tap, a restored setting): the thumb lifts into glass, slides, and lands, every time
@@ -572,39 +603,40 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                     }
                 }
             }
-            .drawBehind {
+    ) {
+        // the track, recorded for the thumb's glass to bend (3.0.36: Kyant's, as its LiquidToggle)
+        Box(
+            Modifier
+                .matchParentSize()
+                .layerBackdrop(trackBackdrop)
+                .drawBehind { drawTrack(size, pos.value, 1.5.dp.toPx()) }
+        )
+        // the thumb: white at rest, a drop of Kyant glass over the track while pressed or moving
+        KyantLens(
+            trackBackdrop,
+            rect = {
+                val w = 52f * density
+                val hgt = 32f * density
                 val p = pos.value
                 val h = held.value
-                val rimW = 1.5.dp.toPx()
-                drawTrack(size, p, rimW)
-                val inset = 3.dp.toPx()
-                val d = size.height - 2f * inset
-                val travelPx = size.width - 2f * inset - d
+                val inset = 3f * density
+                val d = hgt - 2f * inset
+                val travelPx = w - 2f * inset - d
                 val speed = abs(pos.velocity) * travelPx / density
                 val stretch = (speed / 1800f).coerceAtMost(0.35f)
                 val tw = d * (1f + 0.42f * h) * (1f + stretch)
                 val th = d * (1f + 0.12f * h) * (1f - 0.25f * stretch)
                 val fromStart = inset + d / 2f + travelPx * p
-                val cx = if (rtl) size.width - fromStart else fromStart
-                val cy = size.height / 2f
-                val thumb = Rect(cx - tw / 2f, cy - th / 2f, cx + tw / 2f, cy + th / 2f)
-                val r = CornerRadius(th / 2f)
-                val solid = 1f - h
-                if (solid > 0f) {
-                    drawRoundRect(Color.Black.copy(alpha = 0.16f * solid * alpha), thumb.topLeft + Offset(0f, 1.dp.toPx()), thumb.size, r)
-                    drawRoundRect(Color.White.copy(alpha = solid * (if (enabled) 1f else 0.7f)), thumb.topLeft, thumb.size, r)
-                }
-                if (h > 0.004f) {
-                    val trackSize = size
-                    if (parts != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                        drawLiquid(parts, thumb.topLeft, thumb.size, th / 2f, lensLook(dark, h), base, dark, alpha = h) {
-                            drawTrack(this, trackSize, p, rimW)
-                        }
-                    } else {
-                        drawRoundRect(Color.White.copy(alpha = h * 0.85f), thumb.topLeft, thumb.size, r)
-                        fallbackLens(thumb, th / 2f, h, dark)
-                    }
-                }
-            }
-    )
+                val cx = if (rtl) w - fromStart else fromStart
+                val cy = hgt / 2f
+                Rect(cx - tw / 2f, cy - th / 2f, cx + tw / 2f, cy + th / 2f)
+            },
+            corner = { 1000f },
+            alpha = { held.value },
+            refraction = 6f * density,
+            layerAlpha = { if (enabled) 1f else 0.7f },
+            shadowAlpha = { 0.45f + 0.55f * held.value },
+            surface = { drawRect(Color.White, alpha = (1f - held.value).coerceIn(0f, 1f)) }
+        )
+    }
 }

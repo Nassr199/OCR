@@ -403,6 +403,13 @@ class UiOnDeviceTest {
             shot("dev_2_editor_video")
             drawsWhileStill("editor, video paused")
 
+            // 3.0.36: a subtitle longer than the video: lines past its end are said under the bar, not drawn past it
+            inst.runOnMainSync { val e = vm!!.editor; e.insertAt(300_000); e.insertAt(600_000); e.insertAt(900_000); e.selected = 2 }
+            Thread.sleep(1200)
+            shot("dev_2b_editor_lines_after_end")
+            inst.runOnMainSync { val e = vm!!.editor; e.undo(); e.undo(); e.undo(); e.selected = 2 }
+            Thread.sleep(800)
+
             // a finger moves the subtitle up a third of the picture
             val r = videoRect()
             report.append("video rect: ").append(r?.joinToString()).append('\n')
@@ -427,6 +434,26 @@ class UiOnDeviceTest {
             shot("dev_5_fullscreen")
             inst.runOnMainSync { vm!!.editor.fullscreen = false }
             Thread.sleep(1200)
+
+            // 3.0.36: no line open: «a new line here»; the menu, the direction, «save as», the synchronization
+            inst.runOnMainSync { vm!!.editor.selected = null }
+            Thread.sleep(1000)
+            shot("dev_5a_editor_no_line")
+            if (tapText("المزيد")) {
+                Thread.sleep(900)
+                shot("dev_5b_editor_menu")
+                if (tapText("اتجاه النص…")) { Thread.sleep(1000); shot("dev_5c_editor_direction"); tapText("تم"); Thread.sleep(800) }
+            }
+            if (tapText("المزيد")) {
+                Thread.sleep(900)
+                if (tapText("حفظ باسم…")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
+            }
+            if (tapText("المزيد")) {
+                Thread.sleep(900)
+                if (tapText("مزامنة التوقيت…")) { Thread.sleep(1500); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1200) }
+            }
+            if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
+            waitFor(30_000) { vm!!.editor.playheadMs != null }
 
             // a phone on its side: the lines beside the video
             note("to landscape")

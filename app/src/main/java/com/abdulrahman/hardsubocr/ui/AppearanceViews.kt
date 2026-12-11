@@ -92,9 +92,14 @@ internal fun AppearancePage(s: Settings) {
         if (Appearance.black) Hint("الليلي أسود حقيقي: الخلفية سوداء تمامًا (تُطفأ نقاطها في شاشات OLED) والبطاقات أعلى منها بدرجة، بألوان التصميم نفسها.", Modifier.padding(top = 6.dp, start = 4.dp))
     }
     SettingsCard("التصميم") {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Design.entries.forEach { d ->
-                DesignOrb(d, d == Appearance.design, inUseDark) { Appearance.design = d; s.design = d }
+        // 3.0.36: the orbs sized to the row: on a narrow screen (or a large display size) the five did not
+        // fit, the last was squeezed, and its round ring drawn on a narrow box came out as a capsule
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            val slot = minOf(66.dp, maxWidth / Design.entries.size)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Design.entries.forEach { d ->
+                    DesignOrb(d, d == Appearance.design, inUseDark, slot) { Appearance.design = d; s.design = d }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -149,27 +154,29 @@ private fun PhoneChoice(design: Design, dark: Boolean, black: Boolean, label: St
 
 /** A look as a colour orb (its primary over its secondary and tertiary), its name under it. */
 @Composable
-private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, onClick: () -> Unit) {
+private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, slot: androidx.compose.ui.unit.Dp = 66.dp, onClick: () -> Unit) {
+    // every size in proportion to the slot (66 dp when there is room): the ring stays round at any width
+    val k = slot / 66.dp
     val c = remember(d, dark) { d.scheme(dark) }
     val app = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val lift by animateFloatAsState(if (selected) 1f else 0f, Motion.soft(), label = "orbLift")
     Column(
         Modifier
-            .width(66.dp)
+            .width(slot)
             .pressScale(src)
             .selectable(selected = selected, interactionSource = src, indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp * k), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
-                    .size(58.dp)
+                    .size(58.dp * k)
                     .border(2.5.dp, app.primary.copy(alpha = lift), CircleShape)
             )
             Box(
                 Modifier
-                    .size(46.dp - 4.dp * lift)
+                    .size((46.dp - 4.dp * lift) * k)
                     .clip(CircleShape)
                     .drawBehind {
                         val r = size.minDimension / 2
@@ -185,11 +192,11 @@ private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, onClick: () -
                 if (selected) {
                     Box(
                         Modifier
-                            .size(22.dp)
+                            .size(22.dp * k)
                             .graphicsLayer { scaleX = lift; scaleY = lift; alpha = lift }
                             .background(c.onPrimary.copy(alpha = 0.92f), CircleShape),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.Check, null, Modifier.size(15.dp), tint = c.primary) }
+                    ) { Icon(Icons.Filled.Check, null, Modifier.size(15.dp * k), tint = c.primary) }
                 }
             }
         }

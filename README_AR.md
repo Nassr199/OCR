@@ -1254,7 +1254,7 @@ core/   منطق Kotlin نقي (بدون أندرويد) — مُختبَر عل
 video/  فك ترميز MediaCodec بالعتاد إطارًا بإطار + YUV/P010
 job/    خدمة أمامية (تعمل والشاشة مطفأة) + إشعار تقدم مع زر إيقاف
 data/   Storage Access Framework · Keystore · الإعدادات · ذاكرة الاستئناف
-ui/     واجهة عربية RTL بالكامل (Material 3): زجاج سائل بتظليل AGSL على المعالج الرسومي (LiquidGlass.kt)، والعدسة السائلة للاختيارات والمفتاح (Liquid.kt)، وخط ثمانية سانس لكل النصوص (theme/AppFonts.kt)
+ui/     واجهة عربية RTL بالكامل (Material 3): زجاج سائل من مكتبة Backdrop لـ Kyant في كل التطبيق (KyantGlass.kt وLiquid.kt)، والعدسة السائلة للاختيارات والمفتاح (Liquid.kt)، وخط ثمانية سانس لكل النصوص (theme/AppFonts.kt)
 ```
 
 ### التحقق الذي تم

@@ -361,6 +361,12 @@ class ScreenShots {
             rule.onNodeWithText("المظهر").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
+    /** 3.0.36: a narrow phone (or a large display size), «شفق» chosen: the five orbs fit, every ring round. */
+    @Test @Config(qualifiers = "w340dp-h740dp-port-night-xxhdpi") fun phone_60_narrow_appearance_dusk() =
+        shot("phone_60_narrow_appearance_dusk", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_43_graphite_light() =
         shot("phone_43_graphite_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {
