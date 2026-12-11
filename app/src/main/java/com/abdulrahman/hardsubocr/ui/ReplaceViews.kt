@@ -31,6 +31,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.FilledTonalButton
+import com.abdulrahman.hardsubocr.ui.theme.Good
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
@@ -442,57 +445,85 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
 // ============================================================================ find and replace
 
 /**
- * 3.0.28: Subtitle Edit's find and replace, under the editor's bar: «Find next» / «previous» walk the
- * lines from where the last match was (or the open line), «Replace» changes the match found and goes
- * on, «Replace all» changes the lines from the open one to the end and asks before going on from the
- * top (both one undo step). Past the end, it asks before starting again from the top.
+ * 3.0.28: Subtitle Edit's find and replace (its Replace window, with Find's «Find previous»), under the
+ * editor's bar. 3.0.36: laid out as Subtitle Edit lays it out — what to find (with its last 10
+ * searches and «whole word»), what to replace it with, how to match (case sensitive, case insensitive,
+ * regular expression); then «Find next» / «Find previous», «Replace & find next», «Replace all» and
+ * «Count», each answered in the result line. Its settings are kept, as Subtitle Edit keeps them.
+ * «Replace all» goes from the line open to the end, then asks before going on from the top (both one
+ * undo step); past the last match a search asks before starting again from the top.
  */
 @Composable
 fun FindReplacePanel(vm: MainViewModel) {
     val ed = vm.editor
+    val s = vm.s
+    val scheme = MaterialTheme.colorScheme
     var search by rememberSaveable { mutableStateOf("") }
     var replace by rememberSaveable { mutableStateOf("") }
-    var mode by rememberSaveable { mutableStateOf(FindReplace.Mode.CaseInsensitive) }
-    var whole by rememberSaveable { mutableStateOf(false) }
+    var mode by remember { mutableStateOf(s.findMode) }
+    var whole by remember { mutableStateOf(s.findWholeWord) }
+    var history by remember { mutableStateOf(s.findHistory) }
+    var historyMenu by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) }  // text, found something
+    var replaced by remember { mutableStateOf(0) }
     var wrap by remember { mutableStateOf<String?>(null) }
     var wrapAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var wrapNo by remember { mutableStateOf<(() -> Unit)?>(null) }
     val finder = remember(mode, whole) { FindReplace(mode, whole) }
-    val count = remember(search, mode, whole, ed.cues.toList()) { if (search.isEmpty()) 0 else finder.count(search, ed.texts()) }
+    val badRegex = remember(search, mode) {
+        mode == FindReplace.Mode.RegularExpression && search.isNotEmpty() &&
+            runCatching { com.abdulrahman.hardsubocr.core.NetRegex(com.abdulrahman.hardsubocr.core.SeRegex.fixNewLine(search)) }.isFailure
+    }
+
+    fun keep(text: String) {
+        if (text.isEmpty()) return
+        // FindService.AddToSearchHistory: most recent first, no repeats, ten at most
+        val h = (listOf(text) + history.filter { it != text }).take(10)
+        history = h; s.findHistory = h
+    }
 
     fun show(f: FindReplace.Found?) {
         ed.findHit = f
         if (f != null) ed.selected = f.line
     }
 
+    fun notFound() { result = "لم يُعثر على «$search»" to false; show(null) }
+
     fun next(fromTop: Boolean = false) {
+        keep(search)
         val hit = ed.findHit
         val line = if (fromTop) 0 else hit?.line ?: (ed.selected ?: 0)
         val index = if (fromTop) 0 else hit?.let { it.index + it.text.length } ?: 0
         val f = finder.findNext(search, ed.texts(), line, index)
-        if (f != null) { show(f); return }
-        if (line == 0 && index == 0) { vm.message = "لم يُعثر على «$search»"; show(null); return }
-        wrap = "لم يُعثر على «$search» حتى آخر سطر. هل تتابع من البداية؟"
+        if (f != null) { show(f); result = null; return }
+        if (line == 0 && index == 0) { notFound(); return }
+        wrap = "لم يُعثر على «$search» حتى آخر سطر. هل تبحث من البداية مرة أخرى؟"
         wrapAction = { next(fromTop = true) }
+        wrapNo = { notFound() }
     }
 
     fun previous() {
+        keep(search)
         val hit = ed.findHit
         val line = hit?.line ?: (ed.selected ?: (ed.cues.size - 1))
         val index = hit?.let { it.index - 1 } ?: (ed.cues.getOrNull(line)?.e?.text?.length ?: 0) - 1
         val f = finder.findPrevious(search, ed.texts(), line, index)
-        if (f != null) show(f) else vm.message = "لم يُعثر على «$search» قبل هذا"
+        if (f != null) { show(f); result = null } else result = "لم يُعثر على «$search» قبل هذا" to false
     }
 
     fun replaceOne() {
+        keep(search)
         val hit = ed.findHit
         if (hit != null) {
             val texts = ed.texts()
             val done = texts.getOrNull(hit.line)?.let { finder.replaceOne(it, hit, search, replace) }
             if (done != null) {
                 ed.setTexts(texts.mapIndexed { k, t -> if (k == hit.line) done.first else t })
+                replaced++
+                result = (if (replaced == 1) "استُبدل تطابق واحد" else "استُبدل $replaced") to true
                 val f = finder.findNext(search, ed.texts(), hit.line, done.second)
-                show(f)
-                if (f == null) vm.message = "استُبدل. لا تطابق بعده."
+                if (f != null) { show(f); return }
+                show(null)
                 return
             }
         }
@@ -500,57 +531,115 @@ fun FindReplacePanel(vm: MainViewModel) {
     }
 
     fun replaceAll() {
+        keep(search)
         val start = ed.findHit?.line ?: (ed.selected ?: 0)
         val lines = ed.texts().toMutableList()
         val n = finder.replaceAll(search, replace, lines, start)
         ed.setTexts(lines)
         show(null)
+        fun report(total: Int) {
+            result = (if (total == 0) "لم يُعثر على «$search»" else "استُبدل $total") to (total > 0)
+            vm.message = "«$search» ← «$replace»: $total"
+        }
         if (start > 0) {
-            wrap = (if (n > 0) "استُبدل $n حتى آخر سطر. " else "لا تطابق حتى آخر سطر. ") + "هل تتابع من البداية؟"
+            wrap = (if (n > 0) "استُبدل $n حتى آخر سطر. " else "لم يُعثر على «$search» حتى آخر سطر. ") + "هل تتابع من البداية؟"
             wrapAction = {
                 val again = ed.texts().toMutableList()
                 val m = finder.replaceAll(search, replace, again, 0, start)
                 ed.setTexts(again, joinLast = n > 0)
-                vm.message = "استُبدل ${n + m}"
+                report(n + m)
             }
-        } else vm.message = "استُبدل $n"
+            wrapNo = { report(n) }
+        } else report(n)
     }
 
-    Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedTextField(
-            search, { search = it; ed.findHit = null },
-            placeholder = { Text("بحث عن") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            supportingText = if (search.isNotEmpty()) ({ Text("$count تطابق") }) else null
-        )
-        OutlinedTextField(replace, { replace = it }, placeholder = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        Segmented(FindReplace.Mode.entries.map { it to it.title }, mode, modifier = Modifier.fillMaxWidth()) { mode = it; ed.findHit = null }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(whole && mode != FindReplace.Mode.RegularExpression, { whole = it; ed.findHit = null }, enabled = mode != FindReplace.Mode.RegularExpression)
-            Text("كلمة كاملة", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            TextButton(onClick = { previous() }, enabled = search.isNotEmpty()) { Text("السابق") }
-            TextButton(onClick = { next() }, enabled = search.isNotEmpty()) { Text("التالي") }
+    fun count() {
+        val n = finder.count(search, ed.texts())
+        result = when (n) { 0 -> "لا تطابق"; 1 -> "وُجد تطابق واحد"; else -> "وُجد $n تطابق" } to (n > 0)
+    }
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 8.dp, top = 6.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(scheme.surfaceContainerHigh.copy(alpha = if (isDarkScheme()) 0.6f else 0.8f))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        // ---- find: the text, its history, «whole word»
+        Box {
+            OutlinedTextField(
+                search, { search = it; ed.findHit = null; result = null; replaced = 0 },
+                label = { Text("بحث عن") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
+                isError = badRegex,
+                supportingText = if (badRegex) ({ Text("تعبير نمطي غير صالح") }) else null,
+                trailingIcon = if (history.isNotEmpty()) ({
+                    IconButton(onClick = { historyMenu = true }) { Icon(AppIcons.Undo, "عمليات البحث الأخيرة") }
+                }) else null
+            )
+            DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
+                history.forEach { h ->
+                    DropdownMenuItem(
+                        text = { Text(h, maxLines = 1) },
+                        onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
+                        trailingIcon = {
+                            IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
+                                Icon(Icons.Filled.Close, "إزالة", Modifier.size(18.dp))
+                            }
+                        }
+                    )
+                }
+                DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
+            }
+        }
+        OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
+        // ---- how to match (Subtitle Edit's order)
+        Text("المطابقة", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        Segmented(
+            listOf(FindReplace.Mode.CaseSensitive, FindReplace.Mode.CaseInsensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
+            mode, modifier = Modifier.fillMaxWidth()
+        ) { mode = it; s.findMode = it; ed.findHit = null; result = null }
+        SwitchRow(
+            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يُطابَق جزء من كلمة",
+            whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression
+        ) { whole = it; s.findWholeWord = it; ed.findHit = null; result = null }
+        // ---- the actions
+        val ok = search.isNotEmpty() && !badRegex
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { previous() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("→ السابق", maxLines = 1) }
+            OutlinedButton(onClick = { next() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("التالي ←", maxLines = 1) }
+            OutlinedButton(onClick = { count() }, enabled = ok, modifier = Modifier.weight(0.8f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("عدّ", maxLines = 1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { replaceOne() }, enabled = search.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("استبدال") }
-            Button(onClick = { replaceAll() }, enabled = search.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("استبدال الكل") }
+            Button(onClick = { replaceOne() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال والتالي", maxLines = 1) }
+            FilledTonalButton(onClick = { replaceAll() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال الكل", maxLines = 1) }
+        }
+        androidx.compose.animation.AnimatedVisibility(result != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            val r = result
+            if (r != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(if (r.second) AppIcons.Done else Icons.Filled.Info, null, Modifier.size(16.dp), tint = if (r.second) Good else scheme.onSurfaceVariant)
+                Spacer(Modifier.width(6.dp))
+                Text(r.first, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+            }
         }
     }
 
     wrap?.let { msg ->
         AlertDialog(
-            onDismissRequest = { wrap = null; wrapAction = null },
+            onDismissRequest = { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() },
             title = { Text(swashTitle("المتابعة من البداية")) },
             text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { val a = wrapAction; wrap = null; wrapAction = null; a?.invoke() }) { Text("نعم") } },
-            dismissButton = { TextButton(onClick = { wrap = null; wrapAction = null }) { Text("لا") } }
+            confirmButton = { TextButton(onClick = { val a = wrapAction; wrap = null; wrapAction = null; wrapNo = null; a?.invoke() }) { Text("نعم") } },
+            dismissButton = { TextButton(onClick = { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() }) { Text("لا") } }
         )
     }
 }
 
 internal val FindReplace.Mode.title: String
     get() = when (this) {
-        FindReplace.Mode.CaseInsensitive -> "عادي"
         FindReplace.Mode.CaseSensitive -> "حساس لحالة الأحرف"
+        FindReplace.Mode.CaseInsensitive -> "غير حساس لها"
         FindReplace.Mode.RegularExpression -> "تعبير نمطي"
     }
 

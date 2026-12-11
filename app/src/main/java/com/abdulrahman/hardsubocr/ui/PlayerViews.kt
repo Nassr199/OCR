@@ -45,6 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -222,13 +224,14 @@ fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
 
 /**
  * The subtitle drawn over the video, as Subtitle Edit previews it (bold white, a black outline and a
- * soft shadow; a line with right-to-left letters in a right-to-left embedding, FixRtlViaUnicodeChars),
+ * soft shadow; 3.0.36: in its «Right-to-left mode» ([rtl]) a line with right-to-left letters in a
+ * right-to-left embedding, FixRtlViaUnicodeChars, as its mpv preview does — out of it, laid out from the left),
  * where [look] puts it. With [editable]: a finger on the subtitle moves it, two fingers anywhere on the
  * video size it (and move it), without limit in steps; a tap elsewhere is [onTap]. While it is being
  * adjusted and nothing is shown at this time, [ghost] stands in for it.
  */
 @Composable
-fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit) {
+fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = true) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val slop = LocalViewConfiguration.current.touchSlop
@@ -304,12 +307,12 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
         if (shown != null) {
             val fontPx = look.size * hPx
             val fontSp = with(density) { fontPx.toSp() }
-            val display = remember(shown) { subtitleText(if (Rtl.hasRtlLetter(shown)) Rtl.embed(shown) else shown) }
+            val display = remember(shown, rtl) { subtitleText(if (rtl && Rtl.hasRtlLetter(shown)) Rtl.embed(shown) else shown) }
             // the subtitle in the phone's own font, as a player shows it (not the app's Thmanyah)
             val base = TextStyle(
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
                 fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                textDirection = TextDirection.Content, platformStyle = PlatformTextStyle(includeFontPadding = false)
+                textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr, platformStyle = PlatformTextStyle(includeFontPadding = false)
             )
             val ghostly = text.isNullOrBlank()
             Layout(
@@ -417,9 +420,14 @@ private inline fun AnnotatedString.Builder.withStyle(style: SpanStyle, block: An
 // ============================================================================ the seek bar
 
 /**
- * Time on a line, left to right as on every video: the played part, the subtitle's lines as marks
- * under it, and a knob. A finger on it moves the video with it at once ([onScrub], to the nearest key
- * frame); lifted, the video lands on the exact frame ([onSeek]).
+ * Time on a line, left to right as on every video: the played part, the subtitle's lines as marks in
+ * a lane under it, and a knob. A finger on it moves the video with it at once ([onScrub], to the
+ * nearest key frame), a bubble over the knob saying where; lifted, the video lands on the exact frame
+ * ([onSeek]).
+ *
+ * 3.0.36: drawn inside its own bounds — a line past the video's end (a subtitle longer than the video)
+ * is not drawn, and one running past it stops at the end ([linesAfterEnd] counts them for the
+ * caller) — and its lines are worked out once per change of the lines, not on every frame.
  */
 @Composable
 fun SeekBar(
@@ -430,7 +438,8 @@ fun SeekBar(
     onScrub: (Double?) -> Unit,
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
-    current: Int? = null
+    current: Int? = null,
+    light: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -439,21 +448,27 @@ fun SeekBar(
     val grow by animateFloatAsState(if (dragging != null) 1f else 0f, Motion.quick(), label = "seekGrow")
     val scrub by rememberUpdatedState(onScrub)
     val seek by rememberUpdatedState(onSeek)
-    val mark = scheme.tertiary
-    val track = scheme.onSurface.copy(alpha = 0.16f)
+    val ink = if (light) Color.White else scheme.onSurface
+    val mark = if (light) Color.White.copy(alpha = 0.55f) else scheme.tertiary.copy(alpha = 0.6f)
+    val track = ink.copy(alpha = if (light) 0.28f else 0.14f)
     val played = scheme.primary
+    // the lines as fractions of the video, those inside it only (once per change of the lines or the video)
+    val spans = remember(entries, duration) { lineSpans(entries, duration) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Canvas(
             modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(40.dp)
+                .clipToBounds()
                 .pointerInput(enabled, dur) {
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val pad = 10.dp.toPx()
+                        val pad = 12.dp.toPx()
                         fun at(x: Float) = ((x - pad) / (size.width - 2 * pad).coerceAtLeast(1f)).coerceIn(0f, 1f)
                         dragging = at(down.position.x)
                         scrub(dragging!! * dur)
@@ -476,36 +491,77 @@ fun SeekBar(
         ) {
             // the place is read while drawing: the bar redraws as the video plays, nothing else recomposes
             val f = dragging ?: (position() / dur).toFloat().coerceIn(0f, 1f)
-            val pad = 10.dp.toPx()
+            val pad = 12.dp.toPx()
             val w = size.width - 2 * pad
-            val cy = size.height / 2
+            val cy = size.height * 0.42f
             val th = (4.dp + 2.dp * grow).toPx()
             drawRoundRect(track, Offset(pad, cy - th / 2), Size(w, th), CornerRadius(th / 2))
-            // the lines of the subtitle, as marks under the track
-            if (entries.isNotEmpty() && duration > 0) {
-                val my = cy + th / 2 + 3.dp.toPx()
+            // the subtitle's lines, in their lane under the track
+            if (spans.isNotEmpty()) {
+                val my = cy + th / 2 + 4.dp.toPx()
                 val mh = 3.dp.toPx()
-                val ms = duration * 1000
-                for ((k, e) in entries.withIndex()) {
-                    val x0 = pad + (e.startMs / ms).toFloat() * w
-                    val x1 = pad + (e.endMs / ms).toFloat() * w
-                    drawRect(if (k == current) played else mark.copy(alpha = 0.55f), Offset(x0, my), Size((x1 - x0).coerceAtLeast(1.2f), mh))
+                val r = CornerRadius(mh / 2)
+                for (k in spans.indices step 2) {
+                    val x0 = pad + spans.from(k) * w
+                    val x1 = pad + spans.to(k) * w
+                    val now = spans.index(k) == current
+                    drawRoundRect(if (now) played else mark, Offset(x0, if (now) my - 1.dp.toPx() else my), Size((x1 - x0).coerceAtLeast(2f), if (now) mh + 2.dp.toPx() else mh), r)
                 }
             }
             drawRoundRect(played, Offset(pad, cy - th / 2), Size(w * f, th), CornerRadius(th / 2))
-            val r = (7.dp + 4.dp * grow).toPx()
+            val r = (7.dp + 3.dp * grow).toPx()
             val kx = pad + w * f
-            drawCircle(Color.Black.copy(alpha = 0.25f), r + 1.5.dp.toPx(), Offset(kx, cy + 1.dp.toPx()))
+            drawCircle(Color.Black.copy(alpha = 0.22f), r + 1.5.dp.toPx(), Offset(kx, cy + 1.dp.toPx()))
             drawCircle(Color.White, r, Offset(kx, cy))
             drawCircle(played, r * 0.42f, Offset(kx, cy))
+            // while a finger holds it: where the video is, in a bubble at the side of the knob that has room
+            if (dragging != null && grow > 0.01f) {
+                val label = measurer.measure(videoClock(f * dur).substringBeforeLast('.').removePrefix("00:"), bubbleStyle)
+                val bw = label.size.width + 12.dp.toPx()
+                val bh = label.size.height + 6.dp.toPx()
+                val bx = (kx - bw / 2).coerceIn(0f, size.width - bw)
+                val by = (cy - r - bh - 3.dp.toPx()).coerceAtLeast(0f)
+                drawRoundRect(played.copy(alpha = grow), Offset(bx, by), Size(bw, bh), CornerRadius(bh / 2))
+                drawText(label, topLeft = Offset(bx + 6.dp.toPx(), by + 3.dp.toPx()), alpha = grow)
+            }
         }
     }
 }
 
-/** The video's clock, recomposed alone as the video plays. */
+/** The lines of a subtitle as fractions of a video [duration] s long: (from, to) for each that starts inside it, flat, and its index. */
+@Stable
+class LineSpans(private val v: FloatArray, private val idx: IntArray) {
+    val indices: IntRange get() = 0 until v.size
+    fun isNotEmpty() = v.isNotEmpty()
+    fun from(k: Int) = v[k]
+    fun to(k: Int) = v[k + 1]
+    fun index(k: Int) = idx[k / 2]
+}
+
+internal fun lineSpans(entries: List<SubEntry>, duration: Double): LineSpans {
+    if (entries.isEmpty() || duration <= 0) return LineSpans(FloatArray(0), IntArray(0))
+    val ms = duration * 1000
+    val v = ArrayList<Float>(entries.size * 2)
+    val idx = ArrayList<Int>(entries.size)
+    for ((k, e) in entries.withIndex()) {
+        if (e.startMs >= ms || e.endMs <= 0) continue
+        v.add((e.startMs.coerceAtLeast(0) / ms).toFloat()); v.add((minOf(e.endMs.toDouble(), ms) / ms).toFloat())
+        idx.add(k)
+    }
+    return LineSpans(v.toFloatArray(), idx.toIntArray())
+}
+
+/** How many lines start at or after the video's end (a subtitle longer than the video, or of another video). */
+internal fun linesAfterEnd(entries: List<SubEntry>, duration: Double): Int =
+    if (duration <= 0) 0 else entries.count { it.startMs >= duration * 1000 }
+
+/** The video's clock, recomposed alone as the video plays; its digits of one width, so it does not shake as it runs. */
 @Composable
 fun VideoClock(seconds: () -> Double, color: Color, size: androidx.compose.ui.unit.TextUnit = 13.sp) {
-    Text(videoClock(seconds()), color = color, fontSize = size, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Text(
+        videoClock(seconds()), color = color, maxLines = 1,
+        style = TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    )
 }
 
 /** 00:08:15.550 (the video's own clock, as Subtitle Edit shows it). */

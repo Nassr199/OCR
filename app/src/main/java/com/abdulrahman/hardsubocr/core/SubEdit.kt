@@ -60,6 +60,25 @@ object SubEdit {
         return list.toMutableList().apply { add(if (i in list.indices) i + 1 else 0, SubEntry(start, end, "", info)) }
     }
 
+    /**
+     * 3.0.36: Subtitle Edit's «insert new subtitle at video position» (WaveformInsertAtPosition): an
+     * empty line from the video's place, [newMs] long (its NewEmptyDefaultMs, 2 s), in its place by
+     * start time; cut [minGapMs] (MinimumBetweenLines, 24 ms) before the next line when that one starts
+     * inside it and more than 200 ms after it. The new line's index and the list.
+     */
+    fun insertAt(list: List<SubEntry>, atMs: Long, newMs: Long = 2000, minGapMs: Long = 24): Pair<Int, List<SubEntry>> {
+        val start = atMs.coerceAtLeast(0)
+        var e = SubEntry(start, start + newMs, "")
+        var idx = list.indexOfFirst { start < it.startMs }
+        if (idx < 0) idx = list.size
+        val next = list.getOrNull(idx)
+        if (next != null && next.startMs < e.endMs && next.startMs > e.startMs + 200) e = e.copy(endMs = next.startMs - minGapMs)
+        // the style of the line before it (Subtitle Edit's SetDefaultAssaStyleForNewParagraph keeps the nearest line's)
+        val near = list.getOrNull(idx - 1) ?: next
+        if (near?.info != null) e = e.copy(info = CueInfo(extra = near.info.extra, region = near.info.region))
+        return idx to list.toMutableList().apply { add(idx, e) }
+    }
+
     fun delete(list: List<SubEntry>, i: Int): List<SubEntry> =
         if (i in list.indices) list.toMutableList().apply { removeAt(i) } else list
 

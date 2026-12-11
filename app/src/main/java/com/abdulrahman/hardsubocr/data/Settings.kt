@@ -206,10 +206,51 @@ class Settings(context: Context) {
         get() = sp.getBoolean("theme_black", false)
         set(v) = putBool("theme_black", v)
 
-    var rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
-        get() = if (!sp.contains("srt_rtl_mode") && sp.getBoolean("srt_rtl", false)) com.abdulrahman.hardsubocr.core.Rtl.Mode.UNICODE
-        else enumOf("srt_rtl_mode", com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE)
-        set(v) = put("srt_rtl_mode", v.name)
+    /**
+     * 3.0.36: no right-to-left fix is written into an extraction's file any more: Subtitle Edit's tools
+     * are used by hand in the editor (on the lines chosen), as Subtitle Edit does. The old choice is not
+     * applied (its key is left as it was).
+     */
+    val rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
+        get() = com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE
+
+    /**
+     * 3.0.36: Subtitle Edit's «Right-to-left mode» in the editor (Se.Settings.Appearance.RightToLeft):
+     * on, the lines and the video show a line with right-to-left letters as a right-to-left reader sees
+     * it (the video's subtitle through FixRtlViaUnicodeChars, as Subtitle Edit's player); off, as a
+     * left-to-right layout lays it out. On by default here, the app being Arabic first.
+     */
+    var editorRtl: Boolean
+        get() = sp.getBoolean("editor_rtl", true)
+        set(v) = putBool("editor_rtl", v)
+
+    /** 3.0.36: Subtitle Edit's find settings (Se.Settings.Edit.Find): whole word, the kind of match, the last 10 searches. */
+    var findWholeWord: Boolean
+        get() = sp.getBoolean("find_whole_word", false)
+        set(v) = putBool("find_whole_word", v)
+    var findMode: com.abdulrahman.hardsubocr.core.FindReplace.Mode
+        get() = enumOf("find_mode", com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseInsensitive)
+        set(v) = put("find_mode", v.name)
+    var findHistory: List<String>
+        get() = sp.getString("find_history", null)?.split('\u001F')?.filter { it.isNotEmpty() } ?: emptyList()
+        set(v) = put("find_history", v.joinToString("\u001F"))
+
+    /** 3.0.36: Subtitle Edit's synchronization settings (SeSync), with its defaults. */
+    var syncAdjustMs: Int
+        get() = sp.getInt("sync_adjust_ms", 100)
+        set(v) = putInt("sync_adjust_ms", v)
+    var syncScope: com.abdulrahman.hardsubocr.core.SyncTools.Scope
+        get() = enumOf("sync_scope", com.abdulrahman.hardsubocr.core.SyncTools.Scope.ALL)
+        set(v) = put("sync_scope", v.name)
+    var syncSpeedPercent: Float
+        get() = sp.getFloat("sync_speed", 100f)
+        set(v) = putFloat("sync_speed", v)
+    var syncFrameFrom: Float
+        get() = sp.getFloat("sync_frame_from", 23.976f)
+        set(v) = putFloat("sync_frame_from", v)
+    var syncFrameTo: Float
+        get() = sp.getFloat("sync_frame_to", 25f)
+        set(v) = putFloat("sync_frame_to", v)
 
     var resume: Boolean
         get() = sp.getBoolean("resume", true)

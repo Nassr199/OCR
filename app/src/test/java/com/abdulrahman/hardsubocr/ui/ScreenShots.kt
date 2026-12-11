@@ -9,6 +9,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -233,6 +235,47 @@ class ScreenShots {
     /** A line reversed by hand (Subtitle Edit's «Reverse RTL start/end»): the dashes at the other end, the player's view right. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_30_editor_reverse_line() =
         shot("phone_30_editor_reverse_line", Tab.EDITOR, setup = { openEditor(it, 1); it.editor.rtlTool(1, RtlTool.REVERSE) })
+    // ------------------------------------------------------------------ 3.0.36: the editor's menus, find & replace, direction, sync
+
+    private fun openMenu() {
+        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.mainClock.advanceTimeBy(800)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_54_editor_menu() =
+        shot("phone_54_editor_menu", Tab.EDITOR, setup = { openEditor(it, null) }) { openMenu() }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_55_editor_find_replace() =
+        shot("phone_55_editor_find_replace", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            rule.onAllNodesWithContentDescription("بحث واستبدال")[0].performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_56_editor_direction() =
+        shot("phone_56_editor_direction", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("اتجاه النص…").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
+        shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("مزامنة التوقيت…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_58_editor_save_as() =
+        shot("phone_58_editor_save_as", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            openMenu()
+            rule.onNodeWithText("حفظ باسم…").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    /** RTL mode off (Subtitle Edit's «Right-to-left mode» unticked): the lines laid out from the left. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_59_editor_ltr_mode() =
+        shot("phone_59_editor_ltr_mode", Tab.EDITOR, setup = { openEditor(it, null); it.editor.rtlMode = false })
+
     // ------------------------------------------------------------------ 3.0.28: Subtitle Edit's tools
 
     private val replaceEntries = listOf(
@@ -274,7 +317,7 @@ class ScreenShots {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("بحث واستبدال")).performClick()
             rule.mainClock.advanceTimeBy(800)
             rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(" ؟")
-            rule.onNodeWithText("التالي").performClick()
+            rule.onNodeWithText("التالي ←").performClick()
             rule.mainClock.advanceTimeBy(1_000)
         }
 
@@ -338,15 +381,10 @@ class ScreenShots {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_9_dusk_editor() =
         shot("tablet_9_dusk_editor", Tab.EDITOR, setup = { openEditor(it, 1) }, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
 
-    /** Settings → ملف SRT: Subtitle Edit's three right-to-left fixes, «Reverse RTL start/end» chosen, as a left-to-right player shows it. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_srt_rtl() = shot("phone_28_srt_rtl", Tab.SETTINGS) {
-        rule.onNodeWithText("ملف SRT").performClick()
+    /** 3.0.36: Settings → ملف الترجمة: the file's settings; the right-to-left tools are the editor's, by hand. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_subtitle_file() = shot("phone_28_subtitle_file", Tab.SETTINGS) {
+        rule.onNodeWithText("ملف الترجمة").performClick()
         rule.mainClock.advanceTimeBy(1_500)
-        rule.onNodeWithText("عكس بداية السطر ونهايته").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        // the line as a left-to-right player shows the file: the full stop and the dash at their ends
-        rule.onNodeWithText("في مشغّل يعرض من اليسار").performScrollTo()
-        rule.mainClock.advanceTimeBy(1_000)
     }
 
     /** The deck on the extraction tab: the engine card opened by its own header. */
