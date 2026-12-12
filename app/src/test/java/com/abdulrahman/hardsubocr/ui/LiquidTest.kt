@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.kyant.backdrop.backdrops.layerBackdrop
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -91,9 +90,9 @@ class LiquidTest {
         rule.setContent {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
-                    // 3.0.29: the bar on Kyant's liquid glass
-                    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { AppBackground() }
+                    // 3.0.39: the bar on the liquid-glass kit's glass
+                    val backdrop = rememberBackdrop()
+                    Box(Modifier.fillMaxSize().backdropSource(backdrop)) { AppBackground() }
                     LiquidTabs(
                         backdrop, tabs, tab, { tab = it }, vertical = vertical,
                         modifier = Modifier.align(if (vertical) Alignment.CenterStart else Alignment.BottomCenter)
@@ -162,8 +161,8 @@ class LiquidTest {
         rule.setContent {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
-                    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) { AppBackground() }
+                    val backdrop = rememberBackdrop()
+                    Box(Modifier.fillMaxSize().backdropSource(backdrop)) { AppBackground() }
                     LiquidTabs(
                         backdrop, tabs, tab, { tab = it }, vertical = vertical,
                         modifier = Modifier.align(if (vertical) Alignment.CenterStart else Alignment.BottomCenter)
@@ -309,8 +308,8 @@ class LiquidTest {
     }
 
     /**
-     * 3.0.36: a switch draws its track and its Kyant thumb in a software draw too (Robolectric's canvas
-     * cannot run a RenderEffect: Kyant draws the thumb plain there) without failing — 3.0.0's own glass
+     * 3.0.36: a switch draws its track and its thumb in a software draw too (a software canvas cannot run
+     * a RenderEffect: 3.0.39's kit glass draws the knob plain there) without failing — 3.0.0's own glass
      * once looped in such a draw (StackOverflowError).
      */
     @Test
@@ -321,6 +320,25 @@ class LiquidTest {
         val v = rule.activity.window.decorView
         val drew = runCatching { v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) }
         assertTrue("the switch drew: ${drew.exceptionOrNull()}", drew.isSuccess)
+    }
+
+    /**
+     * 3.0.39: the liquid-glass kit's shader (GlassEngine.kt) compiles — in Robolectric's Skia, in its
+     * older form (`sample(content, p)`), so a mistake in the AGSL is caught here and not on a phone.
+     */
+    @Test
+    fun kit_glass_shader_compiles() {
+        val made = runCatching { android.graphics.RuntimeShader(KIT_GLASS_SOURCE) }
+        assertTrue("the kit's glass shader compiled: ${made.exceptionOrNull()}", made.isSuccess)
+        // and takes every uniform it declares, at its size
+        val shader = made.getOrThrow()
+        val sizes = mapOf("float" to 1, "float2" to 2, "float3" to 3, "float4" to 4)
+        val uniforms = Regex("uniform (float[234]?)\\s+(\\w+);").findAll(KIT_GLASS_SKSL).map { it.groupValues[2] to sizes.getValue(it.groupValues[1]) }.toList()
+        assertTrue("uniforms found: ${uniforms.size}", uniforms.size > 30)
+        for ((name, n) in uniforms) {
+            val set = runCatching { shader.setFloatUniform(name, FloatArray(n) { 0.5f }) }
+            assertTrue("uniform $name: ${set.exceptionOrNull()}", set.isSuccess)
+        }
     }
 
     @Test
