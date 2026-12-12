@@ -84,7 +84,7 @@ fun EditorToolsSheet(title: String, info: String, groups: List<EditorToolGroup>,
                         Modifier
                             .widthIn(max = panelMax)
                             .fillMaxWidth()
-                            .heightIn(max = maxH - if (bottom) 24.dp else 0.dp)
+                            .heightIn(max = maxH - if (bottom) 24.dp else 32.dp)
                             .clip(shape)
                             .background(scheme.surfaceContainerLow)
                             // a tap on the card is not a tap outside
@@ -118,14 +118,9 @@ fun EditorToolsSheet(title: String, info: String, groups: List<EditorToolGroup>,
                         Spacer(Modifier.height(12.dp))
                         Column(Modifier.verticalScroll(rememberScrollState())) {
                             if (wide && groups.size > 1) {
-                                // side by side: the first groups in one column, the last (the largest) in the other
-                                val left = groups.dropLast(1)
-                                val right = groups.last()
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                        left.forEach { g -> ToolGroupCard(g, onDismiss) }
-                                    }
-                                    Column(Modifier.weight(1f)) { ToolGroupCard(right, onDismiss) }
+                                // side by side, a column for each group: all of it in view on a phone on its side
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    groups.forEach { g -> Box(Modifier.weight(1f)) { ToolGroupCard(g, onDismiss, dense = true) } }
                                 }
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -142,7 +137,7 @@ fun EditorToolsSheet(title: String, info: String, groups: List<EditorToolGroup>,
 
 /** A group: its name, then its tools in rows of as many tiles as fit (at least three), right first. */
 @Composable
-private fun ToolGroupCard(group: EditorToolGroup, onDismiss: () -> Unit) {
+private fun ToolGroupCard(group: EditorToolGroup, onDismiss: () -> Unit, dense: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -159,7 +154,7 @@ private fun ToolGroupCard(group: EditorToolGroup, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 group.tools.chunked(perRow).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {
-                        row.forEach { t -> ToolTile(t, Modifier.weight(1f), onDismiss) }
+                        row.forEach { t -> ToolTile(t, Modifier.weight(1f), onDismiss, dense) }
                         // the last row keeps the grid's widths
                         repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -173,18 +168,18 @@ private val TILE_MIN: Dp = 82.dp
 
 /** A tool: its icon in a tinted square, its name under it on up to two lines, never cut. */
 @Composable
-private fun ToolTile(tool: EditorTool, modifier: Modifier, onDismiss: () -> Unit) {
+private fun ToolTile(tool: EditorTool, modifier: Modifier, onDismiss: () -> Unit, dense: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = tool.enabled) { onDismiss(); tool.action() }
             .alpha(if (tool.enabled) 1f else 0.4f)
-            .padding(horizontal = 2.dp, vertical = 8.dp),
+            .padding(horizontal = 2.dp, vertical = if (dense) 5.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(scheme.primary.copy(alpha = 0.13f)),
+            Modifier.size(if (dense) 42.dp else 46.dp).clip(RoundedCornerShape(15.dp)).background(scheme.primary.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center
         ) { Icon(tool.icon, null, Modifier.size(23.dp), tint = scheme.primary) }
         Spacer(Modifier.height(6.dp))

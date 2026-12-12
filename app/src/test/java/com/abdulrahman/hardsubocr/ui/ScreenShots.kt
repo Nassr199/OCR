@@ -314,7 +314,7 @@ class ScreenShots {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("بحث واستبدال")).performClick()
             rule.mainClock.advanceTimeBy(800)
             rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(" ؟")
-            rule.onNodeWithText("التالي ←").performClick()
+            rule.onNodeWithContentDescription("التالي").performClick()
             rule.mainClock.advanceTimeBy(1_000)
         }
 

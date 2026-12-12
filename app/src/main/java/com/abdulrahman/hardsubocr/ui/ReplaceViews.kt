@@ -33,7 +33,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
@@ -585,19 +588,13 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ---- find: the text, its history, «whole word»
+        // ---- find: the text and its history; under it how many, which one, and up / down between them
+        val ok = search.isNotEmpty() && !badRegex
         Box {
             OutlinedTextField(
                 search, { search = it; ed.findHit = null; result = null; replaced = 0 },
                 label = { Text("بحث عن") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
                 isError = badRegex,
-                supportingText = when {
-                    badRegex -> ({ Text("تعبير نمطي غير صالح") })
-                    search.isEmpty() -> null
-                    total == 0 -> ({ Text("لا تطابق") })
-                    ordinal > 0 -> ({ Text("التطابق $ordinal من $total", color = scheme.primary) })
-                    else -> ({ Text(if (total == 1) "تطابق واحد" else "$total تطابق") })
-                },
                 trailingIcon = if (history.isNotEmpty()) ({
                     IconButton(onClick = { historyMenu = true }) { Icon(AppIcons.History, "عمليات البحث الأخيرة") }
                 }) else null
@@ -617,24 +614,30 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                 DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
             }
         }
-        OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        // ---- how to match: Subtitle Edit's three modes, each said in a line
-        Text("طريقة البحث", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-        Segmented(
-            listOf(FindReplace.Mode.CaseInsensitive, FindReplace.Mode.CaseSensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
-            mode, modifier = Modifier.fillMaxWidth()
-        ) { mode = it; s.findMode = it; ed.findHit = null; result = null }
-        Hint(mode.what)
-        SwitchRow(
-            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يجد «حسن» داخل «حسناً»",
-            whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression
-        ) { whole = it; s.findWholeWord = it; ed.findHit = null; result = null }
-        // ---- the actions
-        val ok = search.isNotEmpty() && !badRegex
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("→ السابق", maxLines = 1) }
-            OutlinedButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("التالي ←", maxLines = 1) }
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    badRegex -> "تعبير نمطي غير صالح"
+                    search.isEmpty() -> "اكتب ما تبحث عنه"
+                    total == 0 -> "لا تطابق"
+                    ordinal > 0 -> "التطابق $ordinal من $total"
+                    else -> if (total == 1) "تطابق واحد" else "$total تطابق"
+                },
+                style = MaterialTheme.typography.bodyMedium, fontWeight = if (ordinal > 0) FontWeight.SemiBold else FontWeight.Normal,
+                color = when { badRegex -> scheme.error; ordinal > 0 -> scheme.primary; else -> scheme.onSurfaceVariant },
+                modifier = Modifier.weight(1f), maxLines = 1
+            )
+            // the lines run down the list: up is the one before, down the one after
+            FilledTonalIconButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Filled.KeyboardArrowUp, "السابق")
+            }
+            Spacer(Modifier.width(6.dp))
+            FilledTonalIconButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Filled.KeyboardArrowDown, "التالي")
+            }
         }
+        // ---- replace
+        OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { replaceOne() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال والتالي", maxLines = 1) }
             FilledTonalButton(onClick = { replaceAll() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال الكل", maxLines = 1) }
@@ -647,6 +650,18 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                 Text(r.first, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
+        // ---- how to match: Subtitle Edit's three modes, each said in a line; «whole word»
+        Spacer(Modifier.height(2.dp))
+        Text("طريقة البحث", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        Segmented(
+            listOf(FindReplace.Mode.CaseInsensitive, FindReplace.Mode.CaseSensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
+            mode, modifier = Modifier.fillMaxWidth()
+        ) { mode = it; s.findMode = it; ed.findHit = null; result = null }
+        Hint(mode.what)
+        SwitchRow(
+            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يجد «حسن» داخل «حسناً»",
+            whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression
+        ) { whole = it; s.findWholeWord = it; ed.findHit = null; result = null }
     }
 
     wrap?.let { msg ->
