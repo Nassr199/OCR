@@ -464,7 +464,13 @@ class UiOnDeviceTest {
             Thread.sleep(2500)
             shot("dev_6_editor_land")
             // 3.0.36: the editor's tools on a phone on its side: a card in the middle, all of it in view
-            if (tapText("المزيد")) { Thread.sleep(1000); shot("dev_6a_editor_tools_land"); tapText("إغلاق"); Thread.sleep(800) }
+            if (tapText("المزيد")) { Thread.sleep(1200); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(900) }
+            // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
+            inst.runOnMainSync { vm!!.editor.selected = 2 }
+            Thread.sleep(1800)
+            shot("dev_6e_editor_land_line")
+            inst.runOnMainSync { vm!!.editor.selected = null }
+            Thread.sleep(1200)
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(2000)

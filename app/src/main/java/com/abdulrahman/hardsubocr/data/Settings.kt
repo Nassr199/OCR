@@ -221,6 +221,15 @@ class Settings(context: Context) {
      * left-to-right layout lays it out. On by default here, the app being Arabic first.
      */
     /**
+     * 3.0.38: the editor's «Right-to-left mode» (Subtitle Edit's), off by default: off, every line laid out
+     * as players lay it out (from the left) — the file as it will be seen; on, an Arabic line laid out for
+     * an Arabic reader, in the list and on the video. A key of its own: 3.0.36's (on by default) is not read.
+     */
+    var editorRtl: Boolean
+        get() = sp.getBoolean("editor_rtl_view", false)
+        set(v) = putBool("editor_rtl_view", v)
+
+    /**
      * 3.0.36: Subtitle Edit's «Auto convert to UTF-8 on open»: a subtitle file in an old encoding (such as
      * 1256: Arabic (Windows)) is read in it and saved as UTF-8, with or without its BOM by [bom]. On by
      * default (Subtitle Edit: off), as the editor always saved UTF-8; off: saved in its own encoding.

@@ -220,7 +220,8 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
                 look = look,
                 editable = player != null,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
-                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() }
+                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() },
+                rtl = ed.rtlMode
             )
         }
     }
