@@ -198,7 +198,6 @@ fun LiquidTabs(
     val lensParts = rememberGlassParts()
     val tabsBackdrop = rememberBackdrop()
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val barGlassAt = remember { floatArrayOf(Float.NaN, 0f) }
 
     // 3.0.31: folded (the page scrolled on, as X folds its bar): the bar narrows to a circle at its start
     // with the shown tab's icon in it; a touch there opens it again. 3.0.39: the glass is drawn at the
@@ -321,12 +320,10 @@ fun LiquidTabs(
                     val h = shownH()
                     val left = if (dir > 0) 0f else size.width - w
                     val c = Offset(left + w / 2f, size.height / 2f)
-                    val at = drawKitGlass(
+                    drawKitGlass(
                         barParts, c, Size(w / 2f, h / 2f), crossPx / DESIGN_HEIGHT,
                         buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = barTouch
                     ) { backdrop.drawAt(this, origin) }
-                    barGlassAt[0] = at?.x ?: Float.NaN
-                    barGlassAt[1] = at?.y ?: 0f
                 }
         )
         // the tabs on it, as long as the bar unfolded, fading as it folds
@@ -386,11 +383,19 @@ fun LiquidTabs(
                     val hy = baseH / 2f * (1f + 0.35f * p)
                     val unit = baseH.coerceAtMost(baseW) / 80f
                     val highlight = GlassTokens.highlight(dark)
+                    val barTint = clearTint(page).copy(alpha = clarity.tint)
+                    val boxW = size.width
+                    val boxH = size.height
                     drawKitGlass(
                         lensParts, c, Size(hx, hy), unit, choiceLens(pc, highlight), page, dark, alpha = a, touch = lensTouch
                     ) {
+                        // under the lens: the page, the bar's glass as its middle is (the tint over the page;
+                        // drawing the bar's own effect again here cost it once more per copy) and the tabs
                         backdrop.drawAt(this, origin)
-                        if (!barGlassAt[0].isNaN()) translate(barGlassAt[0], barGlassAt[1]) { drawLayer(barParts.sampler) }
+                        val w = shownW()
+                        val h = shownH()
+                        val left = if (dir > 0) 0f else boxW - w
+                        drawRoundRect(barTint, Offset(left, (boxH - h) / 2f), Size(w, h), androidx.compose.ui.geometry.CornerRadius(min(w, h) / 2f))
                         tabsBackdrop.drawAt(this, origin)
                     }
                 }

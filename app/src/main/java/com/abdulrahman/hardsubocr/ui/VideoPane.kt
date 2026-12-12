@@ -200,7 +200,7 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
                         val side = m.button * 2 + m.gap
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) { SpeedChip(player, accent, m) }
                         Spacer(Modifier.weight(1f))
-                        Transport(vm, player, m, ink, accent, lines = width >= m.button * 4 + m.play + m.gap * 4 + side * 2 + 16.dp)
+                        Transport(vm, player, m, ink, accent, lines = width >= m.button * 4 + m.play + m.gap * 4 + side * 2 + 8.dp)
                         Spacer(Modifier.weight(1f))
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterEnd) { DeckTools(vm, player, m, ink, onFullscreen) }
                     }
@@ -225,7 +225,7 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
 /** The deck's sizes: one set per width, on a 4 dp grid. */
 private enum class DeckMetrics(val button: Dp, val glyph: Dp, val play: Dp, val playGlyph: Dp, val gap: Dp, val rowGap: Dp, val strip: Dp, val clock: androidx.compose.ui.unit.TextUnit) {
     Tight(34.dp, 20.dp, 42.dp, 24.dp, 2.dp, 2.dp, 32.dp, 11.5.sp),
-    Regular(38.dp, 22.dp, 46.dp, 26.dp, 4.dp, 4.dp, 36.dp, 12.5.sp),
+    Regular(36.dp, 22.dp, 46.dp, 26.dp, 2.dp, 4.dp, 36.dp, 12.5.sp),
     Wide(38.dp, 22.dp, 44.dp, 24.dp, 4.dp, 6.dp, 36.dp, 13.sp)
 }
 

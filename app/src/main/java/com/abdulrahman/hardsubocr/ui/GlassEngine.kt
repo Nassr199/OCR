@@ -731,8 +731,9 @@ fun DrawScope.drawKitGlass(
             translate(0f, softRow.toFloat()) { drawLayer(parts.soft) }
             if (wideRow > 0) translate(0f, wideRow.toFloat()) { drawLayer(parts.wide) }
         } else {
-            // tinted glass reads nothing under it: an empty picture of its size
-            drawRect(Color.Transparent)
+            // tinted glass reads nothing under it, but its picture must hold something: an empty one is
+            // skipped by the renderer, effect and all (3.0.39's first build drew no main button)
+            drawRect(surface)
         }
     }
     translate(left, topY) { drawLayer(parts.sampler) }
