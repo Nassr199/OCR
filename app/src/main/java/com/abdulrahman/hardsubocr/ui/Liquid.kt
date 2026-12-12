@@ -646,7 +646,7 @@ private class KitSwitch(start: Float) {
         val b = press.step(if (pressed || travelling) 1f else 0f, Springs.Press.first, Springs.Press.second, dt)
         shownPos = pos.x
         shownPress = press.x
-        return a || b || pressed
+        return a || b
     }
 
     /** The knob's centre in a switch of [w] by [h] px. */

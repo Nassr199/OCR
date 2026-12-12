@@ -125,7 +125,8 @@ private class TabLens(start: Float) {
         val b = press.step(if (held || travelling) 1f else 0f, Springs.Press.first, Springs.Press.second, dt)
         at = pos.x
         pressed = press.x
-        return a || b || held
+        // a finger held still leaves nothing to move: the clock rests until the finger moves (wake)
+        return a || b
     }
 }
 
@@ -247,6 +248,7 @@ fun LiquidTabs(
                         ch.consume()
                         val i = indexAt(ch.position)
                         lens.drag = i
+                        lens.wake()
                         barTouch.moveTo(ch.position - Offset(fullW / 2f, fullH / 2f))
                         lensTouch.moveTo(ch.position - lensCentre(i))
                         val r = i.roundToInt()
