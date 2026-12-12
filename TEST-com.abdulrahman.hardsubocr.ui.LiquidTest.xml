@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.LiquidTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:15" hostname="runnervm5g69j" time="4.033">
+  <properties/>
+  <testcase name="switch_follows_a_drag_and_a_tap" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="1.742"/>
+  <testcase name="rail_tap_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.584"/>
+  <testcase name="rail_drag_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.322"/>
+  <testcase name="landscape_settings_page_scrolls" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.285"/>
+  <testcase name="every_tap_moves_the_lens_as_liquid_glass" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.159"/>
+  <testcase name="switch_draws_in_a_software_canvas" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.11"/>
+  <testcase name="bar_drag_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.281"/>
+  <testcase name="title_font_loads_from_memory" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.078"/>
+  <testcase name="bar_folds_and_opens_when_the_page_cannot_scroll" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.293"/>
+  <testcase name="bar_tap_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.179"/>
+  <system-out><![CDATA[glass at its peak on each tap: [0.81210256, 0.81210256, 0.81210256]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

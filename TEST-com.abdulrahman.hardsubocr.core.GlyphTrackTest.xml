@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.GlyphTrackTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:10" hostname="runnervm5g69j" time="0.465">
+  <properties/>
+  <testcase name="a_line_over_a_moving_scene_is_one_line_to_the_frame" classname="com.abdulrahman.hardsubocr.core.GlyphTrackTest" time="0.157"/>
+  <testcase name="the_moving_scene_alone_is_no_line" classname="com.abdulrahman.hardsubocr.core.GlyphTrackTest" time="0.057"/>
+  <testcase name="the_same_line_shown_twice_with_frames_between_is_two_lines" classname="com.abdulrahman.hardsubocr.core.GlyphTrackTest" time="0.07"/>
+  <testcase name="a_line_added_above_is_a_line_of_its_own" classname="com.abdulrahman.hardsubocr.core.GlyphTrackTest" time="0.115"/>
+  <testcase name="a_line_replaced_in_place_is_cut_on_its_frame" classname="com.abdulrahman.hardsubocr.core.GlyphTrackTest" time="0.066"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

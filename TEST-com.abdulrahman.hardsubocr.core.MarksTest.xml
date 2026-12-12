@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.MarksTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:14" hostname="runnervm5g69j" time="0.007">
+  <properties/>
+  <testcase name="a_mark_of_the_scene_stays_out" classname="com.abdulrahman.hardsubocr.core.MarksTest" time="0.004"/>
+  <testcase name="the_pictures_mark_on_the_subtitles_ink_goes_by_its_place" classname="com.abdulrahman.hardsubocr.core.MarksTest" time="0.001"/>
+  <testcase name="a_mark_no_view_read_is_read_by_its_shape" classname="com.abdulrahman.hardsubocr.core.MarksTest" time="0.001"/>
+  <testcase name="a_lone_alef_close_to_its_word_is_joined_again" classname="com.abdulrahman.hardsubocr.core.MarksTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

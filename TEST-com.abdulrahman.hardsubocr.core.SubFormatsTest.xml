@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SubFormatsTest" tests="30" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:15" hostname="runnervm5g69j" time="0.052">
+  <properties/>
+  <testcase name="convert_assa_to_subrip_keeps_line_break_within_one_cue" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.003"/>
+  <testcase name="webvtt_to_text_keeps_exact_cue_position_settings" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.005"/>
+  <testcase name="assa_styles_only_script_is_assa_with_no_lines" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="assa_line_break_becomes_single_multi_line_subtitle" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="assa_script_without_lines_or_v4plus_styles_is_not_assa" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.002"/>
+  <testcase name="assa_subrip_tags_become_override_tags_and_back" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.005"/>
+  <testcase name="webvtt_merges_cues_split_horizontally_on_the_same_row" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.003"/>
+  <testcase name="webvtt_near_white_among_other_colors_keeps_font_tags_as_hex" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.006"/>
+  <testcase name="formats_are_told_apart" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="assa_effect_with_comma_does_not_spill_into_text" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="webvtt_to_text_writes_region_only_once" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.003"/>
+  <testcase name="webvtt_bare_and_hex_color_classes_become_font_colors" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="assa_round_trip_keeps_styles_actors_and_arabic_text" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_does_not_merge_cues_placed_far_apart_vertically" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="webvtt_does_not_merge_different_times_or_regions" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_merges_only_cues_placed_close_together_vertically" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.007"/>
+  <testcase name="webvtt_merges_cues_with_identical_time_codes" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_x_timestamp_map_shifts_cues" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_only_near_white_named_color_adds_no_font_tags" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="webvtt_only_near_white_rgba_color_adds_no_font_tags" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="webvtt_supports_hourless_timestamps" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_drops_duplicate_cue_with_identical_time_codes_and_text" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="assa_writing_with_correct_rounding" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="assa_header_with_nonstandard_events_format_line_appends_standard_line_after_it" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_keeps_karaoke_style_word_time_codes" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_remove_native_formatting_converts_style_classes_to_html_tags" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.004"/>
+  <testcase name="subrip_to_assa_and_webvtt_keeps_italic_and_colour" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="webvtt_cleans_up_youtube_auto_captions" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <testcase name="assa_header_with_standard_events_format_line_does_not_duplicate_it" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.0"/>
+  <testcase name="webvtt_merges_all_rows_of_a_caption_spanning_three_rows" classname="com.abdulrahman.hardsubocr.core.SubFormatsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

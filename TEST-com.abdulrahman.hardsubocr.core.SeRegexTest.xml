@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SeRegexTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:15" hostname="runnervm5g69j" time="0.017">
+  <properties/>
+  <testcase name="dot_net_replacement_language" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.001"/>
+  <testcase name="replace_new_line_safe_as_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.0"/>
+  <testcase name="case_conversion_as_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.003"/>
+  <testcase name="a_match_past_its_time_stops" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.002"/>
+  <testcase name="unicode_classes_and_line_feed_as_dot_net" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.01"/>
+  <testcase name="dot_net_group_numbers_unnamed_first" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.0"/>
+  <testcase name="whole_word_pattern_as_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.001"/>
+  <testcase name="fix_new_line_as_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.SeRegexTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

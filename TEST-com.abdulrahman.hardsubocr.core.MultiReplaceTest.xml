@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.MultiReplaceTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:14" hostname="runnervm5g69j" time="0.028">
+  <properties/>
+  <testcase name="subtitle_edit_4_files" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.008"/>
+  <testcase name="whole_word_as_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.003"/>
+  <testcase name="files_round_trip" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.015"/>
+  <testcase name="a_broken_expression_is_marked_and_skipped" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.0"/>
+  <testcase name="the_space_before_arabic_punctuation" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.002"/>
+  <testcase name="plain_replacement_is_literal_and_regex_uses_groups" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.0"/>
+  <testcase name="rules_run_in_order_on_what_the_ones_before_left" classname="com.abdulrahman.hardsubocr.core.MultiReplaceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

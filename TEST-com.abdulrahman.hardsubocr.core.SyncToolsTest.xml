@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SyncToolsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:15" hostname="runnervm5g69j" time="0.004">
+  <properties/>
+  <testcase name="one_sync_point_shifts_everything" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.002"/>
+  <testcase name="change_speed_scales_from_the_original_times_without_compounding" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="change_frame_rate_uses_exact_ntsc_rates_and_keeps_joins" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="two_sync_points_stretch_the_lines_between_and_after" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="visual_sync_needs_the_end_scene_after_the_start" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.001"/>
+  <testcase name="rounding_is_half_away_from_zero" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="adjust_moves_lines_keeping_their_duration_by_scope" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

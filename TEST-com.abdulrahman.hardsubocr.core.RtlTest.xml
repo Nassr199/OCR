@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.RtlTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:14" hostname="runnervm5g69j" time="0.006">
+  <properties/>
+  <testcase name="reverse_swaps_and_mirrors_the_edges_as_subtitle_edit_does" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.001"/>
+  <testcase name="control_characters_as_subtitle_edit_removes_them" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.0"/>
+  <testcase name="reverse_on_arabic_lines_and_back" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.0"/>
+  <testcase name="every_line_given_is_reversed_with_no_condition_as_in_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.001"/>
+  <testcase name="embedding_as_subtitle_edit_does" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.003"/>
+  <testcase name="control_characters_out" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.001"/>
+  <testcase name="a_subtitle_without_right_to_left_letters_is_left_alone" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.0"/>
+  <testcase name="line_breaks_as_subtitle_edit_splits_them" classname="com.abdulrahman.hardsubocr.core.RtlTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

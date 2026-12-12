@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SeEncodingTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:14" hostname="runnervm5g69j" time="0.421">
+  <properties/>
+  <testcase name="big_and_little_endian_are_detected" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.004"/>
+  <testcase name="utf8_file_with_a_multibyte_letter_at_the_end_is_utf8" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.001"/>
+  <testcase name="arabic_script_in_1256_keeps_its_text" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.047"/>
+  <testcase name="big_endian_srt_without_bom_opens" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.024"/>
+  <testcase name="an_old_arabic_file_is_found_read_and_saved_as_utf8" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.004"/>
+  <testcase name="the_list_is_utf8_then_the_code_pages_from_874_up" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.261"/>
+  <testcase name="hebrew_in_1255_is_hebrew" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.018"/>
+  <testcase name="large_utf8_file_cut_inside_a_letter_is_utf8" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.041"/>
+  <testcase name="the_utf8_bom_is_dropped_on_reading_and_utf16_keeps_its_own" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.001"/>
+  <testcase name="words_are_counted_as_whole_words_like_the_regex" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.001"/>
+  <testcase name="all_caps_greek_and_czech_are_not_taken_for_arabic" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.003"/>
+  <testcase name="letters_a_code_page_cannot_hold_are_counted_and_written_as_a_question_mark" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.0"/>
+  <testcase name="eight_bit_and_utf8_text_is_not_utf16" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.0"/>
+  <testcase name="western_text_falls_back_to_1252_and_keeps_it" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.013"/>
+  <testcase name="ansi_file_with_an_accent_at_the_end_is_not_utf8" classname="com.abdulrahman.hardsubocr.core.SeEncodingTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

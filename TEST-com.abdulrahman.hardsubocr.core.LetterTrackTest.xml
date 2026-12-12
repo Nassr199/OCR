@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LetterTrackTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:10" hostname="runnervm5g69j" time="3.725">
+  <properties/>
+  <testcase name="a_small_line_beside_a_shape_that_stays_begins_on_time" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.196"/>
+  <testcase name="at_60_fps_a_line_needs_the_same_time_not_the_same_frames" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.195"/>
+  <testcase name="a_credit_fading_in_beside_a_line_does_not_cut_it" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.148"/>
+  <testcase name="other_letters_in_its_place_do_not_make_a_hidden_line_last" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.281"/>
+  <testcase name="a_line_the_scene_hides_lasts_until_its_letters_leave" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.194"/>
+  <testcase name="white_letters_in_a_thin_grey_outline_over_a_white_wall_are_seen" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.011"/>
+  <testcase name="one_line_over_a_scene_cut_is_one_line" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.137"/>
+  <testcase name="another_line_begins_where_the_first_ends" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.196"/>
+  <testcase name="letters_from_the_gpu_stage_are_the_letters" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.239"/>
+  <testcase name="a_shape_off_the_alignment_does_not_last_while_hidden" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="1.128"/>
+  <testcase name="once_the_alignment_is_known_a_line_on_it_still_lasts_while_hidden" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.429"/>
+  <testcase name="scrolling_text_is_no_line" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.135"/>
+  <testcase name="letters_shown_for_fewer_frames_than_a_line_needs_are_no_line_and_a_flash_does_not_cut_one" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.053"/>
+  <testcase name="a_shape_away_from_the_subtitles_alignment_neither_cuts_a_line_nor_makes_a_picture" classname="com.abdulrahman.hardsubocr.core.LetterTrackTest" time="0.382"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

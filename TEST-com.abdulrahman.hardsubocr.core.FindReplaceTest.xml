@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.FindReplaceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:10" hostname="runnervm5g69j" time="0.007">
+  <properties/>
+  <testcase name="regex_replace_one_expands_groups" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.004"/>
+  <testcase name="replace_all_new_line_with_space" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.001"/>
+  <testcase name="multiline_end_anchor_with_crlf" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.0"/>
+  <testcase name="find_next_then_previous_and_whole_word" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.002"/>
+  <testcase name="regex_new_line_escapes_match_across_the_break" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.0"/>
+  <testcase name="replace_one_then_all" classname="com.abdulrahman.hardsubocr.core.FindReplaceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

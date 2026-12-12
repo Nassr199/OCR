@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ArbiterChainTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:19:52" hostname="runnervm5g69j" time="0.075">
+  <properties/>
+  <testcase name="a_moment_another_engine_misread_between_two_pieces_of_one_line_is_the_line" classname="com.abdulrahman.hardsubocr.core.ArbiterChainTest" time="0.074"/>
+  <testcase name="the_gap_another_engine_read_as_the_same_line_does_not_break_it" classname="com.abdulrahman.hardsubocr.core.ArbiterChainTest" time="0.001"/>
+  <testcase name="without_the_proof_the_pieces_stay_as_the_reading_decided" classname="com.abdulrahman.hardsubocr.core.ArbiterChainTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

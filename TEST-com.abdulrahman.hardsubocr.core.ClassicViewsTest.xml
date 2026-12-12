@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ClassicViewsTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-12T04:20:09" hostname="runnervm5g69j" time="0.641">
+  <properties/>
+  <testcase name="other_short_readings_two_looks_read_are_kept" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.011"/>
+  <testcase name="phantom_letters_are_no_common_word" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.0"/>
+  <testcase name="a_short_word_in_a_tall_area_stays_and_a_line_added_above_is_not_the_same" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.249"/>
+  <testcase name="a_box_is_told_from_an_outline" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.156"/>
+  <testcase name="the_closer_look_confirms_only_what_it_reads_again" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.001"/>
+  <testcase name="the_letters_alone_are_kept_when_they_read_a_real_word" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.001"/>
+  <testcase name="the_last_look_keeps_outlined_letters_only" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.101"/>
+  <testcase name="support_counts_edge_letters_as_the_same_reading" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.001"/>
+  <testcase name="the_last_look_keeps_only_a_real_word" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.0"/>
+  <testcase name="letters_that_stayed_while_the_scene_moved_are_still_on_screen" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.116"/>
+  <testcase name="the_closer_look_frames_the_words_with_room" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.0"/>
+  <testcase name="long_readings_need_nothing_more" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.0"/>
+  <testcase name="the_two_views_give_each_what_it_reads_best" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.003"/>
+  <testcase name="common_short_words_are_kept_from_one_look" classname="com.abdulrahman.hardsubocr.core.ClassicViewsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
