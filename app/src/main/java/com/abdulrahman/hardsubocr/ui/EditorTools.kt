@@ -101,10 +101,10 @@ fun EditorToolsSheet(title: String, info: String, status: List<EditorToolStatus>
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         groups.forEach { g ->
                             Column(Modifier.weight(1f)) {
-                                GroupTitle(g.title)
-                                ToolCard {
+                                ToolGroupTitle(g.title)
+                                ToolGroupCard {
                                     g.tools.forEachIndexed { n, t ->
-                                        if (n > 0) Hairline()
+                                        if (n > 0) ToolHairline()
                                         ToolRow(t, Modifier.fillMaxWidth()) { run(t) }
                                     }
                                 }
@@ -114,10 +114,10 @@ fun EditorToolsSheet(title: String, info: String, status: List<EditorToolStatus>
                 } else {
                     groups.forEachIndexed { k, g ->
                         if (k > 0) Spacer(Modifier.height(10.dp))
-                        GroupTitle(g.title)
-                        ToolCard {
+                        ToolGroupTitle(g.title)
+                        ToolGroupCard {
                             g.tools.chunked(2).forEachIndexed { n, pair ->
-                                if (n > 0) Hairline()
+                                if (n > 0) ToolHairline()
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     ToolRow(pair[0], Modifier.weight(1f)) { run(pair[0]) }
                                     Box(Modifier.width(1.dp).height(24.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
@@ -176,7 +176,7 @@ private fun ToolsHeader(title: String, info: String, status: List<EditorToolStat
 }
 
 @Composable
-private fun GroupTitle(text: String) {
+private fun ToolGroupTitle(text: String) {
     Text(
         text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 6.dp, bottom = 4.dp)
@@ -185,7 +185,7 @@ private fun GroupTitle(text: String) {
 
 /** A group's card: its rows on the sheet's surface a step up, round at its corners. */
 @Composable
-private fun ToolCard(content: @Composable () -> Unit) {
+private fun ToolGroupCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -195,7 +195,7 @@ private fun ToolCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Hairline() {
+private fun ToolHairline() {
     Box(Modifier.fillMaxWidth().padding(start = 44.dp).height(1.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)))
 }
 

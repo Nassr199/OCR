@@ -154,8 +154,9 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
     val accent = if (light) Color.White else MaterialTheme.colorScheme.primary
     val after = remember(entries, player.duration) { linesAfterEnd(entries, player.duration) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 620.dp
-        val tight = !wide && (compact || maxWidth < 360.dp)
+        val width = maxWidth
+        val wide = width >= 620.dp
+        val tight = !wide && (compact || width < 360.dp)
         val m = if (tight) DeckMetrics.Tight else if (wide) DeckMetrics.Wide else DeckMetrics.Regular
         Column(verticalArrangement = Arrangement.spacedBy(m.rowGap)) {
             val seek: @Composable (Modifier) -> Unit = { mod ->
@@ -199,7 +200,7 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
                         val side = m.button * 2 + m.gap
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) { SpeedChip(player, accent, m) }
                         Spacer(Modifier.weight(1f))
-                        Transport(vm, player, m, ink, accent, lines = maxWidth >= m.button * 4 + m.play + m.gap * 4 + side * 2 + 16.dp)
+                        Transport(vm, player, m, ink, accent, lines = width >= m.button * 4 + m.play + m.gap * 4 + side * 2 + 16.dp)
                         Spacer(Modifier.weight(1f))
                         Box(Modifier.width(side), contentAlignment = Alignment.CenterEnd) { DeckTools(vm, player, m, ink, onFullscreen) }
                     }

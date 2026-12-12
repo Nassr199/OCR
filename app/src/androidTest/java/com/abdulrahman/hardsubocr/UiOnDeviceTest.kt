@@ -446,7 +446,7 @@ class UiOnDeviceTest {
             }
             if (tapText("المزيد")) {
                 Thread.sleep(900)
-                if (tapText("حفظ باسم")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
+                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
             }
             if (tapText("المزيد")) {
                 Thread.sleep(900)
