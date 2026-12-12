@@ -631,6 +631,11 @@ fun clearTint(page: Color): Color = if (page.luminance() > 0.5f) Color.White els
  * resting height / 120). [under] draws what lies beneath, in this scope's coordinates; [surface] is
  * the page's colour where nothing is drawn. [touch]: its press light, if it has one. Returns where its
  * layer was drawn (null where the glass is drawn plain).
+ *
+ * [room]: where the glass can be while it moves, swells or folds, and [roomOptics] its look at its
+ * largest (its shadow): the layer keeps that size, so a glass that changes size changes only what its
+ * shader is told — no frame makes the layer and its effect anew (the kit keeps its canvases to steps of
+ * 24 px for the same reason; a layer without a room keeps to such steps too).
  */
 fun DrawScope.drawKitGlass(
     parts: GlassParts,
@@ -643,6 +648,8 @@ fun DrawScope.drawKitGlass(
     alpha: Float = 1f,
     touch: GlassTouch? = null,
     small: Boolean = false,
+    room: androidx.compose.ui.geometry.Rect? = null,
+    roomOptics: GlassOptics? = null,
     under: (DrawScope.() -> Unit)? = null
 ): Offset? {
     if (half.width < 1f || half.height < 1f || alpha <= 0.002f || unit <= 0f) return null
@@ -663,15 +670,19 @@ fun DrawScope.drawKitGlass(
     }
     // The room the glass keeps around itself for its shadow: below it and at its sides (above it the
     // shadow is all but faded). What its rim mirrors lies further out: the wide copy reaches that far.
-    val reachCss = (half.height * 2f / density * 0.55f).coerceIn(24f, 96f)
+    val box = room ?: androidx.compose.ui.geometry.Rect(center.x - half.width, center.y - half.height, center.x + half.width, center.y + half.height)
+    val big = roomOptics ?: optics
+    val reachCss = (box.height / density * 0.55f).coerceIn(24f, 96f)
     val reach = if (optics.textured && !optics.kitRim) reachCss * density / unit else 0f
-    val shadowSide = if (optics.shadow > 0f) optics.shadowSoftness * 1.5f else 0f
-    val shadowTop = if (optics.shadow > 0f) max(optics.shadowSoftness - optics.shadowOffset, 0f) else 0f
+    val shadowSide = if (big.shadow > 0f || optics.shadow > 0f) big.shadowSoftness * 1.5f else 0f
+    val shadowTop = if (big.shadow > 0f || optics.shadow > 0f) max(big.shadowSoftness - big.shadowOffset, 0f) else 0f
     val padX = ceil(max(shadowSide, 6f) * unit + 2f)
     val padTop = ceil(max(shadowTop, 6f) * unit + 2f)
-    val padBottom = ceil(max(if (optics.shadow > 0f) optics.shadowOffset * 1.6f + optics.shadowSoftness * 1.5f else 0f, 6f) * unit + 2f)
-    val w = ceil(half.width * 2f + padX * 2f).toInt()
-    val h = ceil(half.height * 2f + padTop + padBottom).toInt()
+    val padBottom = ceil(max(if (big.shadow > 0f || optics.shadow > 0f) big.shadowOffset * 1.6f + big.shadowSoftness * 1.5f else 0f, 6f) * unit + 2f)
+    // to steps of 24 px, as the kit keeps its canvases: a glass a little larger is the same layer
+    val step = 24
+    val w = ((ceil(box.width + padX * 2f).toInt() + step - 1) / step) * step
+    val h = ((ceil(box.height + padTop + padBottom).toInt() + step - 1) / step) * step
     val textured = optics.textured
     val softW = 0.5f
     val wideW = 0.25f
@@ -686,8 +697,9 @@ fun DrawScope.drawKitGlass(
     val wideH = if (mirrors) ceil(wideFullH * wideW).toInt() + 2 else 0
     val total = h + softH + wideH + 3
     val layerW = max(w, if (mirrors) ceil(wideFullW * wideW).toInt() + 1 else 0)
-    val left = center.x - half.width - padX
-    val topY = center.y - half.height - padTop
+    // the layer's corner: the room's, less the shadow's room (the spare of the steps falls at its far sides)
+    val left = box.left - padX
+    val topY = box.top - padTop
     val plain = Density(density, fontScale)
     // The kit's soft readings: a mip level k is about 2^k px wide; blurShift brings the levels to this
     // glass's scale (one design unit is unit px; the kit's reference is 2.27 px).
@@ -725,7 +737,7 @@ fun DrawScope.drawKitGlass(
     s.set("uWideSize", wideFullW, wideFullH)
     s.set("uUnit", unit)
     s.set("uDevicePx", 1f / unit)
-    s.set("uCenter", (padX + half.width) / unit, (padTop + half.height) / unit)
+    s.set("uCenter", (center.x - left) / unit, (center.y - topY) / unit)
     s.set("uHalf", hx, hy)
     s.set("uRadius", radius)
     s.set("uBand", band)

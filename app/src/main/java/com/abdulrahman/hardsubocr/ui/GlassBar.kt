@@ -321,9 +321,11 @@ fun LiquidTabs(
                     val h = shownH()
                     val left = if (dir > 0) 0f else size.width - w
                     val c = Offset(left + w / 2f, size.height / 2f)
+                    // the layer keeps the whole bar's size while it folds: only the shape drawn in it narrows
                     drawKitGlass(
                         barParts, c, Size(w / 2f, h / 2f), crossPx / DESIGN_HEIGHT,
-                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = barTouch
+                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = barTouch,
+                        room = Rect(0f, 0f, size.width, size.height)
                     ) { backdrop.drawAt(this, origin) }
                 }
         )
@@ -387,8 +389,12 @@ fun LiquidTabs(
                     val barTint = clearTint(page).copy(alpha = clarity.tint)
                     val boxW = size.width
                     val boxH = size.height
+                    // its room: the lens at its largest (swollen, and a spring's overshoot), wherever it is
+                    val mx = baseW / 2f * 1.12f * 1.15f
+                    val my = baseH / 2f * 1.35f * 1.15f
                     drawKitGlass(
-                        lensParts, c, Size(hx, hy), unit, choiceLens(pc, highlight), page, dark, alpha = a, touch = lensTouch
+                        lensParts, c, Size(hx, hy), unit, choiceLens(pc, highlight), page, dark, alpha = a, touch = lensTouch,
+                        room = Rect(c.x - mx, c.y - my, c.x + mx, c.y + my), roomOptics = choiceLens(1f, highlight)
                     ) {
                         // under the lens: the page, the bar's glass as its middle is (the tint over the page;
                         // drawing the bar's own effect again here cost it once more per copy) and the tabs
@@ -562,9 +568,12 @@ fun LiquidAction(
                 val p = touch.press
                 val k = 1f + (1.08f - 1f) * p
                 val c = Offset(size.width / 2f, size.height / 2f)
+                val kx = size.width / 2f * 1.08f * 1.15f
+                val ky = size.height / 2f * 1.08f * 1.15f
                 drawKitGlass(
                     parts, c, Size(size.width / 2f * k, size.height / 2f * k), heightPx / DESIGN_HEIGHT,
-                    tintedGlass(p, tint), page, dark, touch = touch, small = small
+                    tintedGlass(p, tint), page, dark, touch = touch, small = small,
+                    room = Rect(c.x - kx, c.y - ky, c.x + kx, c.y + ky), roomOptics = tintedGlass(1f, tint)
                 )
             }
             .pointerInput(Unit) {

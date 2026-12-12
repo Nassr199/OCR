@@ -210,8 +210,11 @@ private fun GlassStage(modifier: Modifier) {
                     drawKitGlass(barParts, barC, Size(barWPx / 2f, barHPx / 2f), barHPx / DESIGN_HEIGHT,
                         buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = bar) { stage() }
                     val k = 1f + 0.08f * button.press
+                    val kr = barHPx / 2f * 1.08f * 1.15f
                     drawKitGlass(buttonParts, btnC, Size(barHPx / 2f * k, barHPx / 2f * k), barHPx / DESIGN_HEIGHT,
-                        tintedGlass(button.press, scheme.primary), page, dark, touch = button, small = true)
+                        tintedGlass(button.press, scheme.primary), page, dark, touch = button, small = true,
+                        room = androidx.compose.ui.geometry.Rect(btnC.x - kr, btnC.y - kr, btnC.x + kr, btnC.y + kr),
+                        roomOptics = tintedGlass(1f, scheme.primary))
                 }
                 .stageTouch(barC, barWPx, barHPx, btnC, bar, button)
         )

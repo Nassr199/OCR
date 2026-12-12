@@ -304,7 +304,10 @@ internal fun BoxScope.KitLens(
                 val c = corner()
                 val pill = c >= min(r.width, r.height) / 2f - 0.5f
                 val optics = choiceLens(g, GlassTokens.highlight(dark), radius = if (pill) null else c / unit).copy(frost = 0f)
-                drawKitGlass(parts, r.center, Size(r.width / 2f, r.height / 2f), unit, optics, page, dark, alpha = g) {
+                drawKitGlass(
+                    parts, r.center, Size(r.width / 2f, r.height / 2f), unit, optics, page, dark, alpha = g,
+                    roomOptics = choiceLens(1f, GlassTokens.highlight(dark))
+                ) {
                     backdrop.drawAt(this, origin)
                 }
             }
@@ -614,9 +617,14 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                 val hy = lerpF(KitSwitch.KNOB_H / 2f, KitSwitch.KNOB_H * KitSwitch.LENS / 2f, p) * unit
                 val k = KitSwitch.KNOB_H * KitSwitch.LENS / 120f
                 val optics = controlLens(pc, k, KitSwitch.KNOB_H, refraction = 26f)
+                val kc = sw.knobCentre(size.width, size.height, rtl)
+                // its room: the lens at its largest (a spring's overshoot past the swell), wherever the knob is
+                val rx = lerpF(KitSwitch.KNOB_W / 2f, KitSwitch.KNOB_W * KitSwitch.LENS / 2f, 1.15f) * unit
+                val ry = lerpF(KitSwitch.KNOB_H / 2f, KitSwitch.KNOB_H * KitSwitch.LENS / 2f, 1.15f) * unit
                 drawKitGlass(
-                    parts, sw.knobCentre(size.width, size.height, rtl), Size(hx, hy), unit, optics, page, dark,
-                    touch = touch, small = true
+                    parts, kc, Size(hx, hy), unit, optics, page, dark,
+                    touch = touch, small = true,
+                    room = Rect(kc.x - rx, kc.y - ry, kc.x + rx, kc.y + ry), roomOptics = controlLens(1f, k, KitSwitch.KNOB_H, refraction = 26f)
                 ) { drawTrack() }
             }
     )

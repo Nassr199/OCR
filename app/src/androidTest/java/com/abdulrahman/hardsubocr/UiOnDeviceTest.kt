@@ -279,8 +279,6 @@ class UiOnDeviceTest {
         try {
             scenario.onActivity(show)
             note("shown")
-            // DIAGNOSTIC (not for release): no glass for the whole run, to see whether the grid over the paused picture comes with the glass's load
-            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = true }
             Thread.sleep(6000)
             shot("dev_1_home")
             drawsWhileStill("home")
@@ -472,7 +470,7 @@ class UiOnDeviceTest {
                 waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 2_600..4_700 }
                 Thread.sleep(2500)
                 shot("dev_2s_seek_$label")
-                inst.runOnMainSync { set(label == "noglass"); vm!!.editor.selected = 2 }
+                inst.runOnMainSync { set(false); vm!!.editor.selected = 2 }
                 waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
                 Thread.sleep(1500)
             }
