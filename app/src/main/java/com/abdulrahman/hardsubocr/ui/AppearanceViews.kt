@@ -43,6 +43,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -161,7 +164,7 @@ private fun GlassStage(modifier: Modifier) {
     val stage: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
         drawRect(page)
         // the look's colours in slanted bands, and lines of text over them, as a page under the bar
-        androidx.compose.ui.graphics.drawscope.rotate(-16f, Offset(size.width / 2f, size.height / 2f)) {
+        rotate(-16f, Offset(size.width / 2f, size.height / 2f)) {
             val band = size.width * 0.13f
             for (i in -2..9) {
                 drawRect(colours[((i % colours.size) + colours.size) % colours.size].copy(alpha = 0.9f), Offset(i * band * 1.55f, -size.height), Size(band, size.height * 3f))
@@ -233,8 +236,8 @@ private fun GlassStage(modifier: Modifier) {
 /** The stage's touch: on the bar its light, on the button its press and light. */
 private fun Modifier.stageTouch(barC: Offset, barW: Float, barH: Float, btnC: Offset, bar: GlassTouch, button: GlassTouch): Modifier =
     this.pointerInput(barC, btnC, barW, barH) {
-        androidx.compose.foundation.gestures.awaitEachGesture {
-            val down = androidx.compose.foundation.gestures.awaitFirstDown(requireUnconsumed = false)
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
             val onButton = (down.position - btnC).getDistance() <= barH / 2f + 4f
             val onBar = kotlin.math.abs(down.position.x - barC.x) <= barW / 2f && kotlin.math.abs(down.position.y - barC.y) <= barH / 2f
             val t = when { onButton -> button; onBar -> bar; else -> null } ?: return@awaitEachGesture

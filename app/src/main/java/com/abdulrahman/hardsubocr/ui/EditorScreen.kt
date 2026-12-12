@@ -296,7 +296,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
             onRtl = { rtlSheet = true },
             onMultipleReplace = { page = 1 },
             onDeleteMarked = { confirmDelete = true },
-            onVideo = { if (ed.video == null) pickVideo.launch(arrayOf("video/*")) else ed.unlinkVideo() }
+            onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+            onCloseVideo = { ed.unlinkVideo() }
         )
     }
 
@@ -596,7 +597,8 @@ private fun EditorBar(
     onRtl: () -> Unit,
     onMultipleReplace: () -> Unit,
     onDeleteMarked: () -> Unit,
-    onVideo: () -> Unit
+    onPickVideo: () -> Unit,
+    onCloseVideo: () -> Unit
 ) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
@@ -661,31 +663,46 @@ private fun EditorBar(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
                 // 3.0.36: the tools as a sheet of tiles, grouped as Subtitle Edit's menus
-                if (menu) EditorToolsSheet(
-                    title = "${ed.name}⁦${ed.format.ext}⁩",
-                    info = "${ed.cues.size} سطر • ${ed.format.title} • يُحفظ ${ed.saveEnc.title}",
-                    groups = listOf(
-                        EditorToolGroup("الملف", listOf(
-                            EditorTool(AppIcons.FileOpen, "فتح ترجمة أخرى") { onOpenOther() },
-                            EditorTool(AppIcons.Save, "حفظ باسم") { onSaveAs() },
-                            EditorTool(AppIcons.Encoding, "الترميز") { onEncoding() },
-                            EditorTool(Icons.Filled.Share, "مشاركة الملف") { onShare() }
-                        )),
-                        EditorToolGroup("الفيديو والتوقيت", listOf(
-                            EditorTool(AppIcons.VideoLink, if (ed.video == null) "فتح فيديو" else "إغلاق الفيديو") { onVideo() },
-                            EditorTool(AppIcons.Image, if (ed.imagesFolder == null) "ربط مجلد الصور" else "تغيير مجلد الصور") { onLink() },
-                            EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = ed.cues.isNotEmpty()) { onSync() }
-                        )),
-                        EditorToolGroup("التحرير", listOf(
-                            EditorTool(Icons.Filled.Search, "بحث واستبدال") { if (!searching) onSearch() },
-                            EditorTool(AppIcons.FindReplace, "استبدال متعدد") { onMultipleReplace() },
-                            EditorTool(AppIcons.Direction, "اتجاه النص") { onRtl() },
-                            EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ed.startMarking(ed.selected ?: -1) },
-                            EditorTool(AppIcons.SelectAll, "تحديد الكل") { ed.markAll() }
-                        ))
-                    ),
-                    onDismiss = { menu = false }
-                )
+                if (menu) {
+                    // 3.0.39: the tools follow what is open: their names say what they will do now, the
+                    // next step is marked, and what cannot be done yet (nothing to work on) is quiet
+                    val hasLines = ed.cues.isNotEmpty()
+                    val hasSubtitle = ed.uri != null || hasLines
+                    val hasVideo = ed.video != null
+                    val hasPics = ed.imagesFolder != null
+                    val points = ed.syncPoints.size
+                    EditorToolsSheet(
+                        title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else "${ed.name}⁦${ed.format.ext}⁩",
+                        info = if (!hasLines) "لا أسطر بعد • ${ed.format.title}" else "${ed.cues.size} سطر • ${ed.format.title} • يُحفظ ${ed.saveEnc.title}",
+                        status = listOf(
+                            EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName ?: "فيديو" else "بلا فيديو", hasVideo),
+                            EditorToolStatus(AppIcons.Image, if (hasPics) (if (ed.pics.isNotEmpty()) "${ed.pics.size} صورة" else "مجلد صور") else "بلا صور", hasPics),
+                            EditorToolStatus(AppIcons.Save, if (ed.dirty) "غير محفوظ" else if (ed.uri != null) "محفوظ" else "لم يُحفظ بعد", !ed.dirty && ed.uri != null)
+                        ),
+                        groups = listOf(
+                            EditorToolGroup("الملف", listOf(
+                                EditorTool(AppIcons.FileOpen, if (hasSubtitle) "فتح ترجمة أخرى" else "فتح ترجمة", primary = !hasSubtitle) { onOpenOther() },
+                                EditorTool(AppIcons.Save, if (ed.uri == null) "حفظ في ملف" else "حفظ باسم", enabled = hasLines, primary = hasLines && ed.uri == null && ed.dirty) { onSaveAs() },
+                                EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}") { onEncoding() },
+                                EditorTool(Icons.Filled.Share, "مشاركة الملف", enabled = hasLines) { onShare() }
+                            )),
+                            EditorToolGroup("الفيديو والصور", listOfNotNull(
+                                EditorTool(AppIcons.VideoLink, if (hasVideo) "تغيير الفيديو" else "فتح فيديو", primary = hasLines && !hasVideo && !hasPics) { onPickVideo() },
+                                if (hasVideo) EditorTool(AppIcons.FullscreenExit, "إغلاق الفيديو") { onCloseVideo() } else null,
+                                EditorTool(AppIcons.Image, if (hasPics) "تغيير مجلد الصور" else "ربط مجلد الصور") { onLink() },
+                                EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = hasLines, value = if (points > 0) "$points نقطة" else null) { onSync() }
+                            )),
+                            EditorToolGroup("التحرير", listOf(
+                                EditorTool(Icons.Filled.Search, "بحث واستبدال", enabled = hasLines) { if (!searching) onSearch() },
+                                EditorTool(AppIcons.FindReplace, "استبدال متعدد", enabled = hasLines) { onMultipleReplace() },
+                                EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines) { onRtl() },
+                                EditorTool(AppIcons.SelectLines, "تحديد أسطر", enabled = hasLines) { ed.startMarking(ed.selected ?: -1) },
+                                EditorTool(AppIcons.SelectAll, "تحديد الكل", enabled = hasLines) { ed.markAll() }
+                            ))
+                        ),
+                        onDismiss = { menu = false }
+                    )
+                }
             }
         }
         ed.openNote?.let { note ->
