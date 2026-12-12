@@ -422,7 +422,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         bar()
                         // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
                         if (slot != null) {
-                            VideoPane(vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp), videoModifier = Modifier.heightIn(max = screenH * share))
+                            // 3.0.36: while finding, the video is at its smallest and its controls fold away (paused):
+                            // the lines found keep their room under the find panel
+                            VideoPane(
+                                vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                videoModifier = Modifier.heightIn(max = screenH * (if (searching) 0.16f else share)),
+                                controls = !searching
+                            )
                             SplitHandle(
                                 vertical = true,
                                 onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
@@ -519,26 +525,27 @@ private fun EditorWorkspace(vm: MainViewModel) {
 }
 
 /**
- * 3.0.36: Subtitle Edit's right-to-left commands (its Edit menu): «Right-to-left mode», and its three
- * tools — on the lines picked, or on every line when none is picked (one undo step each).
+ * 3.0.36: Subtitle Edit's three right-to-left tools (its Edit menu) — on the lines picked, or on every
+ * line when none is picked (one undo step each). The editor shows each line as it is in the file (in
+ * the direction of its first letter), so what a tool did is seen at once, the same in the list, in the
+ * line being edited and on the video.
  */
 @Composable
 private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     val ed = vm.editor
-    var rtl by remember { mutableStateOf(vm.s.editorRtl) }
     val picked = ed.marking && ed.marked.isNotEmpty()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(swashTitle("اتجاه النص")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SwitchRow(
-                    "وضع من اليمين لليسار",
-                    "«Right-to-left mode» في Subtitle Edit: يعرض السطر العربي في القائمة وعلى الفيديو كما يقرؤه قارئ العربية. أطفئه لترى الأسطر كما يصفّها مشغّل يبدأ السطر من اليسار.",
-                    rtl
-                ) { rtl = it; vm.s.editorRtl = it; ed.rtlMode = it }
-                Spacer(Modifier.height(4.dp))
-                Hint(if (picked) "الأدوات على ${ed.marked.size} سطر محدد:" else "الأدوات على كل الأسطر (لتطبيقها على بعضها حدّدها أولًا من «تحديد أسطر»):")
+                Hint("كل سطر يظهر كما هو في الملف، في القائمة وعند التحرير وعلى الفيديو، باتجاه أول حرف فيه كما تعرضه المشغّلات الحديثة. فما تفعله هذه الأدوات تراه في الحال.")
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (picked) "على ${ed.marked.size} سطر محدد" else "على كل الأسطر (${ed.cues.size})",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary
+                )
+                if (!picked) Hint("لتطبيقها على بعض الأسطر حدّدها أولًا من «تحديد أسطر».")
                 RtlTool.entries.forEach { t ->
                     Column(
                         Modifier
@@ -549,17 +556,18 @@ private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                                 onDismiss()
                                 val n = if (picked) ed.marked.size else ed.cues.size
                                 if (picked) ed.rtlToolMarked(t) else ed.rtlTool(null, t)
-                                vm.message = "«${t.title}» على $n سطر"
+                                vm.message = "«${t.title}» على $n سطر (يمكن التراجع)"
                             }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Hint(t.note)
+                        Hint(t.what)
+                        Text("⁦${t.note}⁩", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("تم") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
     )
 }
 
@@ -646,31 +654,32 @@ private fun EditorBar(
             IconButton(onClick = { ed.redo() }, enabled = ed.canRedo) { Icon(AppIcons.Redo, "إعادة") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    // 3.0.36: grouped as Subtitle Edit's menus: the file, the video, editing, synchronization
-                    MenuGroup("الملف")
-                    DropdownMenuItem(text = { Text("فتح ملف ترجمة آخر…") }, leadingIcon = { Icon(AppIcons.FileOpen, null) }, onClick = { menu = false; onOpenOther() })
-                    DropdownMenuItem(text = { Text("حفظ باسم…") }, leadingIcon = { Icon(AppIcons.Save, null) }, onClick = { menu = false; onSaveAs() })
-                    DropdownMenuItem(text = { Text("الترميز…") }, leadingIcon = { Icon(AppIcons.Encoding, null) }, onClick = { menu = false; onEncoding() })
-                    DropdownMenuItem(text = { Text("مشاركة الملف") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menu = false; onShare() })
-                    MenuGroup("الفيديو والصور")
-                    DropdownMenuItem(
-                        text = { Text(if (ed.video == null) "فتح فيديو…" else "إغلاق الفيديو") },
-                        leadingIcon = { Icon(AppIcons.VideoLink, null) }, onClick = { menu = false; onVideo() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(if (ed.imagesFolder == null) "ربط مجلد الصور…" else "تغيير مجلد الصور…") },
-                        leadingIcon = { Icon(AppIcons.Image, null) }, onClick = { menu = false; onLink() }
-                    )
-                    MenuGroup("التحرير")
-                    DropdownMenuItem(text = { Text("بحث واستبدال") }, leadingIcon = { Icon(Icons.Filled.Search, null) }, onClick = { menu = false; if (!searching) onSearch() })
-                    DropdownMenuItem(text = { Text("استبدال متعدد…") }, leadingIcon = { Icon(AppIcons.Sync, null) }, onClick = { menu = false; onMultipleReplace() })
-                    DropdownMenuItem(text = { Text("اتجاه النص…") }, leadingIcon = { Icon(AppIcons.Direction, null) }, onClick = { menu = false; onRtl() })
-                    DropdownMenuItem(text = { Text("تحديد أسطر") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.startMarking(ed.selected ?: -1) })
-                    DropdownMenuItem(text = { Text("تحديد الكل") }, leadingIcon = { Icon(AppIcons.Done, null) }, onClick = { menu = false; ed.markAll() })
-                    MenuGroup("المزامنة")
-                    DropdownMenuItem(text = { Text("مزامنة التوقيت…") }, leadingIcon = { Icon(AppIcons.SetStart, null) }, onClick = { menu = false; onSync() }, enabled = ed.cues.isNotEmpty())
-                }
+                // 3.0.36: the tools as a sheet of tiles, grouped as Subtitle Edit's menus
+                if (menu) EditorToolsSheet(
+                    title = "${ed.name}⁦${ed.format.ext}⁩",
+                    info = "${ed.cues.size} سطر • ${ed.format.title} • يُحفظ ${ed.saveEnc.title}",
+                    groups = listOf(
+                        EditorToolGroup("الملف", listOf(
+                            EditorTool(AppIcons.FileOpen, "فتح ترجمة أخرى") { onOpenOther() },
+                            EditorTool(AppIcons.Save, "حفظ باسم") { onSaveAs() },
+                            EditorTool(AppIcons.Encoding, "الترميز") { onEncoding() },
+                            EditorTool(Icons.Filled.Share, "مشاركة الملف") { onShare() }
+                        )),
+                        EditorToolGroup("الفيديو والتوقيت", listOf(
+                            EditorTool(AppIcons.VideoLink, if (ed.video == null) "فتح فيديو" else "إغلاق الفيديو") { onVideo() },
+                            EditorTool(AppIcons.Image, if (ed.imagesFolder == null) "ربط مجلد الصور" else "تغيير مجلد الصور") { onLink() },
+                            EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = ed.cues.isNotEmpty()) { onSync() }
+                        )),
+                        EditorToolGroup("التحرير", listOf(
+                            EditorTool(Icons.Filled.Search, "بحث واستبدال") { if (!searching) onSearch() },
+                            EditorTool(AppIcons.FindReplace, "استبدال متعدد") { onMultipleReplace() },
+                            EditorTool(AppIcons.Direction, "اتجاه النص") { onRtl() },
+                            EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ed.startMarking(ed.selected ?: -1) },
+                            EditorTool(AppIcons.SelectAll, "تحديد الكل") { ed.markAll() }
+                        ))
+                    ),
+                    onDismiss = { menu = false }
+                )
             }
         }
         ed.openNote?.let { note ->
@@ -699,20 +708,13 @@ private fun EditorBar(
             IconButton(onClick = onSearch) { Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث واستبدال") }
         }
         AnimatedVisibility(searching, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            FindReplacePanel(vm)
+            // 3.0.36: at most two fifths of the screen (it scrolls inside): the lines found stay in view under it
+            FindReplacePanel(vm, maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.4f).dp)
         }
     }
 }
 
 /** A small heading inside a menu (Subtitle Edit's menus by name). */
-@Composable
-private fun MenuGroup(title: String) {
-    Text(
-        title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)
-    )
-}
-
 @Composable
 private fun EmptyFilter(filter: Int) {
     CenterNote(
@@ -765,7 +767,7 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             }
             CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
             Spacer(Modifier.height(4.dp))
-            CueText(cue.e.text, rtl = ed.rtlMode)
+            CueText(cue.e.text)
         }
     }
 }
@@ -801,7 +803,7 @@ private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(6.dp))
         }
         CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
-        CueText(cue.e.text, maxLines = 2, rtl = ed.rtlMode)
+        CueText(cue.e.text, maxLines = 2)
     }
 }
 
@@ -852,16 +854,16 @@ private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: 
 }
 
 /**
- * A line's text as the file has it. 3.0.36: laid out as Subtitle Edit's list in its «Right-to-left
- * mode» ([rtl]: by the line's own letters, a right-to-left line from the right) or out of it (from the left).
+ * A line's text as the file has it. 3.0.36: each line in the direction of its first letter (or of a
+ * direction mark the file has there), from that side — as the line being edited and the video show it.
  */
 @Composable
-private fun CueText(text: String, maxLines: Int = Int.MAX_VALUE, rtl: Boolean = true) {
+private fun CueText(text: String, maxLines: Int = Int.MAX_VALUE) {
     Text(
         text.ifBlank { "—" },
         style = MaterialTheme.typography.bodyLarge.copy(
-            textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr,
-            textAlign = if (rtl) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Left
+            textDirection = TextDirection.Content,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Start
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

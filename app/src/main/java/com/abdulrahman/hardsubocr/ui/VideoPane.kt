@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,10 +93,11 @@ class EditorPlayerUi {
  * the lines as marks, the transport and the whole screen; with a line open, «set start», «set end» at
  * the video's place and «play line».
  *
- * 3.0.36: the controls are one deck under the picture: the timeline with its two clocks, the transport
- * centred, and what can be done at the video's place — with a line open its start, its end, playing it
- * and a sync point; with none, a new line there (Subtitle Edit's «insert new subtitle at video position»).
- * Lines past the video's end are said, not drawn outside the bar.
+ * 3.0.36: the controls are one deck under the picture, the same on a phone upright, on its side and on
+ * the whole screen: the timeline with its two clocks; one row with the speed, the transport centred, a
+ * new line at the video's place (Subtitle Edit's «insert new subtitle at video position») and the whole
+ * screen; and, only while a line is open, its start and end set there, playing it and a sync point.
+ * Lines past the video's end are said, not drawn outside the bar. [controls] off: the deck folds away.
  */
 @Composable
 fun VideoPane(
@@ -104,13 +107,16 @@ fun VideoPane(
     modifier: Modifier = Modifier,
     videoModifier: Modifier = Modifier,
     compact: Boolean = false,
-    fill: Boolean = false
+    fill: Boolean = false,
+    controls: Boolean = true
 ) {
     val player = slot.player
+    // [controls] off (while finding): the deck folds away and the video waits, paused
+    LaunchedEffect(controls, player) { if (!controls && player != null && !player.paused) player.togglePause() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
         VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
-        if (player != null) {
+        if (player != null) androidx.compose.animation.AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             val scheme = MaterialTheme.colorScheme
             Column(
                 Modifier
@@ -141,7 +147,7 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
     )
     TimeRow(player, ui, entries, light)
     TransportRow(vm, player, compact, onFullscreen = onFullscreen, light = light)
-    LineActions(vm, player, light)
+    LineActions(vm, player, light, compact)
 }
 
 /** The video's place and its length under the bar, and a word when lines start after its end. */
@@ -215,8 +221,7 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
                 look = look,
                 editable = player != null,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
-                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() },
-                rtl = ed.rtlMode
+                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() }
             )
         }
     }
@@ -240,87 +245,109 @@ fun PlayerEffects(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
 }
 
 /**
- * The speed at the start, the whole screen at the end, and between them, centred whatever their
- * widths: a line back, a frame back, play / pause, a frame forward, a line forward (the lines only
- * where there is room).
+ * One row, centred whatever its sides' widths: the speed at the start; then a line back, a frame back,
+ * play / pause, a frame forward, a line forward (the lines only where there is room); at the end a new
+ * line at the video's place (Subtitle Edit's «insert new subtitle at video position») and the whole
+ * screen. 3.0.36: the new line is a button of this row, not a row of its own.
  */
 @Composable
 private fun TransportRow(vm: MainViewModel, player: MpvPlayer, compact: Boolean, onFullscreen: () -> Unit, light: Boolean = false) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     var speedMenu by remember { mutableStateOf(false) }
+    val here = { (player.position * 1000).toLong() }
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)) {
-            val roomy = maxWidth >= 360.dp && !compact
-            val small = if (compact) 36.dp else 40.dp
-            Box(Modifier.align(Alignment.CenterStart)) {
-                Text(
-                    "${fmt(player.speed)}×",
-                    color = if (light) Color.White else scheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background((if (light) Color.White else scheme.primary).copy(alpha = 0.12f))
-                        .clickable { speedMenu = true }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                )
-                DropdownMenu(speedMenu, onDismissRequest = { speedMenu = false }) {
-                    listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0).forEach { s ->
-                        DropdownMenuItem(text = { Text("${fmt(s)}×", fontWeight = if (s == player.speed) FontWeight.Bold else null) }, onClick = { speedMenu = false; player.changeSpeed(s) })
+            val tight = compact || maxWidth < 340.dp
+            val small = if (tight) 36.dp else 40.dp
+            val main = if (tight) 46.dp else 52.dp
+            val gap = if (tight) 3.dp else 6.dp
+            // both sides as wide, so the transport is centred and never runs into them
+            val side = small * 2 + gap
+            // the line buttons only when the five transport buttons fit between the sides
+            val roomy = maxWidth >= small * 4 + main + gap * 4 + side * 2 + 16.dp
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(side), contentAlignment = Alignment.CenterStart) {
+                    Text(
+                        "${fmt(player.speed)}×",
+                        color = if (light) Color.White else scheme.primary, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
+                        modifier = Modifier
+                            .widthIn(min = small + 8.dp)
+                            .height(small)
+                            .clip(RoundedCornerShape(50))
+                            .background((if (light) Color.White else scheme.primary).copy(alpha = 0.12f))
+                            .clickable { speedMenu = true }
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .padding(horizontal = 8.dp)
+                    )
+                    DropdownMenu(speedMenu, onDismissRequest = { speedMenu = false }) {
+                        listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0).forEach { s ->
+                            DropdownMenuItem(text = { Text("${fmt(s)}×", fontWeight = if (s == player.speed) FontWeight.Bold else null) }, onClick = { speedMenu = false; player.changeSpeed(s) })
+                        }
                     }
                 }
-            }
-            Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (roomy) TransportButton(AppIcons.LineBack, "السطر السابق", player.loaded, size = small) {
-                    ed.neighbourCue(false)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+                Spacer(Modifier.weight(1f))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+                    if (roomy) TransportButton(AppIcons.LineBack, "السطر السابق", player.loaded, size = small) {
+                        ed.neighbourCue(false)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+                    }
+                    TransportButton(AppIcons.FrameBack, "إطار للخلف", player.loaded, size = small) { player.frameStep(false) }
+                    TransportButton(
+                        if (player.paused) AppIcons.Play else AppIcons.Pause, if (player.paused) "تشغيل" else "إيقاف مؤقت",
+                        player.loaded, main = true, size = main
+                    ) { player.togglePause() }
+                    TransportButton(AppIcons.FrameNext, "إطار للأمام", player.loaded, size = small) { player.frameStep(true) }
+                    if (roomy) TransportButton(AppIcons.LineNext, "السطر التالي", player.loaded, size = small) {
+                        ed.neighbourCue(true)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+                    }
                 }
-                TransportButton(AppIcons.FrameBack, "إطار للخلف", player.loaded, size = small) { player.frameStep(false) }
-                TransportButton(
-                    if (player.paused) AppIcons.Play else AppIcons.Pause, if (player.paused) "تشغيل" else "إيقاف مؤقت",
-                    player.loaded, main = true, size = if (compact) 46.dp else 52.dp
-                ) { player.togglePause() }
-                TransportButton(AppIcons.FrameNext, "إطار للأمام", player.loaded, size = small) { player.frameStep(true) }
-                if (roomy) TransportButton(AppIcons.LineNext, "السطر التالي", player.loaded, size = small) {
-                    ed.neighbourCue(true)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.width(side), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                    TransportButton(AppIcons.Insert, "سطر جديد هنا", player.loaded, size = small) {
+                        val at = here()
+                        ed.insertAt(at)
+                        vm.message = "سطر جديد عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(at)}"
+                    }
+                    TransportButton(
+                        if (ed.fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
+                        if (ed.fullscreen) "خروج من ملء الشاشة" else "ملء الشاشة", size = small
+                    ) { if (ed.fullscreen) ed.fullscreen = false else onFullscreen() }
                 }
-            }
-            Box(Modifier.align(Alignment.CenterEnd)) {
-                TransportButton(
-                    if (ed.fullscreen) AppIcons.FullscreenExit else AppIcons.Fullscreen,
-                    if (ed.fullscreen) "خروج من ملء الشاشة" else "ملء الشاشة", size = small
-                ) { if (ed.fullscreen) ed.fullscreen = false else onFullscreen() }
             }
         }
     }
 }
 
 /**
- * What can be done at the video's place. A line open: its start and its end set there, the line
- * played (its span, then a pause), and a sync point (the line really starts here). None: a new line
- * from here.
+ * With a line open, what can be done to it at the video's place: its start and its end set there, the
+ * line played (its span, then a pause), and a sync point (the line really starts here). 3.0.36: shown
+ * only while a line is open (a new line is a button of the transport row).
  */
 @Composable
-private fun LineActions(vm: MainViewModel, player: MpvPlayer, light: Boolean) {
+private fun LineActions(vm: MainViewModel, player: MpvPlayer, light: Boolean, compact: Boolean) {
     val ed = vm.editor
     val i = ed.selected
     val cue = i?.let { ed.cues.getOrNull(it) }
     val here = { (player.position * 1000).toLong() }
-    androidx.compose.animation.AnimatedContent(cue != null, transitionSpec = { Motion.fadeThrough() }, label = "lineActions") { open ->
-        // 3.0.36: the four actions of the open line share the width (a row of pills overflowed a phone)
+    androidx.compose.animation.AnimatedVisibility(cue != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+        // the line shown while it folds away
+        var last by remember { mutableStateOf(cue) }
+        if (cue != null) last = cue
+        val c = cue ?: last ?: return@AnimatedVisibility
+        val k = i ?: ed.cues.indexOfFirst { it.id == c.id }
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = if (compact) 2.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (open && i != null && cue != null) {
-                LineTile(AppIcons.SetStart, "البداية هنا", player.loaded, light, Modifier.weight(1f)) { ed.setStartAt(i, here()) }
-                LineTile(AppIcons.Play, "تشغيل السطر", player.loaded, light, Modifier.weight(1f)) { player.playSpan(cue.e.startMs, cue.e.endMs) }
-                LineTile(AppIcons.SetEnd, "النهاية هنا", player.loaded, light, Modifier.weight(1f)) { ed.setEndAt(i, here()) }
-                val pointed = ed.syncPoints.any { it.cueId == cue.id }
-                LineTile(AppIcons.Sync, if (pointed) "نقطة ✓" else "نقطة مزامنة", player.loaded, light, Modifier.weight(1f), on = pointed) {
-                    ed.setSyncPoint(i, here())
-                    vm.message = "نقطة مزامنة: السطر ${i + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (المزامنة من القائمة ⋮)"
-                }
-            } else {
-                LineChip(AppIcons.Insert, "سطر جديد هنا", player.loaded, light) { ed.insertAt(here()) }
+            LineTile(AppIcons.SetStart, "البداية هنا", player.loaded, light, compact, Modifier.weight(1f)) { if (k >= 0) ed.setStartAt(k, here()) }
+            LineTile(AppIcons.Play, "تشغيل السطر", player.loaded, light, compact, Modifier.weight(1f)) { player.playSpan(c.e.startMs, c.e.endMs) }
+            LineTile(AppIcons.SetEnd, "النهاية هنا", player.loaded, light, compact, Modifier.weight(1f)) { if (k >= 0) ed.setEndAt(k, here()) }
+            val pointed = ed.syncPoints.any { it.cueId == c.id }
+            LineTile(AppIcons.Sync, if (pointed) "نقطة ✓" else "نقطة مزامنة", player.loaded, light, compact, Modifier.weight(1f), on = pointed) {
+                if (k < 0) return@LineTile
+                ed.setSyncPoint(k, here())
+                vm.message = "نقطة مزامنة: السطر ${k + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (المزامنة من القائمة ⋮)"
             }
         }
     }
@@ -333,6 +360,7 @@ private fun LineTile(
     label: String,
     enabled: Boolean,
     light: Boolean,
+    compact: Boolean,
     modifier: Modifier = Modifier,
     on: Boolean = false,
     onClick: () -> Unit
@@ -345,34 +373,16 @@ private fun LineTile(
             .clip(RoundedCornerShape(14.dp))
             .background(tint.copy(alpha = if (!enabled) 0.05f else if (on) 0.24f else 0.11f))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .padding(horizontal = 4.dp, vertical = if (compact) 5.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, Modifier.size(19.dp), tint = tint.copy(alpha = if (enabled) 1f else 0.4f))
-        Spacer(Modifier.height(3.dp))
+        Icon(icon, null, Modifier.size(if (compact) 17.dp else 19.dp), tint = tint.copy(alpha = if (enabled) 1f else 0.4f))
+        Spacer(Modifier.height(if (compact) 2.dp else 3.dp))
         Text(
             label, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
             color = ink.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
-    }
-}
-
-@Composable
-private fun LineChip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean, light: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (light) Color.White else scheme.onSurface
-    Row(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background((if (light) Color.White else scheme.primary).copy(alpha = if (enabled) 0.13f else 0.05f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(icon, null, Modifier.size(17.dp), tint = if (light) Color.White else scheme.primary)
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = ink.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1)
     }
 }
 

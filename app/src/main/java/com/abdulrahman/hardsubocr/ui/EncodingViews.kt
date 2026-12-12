@@ -53,7 +53,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 3.0.36: Subtitle Edit's encodings of the open file, on one page of the editor (⋮ ← «الترميز…»):
+ * 3.0.36: Subtitle Edit's encodings of the open file, on one page of the editor (⋮ ← «الترميز»):
  *
  * - «الحفظ بـ»: Subtitle Edit's «Encoding» on the toolbar — what the file is written in when saved: UTF-8
  *   with or without its BOM, the code page it was read in, or any other ([EncodingList]); a code page

@@ -82,7 +82,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.abdulrahman.hardsubocr.core.Rtl
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.data.PLAYER_SUB_SIZE
 import com.abdulrahman.hardsubocr.data.PLAYER_SUB_Y
@@ -224,14 +223,14 @@ fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
 
 /**
  * The subtitle drawn over the video, as Subtitle Edit previews it (bold white, a black outline and a
- * soft shadow; 3.0.36: in its «Right-to-left mode» ([rtl]) a line with right-to-left letters in a
- * right-to-left embedding, FixRtlViaUnicodeChars, as its mpv preview does — out of it, laid out from the left),
+ * soft shadow; 3.0.36: each line as it is in the file, in the direction of its first letter, as the
+ * list and the line being edited show it, and as players read it — nothing added to it),
  * where [look] puts it. With [editable]: a finger on the subtitle moves it, two fingers anywhere on the
  * video size it (and move it), without limit in steps; a tap elsewhere is [onTap]. While it is being
  * adjusted and nothing is shown at this time, [ghost] stands in for it.
  */
 @Composable
-fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = true) {
+fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val slop = LocalViewConfiguration.current.touchSlop
@@ -307,12 +306,12 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
         if (shown != null) {
             val fontPx = look.size * hPx
             val fontSp = with(density) { fontPx.toSp() }
-            val display = remember(shown, rtl) { subtitleText(if (rtl && Rtl.hasRtlLetter(shown)) Rtl.embed(shown) else shown) }
+            val display = remember(shown) { subtitleText(shown) }
             // the subtitle in the phone's own font, as a player shows it (not the app's Thmanyah)
             val base = TextStyle(
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
                 fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr, platformStyle = PlatformTextStyle(includeFontPadding = false)
+                textDirection = TextDirection.Content, platformStyle = PlatformTextStyle(includeFontPadding = false)
             )
             val ghostly = text.isNullOrBlank()
             Layout(
