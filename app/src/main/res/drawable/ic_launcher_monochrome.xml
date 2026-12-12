@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.0.32: the mark in one colour (themed icons): the two lines and the lens's ring -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M27.540,47.250 h7.020 a2.340,2.340 0 0 1 0,4.680 h-7.020 a2.340,2.340 0 0 1 0,-4.680 z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41.940,47.250 h15.120 a2.340,2.340 0 0 1 0,4.680 h-15.120 a2.340,2.340 0 0 1 0,-4.680 z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M64.440,47.250 h16.020 a2.340,2.340 0 0 1 0,4.680 h-16.020 a2.340,2.340 0 0 1 0,-4.680 z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M39.240,56.250 h12.420 a2.340,2.340 0 0 1 0,4.680 h-12.420 a2.340,2.340 0 0 1 0,-4.680 z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M59.040,56.250 h21.420 a2.340,2.340 0 0 1 0,4.680 h-21.420 a2.340,2.340 0 0 1 0,-4.680 z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2" android:pathData="M50.400,51.300 a15.300,15.300 0 1 0 30.600,0 a15.300,15.300 0 1 0 -30.600,0 z" />
+</vector>

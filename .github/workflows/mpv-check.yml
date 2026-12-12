@@ -1,0 +1,121 @@
+name: mpv check
+
+# The editor's video player (libmpv) on a real Android, an x86_64 emulator: it starts, opens a real
+# clip (Big Buck Bunny, Blender Foundation, CC BY 3.0) and plays it. 3.0.29: also the app's screens on
+# that device's GPU (the liquid glass, the player in the editor and in the region screen, the subtitle
+# moved and sized by real touches). The pictures and the numbers go to the branch "mpv-check-results".
+# Nothing is released from here.
+# It runs on the work-in-progress branch "ui-shots" (never built for release, see build-apk.yml) when the
+# commit message asks for it with "[mpv]".
+on:
+  push:
+    branches: [ "ui-shots" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mpv:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mpv]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Rust letters engine (NDK, all ABIs)
+        run: bash native/rust/build_android.sh
+
+      - name: Build the app and its device test
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: A real clip
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ls -l clip.mp4
+
+      - name: The clip with Arabic subtitles burnt in (libass; bench/rust/subs.ass, the project's own lines)
+        run: |
+          sudo apt-get -qq update >/dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
+          ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          ls -l clip_subs.mp4
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb uninstall com.abdulrahman.hardsubocr > /dev/null 2>&1 || true
+            curl -sSL -o released.apk https://github.com/Nassr199/OCR/releases/latest/download/HardSubOCR.apk || true
+            curl -sSL -o released-debug.apk https://github.com/Nassr199/OCR/releases/latest/download/HardSubOCR-debug.apk || true
+            ls -l released.apk released-debug.apk > install_released.txt 2>&1 || true
+            echo "--- fresh install of the released HardSubOCR.apk" >> install_released.txt
+            adb install released.apk >> install_released.txt 2>&1 || true
+            adb shell dumpsys package com.abdulrahman.hardsubocr | grep -E "versionName|versionCode|primaryCpuAbi" >> install_released.txt 2>&1 || true
+            adb uninstall com.abdulrahman.hardsubocr >> install_released.txt 2>&1 || true
+            echo "--- HardSubOCR-debug.apk first, then HardSubOCR.apk over it" >> install_released.txt
+            adb install released-debug.apk >> install_released.txt 2>&1 || true
+            adb install -r released.apk >> install_released.txt 2>&1 || true
+            adb shell dumpsys package com.abdulrahman.hardsubocr | grep -E "versionName|versionCode|primaryCpuAbi|flags=" >> install_released.txt 2>&1 || true
+            adb uninstall com.abdulrahman.hardsubocr >> install_released.txt 2>&1 || true
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb push clip.mp4 /data/local/tmp/clip.mp4
+            adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files"
+            adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
+            adb push clip_subs.mp4 /data/local/tmp/clip_subs.mp4
+            adb shell "cat /data/local/tmp/clip_subs.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip_subs.mp4'"
+            adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
+            adb logcat -c
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            timeout 600 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            mkdir -p shots
+            for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
+            ls -l shots
+            adb logcat -d > logcat_all.txt || true
+
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out
+          cp -f instrument.txt install_released.txt out/ 2>/dev/null || true
+          cp -f shots/* out/ 2>/dev/null || true
+          grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "mpv check ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
