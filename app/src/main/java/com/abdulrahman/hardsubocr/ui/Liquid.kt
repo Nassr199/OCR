@@ -1,11 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
-import com.kyant.backdrop.shadow.InnerShadow
-import com.kyant.backdrop.shadow.Shadow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.BoxScope
@@ -26,6 +20,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -78,11 +76,12 @@ import kotlin.math.min
 // out of the control, grows, magnifies what is under it and follows the finger; let go, it lands on
 // the nearest item and chooses it.
 //
-// 3.0.36: the glass is Kyant's Backdrop (vendored under com.kyant.backdrop, Apache License 2.0), as the
-// bar's: the control records its own content (layerBackdrop) and the lens draws it again through
-// Kyant's lens, with its highlight, shadow and inner shadow — built as Kyant's LiquidToggle and
-// LiquidBottomTabs are. The app's own shader (LiquidGlass.kt) is gone. Where Android cannot bend light
-// (before 13) Kyant draws the lens plain, with its rim and shadow.
+// 3.0.39: the glass is the liquid-glass kit's (GlassEngine.kt, after bilalgursen/liquid-glass, MIT):
+// the control records its own content (backdropSource) and the lens draws it again through the kit's
+// lens of a choice (glass-lens.tsx) — clear glass that magnifies what it passes over, with the kit's
+// rim light, inner shading and shadow. The switch is the kit's (controls/Switch.tsx): a frosted white
+// knob that swells into a clear lens as it crosses the track. Where Android cannot run the shader
+// (before 13) the lens is drawn with its colours, rim and shadow.
 
 enum class LensAxis { Horizontal, Vertical, Both }
 
@@ -278,45 +277,37 @@ class LiquidSelectorScope internal constructor(private val state: SelectorState,
 }
 
 /**
- * A piece of Kyant glass laid at [rect] (in the parent's pixels) and seen [alpha] much: the backdrop
- * bent at its rim ([refraction], px), lit along its edge, with a soft shadow and an inner shadow — the
- * look of Kyant's LiquidToggle thumb. Used for the lens of a choice and the thumb of a switch.
+ * The kit's lens of a choice laid at [rect] (in the parent's pixels), [glass] much clear glass (it
+ * shows as much): what [backdrop] holds bent at its rim and magnified, lit along its edge, with its
+ * shadow. Used for the lens of every choice.
  */
 @Composable
-internal fun BoxScope.KyantLens(
-    backdrop: com.kyant.backdrop.Backdrop,
+internal fun BoxScope.KitLens(
+    backdrop: Backdrop,
     rect: () -> Rect?,
     corner: () -> Float,
-    alpha: () -> Float,
-    refraction: Float,
-    layerAlpha: () -> Float = alpha,
-    shadowAlpha: () -> Float = alpha,
-    surface: (DrawScope.() -> Unit)? = null
+    glass: () -> Float
 ) {
+    val parts = rememberGlassParts()
+    val dark = isDarkScheme()
+    val page = MaterialTheme.colorScheme.background
+    var origin by remember { mutableStateOf(Offset.Zero) }
     Box(
         Modifier
             .matchParentSize()
-            .layout { m, c ->
-                // the lens's own size, so Kyant's lens bends its own rim (it reads the shape at the node's size)
-                val r = rect()
-                val w = (r?.width ?: 0f).roundToInt().coerceAtLeast(0)
-                val h = (r?.height ?: 0f).roundToInt().coerceAtLeast(0)
-                val pl = m.measure(Constraints.fixed(w, h))
-                layout(c.maxWidth, c.maxHeight) { pl.placeWithLayer((r?.left ?: 0f).roundToInt(), (r?.top ?: 0f).roundToInt()) }
+            .onGloballyPositioned { origin = it.positionInRoot() }
+            .drawBehind {
+                val r = rect() ?: return@drawBehind
+                val g = glass().coerceIn(0f, 1f)
+                if (g <= 0.004f) return@drawBehind
+                val unit = min(r.width, r.height) / 92f
+                val c = corner()
+                val pill = c >= min(r.width, r.height) / 2f - 0.5f
+                val optics = choiceLens(g, GlassTokens.highlight(dark), radius = if (pill) null else c / unit).copy(frost = 0f)
+                drawKitGlass(parts, r.center, Size(r.width / 2f, r.height / 2f), unit, optics, page, dark, alpha = g) {
+                    backdrop.drawAt(this, origin)
+                }
             }
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { RoundedCornerShape(androidx.compose.foundation.shape.CornerSize(corner().coerceAtLeast(0f))) },
-                effects = {
-                    val a = alpha()
-                    if (a > 0.004f) lens(refraction * a, refraction * 1.4f * a, chromaticAberration = true)
-                },
-                highlight = { Highlight.Default.copy(alpha = alpha()) },
-                shadow = { Shadow(alpha = shadowAlpha().coerceIn(0f, 1f)) },
-                innerShadow = { InnerShadow(radius = 6.dp * alpha(), alpha = alpha()) },
-                layerBlock = { this.alpha = if (rect() == null) 0f else layerAlpha().coerceIn(0f, 1f) },
-                onDrawSurface = surface
-            )
     )
 }
 
@@ -325,7 +316,7 @@ internal fun BoxScope.KyantLens(
  * with `Modifier.liquidItem(i)`; the items handle their own taps (selectable), the lens handles
  * presses and drags. [axis]: the direction the lens may be dragged. [holdToDrag]: inside a scrolling
  * page, the lens is picked up by holding still, so a scroll is never mistaken for a drag.
- * [background]: the control's own surface, recorded with the items for Kyant's lens to bend.
+ * [background]: the control's own surface, recorded with the items for the kit's lens to bend.
  */
 @Composable
 fun LiquidSelector(
@@ -349,8 +340,8 @@ fun LiquidSelector(
     val currentEnabled by rememberUpdatedState(enabled)
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current.density
-    // 3.0.36: the control's own content, recorded for Kyant's lens to bend
-    val contentBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    // the control's own content, recorded for the kit's lens to bend
+    val contentBackdrop = rememberBackdrop()
     val itemScope = remember(state, density) { LiquidSelectorScope(state, density) }
     val restAlpha = if (enabled) 1f else 0.5f
 
@@ -374,7 +365,7 @@ fun LiquidSelector(
             }
     ) {
         // what the lens bends: the control's surface, its quiet choice and its items (they size the control)
-        Box(Modifier.layerBackdrop(contentBackdrop)) {
+        Box(Modifier.backdropSource(contentBackdrop)) {
             Box(Modifier.matchParentSize().then(background))
             if (rest.below) {
                 Box(
@@ -386,13 +377,12 @@ fun LiquidSelector(
             }
             itemScope.content()
         }
-        // the glass: Kyant's lens over the choice while it is held or moving
-        KyantLens(
+        // the glass: the kit's lens over the choice while it is held or moving
+        KitLens(
             contentBackdrop,
             rect = { state.lens(density, growX, growY) },
             corner = { state.lens(density, growX, growY)?.let { cornerOf(it, cornerPx) } ?: 0f },
-            alpha = { if (state.lens(density, growX, growY) == null) 0f else state.glass(density) },
-            refraction = 10f * density
+            glass = { if (state.lens(density, growX, growY) == null) 0f else state.glass(density) }
         )
     }
 }
@@ -493,63 +483,50 @@ private suspend fun PointerInputScope.lensGestures(
 // ============================================================================ the liquid switch
 
 /**
- * A switch whose thumb is a drop of liquid glass: pressed, it lifts into a clear lens over the track
- * and magnifies it; it can be dragged and lands on the side it is nearer to; tapped, it slides over
- * with a stretch. The track's colour follows the thumb.
+ * The kit's switch (controls/Switch.tsx): a 60-unit track with a 51-unit frosted white knob (iOS's
+ * proportions). Pressed, dragged or crossing the track, the knob swells (×1.55) into a clear lens that
+ * bends the track under it; it follows a drag, goes the way it is flicked, lands on the side it is
+ * nearer to, and a tap sends it across. The track turns the accent as the knob goes on.
  */
 @Composable
 fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val density = LocalDensity.current.density
-    val pos = remember { Animatable(if (checked) 1f else 0f) }
-    val held = remember { Animatable(0f) }
-    var dragging by remember { mutableStateOf(false) }
+    val sw = remember { KitSwitch(if (checked) 1f else 0f) }
+    val touch = remember { GlassTouch() }
+    val parts = rememberGlassParts()
     val currentChecked by rememberUpdatedState(checked)
     val currentOnChange by rememberUpdatedState(onCheckedChange)
     val currentEnabled by rememberUpdatedState(enabled)
-    val trackBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
-    val onTrack = scheme.primary
-    val offTrack = scheme.surfaceContainerHighest
-    val offEdge = scheme.outline
-    val alpha = if (enabled) 1f else 0.45f
-
-    // a new value (a tap, a restored setting): the thumb lifts into glass, slides, and lands, every time
+    val track = GlassTokens.track(dark)
+    val accent = scheme.primary
+    val page = scheme.background
+    GlassTouchClock(touch, small = true)
+    // a new value (a tap, a restored setting): the knob swells, crosses, and lands
     LaunchedEffect(checked) {
-        if (dragging) return@LaunchedEffect
-        val target = if (checked) 1f else 0f
-        val distance = abs(pos.value - target)
-        coroutineScope {
-            launch {
-                if (distance > 0.05f) {
-                    held.animateTo(max(held.value, HOP), spring(dampingRatio = 0.8f, stiffness = 1100f))
-                    snapshotFlow { abs(pos.value - target) }.first { it <= distance * LAND_AT }
-                }
-                held.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 300f))
+        if (sw.drag == null) {
+            sw.on = checked
+            sw.wake()
+        }
+    }
+    LaunchedEffect(sw, sw.wakes) {
+        var last = -1L
+        var moving = true
+        while (moving) {
+            withFrameNanos { now ->
+                val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 0.25f)
+                last = now
+                GlassDebug.springFrames++
+                moving = sw.step(dt)
             }
-            pos.animateTo(target, spring(dampingRatio = 0.62f, stiffness = 520f))
         }
     }
-
-    // Draws the track; [w] is its rim width in px, converted by the caller (the track is also drawn inside
-    // the thumb's glass recording; 3.0.0 converted it there, which looped in Compose: StackOverflowError).
-    val drawTrack: DrawScope.(Size, Float, Float) -> Unit = { s, p, w ->
-        val r = CornerRadius(s.height / 2f)
-        drawRoundRect(lerp(offTrack, onTrack, p).copy(alpha = alpha), size = s, cornerRadius = r)
-        if (p < 1f) {
-            drawRoundRect(
-                offEdge.copy(alpha = 0.55f * (1f - p) * alpha), Offset(w / 2, w / 2), Size(s.width - w, s.height - w),
-                CornerRadius(s.height / 2f - w / 2), style = Stroke(w)
-            )
-        }
-    }
-
+    val alphaAll = if (enabled) 1f else 0.4f
     Box(
         modifier
-            .size(52.dp, 32.dp)
+            .size(KitSwitch.WIDTH, KitSwitch.HEIGHT)
             .toggleable(value = checked, interactionSource = null, indication = null, enabled = enabled, role = Role.Switch) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onCheckedChange(it)
@@ -558,85 +535,139 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (!currentEnabled) return@awaitEachGesture
-                    scope.launch { held.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
-                    val slop = viewConfiguration.touchSlop
-                    val travel = (52.dp - 6.dp - 26.dp).toPx()
-                    val start = pos.value
+                    val unit = size.height / KitSwitch.TRACK_H
+                    val travel = KitSwitch.TRAVEL * unit
                     val dir = if (rtl) -1f else 1f
+                    val start = sw.pos.x
+                    sw.pressed = true
+                    sw.wake()
+                    touch.down(down.position - sw.knobCentre(size.width.toFloat(), size.height.toFloat(), rtl), pressIt = false)
+                    val slop = viewConfiguration.touchSlop
+                    val trail = ArrayDeque<Pair<Float, Long>>()
+                    trail.addLast(down.position.x to down.uptimeMillis)
                     var dx = 0f
                     var dy = 0f
-                    var drag = false
+                    var moved = false
+                    var scrolled = false
                     try {
                         while (true) {
                             val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                             if (!ch.pressed) {
-                                if (drag) ch.consume()
+                                if (moved) ch.consume()
+                                trail.addLast(ch.position.x to ch.uptimeMillis)
                                 break
                             }
                             val d = ch.positionChange()
                             dx += d.x
                             dy += d.y
-                            if (!drag) {
-                                if (abs(dy) > slop && abs(dy) > abs(dx)) break // a scroll of the page
-                                if (abs(dx) > slop) {
-                                    drag = true
-                                    dragging = true
+                            if (!moved) {
+                                if (abs(dy) > slop && abs(dy) > abs(dx)) {
+                                    scrolled = true
+                                    break
                                 }
+                                if (abs(dx) > slop) moved = true
                             }
-                            if (drag) {
+                            if (moved) {
                                 ch.consume()
-                                val p = (start + dir * dx / travel).coerceIn(0f, 1f)
-                                scope.launch { pos.snapTo(p) }
+                                trail.addLast(ch.position.x to ch.uptimeMillis)
+                                while (trail.size > 2 && ch.uptimeMillis - trail.first().second > 80L) trail.removeFirst()
+                                sw.drag = (start + dir * dx / travel).coerceIn(0f, 1f)
+                                touch.moveTo(ch.position - sw.knobCentre(size.width.toFloat(), size.height.toFloat(), rtl))
+                                sw.wake()
                             }
                         }
                     } finally {
-                        if (drag) {
-                            dragging = false
-                            val on = pos.value >= 0.5f
-                            scope.launch { pos.animateTo(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 520f)) }
-                            if (on != currentChecked) {
+                        sw.pressed = false
+                        touch.up()
+                        if (moved && !scrolled) {
+                            // a flick goes the way it was flicked; otherwise the nearer side
+                            val first = trail.first()
+                            val lastP = trail.last()
+                            val span = (lastP.second - first.second).toFloat()
+                            val speed = if (span > 0f && span <= 160f) (lastP.first - first.first) / span / density else 0f
+                            val next = if (abs(speed) >= 0.11f) (speed * dir) > 0f else (sw.drag ?: 0f) > 0.5f
+                            sw.drag = null
+                            sw.on = next
+                            if (next != currentChecked) {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                currentOnChange(on)
+                                currentOnChange(next)
                             }
                         }
-                        scope.launch { held.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 420f)) }
+                        sw.drag = null
+                        sw.wake()
                     }
                 }
             }
-    ) {
-        // the track, recorded for the thumb's glass to bend (3.0.36: Kyant's, as its LiquidToggle)
-        Box(
-            Modifier
-                .matchParentSize()
-                .layerBackdrop(trackBackdrop)
-                .drawBehind { drawTrack(size, pos.value, 1.5.dp.toPx()) }
-        )
-        // the thumb: white at rest, a drop of Kyant glass over the track while pressed or moving
-        KyantLens(
-            trackBackdrop,
-            rect = {
-                val w = 52f * density
-                val hgt = 32f * density
-                val p = pos.value
-                val h = held.value
-                val inset = 3f * density
-                val d = hgt - 2f * inset
-                val travelPx = w - 2f * inset - d
-                val speed = abs(pos.velocity) * travelPx / density
-                val stretch = (speed / 1800f).coerceAtMost(0.35f)
-                val tw = d * (1f + 0.42f * h) * (1f + stretch)
-                val th = d * (1f + 0.12f * h) * (1f - 0.25f * stretch)
-                val fromStart = inset + d / 2f + travelPx * p
-                val cx = if (rtl) w - fromStart else fromStart
-                val cy = hgt / 2f
-                Rect(cx - tw / 2f, cy - th / 2f, cx + tw / 2f, cy + th / 2f)
-            },
-            corner = { 1000f },
-            alpha = { held.value },
-            refraction = 6f * density,
-            layerAlpha = { if (enabled) 1f else 0.7f },
-            shadowAlpha = { 0.45f + 0.55f * held.value },
-            surface = { drawRect(Color.White, alpha = (1f - held.value).coerceIn(0f, 1f)) }
-        )
+            .graphicsLayer { alpha = alphaAll }
+            .drawBehind {
+                val unit = size.height / KitSwitch.TRACK_H
+                val drawTrack: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+                    val r = CornerRadius(size.height / 2f)
+                    drawRoundRect(track, size = size, cornerRadius = r)
+                    val f = sw.shownPos.coerceIn(0f, 1f)
+                    if (f > 0f) drawRoundRect(accent, size = size, cornerRadius = r, alpha = f)
+                }
+                drawTrack()
+                val p = sw.shownPress.coerceIn(-0.12f, 1.15f)
+                val pc = sw.shownPress.coerceIn(0f, 1f)
+                val hx = lerpF(KitSwitch.KNOB_W / 2f, KitSwitch.KNOB_W * KitSwitch.LENS / 2f, p) * unit
+                val hy = lerpF(KitSwitch.KNOB_H / 2f, KitSwitch.KNOB_H * KitSwitch.LENS / 2f, p) * unit
+                val k = KitSwitch.KNOB_H * KitSwitch.LENS / 120f
+                val optics = controlLens(pc, k, KitSwitch.KNOB_H, refraction = 26f)
+                drawKitGlass(
+                    parts, sw.knobCentre(size.width, size.height, rtl), Size(hx, hy), unit, optics, page, dark,
+                    touch = touch, small = true
+                ) { drawTrack() }
+            }
+    )
+}
+
+/** The kit's switch: its sizes (design units) and its two springs. */
+@Stable
+private class KitSwitch(start: Float) {
+    val pos = KitSpring(start)
+    val press = KitSpring()
+    var on = start > 0.5f
+    var drag: Float? = null
+    var pressed = false
+    var wakes by mutableIntStateOf(0)
+    /** What is drawn: where the knob is and how pressed (states, so a change redraws the switch). */
+    var shownPos by mutableFloatStateOf(start)
+    var shownPress by mutableFloatStateOf(0f)
+
+    fun wake() {
+        wakes++
+    }
+
+    fun step(dt: Float): Boolean {
+        val target = drag ?: if (on) 1f else 0f
+        // the knob swells into the clear lens while it crosses the track, then settles
+        val travelling = drag == null && abs(pos.x - target) > 0.08f
+        val a = if (drag != null) pos.step(target, 40f, 1f, dt) else pos.step(target, 15f, 1f - 0.3f, dt)
+        val b = press.step(if (pressed || travelling) 1f else 0f, Springs.Press.first, Springs.Press.second, dt)
+        shownPos = pos.x
+        shownPress = press.x
+        return a || b
+    }
+
+    /** The knob's centre in a switch of [w] by [h] px. */
+    fun knobCentre(w: Float, h: Float, rtl: Boolean): Offset {
+        val unit = h / TRACK_H
+        val fromStart = (PAD + KNOB_W / 2f + shownPos * TRAVEL) * unit
+        return Offset(if (rtl) w - fromStart else fromStart, h / 2f)
+    }
+
+    companion object {
+        const val TRACK_W = 137f
+        const val TRACK_H = 60f
+        const val KNOB_W = 81f
+        const val KNOB_H = 51f
+        const val PAD = (TRACK_H - KNOB_H) / 2f
+        const val TRAVEL = TRACK_W - KNOB_W - PAD * 2f
+        /** The pressed lens's size against the resting knob. */
+        const val LENS = 1.55f
+        /** The kit's `md` switch: 28 px tall. */
+        val HEIGHT = 28.dp
+        val WIDTH = (28f * TRACK_W / TRACK_H).dp
     }
 }

@@ -201,6 +201,19 @@ class Settings(context: Context) {
         get() = enumOf("theme_design", com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
         set(v) = put("theme_design", v.name)
 
+    /** 3.0.39: the glass of the bar ([com.abdulrahman.hardsubocr.ui.theme.GlassClarity]), the light of a touch, the glow behind the pages. */
+    var glassClarity: com.abdulrahman.hardsubocr.ui.theme.GlassClarity
+        get() = enumOf("glass_clarity", com.abdulrahman.hardsubocr.ui.theme.GlassClarity.BALANCED)
+        set(v) = put("glass_clarity", v.name)
+
+    var glassTouchLight: Boolean
+        get() = sp.getBoolean("glass_touch_light", true)
+        set(v) = putBool("glass_touch_light", v)
+
+    var aura: com.abdulrahman.hardsubocr.ui.theme.Aura
+        get() = enumOf("theme_aura", com.abdulrahman.hardsubocr.ui.theme.Aura.SOFT)
+        set(v) = put("theme_aura", v.name)
+
     /** 3.0.29: the dark is the night's true black (OLED). */
     var themeBlack: Boolean
         get() = sp.getBoolean("theme_black", false)

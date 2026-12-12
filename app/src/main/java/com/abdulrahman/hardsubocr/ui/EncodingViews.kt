@@ -90,7 +90,7 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("${ed.name}⁦${ed.format.ext}⁩ • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+                Hint("\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069 • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {

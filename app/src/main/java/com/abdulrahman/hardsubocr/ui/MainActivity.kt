@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.kyant.backdrop.backdrops.layerBackdrop
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -38,6 +37,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.node.invalidateSemantics
 import kotlin.math.roundToInt
@@ -167,8 +167,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val context = LocalContext.current
     val state by vm.job.collectAsState()
     val running = state is JobState.Running
-    // 3.0.29: Kyant's Liquid Glass: the page recorded once, every glass over it draws it through its lens
-    val backdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+    // 3.0.39: the liquid-glass kit's glass: the page recorded once, every glass over it draws it through its lens
+    val backdrop = rememberBackdrop()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -185,24 +185,32 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     LaunchedEffect(tab, running) { bar.open() }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.start() }
-    // 3.0.26: on the editor tab with a subtitle open, the main button saves it
-    val saving = tab == Tab.EDITOR && vm.editor.open && !running
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
         if (uri != null) vm.editor.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it })
     }
-    val action = {
-        if (saving) {
-            if (!vm.saveEditor()) saveAs.launch("${vm.editor.name}.srt")
-        } else if (running) vm.stop()
-        else {
-            val problem = vm.canStart()
-            if (problem != null) {
-                vm.message = problem
-            } else {
-                val needAsk = Build.VERSION.SDK_INT >= 33 &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                if (needAsk) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.start()
+    val openSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.editor.openFile(uri) { vm.message = it }
+    }
+    // 3.0.39: the main button does what the tab shown is for — and nothing where the tab has nothing to do:
+    // extraction starts (or stops) the job; processing stops a running job; the editor saves its subtitle
+    // (showing it saved when nothing changed) or opens one; settings have no action but a job's stop.
+    val barAction = barActionFor(tab, running, vm.editor.open, vm.editor.open && vm.editor.dirty)
+    val action: () -> Unit = {
+        when (barAction) {
+            BarAction.SAVE, BarAction.SAVED -> if (!vm.saveEditor()) saveAs.launch("${vm.editor.name}.srt")
+            BarAction.OPEN -> openSubtitle.launch(SUBTITLE_TYPES)
+            BarAction.STOP -> vm.stop()
+            BarAction.START -> {
+                val problem = vm.canStart()
+                if (problem != null) {
+                    vm.message = problem
+                } else {
+                    val needAsk = Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    if (needAsk) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS) else vm.start()
+                }
             }
+            BarAction.NONE -> {}
         }
     }
     val fraction = (state as? JobState.Running)?.progress?.fraction
@@ -232,7 +240,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
 
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
-        Box(Modifier.fillMaxSize().then(if (glass) Modifier.layerBackdrop(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
+        Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
             AppBackground()
             CompositionLocalProvider(LocalChrome provides chrome, LocalBarFold provides (if (wide) null else bar)) {
                 // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):
@@ -261,7 +269,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             // its tabs shorter (down to 50 dp) when a phone on its side has too little height for 62 dp each
             val safeTop = safe.calculateTopPadding()
             val safeBottom = safe.calculateBottomPadding()
-            val railExtent = ((maxHeight - safeTop - safeBottom - 16.dp - 14.dp - 64.dp - 8.dp) / 4).coerceIn(50.dp, 62.dp)
+            val hasAction = barAction != BarAction.NONE
+            val railExtent = ((maxHeight - safeTop - safeBottom - 16.dp - (if (hasAction) 14.dp + 64.dp else 0.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
             Column(
                 Modifier
                     .align(Alignment.CenterStart)
@@ -269,16 +278,23 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent)
-                Spacer(Modifier.height(14.dp))
-                LiquidAction(backdrop, running, null, action, save = saving)
+                ActionSlot(barAction, vertical = true) { a ->
+                    LiquidAction(a, null, action)
+                }
             }
         } else {
-            // four tabs as wide as fit beside the button (up to 70 dp); the button carries its label where the
-            // tabs still keep 64 dp, on the extraction and editor tabs
+            // four tabs as wide as fit beside the button (up to 70 dp; up to 76 dp when the tab has no action);
+            // the button carries its label where the tabs still keep 64 dp
             val room = maxWidth - 24.dp - 10.dp - 10.dp
-            val labelled = (tab == Tab.EXTRACT || saving) && (room - 150.dp) / 4 >= 64.dp
-            val label = if (labelled) (if (saving) "حفظ" else if (running) "إيقاف" else startLabel(vm)) else null
-            val tabW = ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
+            val hasAction = barAction != BarAction.NONE
+            val labelled = hasAction && barAction != BarAction.SAVED && (room - 150.dp) / 4 >= 64.dp
+            val label = if (!labelled) null else when (barAction) {
+                BarAction.START -> startLabel(vm)
+                else -> barAction.label
+            }
+            val tabTarget = if (!hasAction) ((room + 10.dp) / 4).coerceIn(54.dp, 76.dp)
+            else ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
+            val tabW by androidx.compose.animation.core.animateDpAsState(tabTarget, spring(0.8f, 420f), label = "tabW")
             FoldingBar(
                 fold = { bar.value },
                 openTabs = tabW * 4 + 8.dp,
@@ -293,8 +309,9 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     fold = { bar.value }, foldVelocity = { bar.velocity }, onUnfold = { bar.open() }
                 ) else Box(Modifier.size(tabW * 4 + 8.dp, 64.dp))
                 // 3.0.33: folded, a touch on the button first opens the bar (as X does); open, it acts
-                if (!PerfProbe.noAction) LiquidAction(backdrop, running, label, { if (bar.value > 0.5f) bar.open() else action() }, save = saving)
-                else Box(Modifier.size(64.dp))
+                if (!PerfProbe.noAction) ActionSlot(barAction, vertical = false) { a ->
+                    LiquidAction(a, label, { if (bar.value > 0.5f) bar.open() else action() })
+                }
             }
         }
 
@@ -304,6 +321,38 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 .align(Alignment.BottomCenter)
                 .padding(bottom = chrome.bottom - (if (wide) 0.dp else 12.dp), start = chrome.start)
         )
+    }
+}
+
+/** 3.0.39: what the main button does on [tab] (see Shell). */
+fun barActionFor(tab: Tab, running: Boolean, editorOpen: Boolean, dirty: Boolean): BarAction = when (tab) {
+    Tab.EXTRACT -> if (running) BarAction.STOP else BarAction.START
+    Tab.PROCESS -> if (running) BarAction.STOP else BarAction.NONE
+    Tab.EDITOR -> if (!editorOpen) BarAction.OPEN else if (dirty) BarAction.SAVE else BarAction.SAVED
+    Tab.SETTINGS -> if (running) BarAction.STOP else BarAction.NONE
+}
+
+/**
+ * 3.0.39: the main button's place: it comes out of the bar as a drop when its tab has an action (it
+ * swells from nothing, a little past its size, and settles), and goes back into it when not; the
+ * bar's tabs take the room it leaves. The last action is kept while it goes, so it leaves as it was.
+ */
+@Composable
+fun ActionSlot(action: BarAction, vertical: Boolean, content: @Composable (BarAction) -> Unit) {
+    var shown by remember { mutableStateOf(action) }
+    if (action != BarAction.NONE) shown = action
+    androidx.compose.animation.AnimatedVisibility(
+        visible = action != BarAction.NONE,
+        enter = androidx.compose.animation.scaleIn(spring(0.62f, 380f), initialScale = 0.2f) +
+            androidx.compose.animation.fadeIn(Motion.quick()) +
+            (if (vertical) androidx.compose.animation.expandVertically(spring(0.8f, 420f), Alignment.Top)
+            else androidx.compose.animation.expandHorizontally(spring(0.8f, 420f), Alignment.Start)),
+        exit = androidx.compose.animation.scaleOut(spring(0.9f, 600f), targetScale = 0.2f) +
+            androidx.compose.animation.fadeOut(Motion.quick()) +
+            (if (vertical) androidx.compose.animation.shrinkVertically(spring(0.9f, 500f), Alignment.Top)
+            else androidx.compose.animation.shrinkHorizontally(spring(0.9f, 500f), Alignment.Start))
+    ) {
+        Box(if (vertical) Modifier.padding(top = 14.dp) else Modifier) { content(shown) }
     }
 }
 
