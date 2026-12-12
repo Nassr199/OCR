@@ -149,10 +149,13 @@ class UiOnDeviceTest {
         val a = current() ?: return
         var n = 0
         val l = android.view.ViewTreeObserver.OnDrawListener { n++ }
+        val f0 = com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames
+        val g0 = com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws
+        val e0 = com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.addOnDrawListener(l) }
         Thread.sleep(ms)
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.removeOnDrawListener(l) }
-        note("draws while still ($label, ${ms} ms): $n")
+        note("draws while still ($label, ${ms} ms): $n; glass spring frames ${com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames - f0}, glass drawn ${com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws - g0}, effects made ${com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade - e0}")
     }
 
     /** Frames the app has drawn so far, all its windows (a dialog's too), as `dumpsys gfxinfo` counts them. */
@@ -256,6 +259,19 @@ class UiOnDeviceTest {
             Thread.sleep(6000)
             shot("dev_1_home")
             drawsWhileStill("home")
+            // 3.0.39: the same with each part of the glass taken away, to see which keeps the screen drawing
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "no glass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "no tabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b },
+                "no button" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b }
+            )) {
+                inst.runOnMainSync { set(true) }
+                Thread.sleep(2500)
+                drawsWhileStill("home, $label")
+                inst.runOnMainSync { set(false) }
+                Thread.sleep(1500)
+            }
+            drawsWhileStill("home again")
             // 3.0.30: quick taps on the bar's tabs choose them (3.0.29 moved only with a swipe)
             for ((label, want) in listOf("المعالجة" to Tab.PROCESS, "الإعدادات" to Tab.SETTINGS, "الاستخراج" to Tab.EXTRACT)) {
                 val found = tapText(label)

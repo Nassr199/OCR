@@ -305,6 +305,13 @@ internal val KIT_GLASS_SOURCE: String
     get() = if (System.getProperty("hsocr.legacySksl") == "1") KIT_GLASS_SKSL.replace("content.eval(", "sample(content, ")
     else KIT_GLASS_SKSL
 
+/** Counts for the device test: frames the glass's springs asked for, and glass drawn (what keeps the screen busy). */
+internal object GlassDebug {
+    @Volatile var springFrames = 0
+    @Volatile var glassDraws = 0
+    @Volatile var effectsMade = 0
+}
+
 /** The kit's design height: every glass is drawn as if it were 120 units tall (engine.ts DESIGN_HEIGHT). */
 const val DESIGN_HEIGHT = 120f
 
@@ -476,8 +483,10 @@ fun GlassTouchClock(touch: GlassTouch, small: Boolean) {
         var moving = true
         while (moving) {
             withFrameNanos { now ->
-                val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 1f / 20f)
+                // the springs are solved exactly: a slow frame moves them as far as its time, never further
+                val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 0.25f)
                 last = now
+                GlassDebug.springFrames++
                 moving = touch.step(dt, small)
             }
         }
@@ -637,6 +646,7 @@ fun DrawScope.drawKitGlass(
     under: (DrawScope.() -> Unit)? = null
 ): Offset? {
     if (half.width < 1f || half.height < 1f || alpha <= 0.002f || unit <= 0f) return null
+    GlassDebug.glassDraws++
     val hx = half.width / unit
     val hy = half.height / unit
     val radius = min(optics.radius ?: 999f, min(hx, hy) - 0.5f / unit).coerceAtLeast(0f)
@@ -756,6 +766,7 @@ fun DrawScope.drawKitGlass(
     if (parts.changed || parts.effect == null) {
         parts.effect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader as RuntimeShader, "content").asComposeRenderEffect()
         parts.changed = false
+        GlassDebug.effectsMade++
     }
     parts.sampler.renderEffect = parts.effect
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {

@@ -179,8 +179,9 @@ fun LiquidTabs(
         var moving = true
         while (moving) {
             withFrameNanos { now ->
-                val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 1f / 20f)
+                val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 0.25f)
                 last = now
+                GlassDebug.springFrames++
                 moving = lens.step(dt) { lensTouch.flash() }
             }
         }
