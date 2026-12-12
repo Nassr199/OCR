@@ -220,10 +220,6 @@ class Settings(context: Context) {
      * it (the video's subtitle through FixRtlViaUnicodeChars, as Subtitle Edit's player); off, as a
      * left-to-right layout lays it out. On by default here, the app being Arabic first.
      */
-    var editorRtl: Boolean
-        get() = sp.getBoolean("editor_rtl", true)
-        set(v) = putBool("editor_rtl", v)
-
     /**
      * 3.0.36: Subtitle Edit's «Auto convert to UTF-8 on open»: a subtitle file in an old encoding (such as
      * 1256: Arabic (Windows)) is read in it and saved as UTF-8, with or without its BOM by [bom]. On by

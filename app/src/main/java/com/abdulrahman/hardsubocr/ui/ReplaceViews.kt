@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -454,7 +455,7 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
  * undo step); past the last match a search asks before starting again from the top.
  */
 @Composable
-fun FindReplacePanel(vm: MainViewModel) {
+fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
     val ed = vm.editor
     val s = vm.s
     val scheme = MaterialTheme.colorScheme
@@ -553,9 +554,23 @@ fun FindReplacePanel(vm: MainViewModel) {
         } else report(n)
     }
 
-    fun count() {
-        val n = finder.count(search, ed.texts())
-        result = when (n) { 0 -> "لا تطابق"; 1 -> "وُجد تطابق واحد"; else -> "وُجد $n تطابق" } to (n > 0)
+    // Subtitle Edit's «Count», shown as one types (3.0.35 did): how many, and which one the line opened is
+    val texts = remember(ed.cues.toList()) { ed.texts() }
+    val total = remember(search, mode, whole, texts, badRegex) { if (search.isEmpty() || badRegex) 0 else finder.count(search, texts) }
+    val ordinal = remember(ed.findHit, search, mode, whole, texts) {
+        val hit = ed.findHit
+        if (hit == null || search.isEmpty() || badRegex) 0 else {
+            var k = 0
+            var f = finder.findNext(search, texts, 0, 0)
+            var guard = 0
+            while (f != null && guard++ < 200_000) {
+                k++
+                if (f.line == hit.line && f.index == hit.index) break
+                if (f.line > hit.line || f.line == hit.line && f.index > hit.index) { k = 0; break }
+                f = finder.findNext(search, texts, f.line, f.index + maxOf(1, f.text.length))
+            }
+            if (f == null) 0 else k
+        }
     }
 
     Column(
@@ -564,6 +579,9 @@ fun FindReplacePanel(vm: MainViewModel) {
             .padding(start = 8.dp, end = 8.dp, top = 6.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(scheme.surfaceContainerHigh.copy(alpha = if (isDarkScheme()) 0.6f else 0.8f))
+            // never taller than its share: the lines stay in view under it
+            .heightIn(max = maxHeight)
+            .verticalScroll(rememberScrollState())
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -573,9 +591,15 @@ fun FindReplacePanel(vm: MainViewModel) {
                 search, { search = it; ed.findHit = null; result = null; replaced = 0 },
                 label = { Text("بحث عن") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
                 isError = badRegex,
-                supportingText = if (badRegex) ({ Text("تعبير نمطي غير صالح") }) else null,
+                supportingText = when {
+                    badRegex -> ({ Text("تعبير نمطي غير صالح") })
+                    search.isEmpty() -> null
+                    total == 0 -> ({ Text("لا تطابق") })
+                    ordinal > 0 -> ({ Text("التطابق $ordinal من $total", color = scheme.primary) })
+                    else -> ({ Text(if (total == 1) "تطابق واحد" else "$total تطابق") })
+                },
                 trailingIcon = if (history.isNotEmpty()) ({
-                    IconButton(onClick = { historyMenu = true }) { Icon(AppIcons.Undo, "عمليات البحث الأخيرة") }
+                    IconButton(onClick = { historyMenu = true }) { Icon(AppIcons.History, "عمليات البحث الأخيرة") }
                 }) else null
             )
             DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
@@ -594,26 +618,26 @@ fun FindReplacePanel(vm: MainViewModel) {
             }
         }
         OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        // ---- how to match (Subtitle Edit's order)
-        Text("المطابقة", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        // ---- how to match: Subtitle Edit's three modes, each said in a line
+        Text("طريقة البحث", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
         Segmented(
-            listOf(FindReplace.Mode.CaseSensitive, FindReplace.Mode.CaseInsensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
+            listOf(FindReplace.Mode.CaseInsensitive, FindReplace.Mode.CaseSensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
             mode, modifier = Modifier.fillMaxWidth()
         ) { mode = it; s.findMode = it; ed.findHit = null; result = null }
+        Hint(mode.what)
         SwitchRow(
-            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يُطابَق جزء من كلمة",
+            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يجد «حسن» داخل «حسناً»",
             whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression
         ) { whole = it; s.findWholeWord = it; ed.findHit = null; result = null }
         // ---- the actions
         val ok = search.isNotEmpty() && !badRegex
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { previous() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("→ السابق", maxLines = 1) }
-            OutlinedButton(onClick = { next() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("التالي ←", maxLines = 1) }
-            OutlinedButton(onClick = { count() }, enabled = ok, modifier = Modifier.weight(0.8f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("عدّ", maxLines = 1) }
+            OutlinedButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("→ السابق", maxLines = 1) }
+            OutlinedButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("التالي ←", maxLines = 1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { replaceOne() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال والتالي", maxLines = 1) }
-            FilledTonalButton(onClick = { replaceAll() }, enabled = ok, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال الكل", maxLines = 1) }
+            Button(onClick = { replaceOne() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال والتالي", maxLines = 1) }
+            FilledTonalButton(onClick = { replaceAll() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال الكل", maxLines = 1) }
         }
         androidx.compose.animation.AnimatedVisibility(result != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             val r = result
@@ -636,11 +660,20 @@ fun FindReplacePanel(vm: MainViewModel) {
     }
 }
 
+/** Subtitle Edit's find modes: Case insensitive (here «عادي»), Case sensitive, Regular expression. */
 internal val FindReplace.Mode.title: String
     get() = when (this) {
-        FindReplace.Mode.CaseSensitive -> "مطابقة الحالة"
-        FindReplace.Mode.CaseInsensitive -> "تجاهل الحالة"
+        FindReplace.Mode.CaseInsensitive -> "عادي"
+        FindReplace.Mode.CaseSensitive -> "حالة الأحرف"
         FindReplace.Mode.RegularExpression -> "تعبير نمطي"
+    }
+
+/** What a find mode does, in a line under the choice. */
+internal val FindReplace.Mode.what: String
+    get() = when (this) {
+        FindReplace.Mode.CaseInsensitive -> "يجد ما كتبته كما هو، ولا يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A = a)."
+        FindReplace.Mode.CaseSensitive -> "يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A ≠ a). لا أثر له في العربية."
+        FindReplace.Mode.RegularExpression -> "نمط بحث (Regex) بصيغة .NET كما في Subtitle Edit، مثل ⁦\\d+⁩ للأرقام، و⁦$1⁩ في الاستبدال."
     }
 
 /** The match found, lit in its line's text (no focus needed). */

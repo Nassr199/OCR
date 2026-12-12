@@ -35,10 +35,19 @@ data class Cue(val id: Long, val e: SubEntry)
 data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String)
 
 /** Subtitle Edit's three right-to-left tools, done by hand on one line or on all ([Rtl]). */
-enum class RtlTool(val title: String, val note: String) {
-    REVERSE("عكس بداية السطر ونهايته", "Reverse RTL start/end"),
-    EMBED("علامات اتجاه يونيكود", "Fix RTL via Unicode tags"),
-    REMOVE("إزالة علامات الاتجاه", "Remove Unicode control characters")
+enum class RtlTool(val title: String, val note: String, val what: String) {
+    REVERSE(
+        "عكس بداية السطر ونهايته", "Reverse RTL start/end",
+        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، للمشغّلات القديمة التي تبدأ السطر من اليسار؛ فيظهر هنا معكوسًا كما صار في الملف. وتطبيقه مرة ثانية يعيده كما كان."
+    ),
+    EMBED(
+        "علامات اتجاه يونيكود", "Fix RTL via Unicode tags",
+        "يضع حول كل سطر عربي علامتين لا تُريان تجعلان المشغّل يبدأه من اليمين، دون تغيير ترتيب حروفه."
+    ),
+    REMOVE(
+        "إزالة علامات الاتجاه", "Remove Unicode control characters",
+        "يزيل علامات الاتجاه التي لا تُرى من الأسطر."
+    )
 }
 
 /** 3.0.36: how the open file's encoding was found. */
@@ -106,8 +115,6 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     var pics by mutableStateOf<List<EditorPic>>(emptyList()); private set
     var picsLoading by mutableStateOf(false); private set
     var dirty by mutableStateOf(false); private set
-    /** 3.0.36: Subtitle Edit's «Right-to-left mode» (the lines and the video's subtitle laid out for a right-to-left reader). */
-    var rtlMode by mutableStateOf(settings.editorRtl)
     /** What was found on opening (shown under the title until put away). */
     var openNote by mutableStateOf<String?>(null)
     var selected by mutableStateOf<Int?>(null)

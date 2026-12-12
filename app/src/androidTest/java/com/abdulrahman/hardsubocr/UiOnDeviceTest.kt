@@ -442,15 +442,15 @@ class UiOnDeviceTest {
             if (tapText("المزيد")) {
                 Thread.sleep(900)
                 shot("dev_5b_editor_menu")
-                if (tapText("اتجاه النص…")) { Thread.sleep(1000); shot("dev_5c_editor_direction"); tapText("تم"); Thread.sleep(800) }
+                if (tapText("اتجاه النص")) { Thread.sleep(1000); shot("dev_5c_editor_direction"); tapText("إغلاق"); Thread.sleep(800) }
             }
             if (tapText("المزيد")) {
                 Thread.sleep(900)
-                if (tapText("حفظ باسم…")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
+                if (tapText("حفظ باسم")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
             }
             if (tapText("المزيد")) {
                 Thread.sleep(900)
-                if (tapText("مزامنة التوقيت…")) { Thread.sleep(1500); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1200) }
+                if (tapText("مزامنة التوقيت")) { Thread.sleep(1500); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1200) }
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
@@ -463,6 +463,8 @@ class UiOnDeviceTest {
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
             shot("dev_6_editor_land")
+            // 3.0.36: the editor's tools on a phone on its side: a card in the middle, all of it in view
+            if (tapText("المزيد")) { Thread.sleep(1000); shot("dev_6a_editor_tools_land"); tapText("إغلاق"); Thread.sleep(800) }
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(2000)

@@ -254,27 +254,24 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_56_editor_direction() =
         shot("phone_56_editor_direction", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("اتجاه النص…").performClick()
+            rule.onNodeWithText("اتجاه النص").performClick()
             rule.mainClock.advanceTimeBy(1_000)
         }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
         shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("مزامنة التوقيت…").performClick()
+            rule.onNodeWithText("مزامنة التوقيت").performClick()
             rule.mainClock.advanceTimeBy(1_200)
         }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_58_editor_save_as() =
         shot("phone_58_editor_save_as", Tab.EDITOR, setup = { openEditor(it, null) }) {
             openMenu()
-            rule.onNodeWithText("حفظ باسم…").performClick()
+            rule.onNodeWithText("حفظ باسم").performClick()
             rule.mainClock.advanceTimeBy(1_000)
         }
 
-    /** RTL mode off (Subtitle Edit's «Right-to-left mode» unticked): the lines laid out from the left. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_59_editor_ltr_mode() =
-        shot("phone_59_editor_ltr_mode", Tab.EDITOR, setup = { openEditor(it, null); it.editor.rtlMode = false })
 
     // ------------------------------------------------------------------ 3.0.28: Subtitle Edit's tools
 
@@ -326,7 +323,7 @@ class ScreenShots {
         shot("phone_39_multiple_replace_rules", Tab.EDITOR, setup = { openReplaceSample(it) }) {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
             rule.mainClock.advanceTimeBy(500)
-            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
 
@@ -335,7 +332,7 @@ class ScreenShots {
         shot("phone_40_multiple_replace_preview", Tab.EDITOR, setup = { openReplaceSample(it) }) {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
             rule.mainClock.advanceTimeBy(500)
-            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
             rule.onNodeWithText("المعاينة", substring = true).performClick()
             rule.mainClock.advanceTimeBy(1_000)
@@ -345,7 +342,7 @@ class ScreenShots {
         shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
             rule.mainClock.advanceTimeBy(500)
-            rule.onNodeWithText("استبدال متعدد…").performClick()
+            rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
 
@@ -388,14 +385,14 @@ class ScreenShots {
             org.junit.Assert.assertEquals("هل تقرأ الحروف صحيحة الآن؟", ed.cues[1].e.text)
         }) {
             openMenu()
-            rule.onNodeWithText("الترميز…").performClick()
+            rule.onNodeWithText("الترميز").performClick()
             rule.mainClock.advanceTimeBy(1_200)
         }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
         shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
             openMenu()
-            rule.onNodeWithText("الترميز…").performClick()
+            rule.onNodeWithText("الترميز").performClick()
             rule.mainClock.advanceTimeBy(1_200)
             rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
             rule.mainClock.advanceTimeBy(800)
