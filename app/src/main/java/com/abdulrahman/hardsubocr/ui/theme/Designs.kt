@@ -38,29 +38,11 @@ enum class Design(val title: String, val note: String) {
 }
 
 /** The look in use, read by [AppTheme]; set from the settings at start and from the appearance page. */
-/** 3.0.39: how clear the glass of the bar is: the liquid-glass kit's tint (how much of it covers the page) and frost. */
-enum class GlassClarity(val title: String, val note: String, val tint: Float, val frost: Float) {
-    CLEAR("صافٍ", "الصفحة تحته واضحة، والزجاج يحني حوافها", 0.45f, 0f),
-    BALANCED("متوازن", "زجاج الأداة كما صمّمه: لون يغطي 60% وحواف تنحني", 0.6f, 0f),
-    FROSTED("ضبابي", "الصفحة تحته مغبّشة، فتقرأ الشريط فوق أي شيء", 0.6f, 10f)
-}
-
-/** 3.0.39: the glow behind every page, in the look's own colours. */
-enum class Aura(val title: String) {
-    NONE("بلا"), SOFT("هادئة"), VIVID("متوهجة")
-}
-
 object Appearance {
     var mode by mutableStateOf(ThemeMode.SYSTEM)
     var design by mutableStateOf(Design.GRAPHITE)
     /** 3.0.29: the dark is the night's true black (OLED): black page, near-black cards, the look's colours kept. */
     var black by mutableStateOf(false)
-    /** 3.0.39: how clear the glass of the bar and the rail is. */
-    var clarity by mutableStateOf(GlassClarity.BALANCED)
-    /** 3.0.39: the light a finger lets into the glass (the kit's GLOW and LIGHT). */
-    var touchLight by mutableStateOf(true)
-    /** 3.0.39: the glow of the look's colours behind every page. */
-    var aura by mutableStateOf(Aura.SOFT)
 
     /** The colours in use: the look, light or dark, and black when the dark is the night's. */
     fun scheme(dark: Boolean): ColorScheme = design.scheme(dark).let { if (dark && black) night(it) else it }

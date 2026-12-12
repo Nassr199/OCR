@@ -450,8 +450,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
                 Hint("خط التطبيق: ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
             }
-            // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
-            Hint("الزجاج السائل في التطبيق كله (الشريط والزر الرئيسي وعدسة كل اختيار ومفاتيح التشغيل): نقلٌ لمشروع liquid-glass للمطوّر Bilal Abdullah Gürşen ‏(ترخيص MIT) — مظلّله وأرقامه ونوابضه — إلى محرك رسوم أندرويد.")
+            // 3.0.29: the bar, the rail and the main button are Kyant's Liquid Glass, vendored
+            Hint("الزجاج السائل في الشريط والزر الرئيسي: مكتبة Backdrop من مشروع AndroidLiquidGlass ‏(Kyant، ترخيص Apache 2.0)، مضمّنة في التطبيق. وبقية الزجاج تظليل خاص بالتطبيق مستوحى من liquidglass ‏(Apache 2.0).")
             Spacer(Modifier.height(8.dp))
             // 3.0.28: the video player brings GPL-3.0 binaries; the app is distributed under GPL-3.0
             Hint(

@@ -96,7 +96,7 @@ jobs:
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            timeout 600 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
             timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done

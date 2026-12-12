@@ -334,26 +334,16 @@ fun Modifier.reveal(index: Int, key: Any? = Unit): Modifier {
 fun AppBackground(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    // 3.0.39: the glow behind the pages is chosen in Appearance: none, soft (as before), or vivid — three
-    // glows of the look's colours (its primary, secondary and tertiary) that the glass of the bar bends
-    val aura = com.abdulrahman.hardsubocr.ui.theme.Appearance.aura
-    val vivid = aura == com.abdulrahman.hardsubocr.ui.theme.Aura.VIVID
-    val teal = scheme.primary.copy(alpha = if (vivid) (if (dark) 0.30f else 0.22f) else if (dark) 0.16f else 0.12f)
-    val amber = scheme.secondary.copy(alpha = if (vivid) (if (dark) 0.16f else 0.16f) else if (dark) 0.07f else 0.08f)
-    val third = scheme.tertiary.copy(alpha = if (dark) 0.18f else 0.14f)
+    val teal = scheme.primary.copy(alpha = if (dark) 0.16f else 0.12f)
+    val amber = scheme.secondary.copy(alpha = if (dark) 0.07f else 0.08f)
     Box(
         modifier
             .fillMaxSize()
             .background(scheme.background)
             .drawBehind {
-                if (aura == com.abdulrahman.hardsubocr.ui.theme.Aura.NONE) return@drawBehind
                 val r = max(size.width, size.height)
                 drawCircle(Brush.radialGradient(listOf(teal, Color.Transparent), Offset(size.width * 0.85f, 0f), r * 0.65f), r * 0.65f, Offset(size.width * 0.85f, 0f))
                 drawCircle(Brush.radialGradient(listOf(amber, Color.Transparent), Offset(size.width * 0.1f, size.height * 0.92f), r * 0.55f), r * 0.55f, Offset(size.width * 0.1f, size.height * 0.92f))
-                if (vivid) {
-                    val c = Offset(size.width * 0.08f, size.height * 0.38f)
-                    drawCircle(Brush.radialGradient(listOf(third, Color.Transparent), c, r * 0.45f), r * 0.45f, c)
-                }
             }
     )
 }

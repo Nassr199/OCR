@@ -8,9 +8,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 // ============================================================================ the glass's common parts
 //
-// 3.0.39: the liquid glass of the whole app is a port of bilalgursen/liquid-glass (MIT): its engine is
-// GlassEngine.kt, the bar GlassBar.kt, the lens of every choice and the switch Liquid.kt. What is left here
-// is shared.
+// 3.0.36: the liquid glass of the whole app is Kyant's Backdrop (vendored under com.kyant.backdrop,
+// Apache License 2.0): the bar, the rail and the main button (KyantGlass.kt), the lens of every choice
+// and the thumb of every switch (Liquid.kt). The app's own glass — its frosted backdrop and the shader
+// of LiquidGlass.kt after shayann07/liquidglass's notes — is gone; what is left here is shared.
 
 /** True when the app shows its dark scheme. */
 @Composable

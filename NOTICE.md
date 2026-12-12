@@ -25,24 +25,12 @@ licence is GPL-3.0-or-later.
 | mbedTLS | Apache-2.0 |
 | lua 5.2 | MIT |
 | libunibreak | Zlib |
-| liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1) | MIT |
+| Backdrop / AndroidLiquidGlass (Kyant), vendored in `app/src/main/java/com/kyant/backdrop` (commit e09a0cb, adapted) | Apache-2.0 |
 
-The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the knob
-of every switch — is a port of Bilal Abdullah Gürşen's liquid-glass kit
-(github.com/bilalgursen/liquid-glass, liquidglass.onemorethink.dev; MIT License, © 2026 Bilal Abdullah
-Gürşen): its WebGL2 shader rewritten in AGSL for Android's renderer, with the kit's design units, optics,
-lighting, springs and press light (app/src/main/java/com/abdulrahman/hardsubocr/ui/GlassEngine.kt,
-GlassBar.kt, Liquid.kt). The kit's MIT notice: Permission is hereby granted, free of charge, to any person
-obtaining a copy of this software and associated documentation files (the "Software"), to deal in the
-Software without restriction, including without limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
-Software is furnished to do so, subject to the following conditions: The above copyright notice and this
-permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE
-IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
-WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
-CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
+The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the thumb
+of every switch — is Kyant's Backdrop library
+(github.com/Kyant0/AndroidLiquidGlass, Apache License 2.0, © Kyant): its source is included and adapted
+(Android only, Compose 1.7 and Kotlin 2.1 APIs); each file says so at its top.
 
 The right-to-left tools, the multiple replace, the find & replace, the Advanced Sub Station Alpha and
 WebVTT formats, the synchronization tools and the text encodings (detection, manually chosen encoding,
