@@ -12,11 +12,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.abdulrahman.hardsubocr.core.Rtl
+import com.abdulrahman.hardsubocr.core.SeEncoding
 import com.abdulrahman.hardsubocr.core.SubDoc
 import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SubFormats
+import com.abdulrahman.hardsubocr.core.TextEnc
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.FolderRef
 import com.abdulrahman.hardsubocr.data.Saf
@@ -37,6 +39,14 @@ enum class RtlTool(val title: String, val note: String) {
     REVERSE("عكس بداية السطر ونهايته", "Reverse RTL start/end"),
     EMBED("علامات اتجاه يونيكود", "Fix RTL via Unicode tags"),
     REMOVE("إزالة علامات الاتجاه", "Remove Unicode control characters")
+}
+
+/** 3.0.36: how the open file's encoding was found. */
+enum class EncHow(val title: String) {
+    BOM("من علامة BOM في الملف"),
+    DETECTED("اكتُشف تلقائيًا كما في Subtitle Edit"),
+    MANUAL("اخترته يدويًا"),
+    WRITTEN("كتبه التطبيق عند الاستخراج")
 }
 
 /**
@@ -60,6 +70,30 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     var format by mutableStateOf(SubFormat.SUBRIP); private set
     private var header: String? = null
     private var footer: String? = null
+    /**
+     * 3.0.36: Subtitle Edit's encodings of the open file: [readEnc] what its text was read in (null: not
+     * read from a file), [readHow] how that was found, [saveEnc] what it is saved in (SE's «Encoding» on
+     * the toolbar), and the file's bytes, to read it again in another encoding.
+     */
+    var readEnc by mutableStateOf<TextEnc?>(null); private set
+    var readHow by mutableStateOf(EncHow.DETECTED); private set
+    var saveEnc by mutableStateOf(TextEnc.Utf8WithBom); private set
+    private var source: ByteArray? = null
+    private var sourceName: String = ""
+    val canReread: Boolean get() = source != null
+    /** The encoding a new file or one written by the app is saved in: UTF-8, its BOM from the settings. */
+    private fun defaultUtf8() = if (settings.bom) TextEnc.Utf8WithBom else TextEnc.Utf8WithoutBom
+
+    /**
+     * SubtitleOpen's choice of the toolbar's encoding: UTF-8 with or without BOM as the file has it, or
+     * the code page it was read in; «Auto convert to UTF-8 on open»: UTF-8, its BOM from the settings.
+     */
+    private fun saveEncFor(read: TextEnc, bytes: ByteArray): TextEnc = when {
+        settings.autoConvertToUtf8 -> defaultUtf8()
+        read.isUtf8 -> if (SeEncoding.hasUtf8Bom(bytes)) TextEnc.Utf8WithBom else TextEnc.Utf8WithoutBom
+        else -> read
+    }
+
     /** The file's name as shown: the name and the format's extension. */
     val fileName: String get() = name + format.ext
     /** The file it saves to; null: «save as» first. */
@@ -93,6 +127,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         marked.clear(); marking = false; findHit = null
         if (!keepVideo) { video = null; videoName = null; playheadMs = null; fullscreen = false }
         format = SubFormat.SUBRIP; header = null; footer = null
+        source = null; sourceName = ""; readEnc = null; readHow = EncHow.DETECTED; saveEnc = defaultUtf8()
         syncPoints.clear()
         cues.clear(); cues.addAll(cuesOf(entries))
         undo.clear(); redo.clear(); typing = null
@@ -110,6 +145,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         val texts = Rtl.forSubtitle(o.entries.map { it.text }, mode)
         reset(o.entries.mapIndexed { k, e -> e.copy(text = texts[k]) })
         name = o.name; uri = o.uri; jobIndex = index; folderForSave = o.folderForSave
+        readEnc = defaultUtf8(); readHow = EncHow.WRITTEN
         openNote = noteOf(texts)
         val folder = if (o.imagesDeleted) null else o.images.firstOrNull { it.name.endsWith("RGBImages") } ?: o.images.firstOrNull()
         if (folder != null) linkImages(folder)
@@ -125,20 +161,76 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
                 runCatching {
                     runCatching { Saf.persist(ctx, target, write = true) }
                     val display = Saf.displayName(ctx, target)
-                    SubFormats.load(SubFormats.decode(Saf.readBytes(ctx, target)), display) to display
+                    val bytes = Saf.readBytes(ctx, target)
+                    // LanguageAutoDetect.GetEncodingFromFile, then the text in it (FileUtil.ReadAllTextShared)
+                    val enc = SeEncoding.detect(bytes)
+                    Opened(SubFormats.load(SeEncoding.read(bytes, enc), display), display, bytes, enc)
                 }
             }
             read.onFailure { onError(if (it is SubFormats.Unsupported) it.message ?: "" else "تعذر فتح الملف: ${it.message}") }
-            val (doc, display) = read.getOrNull() ?: return@launch
-            if (doc.entries.isEmpty() && doc.format != SubFormat.ASSA) { onError("لا توجد ترجمات يمكن قراءتها في هذا الملف"); return@launch }
-            reset(doc.entries, keepVideo = open && video != null)
-            format = doc.format; header = doc.header; footer = doc.footer
-            name = display.substringBeforeLast('.').ifEmpty { display }; uri = target; jobIndex = null; folderForSave = null
-            val texts = doc.entries.map { it.text }
-            // what the file holds, as it is: the marks of «Fix RTL via Unicode tags» cannot be seen in its text
-            openNote = noteOf(texts)
+            val got = read.getOrNull() ?: return@launch
+            if (got.doc.entries.isEmpty() && got.doc.format != SubFormat.ASSA) { onError("لا توجد ترجمات يمكن قراءتها في هذا الملف"); return@launch }
+            show(got, target)
         }
     }
+
+    private fun show(got: Opened, target: Uri) {
+        val doc = got.doc; val display = got.display
+        reset(doc.entries, keepVideo = open && video != null)
+        format = doc.format; header = doc.header; footer = doc.footer
+        source = got.bytes; sourceName = display
+        readEnc = got.enc; readHow = if (got.enc.isUtf8 && SeEncoding.hasUtf8Bom(got.bytes) || got.enc.codePage in BOM_PAGES && hasBom(got.bytes)) EncHow.BOM else EncHow.DETECTED
+        saveEnc = saveEncFor(got.enc, got.bytes)
+        name = display.substringBeforeLast('.').ifEmpty { display }; uri = target; jobIndex = null; folderForSave = null
+        // what the file holds, as it is: the marks of «Fix RTL via Unicode tags» cannot be seen in its text
+        openNote = noteOf(doc.entries.map { it.text })
+    }
+
+    private class Opened(val doc: SubDoc, val display: String, val bytes: ByteArray, val enc: TextEnc)
+
+    private val BOM_PAGES = setOf(1200, 1201, 12000, 12001, 65000)
+    private fun hasBom(b: ByteArray): Boolean {
+        fun u(i: Int) = if (i < b.size) b[i].toInt() and 0xFF else -1
+        return u(0) == 0xFF && u(1) == 0xFE || u(0) == 0xFE && u(1) == 0xFF || u(0) == 0 && u(1) == 0 && u(2) == 0xFE && u(3) == 0xFF || u(0) == 0x2B && u(1) == 0x2F && u(2) == 0x76
+    }
+
+    /** ManualChosenEncoding's preview of the open file in [enc]. */
+    fun previewIn(enc: TextEnc): String = source?.let { SeEncoding.preview(it, enc, 20_000) } ?: ""
+
+    /**
+     * 3.0.36: Subtitle Edit's «Import subtitle with manually chosen encoding…» for the open file: its
+     * bytes read again in [enc] (the edits since it was opened are lost, as on opening it again; the
+     * video and the pictures stay).
+     */
+    fun rereadIn(enc: TextEnc, onError: (String) -> Unit): Boolean {
+        val bytes = source ?: return false
+        val doc = runCatching { SubFormats.load(SeEncoding.read(bytes, enc), sourceName) }.getOrElse {
+            onError(if (it is SubFormats.Unsupported) it.message ?: "" else "تعذرت قراءة الملف بهذا الترميز: ${it.message}"); return false
+        }
+        if (doc.entries.isEmpty() && doc.format != SubFormat.ASSA) { onError("لا توجد ترجمات يمكن قراءتها بهذا الترميز"); return false }
+        marked.clear(); marking = false; findHit = null
+        syncPoints.clear()
+        cues.clear(); cues.addAll(cuesOf(doc.entries))
+        undo.clear(); redo.clear(); typing = null
+        canUndo = false; canRedo = false
+        selected = null
+        format = doc.format; header = doc.header; footer = doc.footer
+        readEnc = enc; readHow = EncHow.MANUAL
+        saveEnc = saveEncFor(enc, bytes)
+        openNote = noteOf(doc.entries.map { it.text })
+        dirty = false
+        return true
+    }
+
+    /** Subtitle Edit's «Encoding» on the toolbar: what the file is saved in. */
+    fun saveIn(enc: TextEnc) {
+        if (enc == saveEnc) return
+        saveEnc = enc
+        dirty = true
+    }
+
+    /** Letters of the subtitle the encoding it is saved in cannot hold (written «?»). */
+    fun unmappable(enc: TextEnc = saveEnc): Int = SeEncoding.unmappable(SubFormats.text(doc(), name, false), enc)
 
     /** 3.0.36: a video alone, for a new subtitle (Subtitle Edit's «Untitled» with a video): lines are added at the video's place. */
     fun openVideoOnly(target: Uri, display: String? = null) {
@@ -432,8 +524,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     private fun doc() = SubDoc(format, header, footer, entries())
 
-    /** The file as its format writes it; BOM and line endings from the subtitle file settings. */
-    fun bytes(): ByteArray = SubFormats.bytes(doc(), name, settings.bom, settings.crlf)
+    /** The file as its format writes it, in [saveEnc]; line endings from the subtitle file settings. */
+    fun bytes(): ByteArray = SubFormats.bytes(doc(), name, saveEnc, settings.crlf)
 
     /**
      * 3.0.36: the subtitle in another format, as Subtitle Edit's format change does (the old format's
@@ -473,6 +565,12 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     // ------------------------------------------------------------------ for the screenshots
+
+    /** A file's bytes opened as [openFile] opens them (for the screenshots and tests). */
+    internal fun openBytesForTest(display: String, bytes: ByteArray) {
+        val enc = SeEncoding.detect(bytes)
+        show(Opened(SubFormats.load(SeEncoding.read(bytes, enc), display), display, bytes, enc), Uri.parse("content://sample/$display"))
+    }
 
     internal fun previewForTest(name: String, entries: List<SubEntry>, pictures: List<EditorPic>, select: Int?) {
         reset(entries)

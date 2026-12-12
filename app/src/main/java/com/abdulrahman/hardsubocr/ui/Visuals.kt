@@ -101,6 +101,12 @@ object AppIcons {
         "M14,10H3v2h11V10zM14,6H3v2h11V6zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2H18zM3,16h7v-2H3V16z"
     )
 
+    /** A letter in a box (Material «font_download»): the file's encoding. */
+    val Encoding: ImageVector = icon(
+        "encoding",
+        "M9.93,13.5h4.14L12,7.98zM20,2H4c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM15.95,18.5l-1.14,-3H9.17l-1.12,3H5.96l5.11,-13h1.86l5.11,13h-2.09z"
+    )
+
     /** Arrows both ways: the direction of a right-to-left line. */
     val Direction: ImageVector = icon(
         "direction",

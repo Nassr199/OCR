@@ -230,6 +230,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
         MultipleReplacePage(vm, onClose = { page = 0 })
         return
     }
+    if (page == 3) {
+        EncodingPage(vm, onClose = { page = 0 })
+        return
+    }
     if (page == 2) {
         SyncPage(vm, onClose = { page = 0 })
         return
@@ -283,6 +287,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
             onSaveAs = { saveAsDialog = true },
             onOpenOther = { if (ed.dirty) confirmOther = true else openOther.launch(SUBTITLE_TYPES) },
             onSync = { page = 2 },
+            onEncoding = { page = 3 },
             onShare = {
                 if (ed.dirty || ed.uri == null) save()
                 ed.uri?.let { shareSrt(context, it) }
@@ -571,6 +576,7 @@ private fun EditorBar(
     onSaveAs: () -> Unit,
     onOpenOther: () -> Unit,
     onSync: () -> Unit,
+    onEncoding: () -> Unit,
     onShare: () -> Unit,
     onLink: () -> Unit,
     onRtl: () -> Unit,
@@ -631,7 +637,7 @@ private fun EditorBar(
                             ed.picsLoading -> "تحميل الصور…"
                             ed.pics.isNotEmpty() -> "${ed.pics.size} صورة"
                             else -> "بلا صور"
-                        },
+                        } + (ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • ⁦${it.javaName}⁩" } ?: ""),
                         maxLines = 1
                     )
                 }
@@ -645,6 +651,7 @@ private fun EditorBar(
                     MenuGroup("الملف")
                     DropdownMenuItem(text = { Text("فتح ملف ترجمة آخر…") }, leadingIcon = { Icon(AppIcons.FileOpen, null) }, onClick = { menu = false; onOpenOther() })
                     DropdownMenuItem(text = { Text("حفظ باسم…") }, leadingIcon = { Icon(AppIcons.Save, null) }, onClick = { menu = false; onSaveAs() })
+                    DropdownMenuItem(text = { Text("الترميز…") }, leadingIcon = { Icon(AppIcons.Encoding, null) }, onClick = { menu = false; onEncoding() })
                     DropdownMenuItem(text = { Text("مشاركة الملف") }, leadingIcon = { Icon(Icons.Filled.Share, null) }, onClick = { menu = false; onShare() })
                     MenuGroup("الفيديو والصور")
                     DropdownMenuItem(

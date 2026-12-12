@@ -367,6 +367,40 @@ class ScreenShots {
             rule.onNodeWithText("المظهر").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
+    /**
+     * 3.0.36: an old Arabic subtitle (Windows-1256, written here from lines of this test) opened in the
+     * editor: Subtitle Edit's encoding found, saved as UTF-8; then its «manually chosen encoding» list
+     * and the preview of the file in it.
+     */
+    private val oldArabic: ByteArray
+        get() = buildString {
+            listOf("مرحبًا، هذا ملف ترجمة قديم.", "هل تقرأ الحروف صحيحة الآن؟", "- نعم.\r\n- إذن لنحفظه بترميز UTF-8.").forEachIndexed { i, t ->
+                append("${i + 1}\r\n00:00:0${i * 2},000 --> 00:00:0${i * 2 + 1},500\r\n$t\r\n\r\n")
+            }
+        }.toByteArray(charset("windows-1256"))
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_61_editor_encoding() =
+        shot("phone_61_editor_encoding", Tab.EDITOR, setup = {
+            val ed = it.editor
+            ed.openBytesForTest("ترجمة قديمة.srt", oldArabic)
+            org.junit.Assert.assertEquals(1256, ed.readEnc?.codePage)
+            org.junit.Assert.assertEquals(if (it.s.bom) com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithBom else com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithoutBom, ed.saveEnc)
+            org.junit.Assert.assertEquals("هل تقرأ الحروف صحيحة الآن؟", ed.cues[1].e.text)
+        }) {
+            openMenu()
+            rule.onNodeWithText("الترميز…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
+        shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
+            openMenu()
+            rule.onNodeWithText("الترميز…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
+            rule.mainClock.advanceTimeBy(800)
+        }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_43_graphite_light() =
         shot("phone_43_graphite_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {

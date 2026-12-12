@@ -1,9 +1,5 @@
 package com.abdulrahman.hardsubocr.core
 
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 import java.util.Locale
 
 /**
@@ -52,20 +48,8 @@ class SubDoc(val format: SubFormat, val header: String?, val footer: String?, va
 object SubFormats {
     class Unsupported(message: String) : Exception(message)
 
-    /** UTF-8 or UTF-16 by the BOM; else UTF-8 when the bytes are valid UTF-8; else Windows-1256 (Arabic). */
-    fun decode(bytes: ByteArray): String {
-        fun u(i: Int) = bytes[i].toInt() and 0xFF
-        if (bytes.size >= 3 && u(0) == 0xEF && u(1) == 0xBB && u(2) == 0xBF) return String(bytes, 3, bytes.size - 3, Charsets.UTF_8)
-        if (bytes.size >= 2 && u(0) == 0xFF && u(1) == 0xFE) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
-        if (bytes.size >= 2 && u(0) == 0xFE && u(1) == 0xFF) return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
-        return try {
-            Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(bytes)).toString()
-        } catch (e: CharacterCodingException) {
-            val legacy = runCatching { Charset.forName("windows-1256") }.getOrDefault(Charsets.ISO_8859_1)
-            String(bytes, legacy)
-        }
-    }
+    /** 3.0.36: the file's text in the encoding Subtitle Edit finds for it ([SeEncoding.detect]). */
+    fun decode(bytes: ByteArray): String = SeEncoding.read(bytes, SeEncoding.detect(bytes))
 
     /** The subtitle in [text], or [Unsupported] with why it cannot be opened. */
     fun load(text: String, fileName: String): SubDoc {
@@ -118,12 +102,15 @@ object SubFormats {
     }
 
     /** The file: UTF-8, with a BOM and Windows line endings as asked. */
-    fun bytes(doc: SubDoc, title: String, bom: Boolean, crlf: Boolean): ByteArray {
-        if (doc.format == SubFormat.SUBRIP) return Srt.bytes(doc.entries, bom, crlf)
-        var text = toText(doc, title)
-        if (crlf) text = text.replace("\r\n", "\n").replace("\n", "\r\n")
-        return ((if (bom) Srt.BOM else "") + text).toByteArray(Charsets.UTF_8)
+    /** The file's text as its format writes it; [crlf]: Windows line endings. */
+    fun text(doc: SubDoc, title: String, crlf: Boolean): String {
+        if (doc.format == SubFormat.SUBRIP) return Srt.build(doc.entries, bom = false, crlf = crlf)
+        val text = toText(doc, title)
+        return if (crlf) text.replace("\r\n", "\n").replace("\n", "\r\n") else text
     }
+
+    /** 3.0.36: the file in [enc], as Subtitle Edit saves with its chosen encoding (File.WriteAllText). */
+    fun bytes(doc: SubDoc, title: String, enc: TextEnc, crlf: Boolean): ByteArray = SeEncoding.write(text(doc, title, crlf), enc)
 }
 
 /**

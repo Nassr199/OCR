@@ -224,6 +224,15 @@ class Settings(context: Context) {
         get() = sp.getBoolean("editor_rtl", true)
         set(v) = putBool("editor_rtl", v)
 
+    /**
+     * 3.0.36: Subtitle Edit's «Auto convert to UTF-8 on open»: a subtitle file in an old encoding (such as
+     * 1256: Arabic (Windows)) is read in it and saved as UTF-8, with or without its BOM by [bom]. On by
+     * default (Subtitle Edit: off), as the editor always saved UTF-8; off: saved in its own encoding.
+     */
+    var autoConvertToUtf8: Boolean
+        get() = sp.getBoolean("auto_convert_utf8", true)
+        set(v) = putBool("auto_convert_utf8", v)
+
     /** 3.0.36: Subtitle Edit's find settings (Se.Settings.Edit.Find): whole word, the kind of match, the last 10 searches. */
     var findWholeWord: Boolean
         get() = sp.getBoolean("find_whole_word", false)

@@ -100,6 +100,7 @@ class SettingsUi(s: Settings) {
     var bom by mutableStateOf(s.bom)
     var crlf by mutableStateOf(s.crlf)
     var overwrite by mutableStateOf(s.overwrite)
+    var toUtf8 by mutableStateOf(s.autoConvertToUtf8)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
     var gpu by mutableStateOf(s.gpu)
@@ -368,6 +369,14 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 SwitchRow("UTF-8 مع BOM", "تحتاجه بعض برامج ويندوز لتظهر العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
                 SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
                 SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+            }
+            SettingsCard("الترميز") {
+                SwitchRow(
+                    "تحويل الترميز تلقائيًا إلى UTF-8 عند الفتح",
+                    "كما في Subtitle Edit: ملف ترجمة بترميز قديم (مثل «1256: العربية (Windows)») يُقرأ في المحرر بترميزه ويُحفظ UTF-8، مع BOM أو بدونه حسب الخيار أعلاه. أطفئه ليُحفظ بترميزه الأصلي.",
+                    u.toUtf8
+                ) { u.toUtf8 = it; s.autoConvertToUtf8 = it }
+                Hint("ترميز الملف المفتوح، قراءةً وحفظًا، من المحرر: القائمة ⋮ ← «الترميز…». والاستخراج يكتب UTF-8 دائمًا.")
             }
             SettingsCard("اتجاه السطر العربي") {
                 Hint("لا يُكتب في الملف أي إصلاح للاتجاه عند الاستخراج: النص كما قُرئ. أدوات Subtitle Edit للاتجاه («عكس بداية السطر ونهايته» و«علامات اتجاه يونيكود» و«إزالة علامات الاتجاه») في المحرر من القائمة ⋮ ← «اتجاه النص»، على الأسطر التي تختارها، كما في Subtitle Edit.")
