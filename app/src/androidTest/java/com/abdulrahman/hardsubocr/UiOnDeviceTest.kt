@@ -206,6 +206,29 @@ class UiOnDeviceTest {
         return true
     }
 
+    /** Whether some text on screen reads [label]. */
+    private fun hasText(label: String): Boolean {
+        var found = false
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60 || found) return
+            if (n.text?.toString() == label || n.contentDescription?.toString() == label) found = true
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        return found
+    }
+
+    /** 3.0.39: waits (up to [ms]) for text reading [label] to come on screen (a sheet slides in at its own pace). */
+    private fun waitText(label: String, ms: Long = 12_000): Boolean {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            if (hasText(label)) return true
+            Thread.sleep(300)
+        }
+        note("«$label» did not come in $ms ms")
+        return false
+    }
+
     /** One finger from [from] to [to] in [steps] moves. */
     private fun drag(from: Pair<Float, Float>, to: Pair<Float, Float>, steps: Int = 24) {
         val down = SystemClock.uptimeMillis()
@@ -436,6 +459,21 @@ class UiOnDeviceTest {
             Thread.sleep(1500)
             report.append("playhead: ").append(vm!!.editor.playheadMs).append(" playing line: ").append(vm!!.editor.playing).append('\n')
             shot("dev_2_editor_video")
+            // 3.0.39: the paused picture after a seek, with each part of the glass taken away (on the emulator
+            // a grid crossed the picture with the glass on): which part, if any, has to do with it
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "noglass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "notabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b; com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b },
+                "glass" to { _ -> }
+            )) {
+                inst.runOnMainSync { set(true); vm!!.editor.selected = 1 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 2_600..4_700 }
+                Thread.sleep(2500)
+                shot("dev_2s_seek_$label")
+                inst.runOnMainSync { set(false); vm!!.editor.selected = 2 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
+                Thread.sleep(1500)
+            }
             drawsWhileStill("editor, video paused")
 
             // 3.0.36: a subtitle longer than the video: lines past its end are said under the bar, not drawn past it
@@ -475,17 +513,17 @@ class UiOnDeviceTest {
             Thread.sleep(1000)
             shot("dev_5a_editor_no_line")
             if (tapText("المزيد")) {
-                Thread.sleep(900)
+                waitText("التحرير"); waitText("تحديد الكل"); Thread.sleep(800)
                 shot("dev_5b_editor_menu")
-                if (tapText("اتجاه النص")) { Thread.sleep(1000); shot("dev_5c_editor_direction"); tapText("إغلاق"); Thread.sleep(800) }
+                if (tapText("اتجاه النص")) { waitText("إغلاق"); Thread.sleep(800); shot("dev_5c_editor_direction"); tapText("إغلاق"); Thread.sleep(1500) }
             }
             if (tapText("المزيد")) {
-                Thread.sleep(900)
-                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
+                waitText("تحديد الكل"); Thread.sleep(500)
+                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) { waitText("إلغاء"); Thread.sleep(800); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(1500) }
             }
             if (tapText("المزيد")) {
-                Thread.sleep(900)
-                if (tapText("مزامنة التوقيت")) { Thread.sleep(1500); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1200) }
+                waitText("تحديد الكل"); Thread.sleep(500)
+                if (tapText("مزامنة التوقيت")) { waitText("رجوع"); Thread.sleep(1200); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1500) }
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
@@ -499,7 +537,7 @@ class UiOnDeviceTest {
             Thread.sleep(2500)
             shot("dev_6_editor_land")
             // 3.0.36: the editor's tools on a phone on its side: a card in the middle, all of it in view
-            if (tapText("المزيد")) { Thread.sleep(1200); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(900) }
+            if (tapText("المزيد")) { waitText("تحديد الكل"); Thread.sleep(1000); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
             // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)
