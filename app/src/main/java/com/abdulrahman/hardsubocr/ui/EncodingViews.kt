@@ -149,7 +149,7 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
                             ) {
                                 Text(
                                     preview,
-                                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr),
                                     fontSize = 13.sp, lineHeight = 19.sp
                                 )
                             }
