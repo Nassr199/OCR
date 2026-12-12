@@ -541,9 +541,26 @@ internal object GlassShader {
     }
 }
 
-/** What one glass keeps between frames: its shader and the layers it samples. */
+/**
+ * What one glass keeps between frames: its shader, the layers it samples, and the effect last made
+ * with the values it was made with — a new effect only when a value changes (a still glass hands its
+ * layer the same effect, so nothing of it is redone).
+ */
 @Stable
-class GlassParts internal constructor(internal val shader: Any?, val sampler: GraphicsLayer, val soft: GraphicsLayer, val wide: GraphicsLayer)
+class GlassParts internal constructor(internal val shader: Any?, val sampler: GraphicsLayer, val soft: GraphicsLayer, val wide: GraphicsLayer) {
+    internal val values = HashMap<String, FloatArray>()
+    internal var changed = true
+    internal var effect: androidx.compose.ui.graphics.RenderEffect? = null
+
+    /** Sets [name] on the shader when its value differs from the last. */
+    internal fun set(name: String, vararg v: Float) {
+        val old = values[name]
+        if (old != null && old.contentEquals(v)) return
+        values[name] = v.copyOf()
+        changed = true
+        (shader as RuntimeShader).setFloatUniform(name, v)
+    }
+}
 
 @Composable
 fun rememberGlassParts(): GlassParts {
@@ -688,55 +705,59 @@ fun DrawScope.drawKitGlass(
             }
         }
     }
-    val s = shader as RuntimeShader
-    s.setFloatUniform("uSize", w.toFloat(), h.toFloat())
-    s.setFloatUniform("uStrip", softRow.toFloat())
-    s.setFloatUniform("uWide", softW)
-    s.setFloatUniform("uStripB", wideRow.toFloat())
-    s.setFloatUniform("uWideB", wideW)
-    s.setFloatUniform("uWideOrigin", -ext, -ext)
-    s.setFloatUniform("uWideSize", wideFullW, wideFullH)
-    s.setFloatUniform("uUnit", unit)
-    s.setFloatUniform("uDevicePx", 1f / unit)
-    s.setFloatUniform("uCenter", (padX + half.width) / unit, (padTop + half.height) / unit)
-    s.setFloatUniform("uHalf", hx, hy)
-    s.setFloatUniform("uRadius", radius)
-    s.setFloatUniform("uBand", band)
-    s.setFloatUniform("uFieldRadius", fieldRadius)
-    s.setFloatUniform("uBevel", bevel)
-    s.setFloatUniform("uRefract", optics.refract)
-    s.setFloatUniform("uMag", optics.magnify)
-    s.setFloatUniform("uDisp", optics.dispersion)
-    s.setFloatUniform("uSoftC", softC)
-    s.setFloatUniform("uSoftE", softE)
-    s.setFloatUniform("uTextured", if (textured) 1f else 0f)
-    s.setFloatUniform("uFrost", optics.frost.coerceIn(0f, 1f))
-    s.setFloatUniform("uFrostBlur", if (frosted) 1f else 0f)
-    s.setFloatUniform("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
-    s.setFloatUniform("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
-    s.setFloatUniform("uSurface", surface.red, surface.green, surface.blue)
-    s.setFloatUniform("uEdgeClear", optics.edgeClear)
-    s.setFloatUniform("uTopRefl", optics.topRefl)
-    s.setFloatUniform("uTopBase", optics.topBase)
-    s.setFloatUniform("uInner", optics.inner)
-    s.setFloatUniform("uRim", optics.rim)
-    s.setFloatUniform("uFresnel", optics.fresnel)
-    s.setFloatUniform("uCaustic", optics.caustic)
-    s.setFloatUniform("uKitRim", if (optics.kitRim) 1f else 0f)
+    val s = parts
+    s.set("uSize", w.toFloat(), h.toFloat())
+    s.set("uStrip", softRow.toFloat())
+    s.set("uWide", softW)
+    s.set("uStripB", wideRow.toFloat())
+    s.set("uWideB", wideW)
+    s.set("uWideOrigin", -ext, -ext)
+    s.set("uWideSize", wideFullW, wideFullH)
+    s.set("uUnit", unit)
+    s.set("uDevicePx", 1f / unit)
+    s.set("uCenter", (padX + half.width) / unit, (padTop + half.height) / unit)
+    s.set("uHalf", hx, hy)
+    s.set("uRadius", radius)
+    s.set("uBand", band)
+    s.set("uFieldRadius", fieldRadius)
+    s.set("uBevel", bevel)
+    s.set("uRefract", optics.refract)
+    s.set("uMag", optics.magnify)
+    s.set("uDisp", optics.dispersion)
+    s.set("uSoftC", softC)
+    s.set("uSoftE", softE)
+    s.set("uTextured", if (textured) 1f else 0f)
+    s.set("uFrost", optics.frost.coerceIn(0f, 1f))
+    s.set("uFrostBlur", if (frosted) 1f else 0f)
+    s.set("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
+    s.set("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
+    s.set("uSurface", surface.red, surface.green, surface.blue)
+    s.set("uEdgeClear", optics.edgeClear)
+    s.set("uTopRefl", optics.topRefl)
+    s.set("uTopBase", optics.topBase)
+    s.set("uInner", optics.inner)
+    s.set("uRim", optics.rim)
+    s.set("uFresnel", optics.fresnel)
+    s.set("uCaustic", optics.caustic)
+    s.set("uKitRim", if (optics.kitRim) 1f else 0f)
     val deep = max(0.58f * max(1f, min(min(half.width, half.height), reachCss * density)), 1f) / unit
     val mirror = if (textured && !optics.kitRim) optics.mirror.coerceIn(0f, 1f) else 0f
-    s.setFloatUniform("uMirror", 1f * mirror, 0.7f * mirror, deep, 0.65f)
-    s.setFloatUniform("uReach", reach)
-    s.setFloatUniform("uBounceTint", if (textured) 1f else 0f)
+    s.set("uMirror", 1f * mirror, 0.7f * mirror, deep, 0.65f)
+    s.set("uReach", reach)
+    s.set("uBounceTint", if (textured) 1f else 0f)
     val light = touch?.lightOf(unit, half.width, half.height, density, dark)
-    if (light != null) s.setFloatUniform("uLight", light[0], light[1], light[2], light[3]) else s.setFloatUniform("uLight", 0f, 0f, 1f, 0f)
+    if (light != null) s.set("uLight", light[0], light[1], light[2], light[3]) else s.set("uLight", 0f, 0f, 1f, 0f)
     val glow = touch?.glowOf(unit, half.height * 2f, small)
-    if (glow != null) s.setFloatUniform("uGlow", glow[0], glow[1], glow[2], glow[3]) else s.setFloatUniform("uGlow", 0f, 0f, 1f, 0f)
-    s.setFloatUniform("uShadow", optics.shadow)
-    s.setFloatUniform("uShSoft", optics.shadowSoftness)
-    s.setFloatUniform("uShOff", optics.shadowOffset)
-    s.setFloatUniform("uAlpha", alpha.coerceIn(0f, 1f))
-    parts.sampler.renderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
+    if (glow != null) s.set("uGlow", glow[0], glow[1], glow[2], glow[3]) else s.set("uGlow", 0f, 0f, 1f, 0f)
+    s.set("uShadow", optics.shadow)
+    s.set("uShSoft", optics.shadowSoftness)
+    s.set("uShOff", optics.shadowOffset)
+    s.set("uAlpha", alpha.coerceIn(0f, 1f))
+    if (parts.changed || parts.effect == null) {
+        parts.effect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader as RuntimeShader, "content").asComposeRenderEffect()
+        parts.changed = false
+    }
+    parts.sampler.renderEffect = parts.effect
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) { draw() }
