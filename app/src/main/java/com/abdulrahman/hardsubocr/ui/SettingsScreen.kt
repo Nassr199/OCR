@@ -61,7 +61,6 @@ import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.core.LetterTrack
-import com.abdulrahman.hardsubocr.core.Rtl
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.core.ScanParams
 import kotlin.math.roundToInt
@@ -82,7 +81,7 @@ enum class SettingsPage(val title: String, val emoji: String) {
     BACKGROUND("العمل في الخلفية", "🔋"),
     CLEAN("الأسطر والتشكيل", "🧹"),
     MERGE("دمج المقاطع", "🔗"),
-    SRT("ملف SRT", "📄"),
+    SRT("ملف الترجمة", "📄"),
     LENS("Google Lens", "🔎"),
     CACHE("الاستئناف والذاكرة", "♻"),
     DIAG("سجل التشخيص", "🩺"),
@@ -101,7 +100,7 @@ class SettingsUi(s: Settings) {
     var bom by mutableStateOf(s.bom)
     var crlf by mutableStateOf(s.crlf)
     var overwrite by mutableStateOf(s.overwrite)
-    var rtl by mutableStateOf(s.rtlMode)
+    var toUtf8 by mutableStateOf(s.autoConvertToUtf8)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
     var gpu by mutableStateOf(s.gpu)
@@ -182,7 +181,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
                 if (u.bom) "UTF-8 مع BOM" else "UTF-8",
                 if (u.crlf) "CRLF" else "LF",
                 if (u.overwrite) "استبدال الملف" else "اسم جديد"
-            ).joinToString(" • ") + rtlSummary(u.rtl), last = true)
+            ).joinToString(" • "), last = true)
         }
         SettingsGroup("الخدمات والبيانات", Modifier.reveal(3)) {
             Entry(SettingsPage.LENS, onOpen, selected, "رمز الدولة ${u.region.ifBlank { "US" }}")
@@ -371,19 +370,16 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
                 SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
             }
-            SettingsCard("اتجاه السطر العربي في المشغّل") {
-                Hint("بعض المشغّلات تعرض كل سطر من اليسار، فتظهر النقطة أو علامة الاستفهام اللاتينية أو شرطة الحوار في غير مكانها. هذه طرق Subtitle Edit نفسها لإصلاحها، وتُطبَّق عند كتابة الملف فقط إذا كان فيه حرف عربي.")
-                Spacer(Modifier.height(10.dp))
-                ChoiceList(
-                    listOf(
-                        ChoiceItem(Rtl.Mode.NONE, "بدون", "النص كما قُرئ. لمعظم المشغّلات (VLC، MX Player، mpv، المتصفحات)."),
-                        ChoiceItem(Rtl.Mode.UNICODE, "علامات اتجاه يونيكود", "«Fix RTL via Unicode tags»: كل سطر بين علامتي اتجاه غير مرئيتين (U+202B … U+202C). لا يتغير النص الظاهر."),
-                        ChoiceItem(Rtl.Mode.REVERSE, "عكس بداية السطر ونهايته", "«Reverse RTL start/end»: علامات الترقيم والشرطة والأقواس في أول السطر تنتقل إلى آخره والعكس. للمشغّلات التي لا تفهم علامات الاتجاه.")
-                    ),
-                    u.rtl
-                ) { u.rtl = it; s.rtlMode = it }
-                Spacer(Modifier.height(12.dp))
-                RtlPreview(u.rtl)
+            SettingsCard("الترميز") {
+                SwitchRow(
+                    "تحويل الترميز تلقائيًا إلى UTF-8 عند الفتح",
+                    "كما في Subtitle Edit: ملف ترجمة بترميز قديم (مثل «1256: العربية (Windows)») يُقرأ في المحرر بترميزه ويُحفظ UTF-8، مع BOM أو بدونه حسب الخيار أعلاه. أطفئه ليُحفظ بترميزه الأصلي.",
+                    u.toUtf8
+                ) { u.toUtf8 = it; s.autoConvertToUtf8 = it }
+                Hint("ترميز الملف المفتوح، قراءةً وحفظًا، من المحرر: القائمة ⋮ ← «الترميز…». والاستخراج يكتب UTF-8 دائمًا.")
+            }
+            SettingsCard("اتجاه السطر العربي") {
+                Hint("لا يُكتب في الملف أي إصلاح للاتجاه عند الاستخراج: النص كما قُرئ. أدوات Subtitle Edit للاتجاه («عكس بداية السطر ونهايته» و«علامات اتجاه يونيكود» و«إزالة علامات الاتجاه») في المحرر من القائمة ⋮ ← «اتجاه النص»، على الأسطر التي تختارها، كما في Subtitle Edit.")
             }
         }
 
@@ -499,57 +495,5 @@ private fun CommunityLink() {
         )
         Spacer(Modifier.width(10.dp))
         Text("↖", color = primary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-
-/** What the SRT page's right-to-left choice adds to its summary. */
-private fun rtlSummary(m: Rtl.Mode): String = when (m) {
-    Rtl.Mode.NONE -> ""
-    Rtl.Mode.UNICODE -> " • علامات RTL"
-    Rtl.Mode.REVERSE -> " • Reverse RTL"
-}
-
-/**
- * 3.0.26: one line as this app shows it, and as a player that lays lines out left to right shows the
- * file written with [mode] — drawn by Android's own bidirectional layout, the one such players use.
- */
-@Composable
-internal fun RtlPreview(mode: Rtl.Mode, sample: String = "- انتظر، سأعود حالًا.") {
-    val scheme = MaterialTheme.colorScheme
-    val written = Rtl.forSubtitle(listOf(sample), mode).first()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.6f))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        RtlPreviewLine("في التطبيق", sample, androidx.compose.ui.text.style.TextDirection.Rtl)
-        RtlPreviewLine("في مشغّل يعرض من اليسار", written, androidx.compose.ui.text.style.TextDirection.Ltr)
-    }
-}
-
-@Composable
-private fun RtlPreviewLine(label: String, text: String, dir: androidx.compose.ui.text.style.TextDirection) {
-    Column(Modifier.fillMaxWidth()) {
-        Hint(label)
-        Spacer(Modifier.height(4.dp))
-        // the player's own box: black, white letters, the line as it lays it out
-        androidx.compose.runtime.CompositionLocalProvider(
-            LocalLayoutDirection provides if (dir == androidx.compose.ui.text.style.TextDirection.Ltr) LayoutDirection.Ltr else LayoutDirection.Rtl
-        ) {
-            Text(
-                text,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFF101010))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.titleMedium.copy(textDirection = dir, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            )
-        }
     }
 }

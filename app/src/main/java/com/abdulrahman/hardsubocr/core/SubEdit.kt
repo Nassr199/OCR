@@ -16,7 +16,7 @@ object SubEdit {
             else -> a.text.trimEnd() + "\n" + b.text.trimStart()
         }
         return list.toMutableList().apply {
-            this[i] = SubEntry(a.startMs, maxOf(a.endMs, b.endMs), text)
+            this[i] = a.copy(endMs = maxOf(a.endMs, b.endMs), text = text)
             removeAt(i + 1)
         }
     }
@@ -36,8 +36,8 @@ object SubEdit {
         val dur = e.endMs - e.startMs
         val mid = e.startMs + dur * first.length / (first.length + second.length)
         return list.toMutableList().apply {
-            this[i] = SubEntry(e.startMs, mid, first)
-            add(i + 1, SubEntry(mid, e.endMs, second))
+            this[i] = e.copy(endMs = mid, text = first)
+            add(i + 1, e.copy(startMs = mid, text = second))
         }
     }
 
@@ -55,7 +55,28 @@ object SubEdit {
         val start = if (i in list.indices) list[i].endMs else 0L
         val next = list.getOrNull(i + 1)?.startMs
         val end = if (next != null && next - start >= 300) minOf(start + 1500, next) else start + 1500
-        return list.toMutableList().apply { add(if (i in list.indices) i + 1 else 0, SubEntry(start, end, "")) }
+        // the new line takes the style of the one it follows (an ASSA event's style, a cue's region), not its text
+        val info = list.getOrNull(i)?.info
+        return list.toMutableList().apply { add(if (i in list.indices) i + 1 else 0, SubEntry(start, end, "", info)) }
+    }
+
+    /**
+     * 3.0.36: Subtitle Edit's «insert new subtitle at video position» (WaveformInsertAtPosition): an
+     * empty line from the video's place, [newMs] long (its NewEmptyDefaultMs, 2 s), in its place by
+     * start time; cut [minGapMs] (MinimumBetweenLines, 24 ms) before the next line when that one starts
+     * inside it and more than 200 ms after it. The new line's index and the list.
+     */
+    fun insertAt(list: List<SubEntry>, atMs: Long, newMs: Long = 2000, minGapMs: Long = 24): Pair<Int, List<SubEntry>> {
+        val start = atMs.coerceAtLeast(0)
+        var e = SubEntry(start, start + newMs, "")
+        var idx = list.indexOfFirst { start < it.startMs }
+        if (idx < 0) idx = list.size
+        val next = list.getOrNull(idx)
+        if (next != null && next.startMs < e.endMs && next.startMs > e.startMs + 200) e = e.copy(endMs = next.startMs - minGapMs)
+        // the style of the line before it (Subtitle Edit's SetDefaultAssaStyleForNewParagraph keeps the nearest line's)
+        val near = list.getOrNull(idx - 1) ?: next
+        if (near?.info != null) e = e.copy(info = CueInfo(extra = near.info.extra, region = near.info.region))
+        return idx to list.toMutableList().apply { add(idx, e) }
     }
 
     fun delete(list: List<SubEntry>, i: Int): List<SubEntry> =

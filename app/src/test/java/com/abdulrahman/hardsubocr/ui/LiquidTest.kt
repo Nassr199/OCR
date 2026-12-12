@@ -65,27 +65,6 @@ class LiquidTest {
         FileOutputStream(File(dir, "$name.png")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /**
-     * The shader compiles (in the form Robolectric's older Skia reads; the device form differs only in
-     * `content.eval`) and takes every uniform the app sets. Robolectric cannot run a shader as a
-     * RenderEffect nor read the GPU back, so its pixels are checked with verification/glass/preview.py.
-     */
-    @Test
-    fun shader_compiles_and_takes_its_uniforms() {
-        println("device form here: " + runCatching { RuntimeShader(LIQUID_GLASS_SKSL) }.fold({ "compiles" }, { "${it.message?.lines()?.firstOrNull()}" }))
-        val compiled = runCatching { RuntimeShader(LIQUID_GLASS_SOURCE) }
-        compiled.exceptionOrNull()?.let { throw AssertionError("compile: $it", it) }
-        val shader = compiled.getOrThrow()
-        runCatching { GlassUniforms.Probe.applyTo(shader) }.exceptionOrNull()?.let { throw AssertionError("uniforms: $it", it) }
-        // a few real looks, as the bar, the button and a held lens set them
-        for (u in listOf(
-            GlassUniforms(1000f, 180f, 30f, 90f, 211f, 0.25f, 42f, 26f, 0.1f, 1f, 0f, Color(0xFF0B1413).copy(alpha = 0.52f), 1.5f, 0.55f, 4f, 1f),
-            GlassUniforms(200f, 200f, 25f, 100f, 251f, 0.25f, 37f, 21f, 0.12f, 1f, 0f, Color(0xFF5FD4C4).copy(alpha = 0.8f), 1.25f, 0.9f, 4f, 1f),
-            GlassUniforms(240f, 190f, 25f, 95f, 0f, 0.25f, 29f, 18f, 0.25f, 0f, 0.15f, Color.White.copy(alpha = 0.035f), 1.12f, 0.95f, 3f, 1f)
-        )) u.applyTo(shader)
-        println("RenderEffect from a shader here: " + runCatching { android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content") }.fold({ "yes" }, { "no (${it.javaClass.simpleName})" }))
-    }
-
     private val tabs = listOf(
         NavItem("الاستخراج", AppIcons.Subtitles),
         NavItem("المعالجة", AppIcons.Activity),
@@ -330,39 +309,18 @@ class LiquidTest {
     }
 
     /**
-     * 3.0.0 crashed on every switch (StackOverflowError): the thumb's glass recorded the track through the
-     * node's own draw scope, and the track's dp → px lookup looped inside Compose. The glass now records with
-     * a plain density; what it draws may convert dp. Robolectric's frames never reach the glass (no hardware
-     * canvas), so the recording is called here directly from a node's draw, as on a phone.
+     * 3.0.36: a switch draws its track and its Kyant thumb in a software draw too (Robolectric's canvas
+     * cannot run a RenderEffect: Kyant draws the thumb plain there) without failing — 3.0.0's own glass
+     * once looped in such a draw (StackOverflowError).
      */
     @Test
-    fun glass_recording_inside_a_draw_may_convert_dp() {
-        var ran = false
-        var bare: Throwable? = null
-        var glass: Throwable? = null
-        rule.setContent {
-            val parts = rememberGlassParts()
-            val layer = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            Box(
-                Modifier.size(160.dp).drawBehind {
-                    ran = true
-                    bare = runCatching { layer.record(IntSize(8, 8)) { drawRect(Color.Red, size = Size(1.5.dp.toPx(), 1f)) } }.exceptionOrNull()
-                    glass = runCatching {
-                        drawLiquid(parts!!, Offset(10f, 10f), Size(120f, 60f), 30f, lensLook(true, 1f), Color.Black, true) {
-                            drawRect(Color.Red, size = Size(1.5.dp.toPx(), 1f))
-                        }
-                    }.exceptionOrNull()
-                }
-            )
-        }
+    fun switch_draws_in_a_software_canvas() {
+        var on by mutableStateOf(false)
+        rule.setContent { AppTheme { Box(Modifier.size(160.dp), contentAlignment = Alignment.Center) { LiquidSwitch(on, { on = it }) } } }
         rule.waitForIdle()
         val v = rule.activity.window.decorView
-        v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)))
-        assertTrue("the node drew", ran)
-        println("a layer recorded through the node's scope, converting dp: ${bare ?: "fine"}")
-        println("the glass recording, converting dp: ${glass ?: "fine"}")
-        // drawing the recorded layer onto this software canvas may be refused; looping never
-        assertTrue("the glass recording loops: $glass", glass !is StackOverflowError)
+        val drew = runCatching { v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) }
+        assertTrue("the switch drew: ${drew.exceptionOrNull()}", drew.isSuccess)
     }
 
     @Test

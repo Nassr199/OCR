@@ -920,7 +920,6 @@ fun <T> Segmented(
         corner = 12.dp,
         growX = 0.05f,
         growY = 0.22f,
-        base = scheme.surfaceContainer,
         background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
     ) {
         val g = glass
@@ -978,8 +977,7 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
         holdToDrag = true,
         corner = 14.dp,
         growX = 0.02f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, it ->
@@ -1036,8 +1034,7 @@ fun LiquidTiles(
         holdToDrag = true,
         corner = 20.dp,
         growX = 0.05f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             tiles.chunked(columns).forEachIndexed { row, chunk ->

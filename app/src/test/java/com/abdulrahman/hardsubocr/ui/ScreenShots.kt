@@ -9,6 +9,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -233,6 +235,47 @@ class ScreenShots {
     /** A line reversed by hand (Subtitle Edit's «Reverse RTL start/end»): the dashes at the other end, the player's view right. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_30_editor_reverse_line() =
         shot("phone_30_editor_reverse_line", Tab.EDITOR, setup = { openEditor(it, 1); it.editor.rtlTool(1, RtlTool.REVERSE) })
+    // ------------------------------------------------------------------ 3.0.36: the editor's menus, find & replace, direction, sync
+
+    private fun openMenu() {
+        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.mainClock.advanceTimeBy(800)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_54_editor_menu() =
+        shot("phone_54_editor_menu", Tab.EDITOR, setup = { openEditor(it, null) }) { openMenu() }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_55_editor_find_replace() =
+        shot("phone_55_editor_find_replace", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            rule.onAllNodesWithContentDescription("بحث واستبدال")[0].performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_56_editor_direction() =
+        shot("phone_56_editor_direction", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("اتجاه النص…").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
+        shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("مزامنة التوقيت…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_58_editor_save_as() =
+        shot("phone_58_editor_save_as", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            openMenu()
+            rule.onNodeWithText("حفظ باسم…").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    /** RTL mode off (Subtitle Edit's «Right-to-left mode» unticked): the lines laid out from the left. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_59_editor_ltr_mode() =
+        shot("phone_59_editor_ltr_mode", Tab.EDITOR, setup = { openEditor(it, null); it.editor.rtlMode = false })
+
     // ------------------------------------------------------------------ 3.0.28: Subtitle Edit's tools
 
     private val replaceEntries = listOf(
@@ -274,7 +317,7 @@ class ScreenShots {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("بحث واستبدال")).performClick()
             rule.mainClock.advanceTimeBy(800)
             rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(" ؟")
-            rule.onNodeWithText("التالي").performClick()
+            rule.onNodeWithText("التالي ←").performClick()
             rule.mainClock.advanceTimeBy(1_000)
         }
 
@@ -318,6 +361,46 @@ class ScreenShots {
             rule.onNodeWithText("المظهر").performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
+    /** 3.0.36: a narrow phone (or a large display size), «شفق» chosen: the five orbs fit, every ring round. */
+    @Test @Config(qualifiers = "w340dp-h740dp-port-night-xxhdpi") fun phone_60_narrow_appearance_dusk() =
+        shot("phone_60_narrow_appearance_dusk", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    /**
+     * 3.0.36: an old Arabic subtitle (Windows-1256, written here from lines of this test) opened in the
+     * editor: Subtitle Edit's encoding found, saved as UTF-8; then its «manually chosen encoding» list
+     * and the preview of the file in it.
+     */
+    private val oldArabic: ByteArray
+        get() = buildString {
+            listOf("مرحبًا، هذا ملف ترجمة قديم.", "هل تقرأ الحروف صحيحة الآن؟", "- نعم.\r\n- إذن لنحفظه بترميز UTF-8.").forEachIndexed { i, t ->
+                append("${i + 1}\r\n00:00:0${i * 2},000 --> 00:00:0${i * 2 + 1},500\r\n$t\r\n\r\n")
+            }
+        }.toByteArray(charset("windows-1256"))
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_61_editor_encoding() =
+        shot("phone_61_editor_encoding", Tab.EDITOR, setup = {
+            val ed = it.editor
+            ed.openBytesForTest("ترجمة قديمة.srt", oldArabic)
+            org.junit.Assert.assertEquals(1256, ed.readEnc?.codePage)
+            org.junit.Assert.assertEquals(if (it.s.bom) com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithBom else com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithoutBom, ed.saveEnc)
+            org.junit.Assert.assertEquals("هل تقرأ الحروف صحيحة الآن؟", ed.cues[1].e.text)
+        }) {
+            openMenu()
+            rule.onNodeWithText("الترميز…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
+        shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
+            openMenu()
+            rule.onNodeWithText("الترميز…").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
+            rule.mainClock.advanceTimeBy(800)
+        }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_43_graphite_light() =
         shot("phone_43_graphite_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {
@@ -338,15 +421,10 @@ class ScreenShots {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_9_dusk_editor() =
         shot("tablet_9_dusk_editor", Tab.EDITOR, setup = { openEditor(it, 1) }, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
 
-    /** Settings → ملف SRT: Subtitle Edit's three right-to-left fixes, «Reverse RTL start/end» chosen, as a left-to-right player shows it. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_srt_rtl() = shot("phone_28_srt_rtl", Tab.SETTINGS) {
-        rule.onNodeWithText("ملف SRT").performClick()
+    /** 3.0.36: Settings → ملف الترجمة: the file's settings; the right-to-left tools are the editor's, by hand. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_subtitle_file() = shot("phone_28_subtitle_file", Tab.SETTINGS) {
+        rule.onNodeWithText("ملف الترجمة").performClick()
         rule.mainClock.advanceTimeBy(1_500)
-        rule.onNodeWithText("عكس بداية السطر ونهايته").performScrollTo().performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        // the line as a left-to-right player shows the file: the full stop and the dash at their ends
-        rule.onNodeWithText("في مشغّل يعرض من اليسار").performScrollTo()
-        rule.mainClock.advanceTimeBy(1_000)
     }
 
     /** The deck on the extraction tab: the engine card opened by its own header. */
