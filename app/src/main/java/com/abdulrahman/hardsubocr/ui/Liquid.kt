@@ -324,8 +324,8 @@ internal fun BoxScope.KyantLens(
  * A control whose choice is marked by the liquid lens. [content] lays out the items and marks each
  * with `Modifier.liquidItem(i)`; the items handle their own taps (selectable), the lens handles
  * presses and drags. [axis]: the direction the lens may be dragged. [holdToDrag]: inside a scrolling
- * page, the lens is picked up by holding still, so a scroll is never mistaken for a drag. [under]:
- * [background]: the control's own surface, under the lens.
+ * page, the lens is picked up by holding still, so a scroll is never mistaken for a drag.
+ * [background]: the control's own surface, recorded with the items for Kyant's lens to bend.
  */
 @Composable
 fun LiquidSelector(

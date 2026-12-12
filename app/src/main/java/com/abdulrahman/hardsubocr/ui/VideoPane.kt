@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import com.abdulrahman.hardsubocr.ui.theme.Amber
@@ -307,16 +305,17 @@ private fun LineActions(vm: MainViewModel, player: MpvPlayer, light: Boolean) {
     val cue = i?.let { ed.cues.getOrNull(it) }
     val here = { (player.position * 1000).toLong() }
     androidx.compose.animation.AnimatedContent(cue != null, transitionSpec = { Motion.fadeThrough() }, label = "lineActions") { open ->
+        // 3.0.36: the four actions of the open line share the width (a row of pills overflowed a phone)
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             if (open && i != null && cue != null) {
-                LineChip(AppIcons.SetStart, "ضبط البداية", player.loaded, light) { ed.setStartAt(i, here()) }
-                LineChip(AppIcons.Play, "تشغيل السطر", player.loaded, light) { player.playSpan(cue.e.startMs, cue.e.endMs) }
-                LineChip(AppIcons.SetEnd, "ضبط النهاية", player.loaded, light) { ed.setEndAt(i, here()) }
+                LineTile(AppIcons.SetStart, "البداية هنا", player.loaded, light, Modifier.weight(1f)) { ed.setStartAt(i, here()) }
+                LineTile(AppIcons.Play, "تشغيل السطر", player.loaded, light, Modifier.weight(1f)) { player.playSpan(cue.e.startMs, cue.e.endMs) }
+                LineTile(AppIcons.SetEnd, "النهاية هنا", player.loaded, light, Modifier.weight(1f)) { ed.setEndAt(i, here()) }
                 val pointed = ed.syncPoints.any { it.cueId == cue.id }
-                LineChip(AppIcons.Sync, if (pointed) "نقطة مزامنة ✓" else "نقطة مزامنة", player.loaded, light) {
+                LineTile(AppIcons.Sync, if (pointed) "نقطة ✓" else "نقطة مزامنة", player.loaded, light, Modifier.weight(1f), on = pointed) {
                     ed.setSyncPoint(i, here())
                     vm.message = "نقطة مزامنة: السطر ${i + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (المزامنة من القائمة ⋮)"
                 }
@@ -324,6 +323,38 @@ private fun LineActions(vm: MainViewModel, player: MpvPlayer, light: Boolean) {
                 LineChip(AppIcons.Insert, "سطر جديد هنا", player.loaded, light) { ed.insertAt(here()) }
             }
         }
+    }
+}
+
+/** One action of the open line: its icon over its name, a share of the row's width. */
+@Composable
+private fun LineTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    enabled: Boolean,
+    light: Boolean,
+    modifier: Modifier = Modifier,
+    on: Boolean = false,
+    onClick: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (light) Color.White else scheme.onSurface
+    val tint = if (light) Color.White else scheme.primary
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(tint.copy(alpha = if (!enabled) 0.05f else if (on) 0.24f else 0.11f))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, null, Modifier.size(19.dp), tint = tint.copy(alpha = if (enabled) 1f else 0.4f))
+        Spacer(Modifier.height(3.dp))
+        Text(
+            label, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+            color = ink.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+        )
     }
 }
 

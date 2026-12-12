@@ -638,8 +638,8 @@ fun FindReplacePanel(vm: MainViewModel) {
 
 internal val FindReplace.Mode.title: String
     get() = when (this) {
-        FindReplace.Mode.CaseSensitive -> "حساس لحالة الأحرف"
-        FindReplace.Mode.CaseInsensitive -> "غير حساس لها"
+        FindReplace.Mode.CaseSensitive -> "مطابقة الحالة"
+        FindReplace.Mode.CaseInsensitive -> "تجاهل الحالة"
         FindReplace.Mode.RegularExpression -> "تعبير نمطي"
     }
 

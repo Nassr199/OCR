@@ -55,7 +55,7 @@ import java.util.Locale
  * 3.0.36: Subtitle Edit's synchronization (its Synchronization menu, [SyncTools]) on one page of the
  * editor, each tool a card:
  *
- * - «تعديل كل الأوقات» (Adjust all times): «أبكر» / «أبطأ» by the step, at once, on the lines it says;
+ * - «ضبط كل الأوقات» (Adjust all times): «مبكرًا» / «متأخرًا» (SE's Arabic: الظهور مبكراً/متأخراً) by the step, at once, on the lines it says;
  *   the total so far shown, as Subtitle Edit shows it;
  * - «مزامنة بالنقاط» (Point sync): the points set at the video from a line opened («نقطة مزامنة» under
  *   the video); one point moves every line, two or more stretch the lines between them;
@@ -110,7 +110,7 @@ fun SyncPage(vm: MainViewModel, onClose: () -> Unit) {
                             scope,
                             enabled = selection.isNotEmpty()
                         ) { scope = it; s.syncScope = it }
-                        Hint("لـ«تعديل كل الأوقات» و«تغيير السرعة»، كما في Subtitle Edit.")
+                        Hint("لـ«ضبط كل الأوقات» و«تغيير السرعة»، كما في Subtitle Edit.")
                     }
                 }
                 item(key = "adjust") { AdjustCard(vm, scope, selection, total) { delta -> total += delta } }
@@ -139,7 +139,7 @@ private fun AdjustCard(vm: MainViewModel, scope: SyncTools.Scope, selection: Lis
         ed.retimeAll(SyncTools.adjust(ed.cues.map { it.e }, d, scope, selection))
         onTotal(d)
     }
-    SectionCard("تعديل كل الأوقات", "⏱", cardPad, subtitle = "إظهار الترجمة أبكر أو أبطأ") {
+    SectionCard("ضبط كل الأوقات", "⏱", cardPad, subtitle = "الظهور مبكرًا أو متأخرًا") {
         Text("مقدار التعديل", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         MsField(step) { step = it; vm.s.syncAdjustMs = it.toInt().coerceIn(0, Int.MAX_VALUE) }
@@ -165,10 +165,10 @@ private fun AdjustCard(vm: MainViewModel, scope: SyncTools.Scope, selection: Lis
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { move(-1) }, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
-                    Icon(AppIcons.FrameBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("أبكر")
+                    Icon(AppIcons.FrameBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("مبكرًا")
                 }
                 FilledTonalButton(onClick = { move(1) }, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
-                    Text("أبطأ"); Spacer(Modifier.width(6.dp)); Icon(AppIcons.FrameNext, null, Modifier.size(18.dp))
+                    Text("متأخرًا"); Spacer(Modifier.width(6.dp)); Icon(AppIcons.FrameNext, null, Modifier.size(18.dp))
                 }
             }
         }
@@ -265,7 +265,7 @@ private fun SpeedCard(
             TextButton(onClick = { percent = 100.1001; text = fmtNum(percent) }) { Text("من الإطار المُسقط", fontSize = 13.sp) }
             TextButton(onClick = { percent = 99.9001; text = fmtNum(percent) }) { Text("إلى الإطار المُسقط", fontSize = 13.sp) }
         }
-        Hint("أكبر من 100 تقصّر الأوقات، وأصغر منها تطيلها. «الإطار المُسقط» 100.1001 و99.9001 (فرق 25 و23.976).")
+        Hint("أكبر من 100 تقصّر الأوقات، وأصغر منها تطيلها. «الإطار المُسقط» 100.1001 و99.9001 كما في Subtitle Edit (فرق 1.001 بين 24 و23.976).")
         Spacer(Modifier.height(8.dp))
         Button(onClick = {
             vm.s.syncSpeedPercent = percent.toFloat()
