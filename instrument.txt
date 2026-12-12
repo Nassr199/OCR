@@ -1,0 +1,20 @@
+
+com.abdulrahman.hardsubocr.MpvSmokeTest:s_glBindAttribLocation: bind attrib 0 name position
+s_glBindAttribLocation: bind attrib 1 name color
+s_glBindAttribLocation: bind attrib 2 name localCoord
+.
+com.abdulrahman.hardsubocr.UiOnDeviceTest:.
+
+Time: 193.392
+
+OK (2 tests)
+
+
+
+com.abdulrahman.hardsubocr.RustOnDeviceTest:.
+
+Time: 64.445
+
+OK (1 test)
+
+

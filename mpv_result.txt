@@ -1,0 +1,4 @@
+create: ok
+loaded: true after 1600 ms; error: null
+position: 6.566666666666666 duration: 10.0 paused: false aspect: 1.7777778
+screenshot: true

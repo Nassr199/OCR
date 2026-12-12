@@ -1,0 +1,63 @@
+shown
+shot dev_1_home: true
+draws while still (home, 3000 ms): 0
+tap المعالجة: found=true tab=PROCESS ok=true
+tap الإعدادات: found=true tab=SETTINGS ok=true
+tap الاستخراج: found=true tab=EXTRACT ok=true
+no «إدخال المفتاح» among: الواجهة | 🎨 | المظهر | النظام • جرافيت | المعالجة | ⚡ | القراءة والأداء | Lens وVision 4 • الذكاء الاصطناعي 4 • إعادة 6 | 🎬 | الفيديو | كل إطار • السطر يُعرف بحروفه • Rust • Vulkan | 🔋 | العمل في الخلفية | يحتاج ضبطًا ليكمل والشاشة مطفأة | النص والملف | 🧹 | الأسطر والتشكيل | Lens وVision: كما في الصورة | 🔗 | دمج المقاطع | تلقائي (حسب المحرك) | 📄 | ملف الترجمة | UTF-8 مع BOM • LF • استبدال الملف | الخدمات والبيانات | الاستخراج | المعالجة | التحرير | الإعدادات
+key button found: false
+shot dev_1b_key_entry: true
+frames drawn in 3 s with the key entry open (all windows, the field's cursor blinks): 0
+shot dev_1c_bar_folded: true
+shot dev_1d_bar_open_again: true
+appearance found: true
+shot dev_1e0_page_open: true
+shot dev_1e_page_pulled_back: true
+shot dev_1f_page_gone: true
+editor video loaded: true
+editor again from SETTINGS: players made 0, videos opened 0; main thread held 1 ms, picture ready=true in 1 ms; Total frames rendered: 4 | Janky frames: 4 (100.00%) | Janky frames (legacy): 4 (100.00%) | 90th percentile: 400ms | 99th percentile: 400ms | Number Frame deadline missed: 4
+editor again from EXTRACT: players made 0, videos opened 0; main thread held 1 ms, picture ready=true in 1 ms; Total frames rendered: 4 | Janky frames: 4 (100.00%) | Janky frames (legacy): 4 (100.00%) | 90th percentile: 300ms | 99th percentile: 300ms | Number Frame deadline missed: 4
+ui frames editor -> SETTINGS: 4 frames, over 8 ms 4, worst 21.4 ms (input 0.0, anim 4.9, layout 0.2, draw 16.3), all 73.8 ms
+ui frames SETTINGS -> editor: 4 frames, over 8 ms 3, worst 37.9 ms (input 0.0, anim 16.1, layout 0.1, draw 21.7), all 70.1 ms
+ui frames editor -> EXTRACT: 4 frames, over 8 ms 3, worst 13.6 ms (input 0.0, anim 7.5, layout 0.1, draw 5.9), all 37.5 ms
+ui frames EXTRACT -> editor: 4 frames, over 8 ms 3, worst 17.2 ms (input 0.0, anim 7.0, layout 0.2, draw 10.1), all 42.9 ms
+ui frames settings -> extract: 8 frames, over 8 ms 6, worst 16.5 ms (input 0.0, anim 3.9, layout 0.1, draw 12.5), all 77.9 ms
+ui frames bar folds: 2 frames, over 8 ms 1, worst 8.9 ms (input 0.0, anim 5.2, layout 0.1, draw 3.6), all 9.1 ms
+ui frames bar opens: 2 frames, over 8 ms 1, worst 9.2 ms (input 0.0, anim 5.0, layout 0.1, draw 4.1), all 9.4 ms
+ui frames no glass: extract -> editor: 3 frames, over 8 ms 0, worst 6.3 ms (input 0.0, anim 3.5, layout 0.1, draw 2.7), all 11.9 ms
+ui frames no glass: editor -> settings: 3 frames, over 8 ms 0, worst 6.7 ms (input 0.0, anim 4.4, layout 0.1, draw 2.2), all 12.2 ms
+ui frames no glass: settings -> extract: 3 frames, over 8 ms 0, worst 6.0 ms (input 0.0, anim 3.8, layout 0.1, draw 2.0), all 10.9 ms
+ui frames no tabs: editor -> extract: 4 frames, over 8 ms 1, worst 24.8 ms (input 0.0, anim 14.0, layout 0.1, draw 10.7), all 37.0 ms
+ui frames no tabs: extract -> editor: 4 frames, over 8 ms 1, worst 17.8 ms (input 0.0, anim 11.4, layout 0.1, draw 6.3), all 28.5 ms
+ui frames no button: editor -> extract: 4 frames, over 8 ms 3, worst 12.6 ms (input 0.0, anim 7.0, layout 0.3, draw 5.3), all 33.3 ms
+ui frames no button: extract -> editor: 4 frames, over 8 ms 3, worst 11.9 ms (input 0.0, anim 6.0, layout 0.2, draw 5.8), all 30.8 ms
+ui frames again: editor -> extract: 4 frames, over 8 ms 3, worst 76.2 ms (input 0.0, anim 70.2, layout 0.2, draw 5.8), all 101.6 ms
+ui frames again: extract -> editor: 4 frames, over 8 ms 2, worst 12.8 ms (input 0.0, anim 7.8, layout 0.4, draw 4.6), all 29.8 ms
+ui frames again 2: editor -> extract: 4 frames, over 8 ms 3, worst 11.2 ms (input 0.0, anim 6.3, layout 0.1, draw 4.7), all 31.4 ms
+ui frames again 2: extract -> editor: 4 frames, over 8 ms 3, worst 12.3 ms (input 0.0, anim 7.0, layout 0.1, draw 5.2), all 31.4 ms
+playhead: 4800 playing line: 2
+shot dev_2_editor_video: true
+draws while still (editor, video paused, 3000 ms): 0
+shot dev_2b_editor_lines_after_end: true
+video rect: 32, 424, 1016, 572
+drag: y 0.94 -> 0.6375008
+shot dev_3_subtitle_moved: true
+pinch: size 0.065 -> 0.16250063
+shot dev_4_subtitle_larger: true
+shot dev_5_fullscreen: true
+shot dev_5a_editor_no_line: true
+shot dev_5b_editor_menu: true
+shot dev_5c_editor_direction: true
+shot dev_5d_editor_save_as: true
+shot dev_5e_editor_sync: true
+shot dev_5f_editor_find: true
+to landscape
+shot dev_6_editor_land: true
+shot dev_6a_editor_tools_land: true
+shot dev_6e_editor_land_line: true
+shot dev_6b_extract_land: true
+834 dp wide: density 435 for 2272 px
+shot dev_6c_extract_land_834: true
+shot dev_6d_settings_land_834: true
+to portrait, region
+shot dev_7_region: true

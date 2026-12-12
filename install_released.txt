@@ -1,0 +1,21 @@
+-rw-r--r-- 1 runner runner 64365251 Dec 12 04:22 released-debug.apk
+-rw-r--r-- 1 runner runner 26279243 Dec 12 04:22 released.apk
+--- fresh install of the released HardSubOCR.apk
+Performing Streamed Install
+Success
+    primaryCpuAbi=arm64-v8a
+    versionCode=59 minSdk=26 targetSdk=35
+    versionName=3.0.37
+Success
+--- HardSubOCR-debug.apk first, then HardSubOCR.apk over it
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+    flags=0x0
+    primaryCpuAbi=arm64-v8a
+    versionCode=59 minSdk=26 targetSdk=35
+    versionName=3.0.37
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA LARGE_HEAP ]
+        android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+Success
