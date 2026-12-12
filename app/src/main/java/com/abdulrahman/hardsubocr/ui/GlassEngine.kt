@@ -73,6 +73,8 @@ uniform float  uStrip;
 uniform float  uWide;
 uniform float  uStripB;
 uniform float  uWideB;
+uniform float2 uWideOrigin;
+uniform float2 uWideSize;
 uniform float  uUnit;
 uniform float  uDevicePx;
 uniform float2 uCenter;
@@ -123,8 +125,8 @@ float3 softAt(float2 px) {
 }
 float3 around(float2 d) {
     if (uStripB <= 0.0) { return uSurface; }
-    float2 lim = uSize * uWideB;
-    float2 q = clamp(d * uUnit * uWideB, float2(0.5), lim - float2(0.5));
+    float2 lim = uWideSize * uWideB;
+    float2 q = clamp((d * uUnit - uWideOrigin) * uWideB, float2(0.5), lim - float2(0.5));
     half4 c = content.eval(float2(q.x, uStripB + q.y));
     return float3(c.rgb) + (1.0 - float(c.a)) * uSurface;
 }
@@ -632,13 +634,15 @@ fun DrawScope.drawKitGlass(
         drawGlassFallback(center, half, radius * unit, optics, surface, dark, alpha, touch, unit)
         return null
     }
-    // The room the glass keeps around itself: its shadow below and at its sides, what its rim mirrors.
+    // The room the glass keeps around itself for its shadow: below it and at its sides (above it the
+    // shadow is all but faded). What its rim mirrors lies further out: the wide copy reaches that far.
     val reachCss = (half.height * 2f / density * 0.55f).coerceIn(24f, 96f)
     val reach = if (optics.textured && !optics.kitRim) reachCss * density / unit else 0f
     val shadowSide = if (optics.shadow > 0f) optics.shadowSoftness * 1.5f else 0f
-    val padX = ceil(max(max(shadowSide, reach), 6f) * unit + 2f)
-    val padTop = ceil(max(reach, 6f) * unit + 2f)
-    val padBottom = ceil(max(if (optics.shadow > 0f) optics.shadowOffset * 1.6f + optics.shadowSoftness * 1.5f else 0f, max(reach, 6f)) * unit + 2f)
+    val shadowTop = if (optics.shadow > 0f) max(optics.shadowSoftness - optics.shadowOffset, 0f) else 0f
+    val padX = ceil(max(shadowSide, 6f) * unit + 2f)
+    val padTop = ceil(max(shadowTop, 6f) * unit + 2f)
+    val padBottom = ceil(max(if (optics.shadow > 0f) optics.shadowOffset * 1.6f + optics.shadowSoftness * 1.5f else 0f, 6f) * unit + 2f)
     val w = ceil(half.width * 2f + padX * 2f).toInt()
     val h = ceil(half.height * 2f + padTop + padBottom).toInt()
     val textured = optics.textured
@@ -646,9 +650,15 @@ fun DrawScope.drawKitGlass(
     val wideW = 0.25f
     val softRow = if (textured) h + 1 else 0
     val softH = if (textured) ceil(h * softW).toInt() + 2 else 0
-    val wideRow = if (textured && !optics.kitRim) softRow + softH + 1 else 0
-    val wideH = if (wideRow > 0) ceil(h * wideW).toInt() + 2 else 0
+    val mirrors = textured && !optics.kitRim
+    // the wide copy: the glass and what lies round it as far as its rim looks, from (-ext, -ext)
+    val ext = if (mirrors) ceil(reach * unit + 2f) else 0f
+    val wideFullW = w + 2f * ext
+    val wideFullH = h + 2f * ext
+    val wideRow = if (mirrors) softRow + softH + 1 else 0
+    val wideH = if (mirrors) ceil(wideFullH * wideW).toInt() + 2 else 0
     val total = h + softH + wideH + 3
+    val layerW = max(w, if (mirrors) ceil(wideFullW * wideW).toInt() + 1 else 0)
     val left = center.x - half.width - padX
     val topY = center.y - half.height - padTop
     val plain = Density(density, fontScale)
@@ -673,8 +683,8 @@ fun DrawScope.drawKitGlass(
         }
         if (wideRow > 0) {
             parts.wide.renderEffect = BlurEffect(wideSigma * wideW, wideSigma * wideW, TileMode.Clamp)
-            parts.wide.record(plain, layoutDirection, IntSize(ceil(w * wideW).toInt() + 1, wideH)) {
-                scale(wideW, wideW, pivot = Offset.Zero) { draw() }
+            parts.wide.record(plain, layoutDirection, IntSize(ceil(wideFullW * wideW).toInt() + 1, wideH)) {
+                scale(wideW, wideW, pivot = Offset.Zero) { translate(ext, ext) { draw() } }
             }
         }
     }
@@ -684,6 +694,8 @@ fun DrawScope.drawKitGlass(
     s.setFloatUniform("uWide", softW)
     s.setFloatUniform("uStripB", wideRow.toFloat())
     s.setFloatUniform("uWideB", wideW)
+    s.setFloatUniform("uWideOrigin", -ext, -ext)
+    s.setFloatUniform("uWideSize", wideFullW, wideFullH)
     s.setFloatUniform("uUnit", unit)
     s.setFloatUniform("uDevicePx", 1f / unit)
     s.setFloatUniform("uCenter", (padX + half.width) / unit, (padTop + half.height) / unit)
@@ -725,7 +737,7 @@ fun DrawScope.drawKitGlass(
     s.setFloatUniform("uShOff", optics.shadowOffset)
     s.setFloatUniform("uAlpha", alpha.coerceIn(0f, 1f))
     parts.sampler.renderEffect = android.graphics.RenderEffect.createRuntimeShaderEffect(s, "content").asComposeRenderEffect()
-    parts.sampler.record(plain, layoutDirection, IntSize(w, total)) {
+    parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) { draw() }
             translate(0f, softRow.toFloat()) { drawLayer(parts.soft) }

@@ -320,6 +320,25 @@ class UiOnDeviceTest {
                 send(touch(MotionEvent.ACTION_UP, down, listOf(to)))
                 Thread.sleep(1200)
                 shot("dev_1f_page_gone")
+                // 3.0.39: Appearance's liquid glass card (the bar's glass live over the look's colours)
+                if (tapText("المظهر")) {
+                    Thread.sleep(2500)
+                    repeat(2) {
+                        val x = dm.widthPixels * 0.5f
+                        val t0 = SystemClock.uptimeMillis()
+                        send(touch(MotionEvent.ACTION_DOWN, t0, listOf(x to dm.heightPixels * 0.8f)))
+                        for (k in 1..12) {
+                            send(touch(MotionEvent.ACTION_MOVE, t0, listOf(x to dm.heightPixels * (0.8f - 0.5f * k / 12f))))
+                            Thread.sleep(16)
+                        }
+                        send(touch(MotionEvent.ACTION_UP, t0, listOf(x to dm.heightPixels * 0.3f)))
+                        Thread.sleep(900)
+                    }
+                    Thread.sleep(1500)
+                    shot("dev_1g_appearance_glass")
+                    inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    Thread.sleep(1200)
+                }
                 inst.runOnMainSync { tab = Tab.EXTRACT }
                 Thread.sleep(800)
             }
