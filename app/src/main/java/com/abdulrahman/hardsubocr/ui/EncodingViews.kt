@@ -130,10 +130,12 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
                     }
                 }
                 item(key = "manual") {
-                    SectionCard("قراءة بترميز مختار يدويًا", "🔤", cardPad, subtitle = "إذا ظهرت الحروف طلاسم: اختر الترميز الذي تظهر به المعاينة صحيحة") {
+                    SectionCard("قراءة بترميز مختار يدويًا", "🔤", cardPad, subtitle = "إن ظهرت حروف الملف طلاسم") {
                         if (!ed.canReread) {
                             Hint("للملفات المفتوحة من الجهاز: هذه الترجمة لم تُقرأ من ملف (أو كتبها التطبيق UTF-8).")
                         } else {
+                            Hint("اختر الترميز الذي تظهر به المعاينة صحيحة، ثم اقرأ الملف به.")
+                            Spacer(Modifier.height(8.dp))
                             EncodingList(pick, includeUtf8 = true) { pick = it }
                             Spacer(Modifier.height(10.dp))
                             Text("معاينة • ${pick.title}", style = MaterialTheme.typography.labelLarge, color = scheme.primary)
@@ -147,10 +149,12 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
                                     .verticalScroll(rememberScrollState())
                                     .padding(12.dp)
                             ) {
+                                // each line in its own direction, across the box: the times from the left, Arabic from the right
                                 Text(
                                     preview,
                                     style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr),
-                                    fontSize = 13.sp, lineHeight = 19.sp
+                                    fontSize = 13.sp, lineHeight = 19.sp,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
