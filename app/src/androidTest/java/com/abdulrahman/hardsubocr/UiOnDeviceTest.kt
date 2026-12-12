@@ -575,6 +575,19 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             Thread.sleep(7000)
             shot("dev_7_region")
+            // 3.0.39: the glass in the dark: black-tinted clear glass over a dark page
+            inst.runOnMainSync { roi = false; com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK }
+            Thread.sleep(2500)
+            inst.runOnMainSync { tab = Tab.EXTRACT }
+            Thread.sleep(3000)
+            shot("dev_8_dark_home")
+            inst.runOnMainSync { tab = Tab.EDITOR }
+            Thread.sleep(3500)
+            shot("dev_8b_dark_editor")
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(3000)
+            shot("dev_8c_dark_settings")
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
         } finally {
             File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
             current().let { a -> inst.runOnMainSync { a?.finish() } }
