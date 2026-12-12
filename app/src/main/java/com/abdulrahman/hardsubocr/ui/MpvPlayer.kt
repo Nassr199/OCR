@@ -121,7 +121,16 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     }
 
     fun resize(width: Int, height: Int) {
-        if (!released) mpv.setPropertyString("android-surface-size", "${width}x$height")
+        if (released) return
+        mpv.setPropertyString("android-surface-size", "${width}x$height")
+        // 3.0.37: paused, mpv keeps its last picture at the old size (a smaller picture in a corner of the
+        // new one until it plays): drawn again, at the same frame, once the size has settled
+        main.removeCallbacks(redraw)
+        main.postDelayed(redraw, 160)
+    }
+
+    private val redraw = Runnable {
+        if (!released && loaded && paused) mpv.command(arrayOf("seek", position.toString(), "absolute+exact"))
     }
 
     /**

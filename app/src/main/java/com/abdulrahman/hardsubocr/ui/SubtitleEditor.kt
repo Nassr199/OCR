@@ -38,7 +38,7 @@ data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name:
 enum class RtlTool(val title: String, val note: String, val what: String) {
     REVERSE(
         "عكس بداية السطر ونهايته", "Reverse RTL start/end",
-        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، للمشغّلات القديمة التي تبدأ السطر من اليسار؛ فيظهر هنا معكوسًا كما صار في الملف. وتطبيقه مرة ثانية يعيده كما كان."
+        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، فتظهر في مكانها الصحيح في المشغّلات التي تبدأ السطر من اليسار. وتطبيقه مرة ثانية يعيده كما كان."
     ),
     EMBED(
         "علامات اتجاه يونيكود", "Fix RTL via Unicode tags",

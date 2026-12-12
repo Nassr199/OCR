@@ -223,8 +223,8 @@ fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
 
 /**
  * The subtitle drawn over the video, as Subtitle Edit previews it (bold white, a black outline and a
- * soft shadow; 3.0.36: each line as it is in the file, in the direction of its first letter, as the
- * list and the line being edited show it, and as players read it — nothing added to it),
+ * soft shadow; 3.0.36: each line as it is in the file, laid out from the left as players and Subtitle
+ * Edit's mpv preview lay it out — nothing added to it — so a line needing a right-to-left fix shows it),
  * where [look] puts it. With [editable]: a finger on the subtitle moves it, two fingers anywhere on the
  * video size it (and move it), without limit in steps; a tap elsewhere is [onTap]. While it is being
  * adjusted and nothing is shown at this time, [ghost] stands in for it.
@@ -311,7 +311,7 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
             val base = TextStyle(
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
                 fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                textDirection = TextDirection.Content, platformStyle = PlatformTextStyle(includeFontPadding = false)
+                textDirection = TextDirection.Ltr, platformStyle = PlatformTextStyle(includeFontPadding = false)
             )
             val ghostly = text.isNullOrBlank()
             Layout(

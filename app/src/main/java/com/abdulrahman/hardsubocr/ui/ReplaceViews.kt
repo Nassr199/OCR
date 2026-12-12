@@ -5,6 +5,11 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -576,72 +581,106 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         }
     }
 
+    // 3.0.37: a find bar — three short rows: find (its count in it) with up / down; replace with its two
+    // actions; Subtitle Edit's options as chips, a line under them saying what the one set does
+    val ok = search.isNotEmpty() && !badRegex
+    val count = when {
+        search.isEmpty() -> null
+        badRegex -> "خطأ"
+        total == 0 -> "لا نتائج"
+        ordinal > 0 -> "$ordinal من $total"
+        else -> if (total == 1) "نتيجة" else "$total نتائج"
+    }
     Column(
         Modifier
             .fillMaxWidth()
             .padding(start = 8.dp, end = 8.dp, top = 6.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(scheme.surfaceContainerHigh.copy(alpha = if (isDarkScheme()) 0.6f else 0.8f))
-            // never taller than its share: the lines stay in view under it
             .heightIn(max = maxHeight)
             .verticalScroll(rememberScrollState())
-            .padding(12.dp),
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // ---- find: the text and its history; under it how many, which one, and up / down between them
-        val ok = search.isNotEmpty() && !badRegex
-        Box {
-            OutlinedTextField(
-                search, { search = it; ed.findHit = null; result = null; replaced = 0 },
-                label = { Text("بحث عن") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-                isError = badRegex,
-                trailingIcon = if (history.isNotEmpty()) ({
-                    IconButton(onClick = { historyMenu = true }) { Icon(AppIcons.History, "عمليات البحث الأخيرة") }
-                }) else null
-            )
-            DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
-                history.forEach { h ->
-                    DropdownMenuItem(
-                        text = { Text(h, maxLines = 1) },
-                        onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
-                        trailingIcon = {
-                            IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
-                                Icon(Icons.Filled.Close, "إزالة", Modifier.size(18.dp))
+        // ---- find
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                FindField(
+                    search, { search = it; ed.findHit = null; result = null; replaced = 0 }, "بحث عن",
+                    error = badRegex,
+                    leading = {
+                        if (history.isNotEmpty()) IconButton(onClick = { historyMenu = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(AppIcons.History, "عمليات البحث الأخيرة", Modifier.size(20.dp))
+                        } else Icon(Icons.Filled.Search, null, Modifier.padding(horizontal = 8.dp).size(20.dp), tint = scheme.onSurfaceVariant)
+                    },
+                    trailing = if (count == null) null else ({
+                        Text(
+                            count, fontSize = 12.sp, maxLines = 1, fontWeight = if (ordinal > 0) FontWeight.SemiBold else FontWeight.Normal,
+                            color = when { badRegex || total == 0 -> scheme.error; ordinal > 0 -> scheme.primary; else -> scheme.onSurfaceVariant },
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    })
+                )
+                DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
+                    history.forEach { h ->
+                        DropdownMenuItem(
+                            text = { Text(h, maxLines = 1) },
+                            onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
+                            trailingIcon = {
+                                IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
+                                    Icon(Icons.Filled.Close, "إزالة", Modifier.size(18.dp))
+                                }
                             }
-                        }
-                    )
+                        )
+                    }
+                    DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
                 }
-                DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when {
-                    badRegex -> "تعبير نمطي غير صالح"
-                    search.isEmpty() -> "اكتب ما تبحث عنه"
-                    total == 0 -> "لا تطابق"
-                    ordinal > 0 -> "التطابق $ordinal من $total"
-                    else -> if (total == 1) "تطابق واحد" else "$total تطابق"
-                },
-                style = MaterialTheme.typography.bodyMedium, fontWeight = if (ordinal > 0) FontWeight.SemiBold else FontWeight.Normal,
-                color = when { badRegex -> scheme.error; ordinal > 0 -> scheme.primary; else -> scheme.onSurfaceVariant },
-                modifier = Modifier.weight(1f), maxLines = 1
-            )
-            // the lines run down the list: up is the one before, down the one after
-            FilledTonalIconButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.size(40.dp)) {
-                Icon(Icons.Filled.KeyboardArrowUp, "السابق")
             }
             Spacer(Modifier.width(6.dp))
-            FilledTonalIconButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.size(40.dp)) {
+            // the lines run down the list: up is the one before, down the one after
+            FilledTonalIconButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.size(42.dp)) {
+                Icon(Icons.Filled.KeyboardArrowUp, "السابق")
+            }
+            Spacer(Modifier.width(4.dp))
+            FilledTonalIconButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.size(42.dp)) {
                 Icon(Icons.Filled.KeyboardArrowDown, "التالي")
             }
         }
         // ---- replace
-        OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, singleLine = true, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { replaceOne() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال والتالي", maxLines = 1) }
-            FilledTonalButton(onClick = { replaceAll() }, enabled = ok && total > 0, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp)) { Text("استبدال الكل", maxLines = 1) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FindField(replace, { replace = it }, "استبدال بـ", modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(6.dp))
+            Button(
+                onClick = { replaceOne() }, enabled = ok && total > 0, modifier = Modifier.height(42.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) { Text("استبدال", fontSize = 13.sp, maxLines = 1) }
+            Spacer(Modifier.width(4.dp))
+            FilledTonalButton(
+                onClick = { replaceAll() }, enabled = ok && total > 0, modifier = Modifier.height(42.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            ) { Text("الكل", fontSize = 13.sp, maxLines = 1) }
         }
+        // ---- Subtitle Edit's options
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OptionChip("Aa", "حالة الأحرف", mode == FindReplace.Mode.CaseSensitive) {
+                mode = if (mode == FindReplace.Mode.CaseSensitive) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.CaseSensitive
+                s.findMode = mode; ed.findHit = null; result = null
+            }
+            OptionChip("ab", "كلمة كاملة", whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression) {
+                whole = !whole; s.findWholeWord = whole; ed.findHit = null; result = null
+            }
+            OptionChip(".*", "تعبير نمطي", mode == FindReplace.Mode.RegularExpression) {
+                mode = if (mode == FindReplace.Mode.RegularExpression) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.RegularExpression
+                s.findMode = mode; ed.findHit = null; result = null
+            }
+        }
+        val note = when {
+            mode == FindReplace.Mode.RegularExpression -> mode.what
+            mode == FindReplace.Mode.CaseSensitive -> mode.what
+            whole -> "كلمة كاملة: لا يجد «حسن» داخل «حسناً»."
+            else -> null
+        }
+        if (note != null) Hint(note)
         androidx.compose.animation.AnimatedVisibility(result != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             val r = result
             if (r != null) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -650,18 +689,6 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                 Text(r.first, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
         }
-        // ---- how to match: Subtitle Edit's three modes, each said in a line; «whole word»
-        Spacer(Modifier.height(2.dp))
-        Text("طريقة البحث", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
-        Segmented(
-            listOf(FindReplace.Mode.CaseInsensitive, FindReplace.Mode.CaseSensitive, FindReplace.Mode.RegularExpression).map { it to it.title },
-            mode, modifier = Modifier.fillMaxWidth()
-        ) { mode = it; s.findMode = it; ed.findHit = null; result = null }
-        Hint(mode.what)
-        SwitchRow(
-            "كلمة كاملة", if (mode == FindReplace.Mode.RegularExpression) "لا تُستعمل مع التعبير النمطي" else "لا يجد «حسن» داخل «حسناً»",
-            whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression
-        ) { whole = it; s.findWholeWord = it; ed.findHit = null; result = null }
     }
 
     wrap?.let { msg ->
@@ -672,6 +699,77 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
             confirmButton = { TextButton(onClick = { val a = wrapAction; wrap = null; wrapAction = null; wrapNo = null; a?.invoke() }) { Text("نعم") } },
             dismissButton = { TextButton(onClick = { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() }) { Text("لا") } }
         )
+    }
+}
+
+/** A short text field of the find bar: [leading] and [trailing] inside it, the hint while it is empty. */
+@Composable
+private fun FindField(
+    value: String,
+    onChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+    error: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    var focused by remember { mutableStateOf(false) }
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(scheme.surface.copy(alpha = 0.7f))
+                    .border(
+                        if (focused || error) 1.5.dp else 1.dp,
+                        when { error -> scheme.error; focused -> scheme.primary; else -> scheme.outlineVariant },
+                        RoundedCornerShape(14.dp)
+                    )
+                    .padding(start = if (leading == null) 12.dp else 2.dp, end = if (trailing == null) 12.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                leading?.invoke()
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+                    inner()
+                }
+                trailing?.invoke()
+            }
+        }
+    )
+}
+
+/** One of Subtitle Edit's find options as a chip: its sign and its name, lit while it is set. */
+@Composable
+private fun OptionChip(sign: String, label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(50))
+            .background(if (on) scheme.primary else scheme.surface.copy(alpha = 0.6f))
+            .border(1.dp, if (on) scheme.primary else scheme.outlineVariant, RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.4f)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            sign, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) scheme.onPrimary else scheme.primary,
+            style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface, maxLines = 1)
     }
 }
 
