@@ -38,7 +38,7 @@ data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name:
 enum class RtlTool(val title: String, val note: String, val what: String) {
     REVERSE(
         "عكس بداية السطر ونهايته", "Reverse RTL start/end",
-        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، للمشغّلات القديمة التي تبدأ السطر من اليسار؛ فيظهر هنا معكوسًا كما صار في الملف. وتطبيقه مرة ثانية يعيده كما كان."
+        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، فتظهر في مكانها الصحيح في المشغّلات التي تبدأ السطر من اليسار. وتطبيقه مرة ثانية يعيده كما كان."
     ),
     EMBED(
         "علامات اتجاه يونيكود", "Fix RTL via Unicode tags",
@@ -115,6 +115,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     var pics by mutableStateOf<List<EditorPic>>(emptyList()); private set
     var picsLoading by mutableStateOf(false); private set
     var dirty by mutableStateOf(false); private set
+    /** 3.0.38: «Right-to-left mode», off by default ([Settings.editorRtl]): off, lines as players lay them out. */
+    var rtlMode by mutableStateOf(settings.editorRtl)
     /** What was found on opening (shown under the title until put away). */
     var openNote by mutableStateOf<String?>(null)
     var selected by mutableStateOf<Int?>(null)

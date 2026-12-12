@@ -242,6 +242,10 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(800)
     }
 
+    /** «Right-to-left mode» on (off by default): an Arabic line laid out for an Arabic reader. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_59_editor_rtl_mode() =
+        shot("phone_59_editor_rtl_mode", Tab.EDITOR, setup = { openEditor(it, null); it.editor.rtlMode = true })
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_54_editor_menu() =
         shot("phone_54_editor_menu", Tab.EDITOR, setup = { openEditor(it, null) }) { openMenu() }
 

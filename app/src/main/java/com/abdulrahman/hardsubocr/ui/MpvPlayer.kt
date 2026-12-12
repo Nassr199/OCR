@@ -121,8 +121,21 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     }
 
     fun resize(width: Int, height: Int) {
-        if (!released) mpv.setPropertyString("android-surface-size", "${width}x$height")
+        if (released) return
+        mpv.setPropertyString("android-surface-size", "${width}x$height")
+        // 3.0.38: paused, mpv's output does not wake to the new size (its last picture stays at the old
+        // size, smaller, in a corner, until it plays): once the size has settled it is woken by a change of
+        // the zoom too small to see, then the zoom put back — the same frame drawn again, nothing decoded
+        main.removeCallbacks(redraw)
+        main.postDelayed(redraw, 160)
     }
+
+    private val redraw = Runnable {
+        if (released || !loaded || !paused) return@Runnable
+        mpv.setPropertyDouble("video-zoom", 0.000001)
+        main.postDelayed(unzoom, 32)
+    }
+    private val unzoom = Runnable { if (!released) mpv.setPropertyDouble("video-zoom", 0.0) }
 
     /**
      * The view of [s] went away (its texture already freed with it, so mpv's drawing there fails at

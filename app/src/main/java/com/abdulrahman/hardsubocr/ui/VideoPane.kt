@@ -111,8 +111,6 @@ fun VideoPane(
     controls: Boolean = true
 ) {
     val player = slot.player
-    // [controls] off (while finding): the deck folds away and the video waits, paused
-    LaunchedEffect(controls, player) { if (!controls && player != null && !player.paused) player.togglePause() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
         VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
@@ -131,48 +129,49 @@ fun VideoPane(
     }
 }
 
-/** The timeline, the transport and the line's actions: the deck under the picture, and over it on the whole screen ([light]). */
+/**
+ * The deck under the picture, and over it on the whole screen ([light]): 3.0.37 two rows — the video's
+ * place, the timeline and its length in one; the transport in the other — and the open line's actions
+ * under them while a line is open. A subtitle running past the video's end says so in a line of its own.
+ */
 @Composable
 private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi, compact: Boolean, light: Boolean, onFullscreen: () -> Unit) {
     val ed = vm.editor
     val entries by remember { derivedStateOf { ed.cues.map { it.e } } }
-    SeekBar(
-        position = { ui.scrub ?: player.position }, duration = player.duration,
-        entries = entries,
-        enabled = player.loaded,
-        onScrub = { t -> ui.scrub = t; if (t != null) player.seek(t, exact = false) },
-        onSeek = { player.seek(it) },
-        current = ed.playing,
-        light = light
-    )
-    TimeRow(player, ui, entries, light)
-    TransportRow(vm, player, compact, onFullscreen = onFullscreen, light = light)
-    LineActions(vm, player, light, compact)
-}
-
-/** The video's place and its length under the bar, and a word when lines start after its end. */
-@Composable
-private fun TimeRow(player: MpvPlayer, ui: EditorPlayerUi, entries: List<com.abdulrahman.hardsubocr.core.SubEntry>, light: Boolean) {
     val ink = if (light) Color.White else MaterialTheme.colorScheme.onSurface
     val after = remember(entries, player.duration) { linesAfterEnd(entries, player.duration) }
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            VideoClock({ ui.scrub ?: player.position }, ink, 12.5.sp)
-            Spacer(Modifier.weight(1f))
-            if (after > 0) {
-                // a subtitle longer than the video (or of another one): its lines past the end are not on the bar
-                Text(
-                    "⁨$after سطر بعد نهاية الفيديو⁩", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 8.dp).background(Amber.copy(alpha = 0.14f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-                Spacer(Modifier.weight(1f))
-            }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            VideoClock({ ui.scrub ?: player.position }, ink, if (compact) 11.5.sp else 12.sp)
+            SeekBar(
+                position = { ui.scrub ?: player.position }, duration = player.duration,
+                entries = entries,
+                enabled = player.loaded,
+                onScrub = { t -> ui.scrub = t; if (t != null) player.seek(t, exact = false) },
+                onSeek = { player.seek(it) },
+                modifier = Modifier.weight(1f),
+                current = ed.playing,
+                light = light
+            )
             Text(
                 videoClock(player.duration).substringBeforeLast('.'), color = ink.copy(alpha = 0.6f), maxLines = 1,
-                style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum")
+                style = androidx.compose.ui.text.TextStyle(fontSize = if (compact) 11.sp else 11.5.sp, fontFeatureSettings = "tnum")
             )
         }
     }
+    if (after > 0) {
+        // a subtitle longer than the video (or of another one): its lines past the end are not on the bar
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                "$after سطر بعد نهاية الفيديو", color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                modifier = Modifier
+                    .background(Amber.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
+            )
+        }
+    }
+    TransportRow(vm, player, compact, onFullscreen = onFullscreen, light = light)
+    LineActions(vm, player, light, compact)
 }
 
 /** The picture's place in the layout: as large as fits at the video's shape; [VideoLayer] draws the picture there. */
@@ -221,7 +220,8 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
                 look = look,
                 editable = player != null,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
-                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() }
+                onTap = { if (full) ui.controls = !ui.controls else player?.togglePause() },
+                rtl = ed.rtlMode
             )
         }
     }
@@ -373,13 +373,13 @@ private fun LineTile(
             .clip(RoundedCornerShape(14.dp))
             .background(tint.copy(alpha = if (!enabled) 0.05f else if (on) 0.24f else 0.11f))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = if (compact) 5.dp else 7.dp),
+            .padding(horizontal = 4.dp, vertical = if (compact) 4.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, null, Modifier.size(if (compact) 17.dp else 19.dp), tint = tint.copy(alpha = if (enabled) 1f else 0.4f))
-        Spacer(Modifier.height(if (compact) 2.dp else 3.dp))
+        Icon(icon, null, Modifier.size(if (compact) 16.dp else 18.dp), tint = tint.copy(alpha = if (enabled) 1f else 0.4f))
+        Spacer(Modifier.height(2.dp))
         Text(
-            label, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+            label, fontSize = 11.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
             color = ink.copy(alpha = if (enabled) 1f else 0.4f), maxLines = 1,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )

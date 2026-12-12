@@ -422,11 +422,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         bar()
                         // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
                         if (slot != null) {
-                            // 3.0.36: while finding, the video is at its smallest and its controls fold away (paused):
-                            // the lines found keep their room under the find panel
+                            // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
+                            // the video's surface): the lines found keep their room under the find bar
                             VideoPane(
                                 vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                videoModifier = Modifier.heightIn(max = screenH * (if (searching) 0.16f else share)),
+                                videoModifier = Modifier.heightIn(max = screenH * share),
                                 controls = !searching
                             )
                             SplitHandle(
@@ -534,12 +534,18 @@ private fun EditorWorkspace(vm: MainViewModel) {
 private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     val ed = vm.editor
     val picked = ed.marking && ed.marked.isNotEmpty()
+    var rtl by remember { mutableStateOf(ed.rtlMode) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(swashTitle("اتجاه النص")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Hint("كل سطر يظهر كما هو في الملف، في القائمة وعند التحرير وعلى الفيديو، باتجاه أول حرف فيه كما تعرضه المشغّلات الحديثة. فما تفعله هذه الأدوات تراه في الحال.")
+                SwitchRow(
+                    "وضع من اليمين لليسار",
+                    if (rtl) "مفعّل: السطر العربي يظهر كما يقرؤه قارئ العربية، في القائمة وعند التحرير وعلى الفيديو («Right-to-left mode» في Subtitle Edit). أطفئه لترى الأسطر كما هي في الملف."
+                    else "مطفأ (العرض الأصلي): كل سطر يظهر كما هو في الملف، كما تعرضه المشغّلات ومعاينة Subtitle Edit، يبدأ من اليسار. فإن ظهرت النقطة أو علامة الاستفهام أو الشرطة في الطرف الخطأ فالسطر يحتاج إحدى الأداتين الأوليين.",
+                    rtl
+                ) { rtl = it; vm.s.editorRtl = it; ed.rtlMode = it }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     if (picked) "على ${ed.marked.size} سطر محدد" else "على كل الأسطر (${ed.cues.size})",
@@ -708,8 +714,8 @@ private fun EditorBar(
             IconButton(onClick = onSearch) { Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث واستبدال") }
         }
         AnimatedVisibility(searching, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            // 3.0.36: at most two fifths of the screen (it scrolls inside): the lines found stay in view under it
-            FindReplacePanel(vm, maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.4f).dp)
+            // 3.0.37: a compact find bar, at most a little over half the screen (it scrolls inside on a phone on its side)
+            FindReplacePanel(vm, maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
         }
     }
 }
@@ -767,7 +773,7 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             }
             CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
             Spacer(Modifier.height(4.dp))
-            CueText(cue.e.text)
+            CueText(cue.e.text, rtl = ed.rtlMode)
         }
     }
 }
@@ -803,7 +809,7 @@ private fun CueRow(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(6.dp))
         }
         CueMeta(i, cue.e, ed.flags(i), mark = if (ed.marking) marked else null, now = now)
-        CueText(cue.e.text, maxLines = 2)
+        CueText(cue.e.text, maxLines = 2, rtl = ed.rtlMode)
     }
 }
 
@@ -854,16 +860,20 @@ private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: 
 }
 
 /**
- * A line's text as the file has it. 3.0.36: each line in the direction of its first letter (or of a
- * direction mark the file has there), from that side — as the line being edited and the video show it.
+ * A line's text as the file has it. By default laid out as players lay a subtitle line out and as
+ * Subtitle Edit's video preview shows it (from the left, libass's default): an Arabic line not fixed for
+ * them shows its full stop, question mark or dash at the wrong end here too; fixed («عكس بداية السطر
+ * ونهايته» or «علامات اتجاه يونيكود») it reads right. Set to the right of its box, as the screen reads.
+ * In «Right-to-left mode» ([rtl]) by its own letters, an Arabic line from the right. The same in the line
+ * being edited and on the video.
  */
 @Composable
-private fun CueText(text: String, maxLines: Int = Int.MAX_VALUE) {
+private fun CueText(text: String, maxLines: Int = Int.MAX_VALUE, rtl: Boolean = false) {
     Text(
         text.ifBlank { "—" },
         style = MaterialTheme.typography.bodyLarge.copy(
-            textDirection = TextDirection.Content,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Start
+            textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr,
+            textAlign = if (rtl) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Right
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
@@ -894,7 +904,13 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             modifier = Modifier.fillMaxWidth(),
             // 3.0.28: the match of the find and replace, lit in place
             visualTransformation = findHighlight(ed.findHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
-            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content, fontSize = if (big) 19.sp else 17.sp),
+            // as the list and the video show it: as players lay it out (from the left), or in «Right-to-left mode»
+            // by its own letters
+            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                textDirection = if (ed.rtlMode) TextDirection.Content else TextDirection.Ltr,
+                textAlign = if (ed.rtlMode) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Right,
+                fontSize = if (big) 19.sp else 17.sp
+            ),
             minLines = 2,
             shape = RoundedCornerShape(16.dp),
             keyboardOptions = KeyboardOptions.Default
