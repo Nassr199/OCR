@@ -1,0 +1,84 @@
+name: Rust engine check
+
+# 3.0.34: the letters engine's per-frame stage in Rust (native/rust) against the app's own Kotlin code, every
+# int of the picture and of the letters, on real film frames with burnt-in subtitles (bench/rust/frames.sh) and
+# generated pictures — on x86_64 (the portable code) and on a real arm64 CPU (the NEON code) — then timed.
+# Also builds the Android libraries (all ABIs, 16 KB pages). Runs on the work-in-progress branch "vk-test" (never
+# built for release, see build-apk.yml) when the commit message asks for it with "[rust]". Nothing is released.
+on:
+  push:
+    branches: [ "vk-test" ]
+  workflow_dispatch:
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[rust]')
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ ubuntu-24.04-arm, ubuntu-latest ]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Rust toolchain
+        run: |
+          if ! command -v cargo >/dev/null; then
+            curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: The crate's own tests (fast code against the line-by-line port of the Kotlin code)
+        run: |
+          rustc --version
+          uname -m; grep -m1 -i -E "model name|cpu part|features" /proc/cpuinfo || true
+          lscpu | grep -i -E "model name|vendor|flags" | head -3 || true
+          cd native/rust && cargo test --release
+          cargo test --release -- --ignored --nocapture timing
+
+      - name: The same tests as 32-bit code (armeabi-v7a phones run the portable code in 32 bits)
+        if: matrix.runner == 'ubuntu-latest'
+        run: |
+          sudo apt-get -qq update >/dev/null && sudo apt-get -qq install -y gcc-multilib >/dev/null
+          rustup target add i686-unknown-linux-gnu
+          cd native/rust && cargo test --release --target i686-unknown-linux-gnu
+
+      - name: The library for this machine (for the JVM)
+        run: cd native/rust && cargo build --release
+
+      - name: Kotlin compiler and libraries
+        run: |
+          curl -sSfL -o kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip
+          unzip -q kc.zip
+          mkdir libs
+          M=https://repo1.maven.org/maven2/org/jetbrains/kotlinx
+          curl -sSfL -o libs/coroutines.jar $M/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar
+          curl -sSfL -o libs/ser-core.jar $M/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
+          curl -sSfL -o libs/ser-json.jar $M/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
+
+      - name: Real frames (Sintel and Big Buck Bunny, CC BY 3.0; subtitles burnt in by libass)
+        run: bash bench/rust/frames.sh frames
+
+      - name: Compile the app's core + the check
+        run: |
+          kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar \
+            app/src/main/java/com/abdulrahman/hardsubocr/core/*.kt bench/rust/RustCheck.kt -include-runtime -d check.jar
+
+      - name: Rust against Kotlin
+        run: java -Xmx6g -Djava.library.path=native/rust/target/release -cp check.jar:libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar RustCheckKt frames
+
+      - name: Where the tracker's time goes (one thread in the app; sampled by JFR)
+        run: |
+          CP=check.jar:libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar
+          java -Xmx4g -XX:StartFlightRecording=filename=t.jfr,settings=profile -Djava.library.path=native/rust/target/release -cp $CP RustCheckKt frames tracker
+          jfr print --json --events jdk.ExecutionSample t.jfr | python3 bench/rust/hot.py
+
+      - name: Android libraries (NDK, all ABIs, 16 KB pages)
+        if: matrix.runner == 'ubuntu-latest'
+        run: bash native/rust/build_android.sh
