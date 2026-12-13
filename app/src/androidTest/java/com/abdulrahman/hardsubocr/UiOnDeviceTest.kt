@@ -149,10 +149,13 @@ class UiOnDeviceTest {
         val a = current() ?: return
         var n = 0
         val l = android.view.ViewTreeObserver.OnDrawListener { n++ }
+        val f0 = com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames
+        val g0 = com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws
+        val e0 = com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.addOnDrawListener(l) }
         Thread.sleep(ms)
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.removeOnDrawListener(l) }
-        note("draws while still ($label, ${ms} ms): $n")
+        note("draws while still ($label, ${ms} ms): $n; glass spring frames ${com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames - f0}, glass drawn ${com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws - g0}, effects made ${com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade - e0}")
     }
 
     /** Frames the app has drawn so far, all its windows (a dialog's too), as `dumpsys gfxinfo` counts them. */
@@ -201,6 +204,29 @@ class UiOnDeviceTest {
         Thread.sleep(40)
         send(touch(MotionEvent.ACTION_UP, down, listOf(p)))
         return true
+    }
+
+    /** Whether some text on screen reads [label]. */
+    private fun hasText(label: String): Boolean {
+        var found = false
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60 || found) return
+            if (n.text?.toString() == label || n.contentDescription?.toString() == label) found = true
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        return found
+    }
+
+    /** 3.0.39: waits (up to [ms]) for text reading [label] to come on screen (a sheet slides in at its own pace). */
+    private fun waitText(label: String, ms: Long = 12_000): Boolean {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            if (hasText(label)) return true
+            Thread.sleep(300)
+        }
+        note("«$label» did not come in $ms ms")
+        return false
     }
 
     /** One finger from [from] to [to] in [steps] moves. */
@@ -256,6 +282,19 @@ class UiOnDeviceTest {
             Thread.sleep(6000)
             shot("dev_1_home")
             drawsWhileStill("home")
+            // 3.0.39: the same with each part of the glass taken away, to see which keeps the screen drawing
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "no glass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "no tabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b },
+                "no button" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b }
+            )) {
+                inst.runOnMainSync { set(true) }
+                Thread.sleep(2500)
+                drawsWhileStill("home, $label")
+                inst.runOnMainSync { set(false) }
+                Thread.sleep(1500)
+            }
+            drawsWhileStill("home again")
             // 3.0.30: quick taps on the bar's tabs choose them (3.0.29 moved only with a swipe)
             for ((label, want) in listOf("المعالجة" to Tab.PROCESS, "الإعدادات" to Tab.SETTINGS, "الاستخراج" to Tab.EXTRACT)) {
                 val found = tapText(label)
@@ -320,6 +359,25 @@ class UiOnDeviceTest {
                 send(touch(MotionEvent.ACTION_UP, down, listOf(to)))
                 Thread.sleep(1200)
                 shot("dev_1f_page_gone")
+                // 3.0.39: Appearance's liquid glass card (the bar's glass live over the look's colours)
+                if (tapText("المظهر")) {
+                    Thread.sleep(2500)
+                    repeat(2) {
+                        val x = dm.widthPixels * 0.5f
+                        val t0 = SystemClock.uptimeMillis()
+                        send(touch(MotionEvent.ACTION_DOWN, t0, listOf(x to dm.heightPixels * 0.8f)))
+                        for (k in 1..12) {
+                            send(touch(MotionEvent.ACTION_MOVE, t0, listOf(x to dm.heightPixels * (0.8f - 0.5f * k / 12f))))
+                            Thread.sleep(16)
+                        }
+                        send(touch(MotionEvent.ACTION_UP, t0, listOf(x to dm.heightPixels * 0.3f)))
+                        Thread.sleep(900)
+                    }
+                    Thread.sleep(1500)
+                    shot("dev_1g_appearance_glass")
+                    inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    Thread.sleep(1200)
+                }
                 inst.runOnMainSync { tab = Tab.EXTRACT }
                 Thread.sleep(800)
             }
@@ -401,6 +459,21 @@ class UiOnDeviceTest {
             Thread.sleep(1500)
             report.append("playhead: ").append(vm!!.editor.playheadMs).append(" playing line: ").append(vm!!.editor.playing).append('\n')
             shot("dev_2_editor_video")
+            // 3.0.39: the paused picture after a seek, with each part of the glass taken away (on the emulator
+            // a grid crossed the picture with the glass on): which part, if any, has to do with it
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "noglass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "notabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b; com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b },
+                "glass" to { _ -> }
+            )) {
+                inst.runOnMainSync { set(true); vm!!.editor.selected = 1 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 2_600..4_700 }
+                Thread.sleep(2500)
+                shot("dev_2s_seek_$label")
+                inst.runOnMainSync { set(false); vm!!.editor.selected = 2 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
+                Thread.sleep(1500)
+            }
             drawsWhileStill("editor, video paused")
 
             // 3.0.36: a subtitle longer than the video: lines past its end are said under the bar, not drawn past it
@@ -440,17 +513,17 @@ class UiOnDeviceTest {
             Thread.sleep(1000)
             shot("dev_5a_editor_no_line")
             if (tapText("المزيد")) {
-                Thread.sleep(900)
+                waitText("التحرير"); waitText("تحديد الكل"); Thread.sleep(800)
                 shot("dev_5b_editor_menu")
-                if (tapText("اتجاه النص")) { Thread.sleep(1000); shot("dev_5c_editor_direction"); tapText("إغلاق"); Thread.sleep(800) }
+                if (tapText("اتجاه النص")) { waitText("إغلاق"); Thread.sleep(800); shot("dev_5c_editor_direction"); tapText("إغلاق"); Thread.sleep(1500) }
             }
             if (tapText("المزيد")) {
-                Thread.sleep(900)
-                if (tapText("حفظ باسم")) { Thread.sleep(1000); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(800) }
+                waitText("تحديد الكل"); Thread.sleep(500)
+                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) { waitText("إلغاء"); Thread.sleep(800); shot("dev_5d_editor_save_as"); tapText("إلغاء"); Thread.sleep(1500) }
             }
             if (tapText("المزيد")) {
-                Thread.sleep(900)
-                if (tapText("مزامنة التوقيت")) { Thread.sleep(1500); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1200) }
+                waitText("تحديد الكل"); Thread.sleep(500)
+                if (tapText("مزامنة التوقيت")) { waitText("رجوع"); Thread.sleep(1200); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1500) }
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
@@ -464,7 +537,7 @@ class UiOnDeviceTest {
             Thread.sleep(2500)
             shot("dev_6_editor_land")
             // 3.0.36: the editor's tools on a phone on its side: a card in the middle, all of it in view
-            if (tapText("المزيد")) { Thread.sleep(1200); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(900) }
+            if (tapText("المزيد")) { waitText("تحديد الكل"); Thread.sleep(1000); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
             // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)
@@ -502,6 +575,19 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             Thread.sleep(7000)
             shot("dev_7_region")
+            // 3.0.39: the glass in the dark: black-tinted clear glass over a dark page
+            inst.runOnMainSync { roi = false; com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK }
+            Thread.sleep(2500)
+            inst.runOnMainSync { tab = Tab.EXTRACT }
+            Thread.sleep(3000)
+            shot("dev_8_dark_home")
+            inst.runOnMainSync { tab = Tab.EDITOR }
+            Thread.sleep(3500)
+            shot("dev_8b_dark_editor")
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(3000)
+            shot("dev_8c_dark_settings")
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
         } finally {
             File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
             current().let { a -> inst.runOnMainSync { a?.finish() } }

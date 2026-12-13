@@ -42,6 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -108,7 +112,151 @@ internal fun AppearancePage(s: Settings) {
         ) { (d, dark, black) -> LookPreview(d, dark, black) }
         Hint("ألوان الحالة (جاهز، يعمل، خطأ) واحدة في كل التصاميم لأنها تحمل معنى.", Modifier.padding(top = 10.dp, start = 4.dp))
     }
+    // 3.0.39: the liquid glass, live: the bar's glass over the look's colours, to touch; how clear it is;
+    // whether a touch lets light in; and the glow behind the pages that the glass bends
+    SettingsCard("الزجاج السائل") {
+        GlassStage(Modifier.fillMaxWidth().padding(top = 4.dp))
+        Spacer(Modifier.height(12.dp))
+        Segmented(
+            com.abdulrahman.hardsubocr.ui.theme.GlassClarity.entries.map { it to it.title },
+            Appearance.clarity
+        ) { Appearance.clarity = it; s.glassClarity = it }
+        Hint(Appearance.clarity.note, Modifier.padding(top = 6.dp, start = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        SwitchRow("ضوء اللمس", "يدخل الضوء إلى الزجاج من حيث تلمسه، ثم يخبو وينتشر", Appearance.touchLight) {
+            Appearance.touchLight = it; s.glassTouchLight = it
+        }
+    }
+    SettingsCard("هالة الخلفية") {
+        Segmented(
+            com.abdulrahman.hardsubocr.ui.theme.Aura.entries.map { it to it.title },
+            Appearance.aura
+        ) { Appearance.aura = it; s.aura = it }
+        Hint(
+            when (Appearance.aura) {
+                com.abdulrahman.hardsubocr.ui.theme.Aura.NONE -> "خلفية بلون واحد، بلا توهج."
+                com.abdulrahman.hardsubocr.ui.theme.Aura.SOFT -> "توهّج خفيف بلوني التصميم في زاويتين."
+                com.abdulrahman.hardsubocr.ui.theme.Aura.VIVID -> "ثلاثة توهّجات بألوان التصميم الثلاثة، يحنيها زجاج الشريط حين تمر تحته."
+            },
+            Modifier.padding(top = 6.dp, start = 4.dp)
+        )
+    }
 }
+
+/**
+ * 3.0.39: the bar's glass, live, over a page in the look's colours: the kit's clear glass of the tabs
+ * and its tinted main button, as clear as chosen; a touch lights them where it lands, the button swells.
+ */
+@Composable
+private fun GlassStage(modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val bar = remember { GlassTouch() }
+    val button = remember { GlassTouch() }
+    GlassTouchClock(bar, small = false)
+    GlassTouchClock(button, small = true)
+    val barParts = rememberGlassParts()
+    val buttonParts = rememberGlassParts()
+    val clarity = Appearance.clarity
+    val page = scheme.background
+    val colours = listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer, scheme.secondaryContainer)
+    val ink = scheme.onSurface.copy(alpha = if (dark) 0.42f else 0.34f)
+    val stage: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+        drawRect(page)
+        // the look's colours in slanted bands, and lines of text over them, as a page under the bar
+        rotate(-16f, Offset(size.width / 2f, size.height / 2f)) {
+            val band = size.width * 0.13f
+            for (i in -2..9) {
+                drawRect(colours[((i % colours.size) + colours.size) % colours.size].copy(alpha = 0.9f), Offset(i * band * 1.55f, -size.height), Size(band, size.height * 3f))
+            }
+        }
+        val line = 7.dp.toPx()
+        val gap = 15.dp.toPx()
+        var y = 16.dp.toPx()
+        var k = 0
+        while (y < size.height - 8.dp.toPx()) {
+            val w = size.width * (0.42f + 0.38f * ((k * 37) % 10) / 10f)
+            drawRoundRect(ink, Offset(size.width - 18.dp.toPx() - w, y), Size(w, line), CornerRadius(line / 2f))
+            y += gap
+            k++
+        }
+    }
+    BoxWithConstraints(
+        modifier
+            .height(150.dp)
+            .clip(RoundedCornerShape(22.dp))
+    ) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val barH = 56.dp
+        val gapW = 10.dp
+        val barW = minOf(maxWidth - 40.dp - barH - gapW, 250.dp)
+        val groupW = barW + gapW + barH
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { maxHeight.toPx() }
+        val barHPx = with(density) { barH.toPx() }
+        val barWPx = with(density) { barW.toPx() }
+        val gapPx = with(density) { gapW.toPx() }
+        val groupPx = barWPx + gapPx + barHPx
+        // the bar at the start (the right in Arabic), the button after it, both in the middle
+        val startX = (wPx - groupPx) / 2f
+        val barC = Offset(if (rtl) wPx - startX - barWPx / 2f else startX + barWPx / 2f, hPx / 2f)
+        val btnC = Offset(if (rtl) startX + barHPx / 2f else wPx - startX - barHPx / 2f, hPx / 2f)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    stage()
+                    drawKitGlass(barParts, barC, Size(barWPx / 2f, barHPx / 2f), barHPx / DESIGN_HEIGHT,
+                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = bar) { stage() }
+                    val k = 1f + 0.08f * button.press
+                    val kr = barHPx / 2f * 1.08f * 1.15f
+                    drawKitGlass(buttonParts, btnC, Size(barHPx / 2f * k, barHPx / 2f * k), barHPx / DESIGN_HEIGHT,
+                        tintedGlass(button.press, scheme.primary), page, dark, touch = button, small = true,
+                        room = androidx.compose.ui.geometry.Rect(btnC.x - kr, btnC.y - kr, btnC.x + kr, btnC.y + kr),
+                        roomOptics = tintedGlass(1f, scheme.primary))
+                }
+                .stageTouch(barC, barWPx, barHPx, btnC, bar, button)
+        )
+        // the bar's icons over its glass, and the button's
+        Row(
+            Modifier.align(Alignment.Center).width(groupW).height(barH),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(Modifier.width(barW), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                listOf(AppIcons.Subtitles, AppIcons.EditNote, AppIcons.Tune).forEachIndexed { i, icon ->
+                    Icon(icon, null, Modifier.size(24.dp), tint = if (i == 0) scheme.primary else scheme.onSurface)
+                }
+            }
+            Spacer(Modifier.width(gapW))
+            Box(Modifier.size(barH), contentAlignment = Alignment.Center) {
+                Icon(AppIcons.Play, null, Modifier.size(24.dp), tint = scheme.onPrimary)
+            }
+        }
+    }
+}
+
+/** The stage's touch: on the bar its light, on the button its press and light. */
+private fun Modifier.stageTouch(barC: Offset, barW: Float, barH: Float, btnC: Offset, bar: GlassTouch, button: GlassTouch): Modifier =
+    this.pointerInput(barC, btnC, barW, barH) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val onButton = (down.position - btnC).getDistance() <= barH / 2f + 4f
+            val onBar = kotlin.math.abs(down.position.x - barC.x) <= barW / 2f && kotlin.math.abs(down.position.y - barC.y) <= barH / 2f
+            val t = when { onButton -> button; onBar -> bar; else -> null } ?: return@awaitEachGesture
+            val c = if (onButton) btnC else barC
+            t.down(down.position - c, pressIt = onButton)
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) break
+                    t.moveTo(ch.position - c)
+                }
+            } finally {
+                t.up()
+            }
+        }
+    }
 
 /** A phone in the look, light or dark, its name and a round mark under it (ticked when in use). */
 @Composable

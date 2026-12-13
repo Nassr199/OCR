@@ -23,6 +23,9 @@ class App : Application() {
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = settings.themeMode
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = settings.design
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = settings.themeBlack
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.clarity = settings.glassClarity
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight = settings.glassTouchLight
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.aura = settings.aura
         DiagLog.enabled = settings.diagnostics
         DiagLog.init(File(filesDir, "diagnostics"), deviceInfo())
         installCrashReporter()
