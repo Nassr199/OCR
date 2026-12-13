@@ -169,7 +169,6 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val running = state is JobState.Running
     // 3.0.39: the liquid-glass kit's glass: the page recorded once, every glass over it draws it through its lens
     val backdrop = rememberBackdrop()
-    val bgBackdrop = rememberBackdrop()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -242,13 +241,10 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
         Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
-            Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(bgBackdrop) else Modifier)) {
-                AppBackground()
-            }
+            AppBackground()
             CompositionLocalProvider(
                 LocalChrome provides chrome,
                 LocalBarFold provides (if (wide) null else bar),
-                LocalBgBackdrop provides (if (glass) bgBackdrop else null),
                 LocalBackdrop provides (if (glass) backdrop else null)
             ) {
                 // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):

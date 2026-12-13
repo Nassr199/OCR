@@ -618,6 +618,14 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                 val k = KitSwitch.KNOB_H * KitSwitch.LENS / 120f
                 val optics = controlLens(pc, k, KitSwitch.KNOB_H, refraction = 26f)
                 val kc = sw.knobCentre(size.width, size.height, rtl)
+                if (pc <= 0.004f && !touch.active) {
+                    drawGlassFallback(
+                        kc, Size(hx, hy), min(hx, hy),
+                        optics.copy(shadow = 0.14f, shadowSoftness = 16f * k, shadowOffset = 7f * k, rim = 0.35f),
+                        page, dark, 1f, null, unit
+                    )
+                    return@drawBehind
+                }
                 // its room: the lens at its largest (a spring's overshoot past the swell), wherever the knob is
                 val rx = lerpF(KitSwitch.KNOB_W / 2f, KitSwitch.KNOB_W * KitSwitch.LENS / 2f, 1.15f) * unit
                 val ry = lerpF(KitSwitch.KNOB_H / 2f, KitSwitch.KNOB_H * KitSwitch.LENS / 2f, 1.15f) * unit

@@ -766,9 +766,6 @@ class Backdrop(internal val under: Backdrop? = null) {
 @Composable
 fun rememberBackdrop(): Backdrop = remember { Backdrop() }
 
-/** Static ambient app background backdrop (safe for cards inside page content without recursion). */
-val LocalBgBackdrop = androidx.compose.runtime.compositionLocalOf<Backdrop?> { null }
-
 /** Full page backdrop (safe for overlays, floating controls, bars, and dialogs sitting over the page). */
 val LocalBackdrop = androidx.compose.runtime.compositionLocalOf<Backdrop?> { null }
 
@@ -1019,23 +1016,32 @@ internal fun DrawScope.drawGlassFallback(
             )
         }
     }
-    val bodyAlpha = if (optics.textured) lerpF(0.14f, 0.94f, optics.frost.coerceIn(0f, 1f)) else 1f
-    val body = if (optics.textured) {
-        if (optics.frost < 0.05f) Color.White.copy(alpha = if (dark) 0.9f else 1f)
+    val bodyAlpha = if (optics.textured) lerpF(0.12f, 0.94f, optics.frost.coerceIn(0f, 1f)) else 1f
+    if (optics.textured) {
+        val body = if (optics.frost < 0.05f) Color.White.copy(alpha = if (dark) 0.85f else 1f)
         else {
             val cover = (0.58f + 0.42f * optics.frost).coerceIn(0f, 1f)
             androidx.compose.ui.graphics.lerp(surface, optics.frostCenter, cover)
         }
-    } else optics.frostCenter
-    val edgeCol = if (optics.textured) {
-        if (optics.frost < 0.05f) body.copy(alpha = 0.45f)
+        val edgeCol = if (optics.frost < 0.05f) body.copy(alpha = 0.45f)
         else androidx.compose.ui.graphics.lerp(body, optics.frostEdge, optics.frost)
-    } else androidx.compose.ui.graphics.lerp(optics.frostCenter, surface, optics.edgeClear * 0.5f)
-    drawRoundRect(Brush.verticalGradient(listOf(body, edgeCol), tl.y, tl.y + size.height), tl, size, r, alpha = alpha * bodyAlpha)
+        drawRoundRect(Brush.verticalGradient(listOf(body, edgeCol), tl.y, tl.y + size.height), tl, size, r, alpha = alpha * bodyAlpha)
+    } else {
+        // Rich liquid-glass tinted body: luminous upper crown, true tint middle, deeper grounded base.
+        val topCol = androidx.compose.ui.graphics.lerp(optics.frostCenter, Color.White, 0.10f)
+        val botCol = androidx.compose.ui.graphics.lerp(optics.frostCenter, Color.Black, 0.12f)
+        drawRoundRect(Brush.verticalGradient(listOf(topCol, optics.frostCenter, botCol), tl.y, tl.y + size.height), tl, size, r, alpha = alpha)
+        // Subtle lower rim internal caustic reflection.
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.14f)), tl.y + size.height * 0.68f, tl.y + size.height),
+            tl, size, r, alpha = alpha
+        )
+    }
     // the top reflection: the upper half a touch lighter
     if (optics.topRefl > 0.001f || optics.rim > 0.001f) {
+        val sheenA = if (optics.textured) (0.08f + optics.topRefl * 0.22f) else (0.14f + optics.topRefl * 0.28f)
         drawRoundRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.08f + optics.topRefl * 0.2f), Color.Transparent), tl.y, tl.y + size.height * 0.55f),
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = sheenA.coerceAtMost(0.45f)), Color.Transparent), tl.y, tl.y + size.height * 0.52f),
             tl, size, r, alpha = alpha
         )
     }

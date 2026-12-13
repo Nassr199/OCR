@@ -125,13 +125,11 @@ fun LiquidButton(
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val clarity = com.abdulrahman.hardsubocr.ui.theme.Appearance.clarity
-    val bgBackdrop = LocalBgBackdrop.current
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val page = scheme.background
     val touch = remember { GlassTouch() }
     val parts = rememberGlassParts()
-    var origin by remember { mutableStateOf(Offset.Zero) }
     var boxSize by remember { mutableStateOf(Size.Zero) }
     val small = boxSize.width <= boxSize.height * 2.1f
     GlassTouchClock(touch, small = small)
@@ -150,7 +148,6 @@ fun LiquidButton(
         modifier
             .heightIn(min = minHeight)
             .onGloballyPositioned {
-                origin = it.positionInRoot()
                 boxSize = Size(it.size.width.toFloat(), it.size.height.toFloat())
             }
             .graphicsLayer {
@@ -178,24 +175,36 @@ fun LiquidButton(
                 val p = touch.press
                 val k = 1f + 0.08f * p
                 val c = Offset(size.width / 2f, size.height / 2f)
-                val kx = size.width / 2f * 1.08f * 1.15f
-                val ky = size.height / 2f * 1.08f * 1.15f
+                val radPx = shapeRadius?.let { with(density) { it.toPx() } } ?: min(size.width, size.height) / 2f
                 val radUnits = shapeRadius?.let { with(density) { it.toPx() } / unit }
                 val optics = when (material) {
-                    GlassMaterial.Tinted -> tintedGlass(p, tint, radius = radUnits)
+                    GlassMaterial.Tinted -> tintedGlass(p, tint, radius = radUnits).copy(
+                        bezelShine = if (dark) 0.24f else 0.36f
+                    )
                     GlassMaterial.Clear -> buttonGlass(
                         p, page,
-                        tint = if (dark) 0.44f else max(clarity.tint, 0.62f),
+                        tint = if (dark) 0.72f else max(clarity.tint, 0.78f),
                         frostBlur = clarity.frost,
                         radius = radUnits
                     ).copy(
                         frostCenter = if (dark) scheme.surfaceContainerHighest else Color.White,
-                        frostEdge = if (dark) scheme.surfaceContainerHigh else Color.White,
-                        borderColor = if (dark) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.08f),
-                        borderWidthDp = 0.8f,
-                        bezelShine = if (dark) 0.28f else 0.40f
+                        frostEdge = if (dark) scheme.surfaceContainerHigh else Color(0xFFF3F5F8),
+                        borderColor = if (dark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.08f),
+                        borderWidthDp = 0.85f,
+                        bezelShine = if (dark) 0.30f else 0.52f
                     )
                 }
+                // At rest, render crisp liquid glass directly on Canvas (zero nested GraphicsLayer / RenderEffect
+                // inside the shell backdrop). When pressed, pulled, or settling, run the live AGSL glass shader.
+                val live = touch.active || pullOffset != Offset.Zero
+                if (!live) {
+                    drawGlassFallback(
+                        c, Size(size.width / 2f, size.height / 2f), radPx, optics, page, dark, 1f, null, unit
+                    )
+                    return@drawBehind
+                }
+                val kx = size.width / 2f * 1.08f * 1.15f
+                val ky = size.height / 2f * 1.08f * 1.15f
                 val roomOptics = when (material) {
                     GlassMaterial.Tinted -> tintedGlass(1f, tint, radius = radUnits)
                     GlassMaterial.Clear -> buttonGlass(1f, page, clarity.tint, clarity.frost, radius = radUnits)
@@ -205,9 +214,7 @@ fun LiquidButton(
                     optics, page, dark, touch = touch, small = small,
                     room = Rect(c.x - kx, c.y - ky, c.x + kx, c.y + ky), roomOptics = roomOptics
                 ) {
-                    if (material == GlassMaterial.Clear) {
-                        if (bgBackdrop != null) bgBackdrop.drawAt(this, origin) else drawRect(page)
-                    }
+                    if (material == GlassMaterial.Clear) drawRect(page)
                 }
             }
             .pointerInput(Unit) {
@@ -443,6 +450,14 @@ fun LiquidSlider(
                 val cx = sim.thumbX(w, unit, rtl) + shiftX
                 val k = KitSlider.LENS_H / 120f
                 val optics = controlLens(pc, k, KitSlider.REST_H, frostAtRest = 1f, refraction = 37f)
+                if (pc <= 0.004f && !touch.active && abs(stretch) < 1e-3f) {
+                    drawGlassFallback(
+                        Offset(cx, cy), Size(hx, hy), min(hx, hy),
+                        optics.copy(shadow = 0.14f, shadowSoftness = 18f * k, shadowOffset = 8f * k, rim = 0.35f),
+                        page, dark, 1f, null, unit
+                    )
+                    return@drawBehind
+                }
                 val rx = KitSlider.LENS_W * 0.5f * 1.18f * unit
                 val ry = KitSlider.LENS_H * 0.5f * 1.18f * unit
                 drawKitGlass(
@@ -645,6 +660,14 @@ fun LiquidCheckbox(
                     frostAtRest = 0f,
                     refraction = lerpF(37f * k * KitCheck.REST_BEND, 37f * k, pc)
                 ).copy(radius = capRadius)
+                if (pc <= 0.004f && !touch.active) {
+                    drawGlassFallback(
+                        Offset(cx, cy), Size(half, half), capRadius * unit,
+                        optics.copy(bezelShine = if (dark) 0.24f else 0.42f, rim = 0.28f),
+                        page, dark, 1f, null, unit
+                    )
+                    return@drawBehind
+                }
                 val maxHalf = b * 0.5f * KitCheck.CAP * KitCheck.SWELL * 1.15f
                 drawKitGlass(
                     parts, Offset(cx, cy), Size(half, half), unit, optics, page, dark,

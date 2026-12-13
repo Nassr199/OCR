@@ -407,6 +407,7 @@ class LiquidTest {
             // and never snaps suddenly on a late frame when AnimatedVisibility unmounts.
             for (i in 1 until rights.size) {
                 assertTrue("right edge must not jump back right at frame $i: ${rights[i - 1]} -> ${rights[i]}", rights[i] <= rights[i - 1] + 1.5f)
+                assertTrue("left edge must not jump back right at frame $i: ${lefts[i - 1]} -> ${lefts[i]}", lefts[i] <= lefts[i - 1] + 1.5f)
             }
             val lateSteps = (18 until rights.size).map { kotlin.math.abs(rights[it] - rights[it - 1]) }
             val maxLateJump = lateSteps.maxOrNull() ?: 0f
@@ -430,6 +431,62 @@ class LiquidTest {
             assertEquals("returned to Extract right edge", before.right, backRights.last(), 2.5f)
         } finally {
             rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
+    fun folding_bar_taps_through_extract_process_settings_extract() {
+        var tab by mutableStateOf(Tab.EXTRACT)
+        val fourTabs = listOf(
+            NavItem("الاستخراج", AppIcons.Subtitles),
+            NavItem("المعالجة", AppIcons.Activity),
+            NavItem("التحرير", AppIcons.EditNote),
+            NavItem("الإعدادات", AppIcons.Tune)
+        )
+        rule.setContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    val backdrop = rememberBackdrop()
+                    Box(Modifier.fillMaxSize().backdropSource(backdrop)) { AppBackground() }
+                    val barAction = barActionFor(tab, running = false, editorOpen = false, dirty = false)
+                    val hasAction = barAction != BarAction.NONE
+                    val tabTarget = if (!hasAction) 76.dp else 70.dp
+                    val tabW by androidx.compose.animation.core.animateDpAsState(
+                        tabTarget,
+                        androidx.compose.animation.core.spring(1f, 460f),
+                        label = "tapTabW"
+                    )
+                    FoldingBar(
+                        fold = { 0f },
+                        openTabs = tabW * 4 + 8.dp,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize()
+                    ) {
+                        LiquidTabs(
+                            backdrop, fourTabs, tab.ordinal, { tab = Tab.entries[it] },
+                            vertical = false, extent = tabW, maxExtent = 76.dp
+                        )
+                        ActionSlot(barAction, vertical = false) { a ->
+                            LiquidAction(a, null, {})
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        for ((label, want) in listOf(
+            "المعالجة" to Tab.PROCESS,
+            "الإعدادات" to Tab.SETTINGS,
+            "الاستخراج" to Tab.EXTRACT,
+            "الإعدادات" to Tab.SETTINGS,
+            "التحرير" to Tab.EDITOR,
+            "الاستخراج" to Tab.EXTRACT
+        )) {
+            val at = center(label)
+            rule.onRoot().performTouchInput { down(at); advanceEventTime(40); up() }
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.waitForIdle()
+            assertEquals("tap $label at $at", want, tab)
         }
     }
 

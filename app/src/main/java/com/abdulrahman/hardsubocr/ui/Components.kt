@@ -253,64 +253,36 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
 // ============================================================================ surfaces
 
 /**
- * A card as a slab of liquid glass (glass-card.tsx): radial rim refraction and 1.5× backdrop
- * saturation over the app's background on API 33+, plus a crisp inner hairline border and
- * directional Glisse specular bezel shine on upper-left and lower-right corners.
- * Pass [refract] = false for high-churn LazyColumn list items (e.g. subtitle cue rows) to keep
- * scrolling zero-allocation while keeping the exact same specular bezel look.
+ * A card as a slab of liquid glass (glass-card.tsx): translucent tinted surface over the app's
+ * ambient aura with a luminous top reflection sheen, subtle inner edge depth, crisp hairline
+ * border, and directional Glisse specular bezel shine on upper-left and lower-right corners.
+ * Drawn directly on Canvas (zero nested GraphicsLayer / RenderEffect inside the shell backdrop)
+ * so every screen renders immediately on frame 1 at full frame rate.
  */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), refract: Boolean = true): Modifier {
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    val bgBackdrop = if (refract) LocalBgBackdrop.current else null
-    val page = scheme.background
     val cardColor = scheme.surfaceContainer
-    val parts = if (refract && bgBackdrop != null) rememberGlassParts() else null
-    var origin by remember { mutableStateOf(Offset.Zero) }
-    val fill = cardColor.copy(alpha = if (dark) 0.78f else 0.76f)
-    val sheen = Color.White.copy(alpha = if (dark) 0.055f else 0.36f)
-    val borderCol = if (dark) Color.White.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.80f)
-    val shineHigh = Color.White.copy(alpha = if (dark) 0.26f else 0.72f)
+    val fill = cardColor.copy(alpha = if (dark) 0.78f else 0.74f)
+    val topSheen = Color.White.copy(alpha = if (dark) 0.065f else 0.42f)
+    val bottomShade = Color.Black.copy(alpha = if (dark) 0.14f else 0.03f)
+    val borderCol = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.82f)
+    val outerEdge = if (dark) Color.Black.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.05f)
+    val shineHigh = Color.White.copy(alpha = if (dark) 0.28f else 0.78f)
     val shineLow = Color.White.copy(alpha = if (dark) 0.02f else 0.08f)
-    val shineEcho = Color.White.copy(alpha = if (dark) 0.14f else 0.42f)
+    val shineEcho = Color.White.copy(alpha = if (dark) 0.15f else 0.44f)
     return this
-        .then(if (parts != null) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
         .clip(shape)
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
-            val drawnByShader = if (parts != null && bgBackdrop != null && android.os.Build.VERSION.SDK_INT >= 33 && GlassShader.available) {
-                val h = size.height.coerceAtLeast(1f)
-                val unit = h / DESIGN_HEIGHT
-                val radPx = when (outline) {
-                    is androidx.compose.ui.graphics.Outline.Rounded -> minOf(
-                        outline.roundRect.topLeftCornerRadius.x,
-                        outline.roundRect.topRightCornerRadius.x,
-                        outline.roundRect.bottomLeftCornerRadius.x,
-                        outline.roundRect.bottomRightCornerRadius.x
-                    )
-                    else -> 24.dp.toPx()
-                }
-                val optics = cardGlass(dark, cardColor, radiusUnits = radPx / unit).copy(
-                    borderWidthDp = 0f,
-                    outlineWidthDp = 0f,
-                    bezelShine = 0f
-                )
-                drawKitGlass(
-                    parts,
-                    Offset(size.width / 2f, size.height / 2f),
-                    Size(size.width / 2f, size.height / 2f),
-                    unit,
-                    optics,
-                    page,
-                    dark
-                ) { bgBackdrop.drawAt(this, origin) } != null
-            } else false
-            if (!drawnByShader) {
-                drawOutline(outline, fill)
-                drawOutline(outline, Brush.verticalGradient(listOf(sheen, Color.Transparent), 0f, size.height * 0.45f))
-            }
-            // Crisp hairline border + directional Glisse specular rim along the exact card outline (handles asymmetric Deck corners too).
+            drawOutline(outline, fill)
+            // Luminous top glass sheen fading cleanly into the translucent body.
+            drawOutline(outline, Brush.verticalGradient(listOf(topSheen, Color.Transparent), 0f, size.height * 0.42f))
+            // Subtle lower inner edge depth for physical slab thickness.
+            drawOutline(outline, Brush.verticalGradient(listOf(Color.Transparent, bottomShade), size.height * 0.65f, size.height))
+            // Crisp outer hairline + inner frosted border + directional Glisse specular rim along the exact outline.
+            drawOutline(outline, outerEdge, style = Stroke(1.35.dp.toPx()))
             drawOutline(outline, borderCol, style = Stroke(0.95.dp.toPx()))
             drawOutline(
                 outline,
