@@ -326,7 +326,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                     u.gpu
                 ) { u.gpu = it; s.gpu = it }
                 Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, modifier = Modifier.fillMaxWidth()) {
+                LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                     Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
                 }
                 val gpu = vm.gpuTest
@@ -400,7 +400,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SettingsCard("الذاكرة المؤقتة") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("الحجم: $cacheLabel", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    OutlinedButton(onClick = { vm.clearResumeCache() }) { Text("مسح") }
+                    LiquidButton(onClick = { vm.clearResumeCache() }, material = GlassMaterial.Clear, minHeight = 40.dp) { Text("مسح") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Hint("تنظيف تلقائي: تُحذف ذاكرة أي مهمة لم تُستخدم 30 يومًا، ولا يتجاوز المجموع 64 MB (الأقدم أولًا). وتُحذف الإطارات المؤقتة لأي مهمة لم تكتمل.")
@@ -423,9 +423,9 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 Hint("يُحتفظ بآخر 3 MB تقريبًا")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
-                    OutlinedButton(onClick = { saveDiag.launch(vm.diagFileName()) }, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
-                    OutlinedButton(onClick = { vm.shareDiagnostics(context) }, modifier = Modifier.weight(1f)) { Text("↗ إرسال") }
-                    OutlinedButton(onClick = { vm.clearDiagnostics() }) { Text("مسح") }
+                    LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
+                    LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرسال") }
+                    LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Text("مسح") }
                 }
             }
         }

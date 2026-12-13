@@ -544,7 +544,8 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                     val start = sw.pos.x
                     sw.pressed = true
                     sw.wake()
-                    touch.down(down.position - sw.knobCentre(size.width.toFloat(), size.height.toFloat(), rtl), pressIt = false)
+                    // Upstream surface rule (engine.ts): switch thumb takes LIGHT alone, fixed where press landed.
+                    touch.surfaceDown(down.position - sw.knobCentre(size.width.toFloat(), size.height.toFloat(), rtl))
                     val slop = viewConfiguration.touchSlop
                     val trail = ArrayDeque<Pair<Float, Long>>()
                     trail.addLast(down.position.x to down.uptimeMillis)
@@ -575,7 +576,6 @@ fun LiquidSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                                 trail.addLast(ch.position.x to ch.uptimeMillis)
                                 while (trail.size > 2 && ch.uptimeMillis - trail.first().second > 80L) trail.removeFirst()
                                 sw.drag = (start + dir * dx / travel).coerceIn(0f, 1f)
-                                touch.moveTo(ch.position - sw.knobCentre(size.width.toFloat(), size.height.toFloat(), rtl))
                                 sw.wake()
                             }
                         }

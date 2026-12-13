@@ -581,6 +581,32 @@ class UiOnDeviceTest {
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(3000)
             shot("dev_8_dark_home")
+            // Real finger held on the selected tab in OLED Night mode (exact scenario of the reported touch-light bug).
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = true }
+            Thread.sleep(1500)
+            run {
+                val r = android.graphics.Rect()
+                val nodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+                fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+                    if (n == null || depth > 60) return
+                    if (n.text?.toString() == "الاستخراج") nodes += n
+                    for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+                }
+                walk(inst.uiAutomation.rootInActiveWindow, 0)
+                val target = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
+                if (target != null) {
+                    target.getBoundsInScreen(r)
+                    val p = r.exactCenterX() to r.exactCenterY()
+                    val downAt = SystemClock.uptimeMillis()
+                    send(touch(MotionEvent.ACTION_DOWN, downAt, listOf(p)))
+                    Thread.sleep(280)
+                    shot("dev_8d_dark_tab_pressed")
+                    send(touch(MotionEvent.ACTION_UP, downAt, listOf(p)))
+                    Thread.sleep(800)
+                }
+            }
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false }
+            Thread.sleep(800)
             inst.runOnMainSync { tab = Tab.EDITOR }
             Thread.sleep(3500)
             shot("dev_8b_dark_editor")

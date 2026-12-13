@@ -169,6 +169,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val running = state is JobState.Running
     // 3.0.39: the liquid-glass kit's glass: the page recorded once, every glass over it draws it through its lens
     val backdrop = rememberBackdrop()
+    val bgBackdrop = rememberBackdrop()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -241,8 +242,15 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
         Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
-            AppBackground()
-            CompositionLocalProvider(LocalChrome provides chrome, LocalBarFold provides (if (wide) null else bar)) {
+            Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(bgBackdrop) else Modifier)) {
+                AppBackground()
+            }
+            CompositionLocalProvider(
+                LocalChrome provides chrome,
+                LocalBarFold provides (if (wide) null else bar),
+                LocalBgBackdrop provides (if (glass) bgBackdrop else null),
+                LocalBackdrop provides (if (glass) backdrop else null)
+            ) {
                 // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):
                 // back to it, the picture is there at once — no new player, no video opened anew
                 // 3.0.32: every tab is kept once made (and the others made, hidden, a moment after the start):
@@ -270,14 +278,16 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             val safeTop = safe.calculateTopPadding()
             val safeBottom = safe.calculateBottomPadding()
             val hasAction = barAction != BarAction.NONE
-            val railExtent = ((maxHeight - safeTop - safeBottom - 16.dp - (if (hasAction) 14.dp + 64.dp else 0.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
+            val maxRailExtent = ((maxHeight - safeTop - safeBottom - 16.dp - 8.dp) / 4).coerceIn(50.dp, 62.dp)
+            val railTarget = ((maxHeight - safeTop - safeBottom - 16.dp - (if (hasAction) 14.dp + 64.dp else 0.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
+            val railExtent by androidx.compose.animation.core.animateDpAsState(railTarget, spring(1f, 460f), label = "railExtent")
             Column(
                 Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = safe.calculateStartPadding(ld) + 16.dp, top = safeTop + 8.dp, bottom = safeBottom + 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent)
+                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent, maxExtent = maxRailExtent)
                 ActionSlot(barAction, vertical = true) { a ->
                     LiquidAction(a, null, action)
                 }
@@ -292,9 +302,11 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 BarAction.START -> startLabel(vm)
                 else -> barAction.label
             }
-            val tabTarget = if (!hasAction) ((room + 10.dp) / 4).coerceIn(54.dp, 76.dp)
+            val maxTabW = ((room + 10.dp) / 4).coerceIn(54.dp, 76.dp)
+            val tabTarget = if (!hasAction) maxTabW
             else ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
-            val tabW by androidx.compose.animation.core.animateDpAsState(tabTarget, spring(0.8f, 420f), label = "tabW")
+            // Critically damped spring matching ActionSlot's expand/shrink so total width changes monotonically with zero jump.
+            val tabW by androidx.compose.animation.core.animateDpAsState(tabTarget, spring(1f, 460f), label = "tabW")
             FoldingBar(
                 fold = { bar.value },
                 openTabs = tabW * 4 + 8.dp,
@@ -305,7 +317,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
                 if (!PerfProbe.noTabs) LiquidTabs(
-                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW,
+                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW, maxExtent = maxTabW,
                     fold = { bar.value }, foldVelocity = { bar.velocity }, onUnfold = { bar.open() }
                 ) else Box(Modifier.size(tabW * 4 + 8.dp, 64.dp))
                 // 3.0.33: folded, a touch on the button first opens the bar (as X does); open, it acts
@@ -336,23 +348,26 @@ fun barActionFor(tab: Tab, running: Boolean, editorOpen: Boolean, dirty: Boolean
  * 3.0.39: the main button's place: it comes out of the bar as a drop when its tab has an action (it
  * swells from nothing, a little past its size, and settles), and goes back into it when not; the
  * bar's tabs take the room it leaves. The last action is kept while it goes, so it leaves as it was.
+ * The gap beside the tabs lives inside AnimatedVisibility so width shrinks continuously to 0 px with
+ * no final-frame snap when the slot unmounts.
  */
 @Composable
 fun ActionSlot(action: BarAction, vertical: Boolean, content: @Composable (BarAction) -> Unit) {
     var shown by remember { mutableStateOf(action) }
     if (action != BarAction.NONE) shown = action
+    val slotSpring = spring<androidx.compose.ui.unit.IntSize>(1f, 460f)
     androidx.compose.animation.AnimatedVisibility(
         visible = action != BarAction.NONE,
-        enter = androidx.compose.animation.scaleIn(spring(0.62f, 380f), initialScale = 0.2f) +
+        enter = androidx.compose.animation.scaleIn(spring(0.75f, 420f), initialScale = 0.25f) +
             androidx.compose.animation.fadeIn(Motion.quick()) +
-            (if (vertical) androidx.compose.animation.expandVertically(spring(0.8f, 420f), Alignment.Top)
-            else androidx.compose.animation.expandHorizontally(spring(0.8f, 420f), Alignment.Start)),
-        exit = androidx.compose.animation.scaleOut(spring(0.9f, 600f), targetScale = 0.2f) +
+            (if (vertical) androidx.compose.animation.expandVertically(slotSpring, Alignment.Top)
+            else androidx.compose.animation.expandHorizontally(slotSpring, Alignment.Start)),
+        exit = androidx.compose.animation.scaleOut(spring(1f, 520f), targetScale = 0.25f) +
             androidx.compose.animation.fadeOut(Motion.quick()) +
-            (if (vertical) androidx.compose.animation.shrinkVertically(spring(0.9f, 500f), Alignment.Top)
-            else androidx.compose.animation.shrinkHorizontally(spring(0.9f, 500f), Alignment.Start))
+            (if (vertical) androidx.compose.animation.shrinkVertically(slotSpring, Alignment.Top)
+            else androidx.compose.animation.shrinkHorizontally(slotSpring, Alignment.Start))
     ) {
-        Box(if (vertical) Modifier.padding(top = 14.dp) else Modifier) { content(shown) }
+        Box(if (vertical) Modifier.padding(top = 14.dp) else Modifier.padding(start = 10.dp)) { content(shown) }
     }
 }
 
@@ -543,10 +558,11 @@ fun FoldsBar(state: androidx.compose.foundation.gestures.ScrollableState) {
 /**
  * 3.0.31: the bar's two pieces — the tabs, then the action button: open, side by side in the middle;
  * folding, they part, the tabs' circle to the start edge, the button to the end edge (X's bar).
+ * The 10 dp gap between them lives inside [ActionSlot]'s AnimatedVisibility so [aw] collapses
+ * smoothly to 0 px with no single-frame snap when the button unmounts.
  */
 @Composable
 fun FoldingBar(fold: () -> Float, openTabs: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
     val openTabsPx = with(LocalDensity.current) { openTabs.roundToPx() }
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
         val loose = c.copy(minWidth = 0, minHeight = 0)
@@ -560,10 +576,10 @@ fun FoldingBar(fold: () -> Float, openTabs: androidx.compose.ui.unit.Dp, modifie
             // the places part and meet within the ends; only the glass itself goes a little past (LiquidTabs)
             val f = fold().coerceIn(0f, 1f)
             // where the two sit open: side by side in the middle (the tabs as long as they are open)
-            val group = openTabsPx + (if (action != null) gap + aw else 0)
+            val group = openTabsPx + aw
             val centred = (w - group) / 2
             val tabsX = (centred * (1f - f)).roundToInt()
-            val actionOpen = centred + openTabsPx + gap
+            val actionOpen = centred + openTabsPx
             val actionX = (actionOpen + ((w - aw) - actionOpen) * f).roundToInt()
             tabs.placeRelative(tabsX, (h - tabs.height) / 2)
             action?.placeRelative(actionX, (h - action.height) / 2)

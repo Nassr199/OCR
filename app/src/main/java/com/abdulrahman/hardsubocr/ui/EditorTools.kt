@@ -78,11 +78,12 @@ fun EditorToolsSheet(title: String, info: String, status: List<EditorToolStatus>
     fun run(tool: EditorTool) {
         scope.launch { state.hide() }.invokeOnCompletion { onDismiss(); tool.action() }
     }
+    val dark = isDarkScheme()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = scheme.surfaceContainerLow,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = scheme.surfaceContainerLow.copy(alpha = if (dark) 0.94f else 0.96f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         sheetMaxWidth = 720.dp,
         dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(Modifier.padding(top = 6.dp, bottom = 2.dp), width = 36.dp, height = 4.dp) }
     ) {
@@ -183,14 +184,13 @@ private fun ToolGroupTitle(text: String) {
     )
 }
 
-/** A group's card: its rows on the sheet's surface a step up, round at its corners. */
+/** A group's card: frosted liquid glass with directional specular rim over the sheet. */
 @Composable
 private fun ToolGroupCard(content: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .glassCard(RoundedCornerShape(18.dp), refract = false)
     ) { content() }
 }
 

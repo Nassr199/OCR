@@ -209,6 +209,17 @@ private fun GlassStage(modifier: Modifier) {
                     stage()
                     drawKitGlass(barParts, barC, Size(barWPx / 2f, barHPx / 2f), barHPx / DESIGN_HEIGHT,
                         buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = bar) { stage() }
+                    // Resting tab highlight pill inside the preview bar (matches the live bottom bar).
+                    val pillW = (barWPx - 12.dp.toPx()) / 3f
+                    val pillH = barHPx - 8.dp.toPx()
+                    val firstTabX = if (rtl) barC.x + barWPx / 2f - 6.dp.toPx() - pillW / 2f
+                    else barC.x - barWPx / 2f + 6.dp.toPx() + pillW / 2f
+                    drawRoundRect(
+                        GlassTokens.highlight(dark),
+                        Offset(firstTabX - pillW / 2f, barC.y - pillH / 2f),
+                        Size(pillW, pillH),
+                        CornerRadius(pillH / 2f)
+                    )
                     val k = 1f + 0.08f * button.press
                     val kr = barHPx / 2f * 1.08f * 1.15f
                     drawKitGlass(buttonParts, btnC, Size(barHPx / 2f * k, barHPx / 2f * k), barHPx / DESIGN_HEIGHT,
@@ -236,7 +247,7 @@ private fun GlassStage(modifier: Modifier) {
     }
 }
 
-/** The stage's touch: on the bar its light, on the button its press and light. */
+/** The stage's touch: surface LIGHT on the bar, button GLOW + LIGHT on the button, fixed where the press lands. */
 private fun Modifier.stageTouch(barC: Offset, barW: Float, barH: Float, btnC: Offset, bar: GlassTouch, button: GlassTouch): Modifier =
     this.pointerInput(barC, btnC, barW, barH) {
         awaitEachGesture {
@@ -245,12 +256,11 @@ private fun Modifier.stageTouch(barC: Offset, barW: Float, barH: Float, btnC: Of
             val onBar = kotlin.math.abs(down.position.x - barC.x) <= barW / 2f && kotlin.math.abs(down.position.y - barC.y) <= barH / 2f
             val t = when { onButton -> button; onBar -> bar; else -> null } ?: return@awaitEachGesture
             val c = if (onButton) btnC else barC
-            t.down(down.position - c, pressIt = onButton)
+            if (onButton) t.buttonDown(down.position - c) else t.surfaceDown(down.position - c)
             try {
                 while (true) {
                     val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
-                    t.moveTo(ch.position - c)
                 }
             } finally {
                 t.up()

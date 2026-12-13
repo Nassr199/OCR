@@ -77,6 +77,7 @@ uniform float2 uWideOrigin;
 uniform float2 uWideSize;
 uniform float  uUnit;
 uniform float  uDevicePx;
+uniform float  uCssPx;
 uniform float2 uCenter;
 uniform float2 uHalf;
 uniform float  uRadius;
@@ -86,11 +87,16 @@ uniform float  uBevel;
 uniform float  uRefract;
 uniform float  uMag;
 uniform float  uDisp;
+uniform float  uBendCurve;
+uniform float  uEdgeBand;
+uniform float2 uRadial;
+uniform float  uSaturation;
 uniform float  uSoftC;
 uniform float  uSoftE;
 uniform float  uTextured;
 uniform float  uFrost;
 uniform float  uFrostBlur;
+uniform float  uFrostMix;
 uniform float3 uFrostCenter;
 uniform float3 uFrostEdge;
 uniform float3 uSurface;
@@ -107,6 +113,11 @@ uniform float  uReach;
 uniform float  uBounceTint;
 uniform float4 uLight;
 uniform float4 uGlow;
+uniform float4 uBorder;
+uniform float  uBorderWidth;
+uniform float4 uOutline;
+uniform float  uOutlineWidth;
+uniform float  uBezelShine;
 uniform float  uShadow;
 uniform float  uShSoft;
 uniform float  uShOff;
@@ -148,6 +159,13 @@ float height(float2 p) {
     float t = pow(clamp(-shape(p) / uBevel, 0.0, 1.0), 1.0 / 1.4);
     return sqrt(1.0 - (1.0 - t) * (1.0 - t));
 }
+float radialRatio(float d) {
+    return clamp(1.0 - abs(d) / max(min(uHalf.x, uHalf.y) * uEdgeBand / 0.35, 1e-3), 0.0, 1.0);
+}
+float2 radialBend(float2 q, float d) {
+    float k = pow(radialRatio(d), uBendCurve) * smoothstep(1.5 * uCssPx, -0.5 * uCssPx, d);
+    return -q / max(length(q), 1e-4) * k * uRadial;
+}
 float max3(float3 v) { return max(max(v.r, v.g), v.b); }
 
 half4 main(float2 coord) {
@@ -176,11 +194,24 @@ half4 main(float2 coord) {
     float2 grad = float2(height(local + float2(e, 0.0)) - h, height(local + float2(0.0, e)) - h) / e;
     float3 normal = normalize(float3(-grad * 42.0, 1.0));
     float depth = clamp(1.0 - h, 0.0, 1.0);
-    float edge = 1.0 - smoothstep(0.0, uBevel * 0.35, -dist);
+    float edge = 1.0 - smoothstep(0.0, uBevel * uEdgeBand, -dist);
     float2 dir = normalize(float2(shape(local + float2(e, 0.0)) - dist, shape(local + float2(0.0, e)) - dist) + float2(1e-6));
 
     float3 glass;
-    if (uTextured > 0.5) {
+    if (uTextured > 0.5 && (uRadial.x > 0.0 || uRadial.y > 0.0)) {
+        // Radial bend (GlassCard / GlassDialog: engine.ts radialBend).
+        float2 rb = radialBend(local, dist);
+        float2 at = uCenter + local + rb;
+        if (uFrostBlur > 0.5) {
+            float3 fr = softAt(at * uUnit);
+            glass = uFrostMix < 0.999 ? mix(sharpAt(at * uUnit), fr, uFrostMix) : fr;
+        } else {
+            glass = sharpAt(at * uUnit);
+        }
+        if (uSaturation != 1.0) {
+            glass = max(mix(float3(dot(glass, float3(0.2126, 0.7152, 0.0722))), glass, uSaturation), float3(0.0));
+        }
+    } else if (uTextured > 0.5) {
         // Refraction: magnify the middle, bend inwards at the rim, split colours slightly.
         float bendEdge = edge;
         float2 bendDir = dir;
@@ -190,17 +221,21 @@ half4 main(float2 coord) {
             bendEdge = 1.0 - smoothstep(0.0, uBand, -fd);
         }
         float2 magnified = local / (uMag * h + 1.0);
-        float2 bend = -bendDir * uRefract * pow(bendEdge, 1.6);
+        float2 bend = -bendDir * uRefract * pow(bendEdge, uBendCurve);
         float split = uDisp * 0.35;
         float soft = mix(uSoftC, uSoftE, pow(bendEdge, 1.3));
         float2 at = uCenter + magnified;
         if (uFrostBlur > 0.5) {
-            glass = softAt((at + bend) * uUnit);
+            float3 fr = softAt((at + bend) * uUnit);
+            glass = uFrostMix < 0.999 ? mix(backAt(at + bend, soft), fr, uFrostMix) : fr;
         } else {
             glass = float3(
                 backAt(at + bend * (1.0 + split), soft).r,
                 backAt(at + bend, soft).g,
                 backAt(at + bend * (1.0 - split), soft).b);
+        }
+        if (uSaturation != 1.0) {
+            glass = max(mix(float3(dot(glass, float3(0.2126, 0.7152, 0.0722))), glass, uSaturation), float3(0.0));
         }
     } else {
         // Tinted glass: its own colour in the middle, thinning towards the rim.
@@ -240,7 +275,7 @@ half4 main(float2 coord) {
         // The controls' rim: cool and warm where it turns down, blue on the far side.
         rimCol = mix(float3(1.0), mix(float3(0.82, 0.9, 1.08), float3(1.2, 0.95, 0.78), 1.0 - smoothstep(-0.5, 0.1, nx)), down * 0.6);
         rimCol = mix(rimCol, float3(0.12, 0.6, 1.2), left * 0.85);
-    } else {
+    } else if (uRim > 0.001 || uMirror.x + uMirror.y > 0.0) {
         // The engine's rim: white where the light lands; the far side and the bottom take the colour
         // of what lies around the glass, which the rim also mirrors.
         float into = clamp(-dist / max(uMirror.z, 1e-3), 0.0, 1.0);
@@ -249,11 +284,16 @@ half4 main(float2 coord) {
         float inside = min(uHalf.x, uHalf.y);
         float3 seen = float3(0.0);
         float3 below = float3(0.0);
-        for (int i = 0; i < 3; i++) {
-            float wgt = i == 0 ? 0.25 : (i == 1 ? 0.35 : 0.4);
-            float ahead = look * (0.4 + 0.3 * float(i));
-            seen += around(rimAt + dir * ahead) * wgt;
-            below += around(rimAt - dir * min(ahead, inside)) * wgt;
+        if (uStripB > 0.0 && look > 0.0) {
+            for (int i = 0; i < 3; i++) {
+                float wgt = i == 0 ? 0.25 : (i == 1 ? 0.35 : 0.4);
+                float ahead = look * (0.4 + 0.3 * float(i));
+                seen += around(rimAt + dir * ahead) * wgt;
+                below += around(rimAt - dir * min(ahead, inside)) * wgt;
+            }
+        } else {
+            seen = uSurface;
+            below = uSurface;
         }
         float3 lies = abs(below - uSurface);
         under = mix(uSurface, below, smoothstep(0.08, 0.24, max3(lies)));
@@ -261,7 +301,7 @@ half4 main(float2 coord) {
         float3 bounce = mix(float3(1.0), seen / max(seenMax, 1e-3), smoothstep(0.08, 0.5, seenMax) * uBounceTint);
         rimCol = mix(float3(1.0), bounce, down * 0.6);
         rimCol = mix(rimCol, bounce * 0.6, left * 0.85);
-        if (uMirror.x + uMirror.y > 0.0) {
+        if (uMirror.x + uMirror.y > 0.0 && uStripB > 0.0) {
             float3 differs = (seen - under) * 1.8;
             float much = max(max(abs(differs.r), abs(differs.g)), abs(differs.b));
             hue = differs / max(much, 1e-4);
@@ -269,6 +309,8 @@ half4 main(float2 coord) {
             float band = (1.0 - into) * uMirror.y * smoothstep(0.0, rimW * 1.8, -dist);
             mirror = min(max(rimLine * uMirror.x, band), 1.0) * much;
         }
+    } else {
+        rimCol = float3(1.0);
     }
     glass += rimCol * (rimLine * rimDir * uRim + fresnel * right * uFresnel * step(0.001, uRim));
     if (mirror > 0.0) {
@@ -276,20 +318,39 @@ half4 main(float2 coord) {
         glass += max(clamp(under + hue, 0.0, 1.0) - glass, float3(0.0)) * mirror;
     }
 
-    // Glow: light let in at one point, fading smoothly with distance.
+    // Glow: light let in at one point, fading smoothly with distance (engine.ts GLOW).
+    // Taper smoothly on near-black pixels (OLED dark mode / faint chromatic fringes) so black stays
+    // black and refracted dark edges never blow up into neon rainbow rings.
     if (uGlow.w > 0.0) {
         float glassL = max(dot(glass, float3(0.2126, 0.7152, 0.0722)), 1e-4);
         float2 gd = (local - uGlow.xy) / max(uGlow.z, 1.0);
-        float glowHere = uGlow.w * exp(-dot(gd, gd));
+        float glowHere = uGlow.w * exp(-dot(gd, gd)) * smoothstep(0.015, 0.14, glassL);
         glass *= pow(glassL, 1.0 / (1.0 + glowHere)) / glassL;
     }
-    // Pointer light: white laid over the glass, strongest where the press landed.
+    // Pointer light: white laid over the glass, strongest where the press landed (engine.ts LIGHT).
     if (uLight.w > 0.0) {
         float white = uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0);
         glass = mix(glass, float3(1.0), min(white, 1.0));
     }
     // Caustic: warm light gathering inside the bottom edge.
     glass += float3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * uCaustic;
+
+    // Border line just inside the edge (GlassCard / GlassDialog).
+    if (uBorderWidth > 0.0 && uBorder.a > 0.0) {
+        glass = mix(glass, uBorder.rgb, smoothstep(-uBorderWidth - aa, -uBorderWidth + aa, dist) * uBorder.a);
+    }
+    // Outer edge outline over that line.
+    if (uOutlineWidth > 0.0 && uOutline.a > 0.0) {
+        glass = mix(glass, uOutline.rgb, smoothstep(-uOutlineWidth - aa, -uOutlineWidth + aa, dist) * uOutline.a);
+    }
+    // Directional specular rim shine (Glisse / iOS 26 bezel): upper-left & lower-right echo.
+    if (uBezelShine > 0.0) {
+        float toLight = abs(dir.x + dir.y);
+        float along = max(-dist, 0.0) / max(1.22 * uCssPx * sqrt(max(1.0, toLight)), 1e-4);
+        if (along < 1.0) {
+            glass = mix(glass, float3(1.0), uBezelShine * pow(min(1.0, toLight), 1.5) * (1.0 - pow(along, 1.5)));
+        }
+    }
 
     float4 col = mix(outsideCol, float4(clamp(glass, 0.0, 1.0), 1.0), mask);
     return half4(col * uAlpha);
@@ -359,10 +420,22 @@ object Springs {
 }
 
 /** The light of a press (engine.ts GLOW; GLOW_SMALL for a button no wider than about twice its height). */
-private data class GlowTune(val amount: Float, val reach: Float, val spread: Float, val hold: Float, val rise: Float, val fade: Float, val spreadSpeed: Float)
+private data class GlowTune(
+    val amount: Float,
+    val reach: Float,
+    val spread: Float,
+    val select: Float,
+    val selectReach: Float,
+    val selectSpread: Float,
+    val hold: Float,
+    val rise: Float,
+    val fade: Float,
+    val spreadSpeed: Float
+)
 
-private val GLOW = GlowTune(3.55f, 1.65f, 3f, 0.2f, 60f, 5.5f, 5f)
-private val GLOW_SMALL = GlowTune(3.55f, 0.7f, 0.7f, 0.2f, 24f, 5.5f, 5f)
+private val GLOW = GlowTune(3.55f, 1.65f, 3f, 0.45f, 1.6f, 1.2f, 0.2f, 60f, 5.5f, 5f)
+private val GLOW_SMALL = GLOW.copy(reach = 0.7f, spread = 0.7f, rise = 24f)
+private fun GlowTune.brief() = copy(hold = 0.05f, rise = 90f, fade = 11f, spreadSpeed = 10f)
 private const val GLOW_STACK = 3f
 
 /** The white light under a press (engine.ts LIGHT). */
@@ -377,11 +450,34 @@ private object Light {
     const val FADE = 0.42f
 }
 
+/** Pull physics constants for held buttons (engine.ts PULL). */
+object Pull {
+    const val SMALL_UNTIL_DP = 72f
+    const val SMALL_REACH_DP = 4f
+    const val SMALL_REACH_PER_DP = 0.15f
+    const val REACH_DP = 3f
+    const val REACH_PER_DP = 0.04f
+    const val REACH_MAX_DP = 10f
+    const val RESISTANCE = 0.55f
+    const val FOLLOW = 0.18f
+    const val FOLLOW_PER_DP = 5e-4f
+    const val RELEASE = 0.5f
+    const val RELEASE_BOUNCE = 0.42f
+    const val STRETCH = 0.5f
+    const val SMALL_STRETCH_MAX = 0.2f
+    const val STRETCH_MAX = 0.12f
+}
+
 /**
- * The life of one glass under a finger, as the kit's engine keeps it: how pressed it is (the press
- * spring), the light let in where it was pressed (GLOW: it rises fast, holds a moment, fades, and
- * spreads as it goes) and the white light under the finger (LIGHT). Read only while drawing, so a
- * change redraws the glass and nothing else.
+ * The life of one glass under a finger, as the kit's engine keeps it (engine.ts):
+ * - A button takes both GLOW (brightening what lies in the glass from the press point) and LIGHT
+ *   (soft white light beneath the press) plus the press spring ([buttonDown]).
+ * - A surface (bar, tab lens, switch, slider, checkbox, card, dialog) takes LIGHT alone while held
+ *   ([surfaceDown]), never button GLOW.
+ * - A surface landing on a choice or holding a choice pressed inside it takes a soft, wide choice
+ *   flash (`select = 0.45`, [choiceFlash]).
+ * - Per upstream rule (`engine.ts` LIGHT), press light stays fixed where the press landed and never
+ *   tracks the moving pointer.
  */
 @Stable
 class GlassTouch {
@@ -391,6 +487,10 @@ class GlassTouch {
     private val lightS = KitSpring()
     private var hold = 0f
     private var level = 0f
+    private var pressing = false
+    private var glowing = false
+    private var choice = false
+    private var brief = false
 
     /** How pressed: 0 to 1 (a spring: it goes a little past both ends). */
     var press by mutableFloatStateOf(0f)
@@ -408,23 +508,47 @@ class GlassTouch {
     var held by mutableStateOf(false)
         private set
 
+    /** True while any press, glow, or pointer light is still active or settling. */
+    val active: Boolean
+        get() = held || hold > 0f || press > 0.004f || glow > 0.004f || light > 0.004f
+
     /** Each change wakes the clock that moves the springs. */
     internal var wakes by mutableIntStateOf(0)
         private set
 
-    /** Pressed at [point] (px from the glass's centre); [pressIt]: the press spring too (a button), or the light alone. */
-    fun down(point: Offset, pressIt: Boolean = true) {
+    /** Button press: press spring + LIGHT + button GLOW anchored at [point]. */
+    fun buttonDown(point: Offset) = down(point, pressIt = true, button = true)
+
+    /** Surface press: LIGHT alone anchored at [point], no button GLOW (engine.ts surface rule). */
+    fun surfaceDown(point: Offset) = down(point, pressIt = false, button = false)
+
+    /**
+     * Pressed at [point] (px from the glass's centre).
+     * [pressIt]: drive the press swell spring. [button]: emit button GLOW (defaults to [pressIt]
+     * so surfaces calling `down(point, pressIt = false)` obey the surface rule automatically).
+     */
+    fun down(point: Offset, pressIt: Boolean = true, button: Boolean = pressIt) {
         at = point
         held = true
-        if (glowS.x < 0.08f) spreadS.snap(0f)
-        level = min(max(glowS.x, 0f) + 1f, GLOW_STACK)
-        hold = GLOW.hold
         pressing = pressIt
+        glowing = button
+        choice = false
+        brief = false
+        if (button) {
+            if (glowS.x < 0.08f) spreadS.snap(0f)
+            level = min(max(glowS.x, 0f) + 1f, GLOW_STACK)
+            hold = GLOW.hold
+        }
         wakes++
     }
 
+    /**
+     * Kept for source compatibility; per upstream `engine.ts` LIGHT/GLOW rules, press light stays
+     * anchored where the press landed ("it follows nothing").
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun moveTo(point: Offset) {
-        at = point
+        // intentionally fixed at landing point
     }
 
     fun up() {
@@ -432,18 +556,31 @@ class GlassTouch {
         wakes++
     }
 
-    private var pressing = true
-
-    /** A press that lands with no finger (a tap, a key): the light flashes and fades. */
-    fun flash(point: Offset = Offset.Zero) {
-        down(point, pressIt = false)
+    /**
+     * Soft choice light (`GLOW.select = 0.45`, `selectReach = 1.6`, `selectSpread = 1.2`) for a lens
+     * arriving on an option (`brief = true` -> `GLOW_BRIEF`) or a choice tapped inside a surface.
+     */
+    fun choiceFlash(point: Offset = Offset.Zero, brief: Boolean = true) {
+        at = point
         held = false
+        pressing = false
+        glowing = true
+        choice = true
+        this.brief = brief
+        if (glowS.x < 0.08f) spreadS.snap(0f)
+        level = min(max(glowS.x, 0f) + GLOW.select, GLOW_STACK)
+        hold = if (brief) GLOW.brief().hold else GLOW.hold
+        wakes++
     }
+
+    /** A press that lands with no finger (a tap, a key): soft brief choice flash. */
+    fun flash(point: Offset = Offset.Zero) = choiceFlash(point, brief = true)
 
     /** Advances everything by [dt] s; false once all of it rests. */
     internal fun step(dt: Float, small: Boolean): Boolean {
-        val t = if (small) GLOW_SMALL else GLOW
-        val lit = held || hold > 0f
+        val base = if (small) GLOW_SMALL else GLOW
+        val t = if (brief) base.brief() else base
+        val lit = (held && glowing) || hold > 0f
         val holding = hold > 0f
         hold = max(0f, hold - dt)
         val a = pressS.step(if (held && pressing) 1f else 0f, Springs.Press.first, Springs.Press.second, dt)
@@ -455,22 +592,29 @@ class GlassTouch {
         glow = max(0f, glowS.x)
         spread = spreadS.x.coerceIn(0f, 1f)
         light = lightS.x.coerceIn(0f, 1f)
-        return holding || a || b || (c && glowS.x > 0.004f) || d
+        val glowMoving = holding || b || (c && glowS.x > 0.004f)
+        if (!glowMoving && !held) {
+            brief = false
+            choice = false
+            glowing = false
+        }
+        return a || glowMoving || d
     }
 
     /** The glow's shape for the shader: centre and radius in design units of [unitPx], and its amount. */
     internal fun glowOf(unitPx: Float, heightPx: Float, small: Boolean): FloatArray? {
         if (glow <= 0.004f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
-        val t = if (small) GLOW_SMALL else GLOW
-        val r = heightPx * (t.reach + t.spread * spread)
-        return floatArrayOf(at.x / unitPx, at.y / unitPx, r / unitPx, glow * t.amount)
+        val base = if (small) GLOW_SMALL else GLOW
+        val reach = if (choice) base.selectReach + base.selectSpread * spread else base.reach + base.spread * spread
+        val r = heightPx * reach
+        return floatArrayOf(at.x / unitPx, at.y / unitPx, r / unitPx, glow * base.amount)
     }
 
     /** The light under the finger for the shader: centre and radius in design units, and how white. */
-    internal fun lightOf(unitPx: Float, halfW: Float, halfH: Float, density: Float, dark: Boolean): FloatArray? {
+    internal fun lightOf(unitPx: Float, halfW: Float, halfH: Float, density: Float, surface: Color): FloatArray? {
         if (light <= 0.004f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
         val span = (Light.SIZE * 2f * max(halfW, halfH) / density).coerceIn(Light.SIZE_MIN, Light.SIZE_MAX) * density
-        val strength = if (dark) Light.STRENGTH_DARK else Light.STRENGTH
+        val strength = lerpF(Light.STRENGTH_DARK, Light.STRENGTH, smoothstep(0.25f, 0.6f, surface.luminance()))
         return floatArrayOf(at.x / unitPx, at.y / unitPx, span / unitPx, light * strength)
     }
 }
@@ -504,6 +648,15 @@ data class GlassOptics(
     val refract: Float = 0f,
     val magnify: Float = 0f,
     val dispersion: Float = 0f,
+    /** Exponent for how sharply rim bend falls off inwards (1.6 edge controls, 12 cards/dialogs). */
+    val bendCurve: Float = 1.6f,
+    /** Edge bend band share of bevel / half-size (0.35 default; 0.245 for bendDepth 0.7 cards/dialogs). */
+    val edgeBand: Float = 0.35f,
+    /** Radial rim pull per axis in dp (GlassCard / GlassDialog); 0 uses edge refraction. */
+    val radialDpX: Float = 0f,
+    val radialDpY: Float = 0f,
+    /** Backdrop colour saturation multiplier (1.0 controls, 1.5 cards/dialogs). */
+    val saturation: Float = 1f,
     /** The soft reading of the page in the middle and at the rim (the kit's mip levels). */
     val blurCenter: Float = 0.35f,
     val blurEdge: Float = 2.2f,
@@ -511,6 +664,8 @@ data class GlassOptics(
     val frost: Float = 0f,
     /** Frosted glass: the page under it blurred this much (design units; 0: none). */
     val frostBlur: Float = 0f,
+    /** How much of the frosted blur covers the sharp bent picture (1.0 card, 0.89 dialog). */
+    val frostMix: Float = 1f,
     val frostCenter: Color = Color.White,
     val frostEdge: Color = frostCenter,
     val edgeClear: Float = 0.2f,
@@ -524,6 +679,14 @@ data class GlassOptics(
     val kitRim: Boolean = false,
     /** How much the rim mirrors what lies around the glass (MIRROR; 0: none). */
     val mirror: Float = 0f,
+    /** Inner hairline border (GlassCard / GlassDialog). */
+    val borderColor: Color = Color.Transparent,
+    val borderWidthDp: Float = 0f,
+    /** Outer hairline outline layered over borderColor. */
+    val outlineColor: Color = Color.Transparent,
+    val outlineWidthDp: Float = 0f,
+    /** Directional specular rim shine along upper-left & lower-right corners (Glisse / iOS 26 bezel). */
+    val bezelShine: Float = 0f,
     val shadow: Float = 0f,
     val shadowSoftness: Float = 34f,
     val shadowOffset: Float = 22f,
@@ -598,11 +761,16 @@ class Backdrop(internal val under: Backdrop? = null) {
         val o = origin - at
         scope.translate(o.x, o.y) { drawLayer(l) }
     }
-
 }
 
 @Composable
 fun rememberBackdrop(): Backdrop = remember { Backdrop() }
+
+/** Static ambient app background backdrop (safe for cards inside page content without recursion). */
+val LocalBgBackdrop = androidx.compose.runtime.compositionLocalOf<Backdrop?> { null }
+
+/** Full page backdrop (safe for overlays, floating controls, bars, and dialogs sitting over the page). */
+val LocalBackdrop = androidx.compose.runtime.compositionLocalOf<Backdrop?> { null }
 
 /** Records the content it wraps, for the glass drawn over it. */
 @Composable
@@ -628,9 +796,10 @@ fun clearTint(page: Color): Color = if (page.luminance() > 0.5f) Color.White els
 /**
  * Draws one piece of the kit's glass in this scope. [center] and [half] are px in this scope (the
  * glass as it is drawn now: grown, pressed, stretched); [unit] is px per design unit (the glass's
- * resting height / 120). [under] draws what lies beneath, in this scope's coordinates; [surface] is
- * the page's colour where nothing is drawn. [touch]: its press light, if it has one. Returns where its
- * layer was drawn (null where the glass is drawn plain).
+ * resting height / 120). [under] draws what lies beneath, in this scope's coordinates; [around]
+ * optionally supplies the surroundings mirrored by the rim (defaults to [under] — a lens passes the
+ * page alone so it never mirrors its own icons); [surface] is the page's colour where nothing is drawn.
+ * [touch]: its press light, if it has one. Returns where its layer was drawn (null where drawn plain).
  *
  * [room]: where the glass can be while it moves, swells or folds, and [roomOptics] its look at its
  * largest (its shadow): the layer keeps that size, so a glass that changes size changes only what its
@@ -650,6 +819,7 @@ fun DrawScope.drawKitGlass(
     small: Boolean = false,
     room: androidx.compose.ui.geometry.Rect? = null,
     roomOptics: GlassOptics? = null,
+    around: (DrawScope.() -> Unit)? = null,
     under: (DrawScope.() -> Unit)? = null
 ): Offset? {
     if (half.width < 1f || half.height < 1f || alpha <= 0.002f || unit <= 0f) return null
@@ -660,7 +830,7 @@ fun DrawScope.drawKitGlass(
     val pill = optics.radius == null
     // Shading bands deeper than a square corner would meet in diagonal seams: the bevel stays within it.
     val bevel = max(if (pill) optics.bevel else min(optics.bevel, radius * 1.2f), 2f)
-    val band = if (pill) 0f else bevel * 0.35f
+    val band = if (pill) 0f else bevel * optics.edgeBand
     val fieldRadius = min(max(radius, band), max(0f, min(hx, hy) - 0.5f / unit))
     val shader = parts.shader
     val hardware = drawContext.canvas.nativeCanvas.isHardwareAccelerated
@@ -672,28 +842,36 @@ fun DrawScope.drawKitGlass(
     // shadow is all but faded). What its rim mirrors lies further out: the wide copy reaches that far.
     val box = room ?: androidx.compose.ui.geometry.Rect(center.x - half.width, center.y - half.height, center.x + half.width, center.y + half.height)
     val big = roomOptics ?: optics
+    val radial = optics.radialDpX > 0f || optics.radialDpY > 0f
+    val textured = optics.textured
+    val mirrors = textured && !optics.kitRim && optics.mirror > 0f
     val reachCss = (box.height / density * 0.55f).coerceIn(24f, 96f)
-    val reach = if (optics.textured && !optics.kitRim) reachCss * density / unit else 0f
+    val reach = if (mirrors) reachCss * density / unit else 0f
     val shadowSide = if (big.shadow > 0f || optics.shadow > 0f) big.shadowSoftness * 1.5f else 0f
     val shadowTop = if (big.shadow > 0f || optics.shadow > 0f) max(big.shadowSoftness - big.shadowOffset, 0f) else 0f
-    val padX = ceil(max(shadowSide, 6f) * unit + 2f)
-    val padTop = ceil(max(shadowTop, 6f) * unit + 2f)
-    val padBottom = ceil(max(if (big.shadow > 0f || optics.shadow > 0f) big.shadowOffset * 1.6f + big.shadowSoftness * 1.5f else 0f, 6f) * unit + 2f)
+    val padX = ceil(max(shadowSide, if (big.shadow > 0f || optics.shadow > 0f) 6f else 2f) * unit + 2f)
+    val padTop = ceil(max(shadowTop, if (big.shadow > 0f || optics.shadow > 0f) 6f else 2f) * unit + 2f)
+    val padBottom = ceil(max(if (big.shadow > 0f || optics.shadow > 0f) big.shadowOffset * 1.6f + big.shadowSoftness * 1.5f else 2f, 2f) * unit + 2f)
     // to steps of 24 px, as the kit keeps its canvases: a glass a little larger is the same layer
     val step = 24
     val w = ((ceil(box.width + padX * 2f).toInt() + step - 1) / step) * step
     val h = ((ceil(box.height + padTop + padBottom).toInt() + step - 1) / step) * step
-    val textured = optics.textured
+    // The kit's soft readings: a mip level k is about 2^k px wide; blurShift brings the levels to this
+    // glass's scale (one design unit is unit px; the kit's reference is 2.27 px).
+    val blurShift = (ln(max(unit / 2.27f, 1e-3f)) / ln(2f))
+    val lodC = max(optics.blurCenter + blurShift, 0f)
+    val lodE = max(optics.blurEdge + blurShift, 0f)
+    val frosted = optics.frostBlur > 0f
+    val needsSoft = textured && (frosted || (!radial && lodE > 0.01f))
     val softW = 0.5f
     val wideW = 0.25f
-    val softRow = if (textured) h + 1 else 0
-    val softH = if (textured) ceil(h * softW).toInt() + 2 else 0
-    val mirrors = textured && !optics.kitRim
+    val softRow = if (needsSoft) h + 1 else 0
+    val softH = if (needsSoft) ceil(h * softW).toInt() + 2 else 0
     // the wide copy: the glass and what lies round it as far as its rim looks, from (-ext, -ext)
     val ext = if (mirrors) ceil(reach * unit + 2f) else 0f
     val wideFullW = w + 2f * ext
     val wideFullH = h + 2f * ext
-    val wideRow = if (mirrors) softRow + softH + 1 else 0
+    val wideRow = if (mirrors) (if (needsSoft) softRow + softH + 1 else h + 1) else 0
     val wideH = if (mirrors) ceil(wideFullH * wideW).toInt() + 2 else 0
     val total = h + softH + wideH + 3
     val layerW = max(w, if (mirrors) ceil(wideFullW * wideW).toInt() + 1 else 0)
@@ -701,30 +879,29 @@ fun DrawScope.drawKitGlass(
     val left = box.left - padX
     val topY = box.top - padTop
     val plain = Density(density, fontScale)
-    // The kit's soft readings: a mip level k is about 2^k px wide; blurShift brings the levels to this
-    // glass's scale (one design unit is unit px; the kit's reference is 2.27 px).
-    val blurShift = (ln(max(unit / 2.27f, 1e-3f)) / ln(2f))
-    val lodC = max(optics.blurCenter + blurShift, 0f)
-    val lodE = max(optics.blurEdge + blurShift, 0f)
-    val frosted = optics.frostBlur > 0f
     val softSigma = if (frosted) optics.frostBlur * unit else max(0.45f * pow2(lodE), 0.6f)
     val softC = if (frosted || lodE <= 0.01f) 1f else (lodC / lodE).coerceIn(0f, 1f)
     val softE = if (lodE <= 0.01f) 0f else 1f
     val wideSigma = max(reach * unit * 0.5f, 6f)
-    val draw: DrawScope.() -> Unit = {
+    val drawUnder: DrawScope.() -> Unit = {
         drawRect(surface)
         if (under != null) translate(-left, -topY) { under() }
     }
-    if (textured) {
+    val drawAround: DrawScope.() -> Unit = {
+        drawRect(surface)
+        val src = around ?: under
+        if (src != null) translate(-left, -topY) { src() }
+    }
+    if (needsSoft) {
         parts.soft.renderEffect = BlurEffect(softSigma * softW, softSigma * softW, TileMode.Clamp)
         parts.soft.record(plain, layoutDirection, IntSize(ceil(w * softW).toInt() + 1, softH)) {
-            scale(softW, softW, pivot = Offset.Zero) { draw() }
+            scale(softW, softW, pivot = Offset.Zero) { drawUnder() }
         }
-        if (wideRow > 0) {
-            parts.wide.renderEffect = BlurEffect(wideSigma * wideW, wideSigma * wideW, TileMode.Clamp)
-            parts.wide.record(plain, layoutDirection, IntSize(ceil(wideFullW * wideW).toInt() + 1, wideH)) {
-                scale(wideW, wideW, pivot = Offset.Zero) { translate(ext, ext) { draw() } }
-            }
+    }
+    if (wideRow > 0) {
+        parts.wide.renderEffect = BlurEffect(wideSigma * wideW, wideSigma * wideW, TileMode.Clamp)
+        parts.wide.record(plain, layoutDirection, IntSize(ceil(wideFullW * wideW).toInt() + 1, wideH)) {
+            scale(wideW, wideW, pivot = Offset.Zero) { translate(ext, ext) { drawAround() } }
         }
     }
     val s = parts
@@ -737,6 +914,7 @@ fun DrawScope.drawKitGlass(
     s.set("uWideSize", wideFullW, wideFullH)
     s.set("uUnit", unit)
     s.set("uDevicePx", 1f / unit)
+    s.set("uCssPx", density / unit)
     s.set("uCenter", (center.x - left) / unit, (center.y - topY) / unit)
     s.set("uHalf", hx, hy)
     s.set("uRadius", radius)
@@ -746,11 +924,16 @@ fun DrawScope.drawKitGlass(
     s.set("uRefract", optics.refract)
     s.set("uMag", optics.magnify)
     s.set("uDisp", optics.dispersion)
+    s.set("uBendCurve", max(0.05f, optics.bendCurve))
+    s.set("uEdgeBand", max(0.01f, optics.edgeBand))
+    s.set("uRadial", max(0f, optics.radialDpX) * density / unit, max(0f, optics.radialDpY) * density / unit)
+    s.set("uSaturation", max(0f, optics.saturation))
     s.set("uSoftC", softC)
     s.set("uSoftE", softE)
     s.set("uTextured", if (textured) 1f else 0f)
     s.set("uFrost", optics.frost.coerceIn(0f, 1f))
     s.set("uFrostBlur", if (frosted) 1f else 0f)
+    s.set("uFrostMix", optics.frostMix.coerceIn(0f, 1f))
     s.set("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
     s.set("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
     s.set("uSurface", surface.red, surface.green, surface.blue)
@@ -763,14 +946,21 @@ fun DrawScope.drawKitGlass(
     s.set("uCaustic", optics.caustic)
     s.set("uKitRim", if (optics.kitRim) 1f else 0f)
     val deep = max(0.58f * max(1f, min(min(half.width, half.height), reachCss * density)), 1f) / unit
-    val mirror = if (textured && !optics.kitRim) optics.mirror.coerceIn(0f, 1f) else 0f
+    val mirror = if (mirrors) optics.mirror.coerceIn(0f, 1f) else 0f
     s.set("uMirror", 1f * mirror, 0.7f * mirror, deep, 0.65f)
     s.set("uReach", reach)
-    s.set("uBounceTint", if (textured) 1f else 0f)
-    val light = touch?.lightOf(unit, half.width, half.height, density, dark)
+    s.set("uBounceTint", if (mirrors) 1f else 0f)
+    val light = touch?.lightOf(unit, half.width, half.height, density, surface)
     if (light != null) s.set("uLight", light[0], light[1], light[2], light[3]) else s.set("uLight", 0f, 0f, 1f, 0f)
     val glow = touch?.glowOf(unit, half.height * 2f, small)
     if (glow != null) s.set("uGlow", glow[0], glow[1], glow[2], glow[3]) else s.set("uGlow", 0f, 0f, 1f, 0f)
+    val outlined = if (optics.outlineColor.alpha > 0f && optics.outlineWidthDp > 0f) optics.outlineWidthDp else 0f
+    val borderW = if (optics.borderColor.alpha > 0f && optics.borderWidthDp > 0f) (optics.borderWidthDp + outlined) * density / unit else 0f
+    s.set("uBorder", optics.borderColor.red, optics.borderColor.green, optics.borderColor.blue, optics.borderColor.alpha)
+    s.set("uBorderWidth", borderW)
+    s.set("uOutline", optics.outlineColor.red, optics.outlineColor.green, optics.outlineColor.blue, if (outlined > 0f) optics.outlineColor.alpha else 0f)
+    s.set("uOutlineWidth", outlined * density / unit)
+    s.set("uBezelShine", optics.bezelShine.coerceIn(0f, 1f))
     s.set("uShadow", optics.shadow)
     s.set("uShSoft", optics.shadowSoftness)
     s.set("uShOff", optics.shadowOffset)
@@ -783,8 +973,8 @@ fun DrawScope.drawKitGlass(
     parts.sampler.renderEffect = parts.effect
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
-            clipRect(0f, 0f, w.toFloat(), h.toFloat()) { draw() }
-            translate(0f, softRow.toFloat()) { drawLayer(parts.soft) }
+            clipRect(0f, 0f, w.toFloat(), h.toFloat()) { drawUnder() }
+            if (softRow > 0) translate(0f, softRow.toFloat()) { drawLayer(parts.soft) }
             if (wideRow > 0) translate(0f, wideRow.toFloat()) { drawLayer(parts.wide) }
         } else {
             // tinted glass reads nothing under it, but its picture must hold something: an empty one is
@@ -829,37 +1019,67 @@ internal fun DrawScope.drawGlassFallback(
             )
         }
     }
+    val bodyAlpha = if (optics.textured) lerpF(0.14f, 0.94f, optics.frost.coerceIn(0f, 1f)) else 1f
     val body = if (optics.textured) {
-        // what shows through is not read here: the frost colour over the page's, as solid as the glass reads
-        val cover = (0.62f + 0.38f * optics.frost).coerceIn(0f, 1f)
-        androidx.compose.ui.graphics.lerp(surface, optics.frostCenter, cover)
+        if (optics.frost < 0.05f) Color.White.copy(alpha = if (dark) 0.9f else 1f)
+        else {
+            val cover = (0.58f + 0.42f * optics.frost).coerceIn(0f, 1f)
+            androidx.compose.ui.graphics.lerp(surface, optics.frostCenter, cover)
+        }
     } else optics.frostCenter
-    val edgeCol = if (optics.textured) androidx.compose.ui.graphics.lerp(body, optics.frostEdge, optics.frost)
-    else androidx.compose.ui.graphics.lerp(optics.frostCenter, surface, optics.edgeClear * 0.5f)
-    drawRoundRect(Brush.verticalGradient(listOf(body, edgeCol), tl.y, tl.y + size.height), tl, size, r, alpha = alpha)
+    val edgeCol = if (optics.textured) {
+        if (optics.frost < 0.05f) body.copy(alpha = 0.45f)
+        else androidx.compose.ui.graphics.lerp(body, optics.frostEdge, optics.frost)
+    } else androidx.compose.ui.graphics.lerp(optics.frostCenter, surface, optics.edgeClear * 0.5f)
+    drawRoundRect(Brush.verticalGradient(listOf(body, edgeCol), tl.y, tl.y + size.height), tl, size, r, alpha = alpha * bodyAlpha)
     // the top reflection: the upper half a touch lighter
-    drawRoundRect(
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f + optics.topRefl * 0.2f), Color.Transparent), tl.y, tl.y + size.height * 0.6f),
-        tl, size, r, alpha = alpha
-    )
+    if (optics.topRefl > 0.001f || optics.rim > 0.001f) {
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.08f + optics.topRefl * 0.2f), Color.Transparent), tl.y, tl.y + size.height * 0.55f),
+            tl, size, r, alpha = alpha
+        )
+    }
     val press = if (com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) touch?.light ?: 0f else 0f
     if (press > 0.004f) {
         val at = center + (touch?.at ?: Offset.Zero)
+        val strength = lerpF(Light.STRENGTH_DARK, Light.STRENGTH, smoothstep(0.25f, 0.6f, surface.luminance()))
         drawCircle(
-            Brush.radialGradient(listOf(Color.White.copy(alpha = (if (dark) 0.16f else 0.3f) * press), Color.Transparent), at, max(half.width, half.height)),
+            Brush.radialGradient(listOf(Color.White.copy(alpha = strength * press), Color.Transparent), at, max(half.width, half.height)),
             max(half.width, half.height), at, alpha = alpha
         )
     }
-    val w = max(1f, density * 1.1f)
-    val rimStrength = (optics.rim / 0.55f).coerceIn(0f, 1.4f)
-    drawRoundRect(
-        Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = (if (dark) 0.3f else 0.75f) * rimStrength), Color.White.copy(alpha = (if (dark) 0.06f else 0.22f) * rimStrength)),
-            tl.y, tl.y + size.height
-        ),
-        Offset(tl.x + w / 2, tl.y + w / 2), Size(size.width - w, size.height - w), CornerRadius(max(r.x - w / 2, 0f)),
-        style = Stroke(w), alpha = alpha
-    )
+    if (optics.borderColor.alpha > 0f && optics.borderWidthDp > 0f) {
+        val bw = max(1f, optics.borderWidthDp * density)
+        drawRoundRect(
+            optics.borderColor,
+            Offset(tl.x + bw / 2f, tl.y + bw / 2f), Size(size.width - bw, size.height - bw), CornerRadius(max(r.x - bw / 2f, 0f)),
+            style = Stroke(bw), alpha = alpha
+        )
+    }
+    if (optics.bezelShine > 0f) {
+        val bw = max(1f, 1.15f * density)
+        val s = optics.bezelShine
+        drawRoundRect(
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = s * 0.85f), Color.White.copy(alpha = s * 0.06f), Color.White.copy(alpha = s * 0.45f)),
+                tl, Offset(tl.x + size.width, tl.y + size.height)
+            ),
+            Offset(tl.x + bw / 2f, tl.y + bw / 2f), Size(size.width - bw, size.height - bw), CornerRadius(max(r.x - bw / 2f, 0f)),
+            style = Stroke(bw), alpha = alpha
+        )
+    }
+    if (optics.rim > 0.001f) {
+        val w = max(1f, density * 1.1f)
+        val rimStrength = (optics.rim / 0.55f).coerceIn(0f, 1.4f)
+        drawRoundRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = (if (dark) 0.3f else 0.75f) * rimStrength), Color.White.copy(alpha = (if (dark) 0.06f else 0.22f) * rimStrength)),
+                tl.y, tl.y + size.height
+            ),
+            Offset(tl.x + w / 2, tl.y + w / 2), Size(size.width - w, size.height - w), CornerRadius(max(r.x - w / 2, 0f)),
+            style = Stroke(w), alpha = alpha
+        )
+    }
 }
 
 /** The kit's clear glass of a button or a bar (glass-layer.tsx), [pc] pressed; over a page of colour [page]. */
@@ -886,7 +1106,7 @@ fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0
 }
 
 /** The kit's tinted glass (a button of a colour of its own: glass-button.tsx `tinted`). */
-fun tintedGlass(pc: Float, color: Color): GlassOptics {
+fun tintedGlass(pc: Float, color: Color, radius: Float? = null): GlassOptics {
     val p = pc.coerceIn(0f, 1f)
     return GlassOptics(
         textured = false,
@@ -895,9 +1115,92 @@ fun tintedGlass(pc: Float, color: Color): GlassOptics {
         edgeClear = 0.2f,
         shadow = 0.12f * lerpF(0.55f, 1f, p),
         shadowSoftness = 34f * lerpF(0.6f, 1f, p),
-        shadowOffset = 22f * lerpF(0.5f, 1f, p)
+        shadowOffset = 22f * lerpF(0.5f, 1f, p),
+        radius = radius
     )
 }
+
+/**
+ * The kit's card glass (glass-card.tsx): radial rim pull (`bendCurve = 12`, `bendDepth = 0.7`),
+ * 1.5× backdrop saturation, subtle translucent fill over the app's background, crisp dark/light rim,
+ * and directional Glisse specular bezel shine. Zero extra blur/mirror passes when [frostBlurUnits] == 0.
+ */
+fun cardGlass(
+    dark: Boolean,
+    cardColor: Color,
+    radiusUnits: Float,
+    frostBlurUnits: Float = 0f,
+    tint: Float? = null
+): GlassOptics = GlassOptics(
+    textured = true,
+    bevel = 42f,
+    bendCurve = 12f,
+    edgeBand = 0.245f,
+    radialDpX = 25f,
+    radialDpY = 54f,
+    saturation = 1.5f,
+    blurCenter = 0f,
+    blurEdge = 0f,
+    frost = tint ?: if (dark) 0.74f else 0.80f,
+    frostBlur = frostBlurUnits,
+    frostMix = 1f,
+    frostCenter = cardColor,
+    frostEdge = cardColor,
+    rim = 0f,
+    caustic = 0f,
+    inner = 0f,
+    topRefl = if (dark) 0.05f else 0.10f,
+    topBase = 0f,
+    fresnel = 0f,
+    mirror = 0f,
+    borderColor = if (dark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.78f),
+    borderWidthDp = 0.95f,
+    outlineColor = if (dark) Color.Black.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.06f),
+    outlineWidthDp = 0.25f,
+    bezelShine = if (dark) 0.22f else 0.42f,
+    shadow = 0f,
+    radius = radiusUnits
+)
+
+/**
+ * The kit's dialog glass (glass-dialog.tsx): deeper frosted pane (`frostMix = 0.89`, `saturation = 1.5`,
+ * radial rim pull, crisp directional border + drop shadow) so text stays effortless to read over any page.
+ */
+fun dialogGlass(
+    dark: Boolean,
+    paneColor: Color,
+    radiusUnits: Float,
+    frostBlurUnits: Float
+): GlassOptics = GlassOptics(
+    textured = true,
+    bevel = 42f,
+    bendCurve = 12f,
+    edgeBand = 0.245f,
+    radialDpX = 25f,
+    radialDpY = 54f,
+    saturation = 1.5f,
+    blurCenter = 0f,
+    blurEdge = 0f,
+    frost = if (dark) 0.72f else 0.74f,
+    frostBlur = frostBlurUnits,
+    frostMix = 0.89f,
+    frostCenter = paneColor,
+    frostEdge = paneColor,
+    rim = 0f,
+    caustic = 0f,
+    inner = 0f,
+    topRefl = if (dark) 0.08f else 0.14f,
+    topBase = 0f,
+    fresnel = 0f,
+    mirror = 0f,
+    borderColor = if (dark) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.08f),
+    borderWidthDp = if (dark) 0.7f else 0.5f,
+    bezelShine = if (dark) 0.30f else 0.50f,
+    shadow = 0.16f,
+    shadowSoftness = 40f,
+    shadowOffset = 22f,
+    radius = radiusUnits
+)
 
 /**
  * The kit's lens of a choice (glass-lens.tsx): at rest a frosted pill of [highlight], pressed or
@@ -967,9 +1270,24 @@ fun controlLens(press: Float, k: Float, restHeight: Float, frostAtRest: Float = 
 
 internal fun lerpF(a: Float, b: Float, t: Float) = a + (b - a) * t
 
+/** Cubic Hermite smoothstep (0 below [a], 1 above [b]). */
+internal fun smoothstep(a: Float, b: Float, x: Float): Float {
+    val t = ((x - a) / (b - a)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Upstream scroll-view rubber band (controls/glass/physics.ts). */
+fun rubberBand(offset: Float, limit: Float, resistance: Float = Pull.RESISTANCE): Float {
+    if (limit <= 0f || offset == 0f) return 0f
+    val a = kotlin.math.abs(offset)
+    val v = (1f - 1f / ((a * resistance) / limit + 1f)) * limit
+    return if (offset < 0f) -v else v
+}
+
 /** The kit's page tokens (controls/glass/tokens.ts). */
 object GlassTokens {
     fun track(dark: Boolean) = if (dark) Color(0xFF34353B) else Color(0xFFC6C5C9)
+    fun well(dark: Boolean) = if (dark) Color(0xFF28282C) else Color(0xFFD9D8DC)
     fun surface(dark: Boolean) = if (dark) Color(0xFF17181C) else Color(0xFFDEDFE2)
     /** The resting lens of a choice (glass-tabs.tsx: `bg-white dark:bg-neutral-700`). */
     fun highlight(dark: Boolean) = if (dark) Color(0xFF404040) else Color.White

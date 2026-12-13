@@ -164,11 +164,11 @@ private fun AdjustCard(vm: MainViewModel, scope: SyncTools.Scope, selection: Lis
         // earlier on the left, later on the right: the way time runs on the seek bar
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { move(-1) }, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
-                    Icon(AppIcons.FrameBack, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("مبكرًا")
+                LiquidButton(onClick = { move(-1) }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
+                    Icon(AppIcons.FrameBack, null, Modifier.size(18.dp)); Text("مبكرًا")
                 }
-                FilledTonalButton(onClick = { move(1) }, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
-                    Text("متأخرًا"); Spacer(Modifier.width(6.dp)); Icon(AppIcons.FrameNext, null, Modifier.size(18.dp))
+                LiquidButton(onClick = { move(1) }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f), enabled = step > 0 && ed.cues.isNotEmpty()) {
+                    Text("متأخرًا"); Icon(AppIcons.FrameNext, null, Modifier.size(18.dp))
                 }
             }
         }
@@ -230,11 +230,11 @@ private fun PointSyncCard(vm: MainViewModel, onApply: (List<com.abdulrahman.hard
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { ed.syncPoints.clear() }, modifier = Modifier.weight(1f)) { Text("مسح النقاط") }
-                Button(onClick = {
+                LiquidButton(onClick = { ed.syncPoints.clear() }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("مسح النقاط") }
+                LiquidButton(onClick = {
                     onApply(SyncTools.pointSync(ed.cues.map { it.e }, points), points.size)
                     ed.syncPoints.clear()
-                }, modifier = Modifier.weight(1f)) { Text("مزامنة") }
+                }, material = GlassMaterial.Tinted, modifier = Modifier.weight(1f)) { Text("مزامنة") }
             }
         }
     }
@@ -267,10 +267,10 @@ private fun SpeedCard(
         }
         Hint("أكبر من 100 تقصّر الأوقات، وأصغر منها تطيلها. «الإطار المُسقط» 100.1001 و99.9001 كما في Subtitle Edit (فرق 1.001 بين 24 و23.976).")
         Spacer(Modifier.height(8.dp))
-        Button(onClick = {
+        LiquidButton(onClick = {
             vm.s.syncSpeedPercent = percent.toFloat()
             onApply(SyncTools.changeSpeed(original, ed.cues.map { it.e }, percent, scope, selection), percent)
-        }, enabled = percent > 0 && original.size == ed.cues.size, modifier = Modifier.fillMaxWidth()) { Text("تطبيق") }
+        }, enabled = percent > 0 && original.size == ed.cues.size, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) { Text("تطبيق") }
         if (original.size != ed.cues.size) Hint("تغيّر عدد الأسطر منذ فُتحت الصفحة: أغلقها وافتحها من جديد.")
     }
 }
@@ -290,10 +290,10 @@ private fun FrameRateCard(vm: MainViewModel, onApply: (List<com.abdulrahman.hard
         }
         Hint("23.976 و29.97 و59.94 تُحسب بقيمها الدقيقة (24000÷1001 …)، كما في Subtitle Edit.")
         Spacer(Modifier.height(8.dp))
-        Button(onClick = {
+        LiquidButton(onClick = {
             vm.s.syncFrameFrom = from.toFloat(); vm.s.syncFrameTo = to.toFloat()
             onApply(SyncTools.changeFrameRate(ed.cues.map { it.e }, from, to), from, to)
-        }, enabled = kotlin.math.abs(from - to) > 0.0001 && ed.cues.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("تطبيق") }
+        }, enabled = kotlin.math.abs(from - to) > 0.0001 && ed.cues.isNotEmpty(), material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) { Text("تطبيق") }
     }
 }
 

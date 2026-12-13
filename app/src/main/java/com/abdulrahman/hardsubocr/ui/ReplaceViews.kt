@@ -217,8 +217,12 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
                 }
             }
             item(key = "newCat") {
-                OutlinedButton(onClick = { cats.add(MultiReplace.Category("مجموعة ${cats.size + 1}")); renaming = cats.size - 1 }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text("مجموعة جديدة")
+                LiquidButton(
+                    onClick = { cats.add(MultiReplace.Category("مجموعة ${cats.size + 1}")); renaming = cats.size - 1 },
+                    material = GlassMaterial.Clear,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Add, null); Text("مجموعة جديدة")
                 }
             }
         }
@@ -242,14 +246,16 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
                     FixRow(f, unticked[key] != true) { on -> if (on) unticked.remove(key) else unticked[key] = true }
                 }
             }
-            Button(
+            LiquidButton(
                 onClick = {
                     val n = ed.applyFixes(ticked)
                     vm.message = "استُبدل في $n سطر"
                 },
                 enabled = ticked.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp).height(50.dp),
-                shape = RoundedCornerShape(16.dp)
+                material = GlassMaterial.Tinted,
+                minHeight = 50.dp,
+                shapeRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
             ) { Text("تطبيق على ${ticked.size} سطر", fontWeight = FontWeight.Bold) }
         }
     }
@@ -293,13 +299,19 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
         val ci = renameAt
         val cat = renameCat
         var name by remember(ci) { mutableStateOf(cat.name) }
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { renaming = null },
-            title = { Text(swashTitle("اسم المجموعة")) },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp)) },
-            confirmButton = { TextButton(onClick = { cats[ci] = cat.copy(name = name.trim().ifEmpty { cat.name }); renaming = null }) { Text("حفظ") } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("إلغاء") } }
-        )
+            title = swashTitle("اسم المجموعة"),
+            actions = listOf(
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { renaming = null },
+                LiquidDialogAction("حفظ", DialogActionStyle.Solid) {
+                    cats[ci] = cat.copy(name = name.trim().ifEmpty { cat.name })
+                    renaming = null
+                }
+            )
+        ) {
+            OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -330,8 +342,8 @@ private fun CategoryCard(
     var confirm by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().glassCard(RoundedCornerShape(22.dp)).padding(bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Switch(cat.active, onActive)
-            Spacer(Modifier.width(10.dp))
+            LiquidSwitch(cat.active, onActive)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(cat.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Hint("${cat.rules.size} قاعدة" + if (cat.active) "" else " • متوقفة", maxLines = 1)
@@ -350,10 +362,11 @@ private fun CategoryCard(
                 Modifier
                     .fillMaxWidth()
                     .clickable { onRule(ri) }
-                    .padding(start = 6.dp, end = 14.dp, top = 2.dp, bottom = 2.dp),
+                    .padding(start = 12.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Checkbox(r.active, { onRuleActive(ri, it) })
+                LiquidCheckbox(r.active, { onRuleActive(ri, it) })
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     // a pattern reads left to right (LRI), plain text by its first letter (FSI)
                     val iso = if (r.type == MultiReplace.Type.RegularExpression) "\u2066" else "\u2068"
@@ -377,12 +390,14 @@ private fun CategoryCard(
             Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("قاعدة")
         }
     }
-    if (confirm) AlertDialog(
+    if (confirm) LiquidDialog(
         onDismissRequest = { confirm = false },
-        title = { Text(swashTitle("حذف «${cat.name}»؟")) },
-        text = { Text("تُحذف المجموعة و${cat.rules.size} قاعدة فيها.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onDelete() }) { Text("حذف", color = scheme.error) } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء") } }
+        title = swashTitle("حذف «${cat.name}»؟"),
+        description = "تُحذف المجموعة و${cat.rules.size} قاعدة فيها.",
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirm = false },
+            LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirm = false; onDelete() }
+        )
     )
 }
 
@@ -392,14 +407,14 @@ private fun FixRow(f: MultiReplace.Fix, on: Boolean, onChange: (Boolean) -> Unit
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainer.copy(alpha = 0.75f))
+            .glassCard(RoundedCornerShape(16.dp), refract = false)
             .clickable { onChange(!on) }
-            .padding(end = 12.dp, top = 6.dp, bottom = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Checkbox(on, onChange)
-        Column(Modifier.weight(1f).padding(top = 10.dp)) {
+        Box(Modifier.padding(top = 2.dp)) { LiquidCheckbox(on, onChange) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
             Text("${f.index + 1}", color = scheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             Text(f.before, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content), color = scheme.onSurfaceVariant)
             Text(f.after, style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content), fontWeight = FontWeight.SemiBold)
@@ -421,34 +436,29 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
         if (type != MultiReplace.Type.RegularExpression || find.isEmpty()) null
         else runCatching { NetRegex(SeRegex.fixNewLine(find), multiline = true) }.exceptionOrNull()?.message?.lineSequence()?.firstOrNull()
     }
-    AlertDialog(
+    val actions = buildList {
+        if (onDelete != null) add(LiquidDialogAction("حذف", DialogActionStyle.Destructive, onClick = onDelete))
+        add(LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = onDismiss))
+        add(LiquidDialogAction("حفظ", DialogActionStyle.Solid, enabled = find.isNotEmpty() && error == null) {
+            onSave(MultiReplace.Rule(find, replace, description, active, type, whole))
+        })
+    }
+    LiquidDialog(
         onDismissRequest = onDismiss,
-        title = { Text(swashTitle(if (rule == null) "قاعدة جديدة" else "القاعدة")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                if (error != null) Text("تعبير نمطي غير صالح: $error", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-                OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
-                if (type == MultiReplace.Type.RegularExpression) Hint("صيغة .NET كما في Subtitle Edit: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
-                SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
-                SwitchRow("مفعّلة", null, active) { active = it }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(MultiReplace.Rule(find, replace, description, active, type, whole)) },
-                enabled = find.isNotEmpty() && error == null
-            ) { Text("حفظ") }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("حذف", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("إلغاء") }
-            }
+        title = swashTitle(if (rule == null) "قاعدة جديدة" else "القاعدة"),
+        actions = actions
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            if (error != null) Text("تعبير نمطي غير صالح: $error", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+            OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
+            if (type == MultiReplace.Type.RegularExpression) Hint("صيغة .NET كما في Subtitle Edit: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
+            SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
+            SwitchRow("مفعّلة", null, active) { active = it }
         }
-    )
+    }
 }
 
 // ============================================================================ find and replace
@@ -650,14 +660,14 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         Row(verticalAlignment = Alignment.CenterVertically) {
             FindField(replace, { replace = it }, "استبدال بـ", modifier = Modifier.weight(1f))
             Spacer(Modifier.width(6.dp))
-            Button(
-                onClick = { replaceOne() }, enabled = ok && total > 0, modifier = Modifier.height(42.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp)
+            LiquidButton(
+                onClick = { replaceOne() }, enabled = ok && total > 0, material = GlassMaterial.Tinted,
+                minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) { Text("استبدال", fontSize = 13.sp, maxLines = 1) }
             Spacer(Modifier.width(4.dp))
-            FilledTonalButton(
-                onClick = { replaceAll() }, enabled = ok && total > 0, modifier = Modifier.height(42.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp)
+            LiquidButton(
+                onClick = { replaceAll() }, enabled = ok && total > 0, material = GlassMaterial.Clear,
+                minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) { Text("الكل", fontSize = 13.sp, maxLines = 1) }
         }
         // ---- Subtitle Edit's options
@@ -692,12 +702,14 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
     }
 
     wrap?.let { msg ->
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() },
-            title = { Text(swashTitle("المتابعة من البداية")) },
-            text = { Text(msg) },
-            confirmButton = { TextButton(onClick = { val a = wrapAction; wrap = null; wrapAction = null; wrapNo = null; a?.invoke() }) { Text("نعم") } },
-            dismissButton = { TextButton(onClick = { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() }) { Text("لا") } }
+            title = swashTitle("المتابعة من البداية"),
+            description = msg,
+            actions = listOf(
+                LiquidDialogAction("لا", DialogActionStyle.Quiet) { val n = wrapNo; wrap = null; wrapAction = null; wrapNo = null; n?.invoke() },
+                LiquidDialogAction("نعم", DialogActionStyle.Solid) { val a = wrapAction; wrap = null; wrapAction = null; wrapNo = null; a?.invoke() }
+            )
         )
     }
 }

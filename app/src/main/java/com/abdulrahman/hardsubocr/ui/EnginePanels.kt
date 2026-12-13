@@ -334,15 +334,17 @@ private fun KeyPanel(
                 )
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
-                    OutlinedButton(
+                    LiquidButton(
                         onClick = {
                             val t = clipboard.getText()?.text?.trim().orEmpty()
                             if (t.isEmpty()) vm.message = "الحافظة لا تحتوي على نص." else vm.setKey(e, t)
                         },
                         enabled = enabled,
+                        material = GlassMaterial.Clear,
+                        minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
                     ) { Text("📋 لصق") }
-                    FilledTonalButton(
+                    LiquidButton(
                         onClick = {
                             if (key.isBlank()) vm.message = "الصق المفتاح أولاً"
                             else {
@@ -351,6 +353,8 @@ private fun KeyPanel(
                             }
                         },
                         enabled = enabled,
+                        material = GlassMaterial.Tinted,
+                        minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
                     ) { Text("💾 حفظ") }
                     if (saved.isNotBlank()) TextButton(onClick = { vm.setKey(e, saved); editing = false }) { Text("إلغاء") }
@@ -400,12 +404,14 @@ private fun KeyPanel(
     }
 
     if (confirmDelete) {
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(swashTitle("حذف المفتاح؟")) },
-            text = { Text("سيُحذف مفتاح ${engineName(e)} من هذا الجهاز. يمكنك لصقه مرة أخرى في أي وقت.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteKey(e) }) { Text("حذف") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } }
+            title = swashTitle("حذف المفتاح؟"),
+            description = "سيُحذف مفتاح ${engineName(e)} من هذا الجهاز. يمكنك لصقه مرة أخرى في أي وقت.",
+            actions = listOf(
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmDelete = false },
+                LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirmDelete = false; vm.deleteKey(e) }
+            )
         )
     }
 }
@@ -592,19 +598,23 @@ internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onC
         )
         Spacer(Modifier.height(10.dp))
         RowSpaced {
-            OutlinedButton(
+            LiquidButton(
                 onClick = {
                     val c = clipboard.getText()?.text?.trim().orEmpty()
                     if (c.isEmpty()) vm.message = "الحافظة لا تحتوي على نص." else key = c
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
+                material = GlassMaterial.Clear,
+                minHeight = 48.dp,
+                shapeRadius = 14.dp,
+                modifier = Modifier.weight(1f)
             ) { Text("لصق") }
-            androidx.compose.material3.Button(
+            LiquidButton(
                 onClick = save,
                 enabled = key.isNotBlank(),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                shape = RoundedCornerShape(14.dp)
+                material = GlassMaterial.Tinted,
+                minHeight = 48.dp,
+                shapeRadius = 14.dp,
+                modifier = Modifier.weight(1f)
             ) { Text("حفظ", fontWeight = FontWeight.Bold) }
         }
         RowSpaced {

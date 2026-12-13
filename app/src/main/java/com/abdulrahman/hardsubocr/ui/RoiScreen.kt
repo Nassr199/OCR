@@ -551,7 +551,13 @@ private fun RoiClock(nowUs: () -> Long) {
 
 @Composable
 private fun StepPill(text: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.height(38.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
+    LiquidButton(
+        onClick = onClick,
+        enabled = enabled,
+        material = GlassMaterial.Clear,
+        minHeight = 38.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+    ) {
         Text(text, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -584,10 +590,12 @@ private fun StepGroup(title: String, steps: List<Pair<String, Long>>, modifier: 
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((label, delta) in steps) {
-                FilledTonalButton(
+                LiquidButton(
                     onClick = { onStep(delta) },
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp)
+                    material = GlassMaterial.Clear,
+                    minHeight = 38.dp,
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(1f)
                 ) { Text(label, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center) }
             }
         }

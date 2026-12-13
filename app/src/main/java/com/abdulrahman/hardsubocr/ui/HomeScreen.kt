@@ -486,22 +486,24 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                 } else if (step.action != null && step.act != null) {
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Button(
+                        LiquidButton(
                             onClick = step.act,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp)
+                            material = GlassMaterial.Tinted,
+                            minHeight = 48.dp,
+                            shapeRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(step.icon, null, Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
                             Text(step.action, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         if (step.other != null && step.onOther != null) {
-                            OutlinedButton(
+                            LiquidButton(
                                 onClick = step.onOther,
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 16.dp)
+                                material = GlassMaterial.Clear,
+                                minHeight = 48.dp,
+                                shapeRadius = 16.dp,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                             ) { Text(step.other, maxLines = 1) }
                         }
                     }
@@ -593,8 +595,8 @@ class DiagActions(val save: () -> Unit, val share: () -> Unit)
 internal fun DiagButtons(diag: DiagActions) {
     Hint("ملف التشخيص يحتوي خطوات المعالجة والأخطاء ومعلومات الجهاز، بدون أي مفتاح API.", Modifier.padding(top = 4.dp))
     RowSpaced {
-        OutlinedButton(onClick = diag.save, modifier = Modifier.weight(1f)) { Text("💾 حفظ ملف التشخيص") }
-        OutlinedButton(onClick = diag.share, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
+        LiquidButton(onClick = diag.save, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ ملف التشخيص") }
+        LiquidButton(onClick = diag.share, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
     }
 }
 
@@ -662,7 +664,7 @@ private fun SourceCard(
             SourceMode.IMAGE -> {
                 PathChip(vm.image?.name ?: "لم يتم اختيار صورة", empty = vm.image == null)
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = onPickImage, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
+                LiquidButton(onClick = onPickImage, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
                 Hint("إذا كان اسم الصورة يحمل التوقيت (مثل 0_00_10_000__0_00_12_000.png، صيغة VideoSubFinder) يُنشأ ملف SRT، وإلا يُعرض النص فقط.", Modifier.padding(top = 4.dp))
             }
             SourceMode.FOLDER -> {
@@ -672,14 +674,14 @@ private fun SourceCard(
                     empty = f == null
                 )
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = onPickFolder, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("📁 اختيار مجلد الصور") }
+                LiquidButton(onClick = onPickFolder, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("📁 اختيار مجلد الصور") }
                 Hint("أسماء الصور تحمل التوقيت، مثل 0_00_10_000__0_00_12_000.png (الصيغة التي يستخدمها VideoSubFinder وهذا التطبيق).", Modifier.padding(top = 4.dp))
             }
             SourceMode.MULTI -> {
                 RowSpaced {
-                    FilledTonalButton(onClick = onPickParent, enabled = enabled, modifier = Modifier.weight(1f)) { Text("📁 إضافة مجلدات") }
+                    LiquidButton(onClick = onPickParent, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 إضافة مجلدات") }
                     if (vm.multi.isNotEmpty()) {
-                        OutlinedButton(onClick = { vm.clearMulti() }, enabled = enabled) { Text("مسح الكل") }
+                        LiquidButton(onClick = { vm.clearMulti() }, enabled = enabled, material = GlassMaterial.Clear) { Text("مسح الكل") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -712,8 +714,8 @@ private fun SourceCard(
                 vm.videoInfo?.let { Hint(it.label, Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
-                    FilledTonalButton(onClick = onPickVideo, enabled = enabled, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
-                    OutlinedButton(onClick = onOpenRoi, enabled = enabled && v != null, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
+                    LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
+                    LiquidButton(onClick = onOpenRoi, enabled = enabled && v != null, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
                 }
                 val r = vm.roi.normalized()
                 Hint(
@@ -755,8 +757,8 @@ private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, 
         )
         Spacer(Modifier.height(8.dp))
         RowSpaced {
-            FilledTonalButton(onClick = onPick, enabled = enabled, modifier = Modifier.weight(1f)) { Text("📁 اختيار مجلد") }
-            if (o != null) OutlinedButton(onClick = { vm.clearOutput() }, enabled = enabled) { Text("إزالة") }
+            LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 اختيار مجلد") }
+            if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Text("إزالة") }
         }
     }
 }
@@ -845,16 +847,16 @@ internal fun ResultCard(
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     RowSpaced {
-                        FilledTonalButton(onClick = { onEdit(i) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("عرض وتعديل")
+                        LiquidButton(onClick = { onEdit(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Text("عرض وتعديل")
                         }
                         val uri = o.uri
                         if (uri != null) {
-                            OutlinedButton(onClick = { onShare(uri) }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("مشاركة")
+                            LiquidButton(onClick = { onShare(uri) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Text("مشاركة")
                             }
                         } else {
-                            OutlinedButton(onClick = { onSave(i, o.name) }, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
+                            LiquidButton(onClick = { onSave(i, o.name) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
                         }
                     }
                 }
@@ -911,11 +913,14 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         if (failures > 0) Hint("$failures صورة لم تُقرأ: بعد الحذف لا تمكن إعادة قراءتها.", Modifier.padding(top = 2.dp))
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalButton(
+                            LiquidButton(
                                 onClick = onDelete,
-                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = danger.copy(alpha = 0.22f), contentColor = danger)
+                                material = GlassMaterial.Tinted,
+                                tint = danger,
+                                contentColor = Color.White,
+                                minHeight = 40.dp
                             ) {
-                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("حذف")
+                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Text("حذف")
                             }
                             TextButton(onClick = { confirm = false; kept = true }) { Text("إبقاء") }
                         }
@@ -943,35 +948,42 @@ private fun FolderPickerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    LiquidDialog(
         onDismissRequest = onDismiss,
-        title = { Text(swashTitle("اختيار مجلدات الحلقات")) },
-        text = {
-            Column {
-                if (loading) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp)); Text("جاري البحث عن المجلدات…")
-                    }
-                } else {
-                    Row {
-                        TextButton(onClick = { onAll(true) }) { Text("تحديد الكل") }
-                        TextButton(onClick = { onAll(false) }) { Text("إلغاء التحديد") }
-                        TextButton(onClick = onOther) { Text("مجلد آخر") }
-                    }
-                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                        itemsIndexed(choices) { i, c ->
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Checkbox(checked = c.checked, onCheckedChange = { onToggle(i) })
-                                Text("📁 ${c.folder.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${c.images} صورة", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
+        title = swashTitle("اختيار مجلدات الحلقات"),
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = onDismiss),
+            LiquidDialogAction("إضافة المحدد", DialogActionStyle.Solid, enabled = !loading, onClick = onConfirm)
+        )
+    ) {
+        if (loading) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp)); Text("جاري البحث عن المجلدات…")
+            }
+        } else {
+            Row {
+                TextButton(onClick = { onAll(true) }) { Text("تحديد الكل") }
+                TextButton(onClick = { onAll(false) }) { Text("إلغاء التحديد") }
+                TextButton(onClick = onOther) { Text("مجلد آخر") }
+            }
+            LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(choices) { i, c ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onToggle(i) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        LiquidCheckbox(checked = c.checked, onCheckedChange = { onToggle(i) })
+                        Spacer(Modifier.width(12.dp))
+                        Text("📁 ${c.folder.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${c.images} صورة", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = !loading) { Text("إضافة المحدد") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
-    )
+        }
+    }
 }

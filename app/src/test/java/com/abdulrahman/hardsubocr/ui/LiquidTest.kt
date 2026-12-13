@@ -29,6 +29,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.click
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.abdulrahman.hardsubocr.ui.theme.AppFonts
@@ -339,6 +341,177 @@ class LiquidTest {
             val set = runCatching { shader.setFloatUniform(name, FloatArray(n) { 0.5f }) }
             assertTrue("uniform $name: ${set.exceptionOrNull()}", set.isSuccess)
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
+    fun bar_transition_extract_to_settings_has_no_horizontal_glitch() {
+        var action by mutableStateOf(BarAction.START)
+        var selected by mutableIntStateOf(0)
+        val fourTabs = listOf(
+            NavItem("الاستخراج", AppIcons.Subtitles),
+            NavItem("المعالجة", AppIcons.Activity),
+            NavItem("التحرير", AppIcons.EditNote),
+            NavItem("الإعدادات", AppIcons.Tune)
+        )
+        rule.setContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    val backdrop = rememberBackdrop()
+                    Box(Modifier.fillMaxSize().backdropSource(backdrop)) { AppBackground() }
+                    val hasAction = action != BarAction.NONE
+                    val tabTarget = if (!hasAction) 76.dp else 70.dp
+                    val tabW by androidx.compose.animation.core.animateDpAsState(
+                        tabTarget,
+                        androidx.compose.animation.core.spring(1f, 460f),
+                        label = "testTabW"
+                    )
+                    FoldingBar(
+                        fold = { 0f },
+                        openTabs = tabW * 4 + 8.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxSize()
+                    ) {
+                        LiquidTabs(
+                            backdrop, fourTabs, selected, { selected = it }, vertical = false,
+                            extent = tabW, maxExtent = 76.dp,
+                            modifier = Modifier.semantics { testTag = "tabs_bar" }
+                        )
+                        ActionSlot(action, vertical = false) { a ->
+                            LiquidAction(a, null, {})
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val before = rule.onNode(androidx.compose.ui.test.hasTestTag("tabs_bar")).fetchSemanticsNode().boundsInRoot
+        rule.mainClock.autoAdvance = false
+        try {
+            // Switch Extract (has action) -> Settings (no action), sampling every 16 ms frame.
+            selected = 3
+            action = BarAction.NONE
+            val rights = ArrayList<Float>()
+            val lefts = ArrayList<Float>()
+            rights += before.right
+            lefts += before.left
+            repeat(45) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val b = rule.onNode(androidx.compose.ui.test.hasTestTag("tabs_bar")).fetchSemanticsNode().boundsInRoot
+                rights += b.right
+                lefts += b.left
+            }
+            // In RTL, moving from Extract (action on left) to Settings (centred) moves right edge strictly leftwards (decreasing),
+            // and never snaps suddenly on a late frame when AnimatedVisibility unmounts.
+            for (i in 1 until rights.size) {
+                assertTrue("right edge must not jump back right at frame $i: ${rights[i - 1]} -> ${rights[i]}", rights[i] <= rights[i - 1] + 1.5f)
+            }
+            val lateSteps = (18 until rights.size).map { kotlin.math.abs(rights[it] - rights[it - 1]) }
+            val maxLateJump = lateSteps.maxOrNull() ?: 0f
+            assertTrue("no final-frame unmount snap (max late jump ${maxLateJump}px, rights=${rights.takeLast(12)})", maxLateJump < 4.5f)
+            assertTrue("bar recentered smoothly (${rights.first()} -> ${rights.last()})", rights.first() - rights.last() > 30f)
+
+            // And switching back Settings -> Extract moves right edge smoothly rightwards with no glitch.
+            selected = 0
+            action = BarAction.START
+            val backRights = ArrayList<Float>()
+            backRights += rights.last()
+            repeat(45) {
+                rule.mainClock.advanceTimeByFrame()
+                rule.waitForIdle()
+                val b = rule.onNode(androidx.compose.ui.test.hasTestTag("tabs_bar")).fetchSemanticsNode().boundsInRoot
+                backRights += b.right
+            }
+            for (i in 1 until backRights.size) {
+                assertTrue("return right edge monotonic at frame $i: ${backRights[i - 1]} -> ${backRights[i]}", backRights[i] >= backRights[i - 1] - 1.5f)
+            }
+            assertEquals("returned to Extract right edge", before.right, backRights.last(), 2.5f)
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun touch_light_obeys_surface_vs_button_rules() {
+        // Surface press (tab bar, lens, switch, slider, checkbox): LIGHT only, zero button GLOW, fixed at landing point.
+        val surface = GlassTouch()
+        surface.surfaceDown(Offset(12f, -4f))
+        surface.moveTo(Offset(99f, 55f))
+        assertEquals("press light must stay anchored where press landed", Offset(12f, -4f), surface.at)
+        repeat(10) { surface.step(1f / 60f, small = false) }
+        assertTrue("surface press raises LIGHT (${surface.light})", surface.light > 0.4f)
+        assertEquals("surface press must NEVER emit button GLOW", 0f, surface.glow, 1e-4f)
+        assertEquals("surface press must not drive button press spring", 0f, surface.press, 1e-4f)
+        surface.up()
+        repeat(60) { surface.step(1f / 60f, small = false) }
+        assertTrue("surface light settles back to 0", surface.light < 0.01f)
+
+        // Button press: press spring + GLOW + LIGHT, fixed at landing point.
+        val btn = GlassTouch()
+        btn.buttonDown(Offset(-8f, 6f))
+        btn.moveTo(Offset(50f, 50f))
+        assertEquals("button light stays anchored where press landed", Offset(-8f, 6f), btn.at)
+        repeat(8) { btn.step(1f / 60f, small = true) }
+        assertTrue("button press drives press spring (${btn.press})", btn.press > 0.5f)
+        assertTrue("button press emits GLOW (${btn.glow})", btn.glow > 0.7f)
+        assertTrue("button press emits LIGHT (${btn.light})", btn.light > 0.3f)
+
+        // Soft brief choice flash on lens landing: GLOW.select (0.45), never full button glow (1.0).
+        val lens = GlassTouch()
+        lens.choiceFlash(brief = true)
+        var peakGlow = 0f
+        repeat(60) {
+            lens.step(1f / 60f, small = false)
+            peakGlow = maxOf(peakGlow, lens.glow)
+        }
+        assertTrue("choice flash peaks softly near 0.45 (got $peakGlow)", peakGlow in 0.25f..0.52f)
+        assertTrue("choice flash fades quickly", lens.glow < 0.02f)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi")
+    fun liquid_controls_interact_and_draw_in_software() {
+        var clicks by mutableIntStateOf(0)
+        var checked by mutableStateOf(false)
+        var sliderVal by mutableStateOf(0.25f)
+        var dialogOpen by mutableStateOf(true)
+        rule.setContent {
+            AppTheme {
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    LiquidButton(onClick = { clicks++ }, material = GlassMaterial.Tinted) { Text("زر زجاجي") }
+                    LiquidButton(onClick = { clicks++ }, material = GlassMaterial.Clear) { Text("زر شفاف") }
+                    LiquidCheckbox(checked = checked, onCheckedChange = { checked = it })
+                    LiquidSlider(value = sliderVal, onValueChange = { sliderVal = it }, valueRange = 0f..1f, steps = 4)
+                    if (dialogOpen) {
+                        LiquidDialog(
+                            onDismissRequest = { dialogOpen = false },
+                            title = "تأكيد الاختبار",
+                            description = "نافذة زجاجية حقيقية",
+                            actions = listOf(
+                                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { dialogOpen = false },
+                                LiquidDialogAction("موافق", DialogActionStyle.Solid) { clicks++; dialogOpen = false }
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("موافق").performClick()
+        rule.waitForIdle()
+        assertEquals("dialog action ran", 1, clicks)
+        assertTrue("dialog closed", !dialogOpen)
+
+        rule.onNodeWithText("زر زجاجي").performClick()
+        rule.onNodeWithText("زر شفاف").performClick()
+        rule.waitForIdle()
+        assertEquals("both liquid buttons clicked", 3, clicks)
+
+        val v = rule.activity.window.decorView
+        val drew = runCatching { v.draw(Canvas(Bitmap.createBitmap(v.width.coerceAtLeast(1), v.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888))) }
+        assertTrue("liquid controls drew in software: ${drew.exceptionOrNull()}", drew.isSuccess)
     }
 
     @Test

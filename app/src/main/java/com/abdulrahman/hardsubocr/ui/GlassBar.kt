@@ -132,7 +132,8 @@ private class TabLens(start: Float) {
 
 /**
  * The tabs on liquid glass ([vertical]: the rail at the side of a wide screen). [extent]: one tab's
- * width (or height on the rail).
+ * width (or height on the rail); [maxExtent]: widest tab extent so the glass layer never reallocates
+ * mid-transition when the action button beside the bar appears or disappears.
  */
 @Composable
 fun LiquidTabs(
@@ -143,6 +144,7 @@ fun LiquidTabs(
     vertical: Boolean,
     modifier: Modifier = Modifier,
     extent: Dp = if (vertical) 62.dp else 70.dp,
+    maxExtent: Dp = extent,
     fold: () -> Float = { 0f },
     foldVelocity: () -> Float = { 0f },
     onUnfold: () -> Unit = {}
@@ -164,6 +166,7 @@ fun LiquidTabs(
     val length = extent * count + pad * 2
     val tabPx = with(density) { extent.toPx() }
     val lengthPx = with(density) { length.toPx() }
+    val maxLengthPx = max(lengthPx, with(density) { (maxExtent * count + pad * 2).toPx() })
     val padPx = with(density) { pad.toPx() }
     val crossPx = with(density) { cross.toPx() }
     val select by rememberUpdatedState(onSelect)
@@ -182,7 +185,8 @@ fun LiquidTabs(
                 val dt = if (last < 0) 1f / 60f else ((now - last) / 1e9f).coerceIn(0f, 0.25f)
                 last = now
                 GlassDebug.springFrames++
-                moving = lens.step(dt) { lensTouch.flash() }
+                // upstream glass-lens.tsx: soft brief choice flash when landing on a tab
+                moving = lens.step(dt) { lensTouch.choiceFlash(brief = true) }
             }
         }
     }
@@ -215,42 +219,73 @@ fun LiquidTabs(
     val shownW: () -> Float = { if (vertical) fullW else (lengthPx + (dropPx - lengthPx) * fold()).coerceIn(dropPx * 0.9f, lengthPx) }
     val shownH: () -> Float = { if (vertical) fullH else crossPx + (dropPx - crossPx) * f01() }
 
+    val latestTabPx by rememberUpdatedState(tabPx)
+    val latestLengthPx by rememberUpdatedState(lengthPx)
+    val latestFullW by rememberUpdatedState(fullW)
+    val latestFullH by rememberUpdatedState(fullH)
+
     // where a finger on the bar means the lens to be, in tabs
-    fun indexAt(p: Offset): Float {
-        val along = if (vertical) p.y else if (dir > 0) p.x else lengthPx - p.x
-        return ((along - padPx) / tabPx - 0.5f).coerceIn(0f, (count - 1).toFloat())
+    fun indexAt(p: Offset, tPx: Float = tabPx, lPx: Float = lengthPx): Float {
+        val along = if (vertical) p.y else if (dir > 0) p.x else lPx - p.x
+        return ((along - padPx) / tPx - 0.5f).coerceIn(0f, (count - 1).toFloat())
     }
-    fun lensCentre(index: Float): Offset {
-        val along = padPx + (index + 0.5f) * tabPx
-        return if (vertical) Offset(crossPx / 2f, along) else Offset(if (dir > 0) along else lengthPx - along, crossPx / 2f)
+    fun lensCentre(index: Float, tPx: Float = tabPx, lPx: Float = lengthPx): Offset {
+        val along = padPx + (index + 0.5f) * tPx
+        return if (vertical) Offset(crossPx / 2f, along) else Offset(if (dir > 0) along else lPx - along, crossPx / 2f)
     }
 
-    val gestures = Modifier.pointerInput(vertical, dir, tabPx, count) {
+    // Do NOT key pointerInput on tabPx so tab width animation never tears down active gestures.
+    val gestures = Modifier.pointerInput(vertical, dir, count) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val start = indexAt(down.position)
-            // as on iOS: a finger anywhere on the bar takes the lens there, and it follows the finger
-            lens.held = true
-            lens.drag = start
-            lens.wake()
-            barTouch.down(down.position - Offset(fullW / 2f, fullH / 2f), pressIt = false)
-            lensTouch.down(down.position - lensCentre(start), pressIt = false)
-            var lastIndex = start.roundToInt()
+            val downTabPx = latestTabPx
+            val downLenPx = latestLengthPx
+            val start = indexAt(down.position, downTabPx, downLenPx)
+            val tappedIndex = start.roundToInt().coerceIn(0, count - 1)
+            val onSelected = tappedIndex == latestSelected
+            // Upstream surface rule (engine.ts): bar & lens take LIGHT alone on press, fixed at landing point.
+            barTouch.surfaceDown(down.position - Offset(latestFullW / 2f, latestFullH / 2f))
+            var dragging = onSelected
+            if (onSelected) {
+                // On the selected tab, lens opens in place immediately (glass-lens.tsx).
+                lens.held = true
+                lens.drag = start
+                lens.wake()
+                lensTouch.surfaceDown(down.position - lensCentre(start, downTabPx, downLenPx))
+            }
+            val slop = viewConfiguration.touchSlop
+            var lastIndex = tappedIndex
             try {
                 while (true) {
-                    val ev = awaitPointerEvent()
+                    val ev = if (!dragging) withTimeoutOrNull(100L) { awaitPointerEvent() } else awaitPointerEvent()
+                    if (ev == null) {
+                        // Held >= 100 ms on another tab: open the clear lens under the finger (glass-lens.tsx HOLD).
+                        dragging = true
+                        val cur = indexAt(down.position, latestTabPx, latestLengthPx)
+                        lens.held = true
+                        lens.drag = cur
+                        lens.wake()
+                        lensTouch.surfaceDown(down.position - lensCentre(cur, latestTabPx, latestLengthPx))
+                        continue
+                    }
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) {
                         ch.consume()
                         break
                     }
-                    if (ch.positionChange() != Offset.Zero) {
+                    if (!dragging && ch.position.distanceTo(down.position) > slop) {
+                        dragging = true
+                        val cur = indexAt(ch.position, latestTabPx, latestLengthPx)
+                        lens.held = true
+                        lens.drag = cur
+                        lens.wake()
+                        lensTouch.surfaceDown(ch.position - lensCentre(cur, latestTabPx, latestLengthPx))
+                    }
+                    if (dragging && ch.positionChange() != Offset.Zero) {
                         ch.consume()
-                        val i = indexAt(ch.position)
+                        val i = indexAt(ch.position, latestTabPx, latestLengthPx)
                         lens.drag = i
                         lens.wake()
-                        barTouch.moveTo(ch.position - Offset(fullW / 2f, fullH / 2f))
-                        lensTouch.moveTo(ch.position - lensCentre(i))
                         val r = i.roundToInt()
                         if (r != lastIndex) {
                             lastIndex = r
@@ -259,7 +294,7 @@ fun LiquidTabs(
                     }
                 }
             } finally {
-                val target = (lens.drag ?: lens.goal).roundToInt().coerceIn(0, count - 1)
+                val target = if (dragging) (lens.drag ?: start).roundToInt().coerceIn(0, count - 1) else tappedIndex
                 lens.drag = null
                 lens.held = false
                 lens.goal = target.toFloat()
@@ -321,11 +356,14 @@ fun LiquidTabs(
                     val h = shownH()
                     val left = if (dir > 0) 0f else size.width - w
                     val c = Offset(left + w / 2f, size.height / 2f)
-                    // the layer keeps the whole bar's size while it folds: only the shape drawn in it narrows
+                    // Keep the layer sized to maxExtent so tab-width transitions never reallocate across 24 px buckets.
+                    val barRoom = if (vertical) Rect(0f, 0f, size.width, maxLengthPx)
+                    else if (dir > 0) Rect(0f, 0f, maxLengthPx, size.height)
+                    else Rect(size.width - maxLengthPx, 0f, size.width, size.height)
                     drawKitGlass(
                         barParts, c, Size(w / 2f, h / 2f), crossPx / DESIGN_HEIGHT,
                         buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = barTouch,
-                        room = Rect(0f, 0f, size.width, size.height)
+                        room = barRoom
                     ) { backdrop.drawAt(this, origin) }
                 }
         )
@@ -384,8 +422,19 @@ fun LiquidTabs(
                     val baseH = if (vertical) tabPx else crossPx - padPx * 2f
                     val hx = baseW / 2f * (1f + 0.12f * p)
                     val hy = baseH / 2f * (1f + 0.35f * p)
-                    val unit = baseH.coerceAtMost(baseW) / 80f
                     val highlight = GlassTokens.highlight(dark)
+                    // At rest (upstream glass-lens.tsx): crisp frosted highlight pill without running the shader.
+                    if (pc <= 0.004f && !lensTouch.active) {
+                        drawRoundRect(
+                            highlight,
+                            Offset(c.x - hx, c.y - hy),
+                            Size(hx * 2f, hy * 2f),
+                            androidx.compose.ui.geometry.CornerRadius(min(hx, hy)),
+                            alpha = a
+                        )
+                        return@drawBehind
+                    }
+                    val unit = baseH.coerceAtMost(baseW) / 80f
                     val barTint = clearTint(page).copy(alpha = clarity.tint)
                     val boxW = size.width
                     val boxH = size.height
@@ -394,7 +443,9 @@ fun LiquidTabs(
                     val my = baseH / 2f * 1.35f * 1.15f
                     drawKitGlass(
                         lensParts, c, Size(hx, hy), unit, choiceLens(pc, highlight), page, dark, alpha = a, touch = lensTouch,
-                        room = Rect(c.x - mx, c.y - my, c.x + mx, c.y + my), roomOptics = choiceLens(1f, highlight)
+                        room = Rect(c.x - mx, c.y - my, c.x + mx, c.y + my), roomOptics = choiceLens(1f, highlight),
+                        // Mirror ONLY the page around the bar (glass-lens.tsx:414), never the tab icons themselves!
+                        around = { backdrop.drawAt(this, origin) }
                     ) {
                         // under the lens: the page, the bar's glass as its middle is (the tint over the page;
                         // drawing the bar's own effect again here cost it once more per copy) and the tabs
@@ -516,8 +567,8 @@ enum class BarAction(val label: String) {
 
 /**
  * The main button beside the tabs: the kit's tinted glass in the colour of what it does (the accent;
- * red to stop), pressed it swells (×1.08), leans toward the finger and lets light in where it is. A
- * circle, or a pill with its label when there is room.
+ * red to stop), pressed it swells (×1.08), leans toward the finger through upstream PULL physics and
+ * lets light in where the press landed (GLOW + LIGHT). A circle, or a pill with its label when there is room.
  */
 @Composable
 fun LiquidAction(
@@ -554,15 +605,31 @@ fun LiquidAction(
     val density = LocalDensity.current
     val small = label == null
     GlassTouchClock(touch, small)
-    var pull by remember { mutableStateOf(Offset.Zero) }
+    var pullTarget by remember { mutableStateOf(Offset.Zero) }
+    val pull by androidx.compose.animation.core.animateOffsetAsState(
+        pullTarget,
+        if (pullTarget == Offset.Zero) spring(1f - Pull.RELEASE_BOUNCE, 180f) else spring(1f, 700f),
+        label = "actionPull"
+    )
     val heightPx = with(density) { diameter.toPx() }
     Box(
         modifier
             .graphicsLayer {
-                // the kit's pull: the glass follows the finger a little, as if held back by a band
-                val m = size.minDimension.coerceAtLeast(1f)
-                translationX = m * tanh(0.05f * pull.x / m)
-                translationY = m * tanh(0.05f * pull.y / m)
+                // Upstream PULL (engine.ts): rubber-band pull with subtle gel stretch along the drag axis.
+                val pxPerDp = density.density
+                val maxSideDp = max(size.width, size.height) / pxPerDp
+                val isSmall = maxSideDp <= Pull.SMALL_UNTIL_DP
+                val limitPx = (if (isSmall) Pull.SMALL_REACH_DP + Pull.SMALL_REACH_PER_DP * maxSideDp
+                else min(Pull.REACH_MAX_DP, Pull.REACH_DP + Pull.REACH_PER_DP * maxSideDp)) * pxPerDp
+                val tx = rubberBand(pull.x, limitPx)
+                val ty = rubberBand(pull.y, limitPx)
+                translationX = tx
+                translationY = ty
+                val maxStretch = if (isSmall) Pull.SMALL_STRETCH_MAX else Pull.STRETCH_MAX
+                val sx = min(maxStretch, Pull.STRETCH * abs(tx) / size.width.coerceAtLeast(1f))
+                val sy = min(maxStretch, Pull.STRETCH * abs(ty) / size.height.coerceAtLeast(1f))
+                scaleX = (1f + sx) / kotlin.math.sqrt(1f + sy)
+                scaleY = (1f + sy) / kotlin.math.sqrt(1f + sx)
             }
             .drawBehind {
                 val p = touch.press
@@ -580,18 +647,17 @@ fun LiquidAction(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val c = Offset(size.width / 2f, size.height / 2f)
-                    touch.down(down.position - c)
+                    touch.buttonDown(down.position - c)
                     try {
                         while (true) {
                             val ev = awaitPointerEvent()
                             val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                             if (!ch.pressed) break
-                            pull = ch.position - down.position
-                            touch.moveTo(ch.position - c)
+                            pullTarget = ch.position - down.position
                         }
                     } finally {
                         touch.up()
-                        pull = Offset.Zero
+                        pullTarget = Offset.Zero
                     }
                 }
             }
