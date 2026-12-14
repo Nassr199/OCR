@@ -148,7 +148,7 @@ private fun StatusRow(ok: Boolean, title: String, okText: String, needText: Stri
         }
         if (!ok) {
             Spacer(Modifier.width(8.dp))
-            FilledTonalButton(onClick = onClick) { Text(action, maxLines = 1) }
+            LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 38.dp) { Text(action, maxLines = 1) }
         }
     }
 }
@@ -234,7 +234,7 @@ fun BackgroundCard(vm: MainViewModel, status: BackgroundStatus, modifier: Modifi
         Background.makerSteps(maker)?.let { Hint("ولأجهزة ${maker.label}: $it", Modifier.padding(top = 4.dp)) }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilledTonalButton(onClick = setup.start, enabled = !setup.busy, modifier = Modifier.weight(1f)) { Text("ضبط الآن") }
+            LiquidButton(onClick = setup.start, enabled = !setup.busy, material = GlassMaterial.Tinted, modifier = Modifier.weight(1f)) { Text("ضبط الآن") }
             TextButton(onClick = { vm.hideBackgroundCard() }) { Text("لاحقًا") }
         }
     }
@@ -262,7 +262,7 @@ fun BackgroundPage(vm: MainViewModel) {
     SettingsCard("ما يقوله النظام") {
         StatusRows(status, all = true)
         Spacer(Modifier.height(6.dp))
-        FilledTonalButton(onClick = setup.start, enabled = !setup.busy && !status.ready, modifier = Modifier.fillMaxWidth()) {
+        LiquidButton(onClick = setup.start, enabled = !setup.busy && !status.ready, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
             Text(if (status.ready) "كل ما يقرؤه التطبيق مضبوط" else "ضبط الكل الآن")
         }
     }
@@ -271,7 +271,7 @@ fun BackgroundPage(vm: MainViewModel) {
             Hint("مفتاح خاص بالشركة لا يقرؤه أي تطبيق: $steps")
             Spacer(Modifier.height(8.dp))
             val page = remember { Background.makerPage(context, maker) }
-            OutlinedButton(onClick = { system.open(page ?: Background.appDetails(context)) }, modifier = Modifier.fillMaxWidth()) {
+            LiquidButton(onClick = { system.open(page ?: Background.appDetails(context)) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                 Text(if (page != null) "فتح صفحة ${maker.label}" else "فتح إعدادات التطبيق", maxLines = 1)
             }
         }
@@ -286,7 +286,7 @@ fun BackgroundPage(vm: MainViewModel) {
                     Amber
                 )
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { BackgroundProbe.stop(context) }, modifier = Modifier.fillMaxWidth()) { Text("إيقاف الاختبار") }
+                LiquidButton(onClick = { BackgroundProbe.stop(context) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("إيقاف الاختبار") }
             }
             else -> {
                 val last = (p as? BackgroundProbe.State.Done)?.report ?: BackgroundWatch.Report.decode(vm.s.backgroundProbe)
@@ -296,13 +296,14 @@ fun BackgroundPage(vm: MainViewModel) {
                     val fix = fixFor(context, v, status)
                     if (fix != null) {
                         Spacer(Modifier.height(6.dp))
-                        OutlinedButton(onClick = { system.open(fix) }, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
+                        LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                FilledTonalButton(
+                LiquidButton(
                     onClick = { BackgroundProbe.start(context) },
                     enabled = job !is JobState.Running,
+                    material = GlassMaterial.Tinted,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (last == null) "ابدأ الاختبار" else "أعد الاختبار") }
             }
@@ -314,7 +315,7 @@ fun BackgroundPage(vm: MainViewModel) {
             val fix = fixFor(context, BackgroundWatch.verdict(r, needOff = 20_000), status)
             if (fix != null) {
                 Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = { system.open(fix) }, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
+                LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
             }
         }
     }

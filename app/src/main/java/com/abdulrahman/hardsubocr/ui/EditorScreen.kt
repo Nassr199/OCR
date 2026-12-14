@@ -162,7 +162,12 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
                                     maxLines = 1
                                 )
                             }
-                            FilledTonalButton(onClick = { vm.openInEditor(i) }) { Text("فتح") }
+                            LiquidButton(
+                                onClick = { vm.openInEditor(i) },
+                                material = GlassMaterial.Clear,
+                                minHeight = 38.dp,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+                            ) { Text("فتح") }
                         }
                     }
                 }
@@ -171,8 +176,8 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
                 SectionCard("فتح ملف ترجمة", "📄", cardPad.reveal(2)) {
                     Hint("SubRip (‎.srt‎) أو Advanced Sub Station Alpha (‎.ass‎) أو WebVTT (‎.vtt‎)، كما يقرؤها Subtitle Edit. بعد فتحه اربطه بفيديو أو بمجلد صوره («اسم الفيديو_RGBImages»).")
                     Spacer(Modifier.height(10.dp))
-                    FilledTonalButton(onClick = onOpenFile, modifier = Modifier.fillMaxWidth()) {
-                        Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("اختيار ملف ترجمة")
+                    LiquidButton(onClick = onOpenFile, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
+                        Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Text("اختيار ملف ترجمة")
                     }
                 }
             }
@@ -180,8 +185,8 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
                 SectionCard("البدء بفيديو", "🎬", cardPad.reveal(3)) {
                     Hint("افتح الفيديو أولًا، ثم افتح ترجمته من القائمة ⋮، أو اكتب ترجمة جديدة عليه: «سطر جديد هنا» يضيف سطرًا من موضع الفيديو.")
                     Spacer(Modifier.height(10.dp))
-                    FilledTonalButton(onClick = onOpenVideo, modifier = Modifier.fillMaxWidth()) {
-                        Icon(AppIcons.VideoLink, null, Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("اختيار فيديو")
+                    LiquidButton(onClick = onOpenVideo, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
+                        Icon(AppIcons.VideoLink, null, Modifier.size(20.dp)); Text("اختيار فيديو")
                     }
                 }
             }
@@ -456,71 +461,81 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
 
     if (confirmClose) {
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { confirmClose = false },
-            title = { Text(swashTitle("تعديلات غير محفوظة")) },
-            text = { Text("هل تحفظ التعديلات على «${ed.name}» قبل إغلاقه؟") },
-            confirmButton = { TextButton(onClick = { confirmClose = false; if (vm.saveEditor()) ed.close() else saveAsIn(ed.format) }) { Text("حفظ") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { confirmClose = false }) { Text("إلغاء") }
-                    TextButton(onClick = { confirmClose = false; ed.close() }) { Text("إغلاق دون حفظ") }
-                }
-            }
+            title = swashTitle("تعديلات غير محفوظة"),
+            description = "هل تحفظ التعديلات على «${ed.name}» قبل إغلاقه؟",
+            actions = listOf(
+                LiquidDialogAction("حفظ", DialogActionStyle.Solid) {
+                    confirmClose = false
+                    if (vm.saveEditor()) ed.close() else saveAsIn(ed.format)
+                },
+                LiquidDialogAction("إغلاق دون حفظ", DialogActionStyle.Destructive) {
+                    confirmClose = false
+                    ed.close()
+                },
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmClose = false }
+            )
         )
     }
     if (confirmDelete) {
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(swashTitle("حذف ${ed.marked.size} سطر؟")) },
-            text = { Text("تُحذف الأسطر المحددة، ويمكن التراجع عن ذلك.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; ed.deleteMarked() }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } }
+            title = swashTitle("حذف ${ed.marked.size} سطر؟"),
+            description = "تُحذف الأسطر المحددة، ويمكن التراجع عن ذلك.",
+            actions = listOf(
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmDelete = false },
+                LiquidDialogAction("حذف", DialogActionStyle.Destructive) {
+                    confirmDelete = false
+                    ed.deleteMarked()
+                }
+            )
         )
     }
     if (rtlSheet) RtlSheet(vm, onDismiss = { rtlSheet = false })
     if (saveAsDialog) {
         // 3.0.36: Subtitle Edit's «Save as» with its format list (the three formats the editor writes)
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { saveAsDialog = false },
-            title = { Text(swashTitle("حفظ باسم")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint("الصيغة الآن ${ed.format.title}. بصيغة أخرى تُحوَّل الوسوم كما يحوّلها Subtitle Edit (يمكن التراجع عن التحويل).")
-                    SubFormat.entries.forEach { f ->
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (f == ed.format) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
-                                .clickable { saveAsDialog = false; saveAsIn(f) }
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(f.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                Hint("⁦${f.ext}⁩")
-                            }
-                            if (f == ed.format) Icon(AppIcons.Done, null, tint = MaterialTheme.colorScheme.primary)
-                        }
+            title = swashTitle("حفظ باسم"),
+            description = "الصيغة الآن ${ed.format.title}. بصيغة أخرى تُحوَّل الوسوم كما يحوّلها Subtitle Edit (يمكن التراجع عن التحويل).",
+            actions = listOf(LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { saveAsDialog = false })
+        ) {
+            SubFormat.entries.forEach { f ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (f == ed.format) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                        .clickable { saveAsDialog = false; saveAsIn(f) }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(f.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Hint("⁦${f.ext}⁩")
                     }
-                }
-            },
-            confirmButton = { TextButton(onClick = { saveAsDialog = false }) { Text("إلغاء") } }
-        )
-    }
-    if (confirmOther) {
-        AlertDialog(
-            onDismissRequest = { confirmOther = false },
-            title = { Text(swashTitle("تعديلات غير محفوظة")) },
-            text = { Text("هل تحفظ التعديلات على «${ed.fileName}» قبل فتح ملف آخر؟") },
-            confirmButton = { TextButton(onClick = { confirmOther = false; if (vm.saveEditor()) openOther.launch(SUBTITLE_TYPES) else saveAsIn(ed.format) }) { Text("حفظ") } },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { confirmOther = false }) { Text("إلغاء") }
-                    TextButton(onClick = { confirmOther = false; openOther.launch(SUBTITLE_TYPES) }) { Text("فتح دون حفظ") }
+                    if (f == ed.format) Icon(AppIcons.Done, null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
+        }
+    }
+    if (confirmOther) {
+        LiquidDialog(
+            onDismissRequest = { confirmOther = false },
+            title = swashTitle("تعديلات غير محفوظة"),
+            description = "هل تحفظ التعديلات على «${ed.fileName}» قبل فتح ملف آخر؟",
+            actions = listOf(
+                LiquidDialogAction("حفظ", DialogActionStyle.Solid) {
+                    confirmOther = false
+                    if (vm.saveEditor()) openOther.launch(SUBTITLE_TYPES) else saveAsIn(ed.format)
+                },
+                LiquidDialogAction("فتح دون حفظ", DialogActionStyle.Destructive) {
+                    confirmOther = false
+                    openOther.launch(SUBTITLE_TYPES)
+                },
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmOther = false }
+            )
         )
     }
 }
@@ -536,46 +551,45 @@ private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     val ed = vm.editor
     val picked = ed.marking && ed.marked.isNotEmpty()
     var rtl by remember { mutableStateOf(ed.rtlMode) }
-    AlertDialog(
+    LiquidDialog(
         onDismissRequest = onDismiss,
-        title = { Text(swashTitle("اتجاه النص")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SwitchRow(
-                    "وضع من اليمين لليسار",
-                    if (rtl) "مفعّل: السطر العربي يظهر كما يقرؤه قارئ العربية، في القائمة وعند التحرير وعلى الفيديو («Right-to-left mode» في Subtitle Edit). أطفئه لترى الأسطر كما هي في الملف."
-                    else "مطفأ (العرض الأصلي): كل سطر يظهر كما هو في الملف، كما تعرضه المشغّلات ومعاينة Subtitle Edit، يبدأ من اليسار. فإن ظهرت النقطة أو علامة الاستفهام أو الشرطة في الطرف الخطأ فالسطر يحتاج إحدى الأداتين الأوليين.",
-                    rtl
-                ) { rtl = it; vm.s.editorRtl = it; ed.rtlMode = it }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    if (picked) "على ${ed.marked.size} سطر محدد" else "على كل الأسطر (${ed.cues.size})",
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary
-                )
-                if (!picked) Hint("لتطبيقها على بعض الأسطر حدّدها أولًا من «تحديد أسطر».")
-                RtlTool.entries.forEach { t ->
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
-                            .clickable {
-                                onDismiss()
-                                val n = if (picked) ed.marked.size else ed.cues.size
-                                if (picked) ed.rtlToolMarked(t) else ed.rtlTool(null, t)
-                                vm.message = "«${t.title}» على $n سطر (يمكن التراجع)"
-                            }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                    ) {
-                        Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Hint(t.what)
-                        Text("⁦${t.note}⁩", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                    }
+        title = swashTitle("اتجاه النص"),
+        actions = listOf(LiquidDialogAction("إغلاق", DialogActionStyle.Quiet, onClick = onDismiss))
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SwitchRow(
+                "وضع من اليمين لليسار",
+                if (rtl) "مفعّل: السطر العربي يظهر كما يقرؤه قارئ العربية، في القائمة وعند التحرير وعلى الفيديو («Right-to-left mode» في Subtitle Edit). أطفئه لترى الأسطر كما هي في الملف."
+                else "مطفأ (العرض الأصلي): كل سطر يظهر كما هو في الملف، كما تعرضه المشغّلات ومعاينة Subtitle Edit، يبدأ من اليسار. فإن ظهرت النقطة أو علامة الاستفهام أو الشرطة في الطرف الخطأ فالسطر يحتاج إحدى الأداتين الأوليين.",
+                rtl
+            ) { rtl = it; vm.s.editorRtl = it; ed.rtlMode = it }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                if (picked) "على ${ed.marked.size} سطر محدد" else "على كل الأسطر (${ed.cues.size})",
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary
+            )
+            if (!picked) Hint("لتطبيقها على بعض الأسطر حدّدها أولًا من «تحديد أسطر».")
+            RtlTool.entries.forEach { t ->
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                        .clickable {
+                            onDismiss()
+                            val n = if (picked) ed.marked.size else ed.cues.size
+                            if (picked) ed.rtlToolMarked(t) else ed.rtlTool(null, t)
+                            vm.message = "«${t.title}» على $n سطر (يمكن التراجع)"
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Hint(t.what)
+                    Text("⁦${t.note}⁩", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("إغلاق") } }
-    )
+        }
+    }
 }
 
 /** The bar over the list: the file, what it holds, undo / redo, the filter, and the file's menu. */
@@ -768,7 +782,7 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
-            .glassCard(RoundedCornerShape(24.dp))
+            .glassCard(RoundedCornerShape(24.dp), refract = false)
             .border(1.5.dp, ring, RoundedCornerShape(24.dp))
             .animateContentSize(Motion.soft())
             // 3.0.28: a long press starts picking lines (Subtitle Edit's selection); then a tap picks
@@ -937,8 +951,8 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             TimeStepper("النهاية", cue.e.endMs, Modifier.weight(1f), onMinus = { ed.nudge(i, 0, -100) }, onPlus = { ed.nudge(i, 0, 100) })
         }
         if (pic != null && (pic.startMs != cue.e.startMs || pic.endMs != cue.e.endMs)) {
-            OutlinedButton(onClick = { ed.timesFromPicture(i) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(AppIcons.Sync, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+            LiquidButton(onClick = { ed.timesFromPicture(i) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
+                Icon(AppIcons.Sync, null, Modifier.size(18.dp))
                 Text("وقت الصورة: ⁦${Timestamps.srt(pic.startMs)} → ${Timestamps.srt(pic.endMs)}⁩", maxLines = 1, fontSize = 13.sp)
             }
         }
@@ -971,8 +985,8 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                OutlinedButton(onClick = { ed.selected = (i - 1).coerceAtLeast(0) }, enabled = i > 0) { Text("→ السابق") }
-                OutlinedButton(onClick = { ed.selected = (i + 1).coerceAtMost(ed.cues.size - 1) }, enabled = i < ed.cues.size - 1) { Text("التالي ←") }
+                LiquidButton(onClick = { ed.selected = (i - 1).coerceAtLeast(0) }, enabled = i > 0, material = GlassMaterial.Clear, minHeight = 40.dp) { Text("→ السابق") }
+                LiquidButton(onClick = { ed.selected = (i + 1).coerceAtMost(ed.cues.size - 1) }, enabled = i < ed.cues.size - 1, material = GlassMaterial.Clear, minHeight = 40.dp) { Text("التالي ←") }
             }
         }
     }
@@ -1041,7 +1055,7 @@ private fun DetailPlaceholder(noPictures: Boolean, onLink: () -> Unit) {
         Hint("يظهر هنا بصورته الكبيرة لتعدّل نصه ووقته.")
         if (noPictures) {
             Spacer(Modifier.height(14.dp))
-            FilledTonalButton(onClick = onLink) { Icon(AppIcons.Image, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("ربط مجلد الصور") }
+            LiquidButton(onClick = onLink, material = GlassMaterial.Tinted) { Icon(AppIcons.Image, null, Modifier.size(18.dp)); Text("ربط مجلد الصور") }
         }
     }
 }

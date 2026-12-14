@@ -173,6 +173,6 @@ private fun EmptyJob(onGoExtract: () -> Unit, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
-        FilledTonalButton(onClick = onGoExtract) { Text("الذهاب إلى الاستخراج") }
+        LiquidButton(onClick = onGoExtract, material = GlassMaterial.Tinted) { Text("الذهاب إلى الاستخراج") }
     }
 }

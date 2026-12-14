@@ -117,14 +117,11 @@ fun VideoPane(
         VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
         if (player != null) androidx.compose.animation.AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             val scheme = MaterialTheme.colorScheme
-            val dark = isDarkScheme()
-            // 3.0.39: one console under the picture: a hairline round it, the page's own surface a step up
+            // 3.0.39: one liquid-glass console under the picture
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(scheme.surfaceContainerHigh.copy(alpha = if (dark) 0.7f else 0.82f))
-                    .border(androidx.compose.foundation.BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = if (dark) 0.45f else 0.6f)), RoundedCornerShape(20.dp))
+                    .glassCard(RoundedCornerShape(20.dp))
                     .padding(horizontal = 6.dp, vertical = if (compact) 4.dp else 6.dp)
             ) {
                 PlayerDeck(vm, player, ui, compact, light = false, onFullscreen = { ui.controls = true; vm.editor.fullscreen = true })
@@ -282,14 +279,15 @@ private fun Transport(vm: MainViewModel, player: MpvPlayer, m: DeckMetrics, ink:
         }
         DeckButton(AppIcons.FrameBack, "إطار للخلف", m, ink, player.loaded) { player.frameStep(false) }
         val onLight = accent == Color.White
-        androidx.compose.material3.FilledIconButton(
-            onClick = { player.togglePause() }, enabled = player.loaded, modifier = Modifier.size(m.play),
-            colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (onLight) Color.White else scheme.primary,
-                contentColor = if (onLight) Color.Black else scheme.onPrimary,
-                disabledContainerColor = (if (onLight) Color.White else scheme.primary).copy(alpha = 0.35f),
-                disabledContentColor = (if (onLight) Color.Black else scheme.onPrimary).copy(alpha = 0.7f)
-            )
+        LiquidButton(
+            onClick = { player.togglePause() },
+            enabled = player.loaded,
+            material = GlassMaterial.Tinted,
+            tint = if (onLight) Color.White else scheme.primary,
+            contentColor = if (onLight) Color.Black else scheme.onPrimary,
+            minHeight = m.play,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            modifier = Modifier.size(m.play)
         ) {
             Icon(if (player.paused) AppIcons.Play else AppIcons.Pause, if (player.paused) "تشغيل" else "إيقاف مؤقت", Modifier.size(m.playGlyph))
         }
@@ -370,7 +368,8 @@ private fun LineStrip(vm: MainViewModel, player: MpvPlayer, m: DeckMetrics, ink:
                     .fillMaxWidth()
                     .height(m.strip)
                     .clip(RoundedCornerShape(50))
-                    .background(accent.copy(alpha = 0.1f)),
+                    .background(accent.copy(alpha = 0.1f))
+                    .border(androidx.compose.foundation.BorderStroke(0.8.dp, accent.copy(alpha = 0.25f)), RoundedCornerShape(50)),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val segs: List<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> = listOf(

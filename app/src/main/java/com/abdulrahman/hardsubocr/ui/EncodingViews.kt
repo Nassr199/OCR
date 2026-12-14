@@ -158,8 +158,9 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
                                 )
                             }
                             Spacer(Modifier.height(10.dp))
-                            Button(
+                            LiquidButton(
                                 onClick = { if (ed.dirty) confirmReread = true else reread(vm, pick) },
+                                material = GlassMaterial.Tinted,
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("قراءة الملف بهذا الترميز") }
                         }
@@ -170,12 +171,14 @@ fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
     }
 
     if (confirmReread) {
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { confirmReread = false },
-            title = { Text(swashTitle("قراءة الملف من جديد")) },
-            text = { Text("يُقرأ «${ed.fileName}» من جديد بـ «${pick.title}»، وتضيع التعديلات منذ فتحه كما عند فتحه مرة أخرى.") },
-            confirmButton = { TextButton(onClick = { confirmReread = false; reread(vm, pick) }) { Text("قراءة") } },
-            dismissButton = { TextButton(onClick = { confirmReread = false }) { Text("إلغاء") } }
+            title = swashTitle("قراءة الملف من جديد"),
+            description = "يُقرأ «${ed.fileName}» من جديد بـ «${pick.title}»، وتضيع التعديلات منذ فتحه كما عند فتحه مرة أخرى.",
+            actions = listOf(
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmReread = false },
+                LiquidDialogAction("قراءة", DialogActionStyle.Destructive) { confirmReread = false; reread(vm, pick) }
+            )
         )
     }
 }

@@ -55,7 +55,11 @@ class UiOnDeviceTest {
 
     private fun shot(name: String) {
         Thread.sleep(400)
-        val b: Bitmap? = inst.uiAutomation.takeScreenshot()
+        var b: Bitmap? = inst.uiAutomation.takeScreenshot()
+        if (b == null) {
+            Thread.sleep(700)
+            b = inst.uiAutomation.takeScreenshot()
+        }
         if (b != null) File(inst.targetContext.filesDir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         report.append("shot ").append(name).append(": ").append(b != null).append('\n')
         File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
@@ -182,6 +186,8 @@ class UiOnDeviceTest {
      */
     private fun send(e: MotionEvent) { inst.uiAutomation.injectInputEvent(e, true); e.recycle() }
 
+    private var lastTapRect = ""
+
     /** A quick tap (down, up 40 ms later) at the middle of the lowest text on screen that reads [label] (the bar's). */
     private fun tapText(label: String): Boolean {
         val r = android.graphics.Rect()
@@ -196,8 +202,9 @@ class UiOnDeviceTest {
         }
         walk(inst.uiAutomation.rootInActiveWindow, 0)
         val node = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
-            ?: return false.also { note("no «$label» among: ${seen.joinToString(" | ")}") }
+            ?: return false.also { lastTapRect = ""; note("no «$label» among: ${seen.joinToString(" | ")}") }
         node.getBoundsInScreen(r)
+        lastTapRect = "[${r.left},${r.top}-${r.right},${r.bottom}]"
         val p = r.exactCenterX() to r.exactCenterY()
         val down = SystemClock.uptimeMillis()
         send(touch(MotionEvent.ACTION_DOWN, down, listOf(p)))
@@ -298,10 +305,10 @@ class UiOnDeviceTest {
             // 3.0.30: quick taps on the bar's tabs choose them (3.0.29 moved only with a swipe)
             for ((label, want) in listOf("المعالجة" to Tab.PROCESS, "الإعدادات" to Tab.SETTINGS, "الاستخراج" to Tab.EXTRACT)) {
                 val found = tapText(label)
-                Thread.sleep(1200)
+                Thread.sleep(1500)
                 var now: Tab? = null
                 inst.runOnMainSync { now = tab }
-                note("tap $label: found=$found tab=$now ok=${now == want}")
+                note("tap $label: found=$found tab=$now ok=${now == want} at=$lastTapRect")
             }
             // 3.0.30: Vision with no key: the step card's button opens the key dialog; nothing redraws under it
             inst.runOnMainSync { vm!!.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
@@ -581,6 +588,41 @@ class UiOnDeviceTest {
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(3000)
             shot("dev_8_dark_home")
+            // Real finger held on the selected tab in OLED Night mode (exact scenario of the reported touch-light bug).
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = true }
+            Thread.sleep(1800)
+            run {
+                val r = android.graphics.Rect()
+                var targetPoint: Pair<Float, Float>? = null
+                repeat(4) {
+                    if (targetPoint != null) return@repeat
+                    val nodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+                    fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+                        if (n == null || depth > 60) return
+                        if (n.text?.toString() == "الاستخراج") nodes += n
+                        for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+                    }
+                    walk(inst.uiAutomation.rootInActiveWindow, 0)
+                    val target = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
+                    if (target != null) {
+                        target.getBoundsInScreen(r)
+                        targetPoint = r.exactCenterX() to r.exactCenterY()
+                    } else {
+                        Thread.sleep(400)
+                    }
+                }
+                val dm = inst.targetContext.resources.displayMetrics
+                val p = targetPoint ?: (dm.widthPixels * 0.80f to dm.heightPixels - 58f * dm.density)
+                note("dark tab press at: ${p.first.toInt()},${p.second.toInt()} foundNode=${targetPoint != null}")
+                val downAt = SystemClock.uptimeMillis()
+                send(touch(MotionEvent.ACTION_DOWN, downAt, listOf(p)))
+                Thread.sleep(320)
+                shot("dev_8d_dark_tab_pressed")
+                send(touch(MotionEvent.ACTION_UP, downAt, listOf(p)))
+                Thread.sleep(800)
+            }
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false }
+            Thread.sleep(800)
             inst.runOnMainSync { tab = Tab.EDITOR }
             Thread.sleep(3500)
             shot("dev_8b_dark_editor")
