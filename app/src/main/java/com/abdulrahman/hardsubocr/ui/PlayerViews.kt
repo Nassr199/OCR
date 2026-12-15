@@ -460,7 +460,7 @@ fun SeekBar(
     val spans = remember(entries, duration) { lineSpans(entries, duration) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-    val barHeight = if (compact) 30.dp else 34.dp
+    val barHeight = if (compact) 26.dp else 34.dp
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Canvas(
             modifier

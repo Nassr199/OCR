@@ -329,11 +329,14 @@ private fun EditorToolsOverlayContent(
                             ToolGroupCard {
                                 g.tools.chunked(2).forEachIndexed { n, pair ->
                                     if (n > 0) ToolHairline()
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        ToolRow(pair[0], Modifier.weight(1f), rowHeight = 46.dp) { onRun(pair[0]) }
-                                        Box(Modifier.width(1.dp).height(24.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
-                                        if (pair.size > 1) ToolRow(pair[1], Modifier.weight(1f), rowHeight = 46.dp) { onRun(pair[1]) }
-                                        else Spacer(Modifier.weight(1f))
+                                    if (pair.size == 1) {
+                                        ToolRow(pair[0], Modifier.fillMaxWidth(), rowHeight = 46.dp) { onRun(pair[0]) }
+                                    } else {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            ToolRow(pair[0], Modifier.weight(1f), rowHeight = 46.dp) { onRun(pair[0]) }
+                                            Box(Modifier.width(1.dp).height(24.dp).background(scheme.outlineVariant.copy(alpha = 0.45f)))
+                                            ToolRow(pair[1], Modifier.weight(1f), rowHeight = 46.dp) { onRun(pair[1]) }
+                                        }
                                     }
                                 }
                             }

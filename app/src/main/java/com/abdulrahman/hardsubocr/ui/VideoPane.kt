@@ -49,8 +49,10 @@ import androidx.compose.ui.Alignment
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
@@ -112,7 +114,7 @@ fun VideoPane(
     controls: Boolean = true
 ) {
     val player = slot.player
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
         // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
         VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
         if (player != null) androidx.compose.animation.AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
@@ -121,7 +123,7 @@ fun VideoPane(
                 Modifier
                     .fillMaxWidth()
                     .glassCard(RoundedCornerShape(22.dp))
-                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 7.dp else 9.dp)
+                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 5.dp else 9.dp)
             ) {
                 PlayerDeck(vm, player, ui, compact, light = false, onFullscreen = { ui.controls = true; vm.editor.fullscreen = true })
             }
@@ -243,7 +245,7 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
 @Composable
 private fun AfterEndPill(after: Int) {
     Text(
-        "$after بعد الفيديو",
+        "\u2067$after بعد الفيديو\u2069",
         color = Amber,
         fontSize = 10.5.sp,
         fontWeight = FontWeight.SemiBold,
@@ -266,7 +268,7 @@ private enum class DeckMetrics(
     val strip: Dp,
     val clock: androidx.compose.ui.unit.TextUnit
 ) {
-    Tight(30.dp, 18.dp, 38.dp, 22.dp, 32.dp, 1.dp, 4.dp, 32.dp, 11.5.sp),
+    Tight(29.dp, 17.5.dp, 36.dp, 21.dp, 30.dp, 1.dp, 2.dp, 30.dp, 11.5.sp),
     Regular(34.dp, 20.dp, 44.dp, 24.dp, 36.dp, 2.dp, 6.dp, 36.dp, 12.5.sp),
     Wide(36.dp, 21.dp, 44.dp, 24.dp, 36.dp, 4.dp, 7.dp, 36.dp, 13.sp)
 }
@@ -553,20 +555,56 @@ private fun LineStrip(vm: MainViewModel, player: MpvPlayer, m: DeckMetrics, ink:
     }
 }
 
-/** The picture's place in the layout: as large as fits at the video's shape; [VideoLayer] draws the picture there. */
+/**
+ * The picture's place in the layout: as large as fits at the video's shape; [VideoLayer] draws the picture there.
+ * Implemented as a single subcomposition-free [Layout] reporting its fitted bounds on both [onPlaced] and
+ * [onGloballyPositioned] so [VideoLayer] tracks animated [PlayerDeck] / [LineStrip] height changes on every frame
+ * without ever lagging or overlapping the controls deck.
+ */
 @Composable
-private fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
+internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
     val aspect = (slot.player?.aspect?.takeIf { it > 0f } ?: 16f / 9f).coerceIn(0.3f, 4f)
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val w: Dp
-        val h: Dp
-        if (constraints.hasBoundedHeight && maxWidth / aspect > maxHeight) { h = maxHeight; w = maxHeight * aspect }
-        else { w = maxWidth; h = maxWidth / aspect }
-        Box(
-            Modifier
-                .size(w, h)
-                .onGloballyPositioned { c -> if (c.isAttached) ui.spot = Rect(c.positionInRoot(), c.size.toSize()) }
-        )
+    fun publish(c: androidx.compose.ui.layout.LayoutCoordinates) {
+        if (!c.isAttached) return
+        val mw = c.size.width.toFloat()
+        val mh = c.size.height.toFloat()
+        if (mw <= 0f || mh <= 0f) return
+        val w: Float
+        val h: Float
+        if (mw / aspect > mh) {
+            h = mh
+            w = (mh * aspect).coerceAtMost(mw)
+        } else {
+            w = mw
+            h = (mw / aspect).coerceAtMost(mh)
+        }
+        val pos = c.positionInRoot()
+        val left = pos.x + (mw - w) / 2f
+        val top = pos.y + (mh - h) / 2f
+        val next = Rect(left, top, left + w, top + h)
+        if (ui.spot != next) ui.spot = next
+    }
+    Layout(
+        content = {},
+        modifier = modifier
+            .onPlaced(::publish)
+            .onGloballyPositioned(::publish)
+    ) { _, constraints ->
+        val mw = constraints.maxWidth
+        val mh = if (constraints.hasBoundedHeight) constraints.maxHeight else (mw / aspect).roundToInt()
+        val w: Int
+        val h: Int
+        if (constraints.hasBoundedHeight && mw / aspect > mh) {
+            h = mh
+            w = (mh * aspect).roundToInt().coerceAtMost(mw)
+        } else {
+            w = mw
+            h = (mw / aspect).roundToInt().coerceAtMost(mh)
+        }
+        layout(
+            width = w.coerceIn(constraints.minWidth, constraints.maxWidth),
+            height = h.coerceIn(constraints.minHeight, constraints.maxHeight)
+        ) {}
     }
 }
 

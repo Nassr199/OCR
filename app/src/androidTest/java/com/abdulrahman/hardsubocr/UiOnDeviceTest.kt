@@ -535,7 +535,7 @@ class UiOnDeviceTest {
                 if (tapText("مزامنة التوقيت")) {
                     waitText("رجوع"); Thread.sleep(1200)
                     shot("dev_5e_editor_sync")
-                    tapText("رجوع"); Thread.sleep(1200)
+                    tapText("رجوع"); waitText("المزيد"); Thread.sleep(500)
                 }
                 if (tapText("المزيد")) {
                     waitText("تحديد الكل"); Thread.sleep(500)
@@ -547,7 +547,7 @@ class UiOnDeviceTest {
                             shot("dev_5e3_set_sync_point")
                             tapText("إلغاء"); Thread.sleep(600)
                         }
-                        tapText("رجوع"); Thread.sleep(1200)
+                        tapText("رجوع"); waitText("المزيد"); Thread.sleep(600)
                     }
                 }
                 note("sync+pointsync mpv reuse: made=${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - madeBeforeSync} opened=${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - openedBeforeSync} playhead=${vm!!.editor.playheadMs}")
@@ -562,6 +562,7 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
+            note("land video rect (no line): " + videoRect()?.joinToString())
             shot("dev_6_editor_land")
             // 3.0.36/41: the editor's tools on a phone on its side: floating Liquid Glass command palette, zero open/close tearing
             uiFrames("editor tools land open") {
@@ -576,6 +577,7 @@ class UiOnDeviceTest {
             // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)
+            note("land video rect (line open): " + videoRect()?.joinToString())
             shot("dev_6e_editor_land_line")
             inst.runOnMainSync { vm!!.editor.selected = null }
             Thread.sleep(1200)

@@ -6,8 +6,15 @@ import android.graphics.Paint
 import android.graphics.RuntimeShader
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.draw.drawBehind
@@ -736,5 +743,64 @@ class LiquidTest {
         rule.waitForIdle()
         assertTrue("Point Sync tool clicked", pointSyncClicked)
         assertTrue("Tools palette dismissed after tool run", !visible)
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h364dp-land-xxhdpi")
+    fun landscape_video_spot_shrinks_and_never_overlaps_deck() {
+        val ui = EditorPlayerUi()
+        val slot = PlayerSlot(null, null)
+        var showStrip by mutableStateOf(false)
+        var deckTop = 0f
+        var layerRect = androidx.compose.ui.geometry.Rect.Zero
+        rule.setContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize()) {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(start = 104.dp)) {
+                        Box(Modifier.weight(0.5f).fillMaxHeight())
+                        androidx.compose.foundation.layout.Column(
+                            Modifier
+                                .weight(0.5f)
+                                .fillMaxHeight()
+                                .padding(top = 6.dp, bottom = 8.dp, end = 12.dp),
+                            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp)
+                        ) {
+                            VideoSpot(slot, ui, Modifier.fillMaxWidth().weight(1f))
+                            androidx.compose.animation.AnimatedVisibility(true, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+                                androidx.compose.foundation.layout.Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { deckTop = it.positionInRoot().y }
+                                        .padding(vertical = 5.dp)
+                                ) {
+                                    Box(Modifier.fillMaxWidth().height(92.dp))
+                                    androidx.compose.animation.AnimatedVisibility(showStrip, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+                                        Box(Modifier.fillMaxWidth().height(34.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .layout { m, c ->
+                                val r = ui.spot ?: androidx.compose.ui.geometry.Rect.Zero
+                                layerRect = r
+                                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(r.width.toInt().coerceAtLeast(0), r.height.toInt().coerceAtLeast(0)))
+                                layout(c.maxWidth, c.maxHeight) { p.place(r.left.toInt(), r.top.toInt()) }
+                            }
+                    ) { Box(Modifier.fillMaxSize()) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val spotBefore = ui.spot!!
+        showStrip = true
+        rule.mainClock.advanceTimeBy(1500)
+        rule.waitForIdle()
+        val spotAfter = ui.spot!!
+        assertTrue("VideoSpot moved/shrank when strip opened: before=$spotBefore after=$spotAfter", spotAfter != spotBefore)
+        assertTrue("VideoLayer bottom (${layerRect.bottom}) must stay strictly above deck top ($deckTop)", layerRect.bottom <= deckTop - 1f)
     }
 }
