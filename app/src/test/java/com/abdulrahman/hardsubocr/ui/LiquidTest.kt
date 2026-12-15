@@ -803,4 +803,156 @@ class LiquidTest {
         assertTrue("VideoSpot moved/shrank when strip opened: before=$spotBefore after=$spotAfter", spotAfter != spotBefore)
         assertTrue("VideoLayer bottom (${layerRect.bottom}) must stay strictly above deck top ($deckTop)", layerRect.bottom <= deckTop - 1f)
     }
+
+    @Test
+    @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
+    fun point_sync_via_other_empty_button_fits_in_landscape() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "land_other",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "السطر الأول"),
+                com.abdulrahman.hardsubocr.core.SubEntry(5_000, 6_500, "السطر الثاني")
+            ),
+            emptyList(),
+            null
+        )
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = true, short = true)
+                ) {
+                    PointSyncPage(vm = vm, slot = null, initialViaOther = true, onClose = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+        val bounds = rule.onNodeWithText("اختيار ملف ترجمة مرجعي").fetchSemanticsNode().boundsInRoot
+        val density = rule.activity.resources.displayMetrics.density
+        val heightDp = bounds.height / density
+        assertTrue("CTA button text must remain comfortably visible in landscape (got ${heightDp}dp)", heightDp >= 14f)
+        // Parent button container (clickable node) should be at least 44dp tall
+        val parentBounds = rule.onNodeWithText("اختيار ملف ترجمة مرجعي").fetchSemanticsNode().parent?.boundsInRoot ?: bounds
+        val parentHeightDp = parentBounds.height / density
+        assertTrue("Reference subtitle CTA button must not squash in landscape (got ${parentHeightDp}dp)", parentHeightDp >= 44f)
+    }
+
+    @Test
+    fun subtitle_editor_unlink_images_clears_folder_and_pics() {
+        val ed = MainViewModel(rule.activity.application).editor
+        val samplePic = EditorPic(1_000L, 2_500L, android.net.Uri.parse("content://sample/img1.jpg"), "0_00_01_000__0_00_02_500.jpg")
+        val entry = com.abdulrahman.hardsubocr.core.SubEntry(1_000L, 2_500L, "اختبار")
+        ed.previewForTest("pics_test", listOf(entry), listOf(samplePic), null)
+        assertNotNull("picFor resolves before unlink", ed.picFor(entry))
+        ed.unlinkImages()
+        assertTrue("pics cleared after unlinkImages", ed.pics.isEmpty())
+        assertTrue("imagesFolder cleared after unlinkImages", ed.imagesFolder == null)
+        assertTrue("picsLoading cleared after unlinkImages", !ed.picsLoading)
+        assertTrue("picFor returns null after unlinkImages", ed.picFor(entry) == null)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun liquid_speed_sheet_opens_and_selects_speed() {
+        var visible by mutableStateOf(true)
+        var pickedSpeed = 1.0
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        LiquidSpeedSheet(
+                            visible = visible,
+                            currentSpeed = pickedSpeed,
+                            onSelect = { s -> pickedSpeed = s; visible = false },
+                            onDismiss = { visible = false }
+                        )
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("سرعة التشغيل").assertExists()
+        rule.onNodeWithText("1.5×").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals(1.5, pickedSpeed, 1e-4)
+        assertTrue("LiquidSpeedSheet dismissed after selecting speed", !visible)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun editor_tools_portrait_drag_to_dismiss_closes_cleanly() {
+        var visible by mutableStateOf(true)
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        EditorToolsSheet(
+                            title = "clip.srt",
+                            info = "4 سطر • SubRip • يُحفظ UTF-8",
+                            status = listOf(EditorToolStatus(AppIcons.Save, "محفوظ", true)),
+                            groups = listOf(
+                                EditorToolGroup("الملف", listOf(EditorTool(AppIcons.Save, "حفظ باسم") {}))
+                            ),
+                            onDismiss = { visible = false },
+                            visible = visible
+                        )
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("clip.srt").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 360f), delayMillis = 80)
+            moveBy(Offset(0f, 360f), delayMillis = 80)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        assertTrue("Portrait tools sheet dismissed via downward drag", !visible)
+    }
+
+    @Test
+    @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
+    fun editor_overview_pane_shows_smart_actions_not_image_link_in_landscape() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "Susuz.Yaz.2026",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "أضنة في السبعينات"),
+                com.abdulrahman.hardsubocr.core.SubEntry(5_000, 6_500, "أول من يجد جوزة قطن تفتحت")
+            ),
+            emptyList(),
+            null
+        )
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = true, short = true),
+                    LocalTabShown provides true
+                ) {
+                    EditorTab(vm)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("فتح فيديو للمعاينة").assertExists()
+        rule.onNodeWithText("مزامنة بالنقاط").assertExists()
+        rule.onNodeWithText("ربط مجلد الصور").assertDoesNotExist()
+    }
 }

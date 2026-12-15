@@ -133,6 +133,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun cuesOf(list: List<SubEntry>) = list.map { Cue(nextId++, it) }
 
     private fun reset(entries: List<SubEntry>, keepVideo: Boolean = false) {
+        picsJob?.cancel(); picsJob = null; picsLoading = false
         marked.clear(); marking = false; findHit = null
         if (!keepVideo) { video = null; videoName = null; playheadMs = null; fullscreen = false }
         format = SubFormat.SUBRIP; header = null; footer = null
@@ -142,7 +143,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         undo.clear(); redo.clear(); typing = null
         canUndo = false; canRedo = false
         dirty = false; selected = null; openNote = null
-        pics = emptyList(); imagesFolder = null
+        pics = emptyList(); spans = emptyList(); imagesFolder = null
         open = true
     }
 
@@ -251,11 +252,14 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun noteOf(texts: List<String>): String? =
         if (texts.any { t -> t.any { it == Rtl.RLE || it == Rtl.PDF } }) "في أسطره علامات اتجاه يونيكود (Fix RTL): لا تُرى، وتبقى عند الحفظ." else null
 
+    private var picsJob: kotlinx.coroutines.Job? = null
+
     /** The folder of the subtitle's pictures: each named by its times (VideoSubFinder's names). */
     fun linkImages(folder: FolderRef) {
+        picsJob?.cancel()
         imagesFolder = folder
         picsLoading = true
-        scope.launch {
+        picsJob = scope.launch {
             val list = withContext(Dispatchers.IO) {
                 runCatching {
                     Saf.listImages(ctx, folder).mapNotNull { d ->
@@ -270,6 +274,16 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         }
     }
 
+    /** Detaches the linked subtitle images folder and clears cached picture spans. */
+    fun unlinkImages() {
+        picsJob?.cancel()
+        picsJob = null
+        imagesFolder = null
+        pics = emptyList()
+        spans = emptyList()
+        picsLoading = false
+    }
+
     private var spans: List<Pair<Long, Long>> = emptyList()
 
     /** The picture of a cue: the one that shares the most time with it. */
@@ -279,6 +293,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     fun close() {
+        picsJob?.cancel(); picsJob = null; picsLoading = false
         marked.clear(); marking = false; findHit = null
         video = null; videoName = null; playheadMs = null; fullscreen = false
         format = SubFormat.SUBRIP; header = null; footer = null

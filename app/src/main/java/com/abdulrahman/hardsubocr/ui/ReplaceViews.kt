@@ -120,7 +120,7 @@ internal val MultiReplace.Type.title: String
  * rules change. «Apply» changes the ticked lines as one undo step and stays, as Subtitle Edit's does.
  */
 @Composable
-fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
+fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> Unit) {
     val ed = vm.editor
     val ctx = LocalContext.current
     val chrome = LocalChrome.current
@@ -134,7 +134,7 @@ fun MultipleReplacePage(vm: MainViewModel, onClose: () -> Unit) {
     var renaming by remember { mutableStateOf<Int?>(null) }
     var menu by remember { mutableStateOf(false) }
 
-    TabBackHandler(onBack = onClose)
+    if (handleBack) TabBackHandler(onBack = onClose)
 
     // the rules saved as they change; the preview made again (off the main thread, as SE's timer does)
     LaunchedEffect(cats.toList()) {

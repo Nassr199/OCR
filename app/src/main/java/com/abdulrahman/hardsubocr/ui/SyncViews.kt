@@ -65,11 +65,11 @@ import java.util.Locale
  * Every change is one undo step of the editor.
  */
 @Composable
-fun SyncPage(vm: MainViewModel, onOpenPointSync: (viaOther: Boolean) -> Unit = {}, onClose: () -> Unit) {
+fun SyncPage(vm: MainViewModel, onOpenPointSync: (viaOther: Boolean) -> Unit = {}, handleBack: Boolean = true, onClose: () -> Unit) {
     val ed = vm.editor
     val s = vm.s
     val chrome = LocalChrome.current
-    TabBackHandler(onBack = onClose)
+    if (handleBack) TabBackHandler(onBack = onClose)
     // the times the page opened with: «change speed» works from them, as Subtitle Edit's dialog does
     val original = remember { ed.cues.map { it.e } }
     val selection = remember { ed.selection() }

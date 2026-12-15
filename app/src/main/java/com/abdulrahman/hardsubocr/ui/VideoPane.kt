@@ -2,11 +2,18 @@ package com.abdulrahman.hardsubocr.ui
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,54 +25,65 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.clip
-import com.abdulrahman.hardsubocr.ui.theme.Amber
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import kotlin.math.roundToInt
-import androidx.compose.ui.unit.toSize
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -73,7 +91,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.abdulrahman.hardsubocr.ui.theme.Amber
+import com.abdulrahman.hardsubocr.ui.theme.Appearance
+import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.delay
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * 3.0.29: what the editor's player shares between its parts: the finger's place on the seek bar while
@@ -85,10 +108,14 @@ import kotlinx.coroutines.delay
 class EditorPlayerUi {
     var scrub by mutableStateOf<Double?>(null)
     var controls by mutableStateOf(true)
+    /** True while the Liquid Glass speed selector overlay is open (keeps fullscreen controls visible). */
+    var speedOpen by mutableStateOf(false)
     /** The editor's box and the picture's place in it, in root coordinates. */
     var origin by mutableStateOf(Offset.Zero)
     var spot by mutableStateOf<Rect?>(null)
 }
+
+private val PLAYBACK_SPEEDS = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 
 /**
  * 3.0.28: the video in the editor (Subtitle Edit's video player, on mpv). 3.0.29: the place the picture
@@ -96,11 +123,9 @@ class EditorPlayerUi {
  * the lines as marks, the transport and the whole screen; with a line open, «set start», «set end» at
  * the video's place and «play line».
  *
- * 3.0.36: the controls are one deck under the picture, the same on a phone upright, on its side and on
- * the whole screen: the timeline with its two clocks; one row with the speed, the transport centred, a
- * new line at the video's place (Subtitle Edit's «insert new subtitle at video position») and the whole
- * screen; and, only while a line is open, its start and end set there, playing it and a sync point.
- * Lines past the video's end are said, not drawn outside the bar. [controls] off: the deck folds away.
+ * 3.0.42: space-efficient authentic Liquid Glass studio console across portrait, landscape split-pane,
+ * tablet, and fullscreen. In landscape split-pane ([fill] = true), the cue strip reserves a constant
+ * slim slot so opening or closing a subtitle line NEVER shrinks the video or flashes a black edge.
  */
 @Composable
 fun VideoPane(
@@ -114,44 +139,58 @@ fun VideoPane(
     controls: Boolean = true
 ) {
     val player = slot.player
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
         // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
         VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
-        if (player != null) androidx.compose.animation.AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            // 3.0.41: precision Liquid Glass studio deck under the picture
+        if (player != null) AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .glassCard(RoundedCornerShape(22.dp))
-                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 5.dp else 9.dp)
+                    .glassCard(RoundedCornerShape(if (compact) 20.dp else 22.dp))
+                    .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 5.dp else 7.dp)
             ) {
-                PlayerDeck(vm, player, ui, compact, light = false, onFullscreen = { ui.controls = true; vm.editor.fullscreen = true })
+                PlayerDeck(
+                    vm = vm,
+                    player = player,
+                    ui = ui,
+                    compact = compact,
+                    light = false,
+                    fixedStrip = fill,
+                    onFullscreen = { ui.controls = true; vm.editor.fullscreen = true }
+                )
             }
         }
     }
 }
 
 /**
- * 3.0.41: Studio-proportioned player console for portrait, landscape split-pane, tablet, and fullscreen ([light]).
+ * 3.0.42: Ultra-compact Liquid Glass studio player console for portrait, landscape split-pane,
+ * tablet, and fullscreen ([light]).
  *
- * - Portrait & landscape split-pane:
- *   1. Telemetry row (timecode / duration on left, optional past-end badge, speed chip on right);
- *   2. 100% full-width precision SeekBar with subtitle cue-marker lane (~2x scrubbable width);
- *   3. Mathematically symmetrical 3-zone transport bar: Insert Line wing (left) — centered frosted
- *      Transport Capsule `[LineBack · FrameBack · Play/Pause · FrameNext · LineNext]` — Fullscreen wing (right);
- *   4. Refined 4-segment `LineStrip` when a cue is open.
- * - Wide (tablet / landscape fullscreen):
- *   1. Full-span cinema SeekBar flanked by live timecode and duration;
- *   2. Balanced 3-zone studio transport bar with Speed + Insert left, centered Transport Capsule, and Fullscreen right;
- *   3. Centered `LineStrip` when a cue is open.
+ * - Integrated timeline block (micro-telemetry + Liquid Glass speed selector flush above the precision SeekBar).
+ * - Sculpted Liquid Glass transport capsule flanked by symmetrical circular Liquid Glass wing buttons.
+ * - Precision Liquid Glass cue strip — constant height in landscape split-pane ([fixedStrip] = true)
+ *   so toggling cues never resizes [VideoSpot] or causes mpv surface reallocation flicker.
  */
 @Composable
-private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi, compact: Boolean, light: Boolean, onFullscreen: () -> Unit) {
+private fun PlayerDeck(
+    vm: MainViewModel,
+    player: MpvPlayer,
+    ui: EditorPlayerUi,
+    compact: Boolean,
+    light: Boolean,
+    fixedStrip: Boolean = false,
+    onFullscreen: () -> Unit
+) {
     val ed = vm.editor
     val entries by remember { derivedStateOf { ed.cues.map { it.e } } }
     val ink = if (light) Color.White else MaterialTheme.colorScheme.onSurface
     val accent = if (light) Color.White else MaterialTheme.colorScheme.primary
     val after = remember(entries, player.duration) { linesAfterEnd(entries, player.duration) }
+    var speedMenu by remember { mutableStateOf(false) }
+    LaunchedEffect(speedMenu) { ui.speedOpen = speedMenu }
+    DisposableEffect(Unit) { onDispose { ui.speedOpen = false } }
+
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth
         val wide = width >= 600.dp
@@ -172,14 +211,14 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
                     compact = tight
                 )
             }
-            androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 if (wide) {
-                    // Wide studio / landscape fullscreen: full-span timeline row + balanced 3-zone transport bar
+                    // Wide studio / landscape fullscreen: full-span cinema SeekBar + 3-zone Liquid Glass transport
                     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TimeCode({ ui.scrub ?: player.position }, accent, m)
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         seek(Modifier.weight(1f))
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(8.dp))
                         Length(player.duration, ink, m)
                         if (after > 0) {
                             Spacer(Modifier.width(8.dp))
@@ -187,44 +226,46 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.width(116.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SpeedChip(player, accent, ink, light, m)
+                        Row(Modifier.width(120.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SpeedChip(player, accent, ink, light, m) { speedMenu = true }
                             InsertLineButton(vm, player, m, ink, light)
                         }
                         Spacer(Modifier.weight(1f))
                         TransportCapsule(vm, player, m, ink, accent, light, lines = true)
                         Spacer(Modifier.weight(1f))
-                        Box(Modifier.width(116.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.width(120.dp), contentAlignment = Alignment.CenterEnd) {
                             FullscreenButton(vm, m, ink, light, onFullscreen)
                         }
                     }
                 } else {
-                    // Portrait & landscape split-pane: telemetry header + 100% full-width seek bar + symmetrical 3-zone transport
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TimeCode({ ui.scrub ?: player.position }, accent, m)
-                            Text(
-                                " / ",
-                                color = ink.copy(alpha = 0.35f),
-                                fontSize = m.clock * 0.88f,
-                                fontWeight = FontWeight.Normal,
-                                maxLines = 1
-                            )
-                            Length(player.duration, ink, m)
+                    // Portrait & landscape split-pane: fused timeline block (zero gap between telemetry & SeekBar)
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TimeCode({ ui.scrub ?: player.position }, accent, m)
+                                Text(
+                                    " / ",
+                                    color = ink.copy(alpha = 0.35f),
+                                    fontSize = m.clock * 0.88f,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1
+                                )
+                                Length(player.duration, ink, m)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            if (after > 0) {
+                                AfterEndPill(after)
+                                Spacer(Modifier.width(5.dp))
+                            }
+                            SpeedChip(player, accent, ink, light, m) { speedMenu = true }
                         }
-                        Spacer(Modifier.weight(1f))
-                        if (after > 0) {
-                            AfterEndPill(after)
-                            Spacer(Modifier.width(6.dp))
-                        }
-                        SpeedChip(player, accent, ink, light, m)
+                        seek(Modifier.fillMaxWidth())
                     }
-                    seek(Modifier.fillMaxWidth())
-                    // Symmetrical wings (identical circular frosted buttons left & right) keep TransportCapsule dead-center
-                    val minWithLines = m.wing * 2 + m.button * 4 + m.play + m.gap * 4 + 24.dp
+                    // Symmetrical Liquid Glass wings keep TransportCapsule optically dead-center
+                    val minWithLines = m.wing * 2 + m.button * 4 + m.play + m.gap * 4 + 22.dp
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -237,26 +278,142 @@ private fun PlayerDeck(vm: MainViewModel, player: MpvPlayer, ui: EditorPlayerUi,
                     }
                 }
             }
-            LineStrip(vm, player, m, ink, accent, light, wide)
+            LineStrip(vm, player, m, ink, accent, light, wide, fixed = fixedStrip)
         }
     }
+
+    LiquidSpeedSheet(
+        visible = speedMenu,
+        currentSpeed = player.speed,
+        onSelect = { s ->
+            player.changeSpeed(s)
+            speedMenu = false
+        },
+        onDismiss = { speedMenu = false }
+    )
 }
+
+/**
+ * Shared optical Liquid Glass surface for inner deck controls (clear frosted glass or primary tinted
+ * glass with luminous crown sheen, internal caustic, Glisse specular bezel, and live radial touch light).
+ */
+@Composable
+private fun Modifier.liquidDeckSurface(
+    shape: Shape,
+    light: Boolean,
+    tinted: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    touch: GlassTouch? = null
+): Modifier {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val topFill = when {
+        tinted -> lerp(tint, Color.White, 0.12f)
+        light -> Color.White.copy(alpha = 0.17f)
+        dark -> scheme.surfaceContainerHighest.copy(alpha = 0.54f)
+        else -> Color.White.copy(alpha = 0.82f)
+    }
+    val botFill = when {
+        tinted -> lerp(tint, Color.Black, 0.14f)
+        light -> Color.White.copy(alpha = 0.08f)
+        dark -> scheme.surfaceContainerHigh.copy(alpha = 0.34f)
+        else -> Color(0xFFEDF1F7).copy(alpha = 0.64f)
+    }
+    val crownSheen = Color.White.copy(alpha = when {
+        tinted -> 0.22f
+        light -> 0.18f
+        dark -> 0.09f
+        else -> 0.56f
+    })
+    val caustic = Color.White.copy(alpha = when {
+        tinted -> 0.14f
+        light -> 0.08f
+        dark -> 0.045f
+        else -> 0.26f
+    })
+    val borderCol = when {
+        tinted -> Color.White.copy(alpha = 0.36f)
+        light -> Color.White.copy(alpha = 0.24f)
+        dark -> Color.White.copy(alpha = 0.17f)
+        else -> Color.Black.copy(alpha = 0.08f)
+    }
+    val shineHigh = Color.White.copy(alpha = when {
+        tinted -> 0.58f
+        light -> 0.44f
+        dark -> 0.32f
+        else -> 0.88f
+    })
+    val shineLow = Color.White.copy(alpha = if (dark || light) 0.03f else 0.12f)
+    val shineEcho = Color.White.copy(alpha = when {
+        tinted -> 0.28f
+        light -> 0.20f
+        dark -> 0.15f
+        else -> 0.48f
+    })
+    return this
+        .clip(shape)
+        .drawBehind {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(outline, Brush.verticalGradient(listOf(topFill, botFill), 0f, size.height))
+            // Luminous top crown reflection
+            drawOutline(outline, Brush.verticalGradient(listOf(crownSheen, Color.Transparent), 0f, size.height * 0.48f))
+            // Lower edge internal caustic
+            drawOutline(outline, Brush.verticalGradient(listOf(Color.Transparent, caustic), size.height * 0.72f, size.height))
+            // Live radial touch light where finger lands
+            val tl = if (Appearance.touchLight) touch?.light ?: 0f else 0f
+            if (tl > 0.004f) {
+                val at = Offset(size.width / 2f, size.height / 2f) + (touch?.at ?: Offset.Zero)
+                val r = max(size.width, size.height) * 0.85f
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White.copy(alpha = (if (dark || light) 0.24f else 0.36f) * tl), Color.Transparent), at, r),
+                    r,
+                    at
+                )
+            }
+            // Crisp frosted rim + directional Glisse specular highlight
+            drawOutline(outline, borderCol, style = Stroke(0.8.dp.toPx()))
+            drawOutline(
+                outline,
+                Brush.linearGradient(listOf(shineHigh, shineLow, shineEcho), Offset.Zero, Offset(size.width, size.height)),
+                style = Stroke(1.05.dp.toPx())
+            )
+        }
+}
+
+/** Tracks touch-down anchor for [GlassTouch] press swell + radial light without stealing clicks. */
+private fun Modifier.trackGlassPress(touch: GlassTouch, enabled: Boolean, small: Boolean = true): Modifier =
+    this.pointerInput(enabled) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!enabled) return@awaitEachGesture
+            val c = Offset(size.width / 2f, size.height / 2f)
+            if (small) touch.buttonDown(down.position - c) else touch.surfaceDown(down.position - c)
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) break
+                }
+            } finally {
+                touch.up()
+            }
+        }
+    }
 
 @Composable
 private fun AfterEndPill(after: Int) {
     Text(
         "\u2067$after بعد الفيديو\u2069",
         color = Amber,
-        fontSize = 10.5.sp,
+        fontSize = 10.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier = Modifier
             .background(Amber.copy(alpha = 0.16f), RoundedCornerShape(50))
-            .padding(horizontal = 7.dp, vertical = 1.5.dp)
+            .padding(horizontal = 6.dp, vertical = 1.dp)
     )
 }
 
-/** The deck's proportions: engineered on a clean rhythm for tight landscape split-pane, portrait, and wide studio layouts. */
+/** The deck's proportions: precision studio rhythm for tight landscape split-pane, portrait, and wide studio layouts. */
 private enum class DeckMetrics(
     val button: Dp,
     val glyph: Dp,
@@ -268,9 +425,9 @@ private enum class DeckMetrics(
     val strip: Dp,
     val clock: androidx.compose.ui.unit.TextUnit
 ) {
-    Tight(29.dp, 17.5.dp, 36.dp, 21.dp, 30.dp, 1.dp, 2.dp, 30.dp, 11.5.sp),
-    Regular(34.dp, 20.dp, 44.dp, 24.dp, 36.dp, 2.dp, 6.dp, 36.dp, 12.5.sp),
-    Wide(36.dp, 21.dp, 44.dp, 24.dp, 36.dp, 4.dp, 7.dp, 36.dp, 13.sp)
+    Tight(28.dp, 16.5.dp, 34.dp, 19.5.dp, 30.dp, 1.dp, 3.dp, 27.dp, 11.sp),
+    Regular(32.dp, 18.5.dp, 40.dp, 22.dp, 34.dp, 2.dp, 4.dp, 32.dp, 12.sp),
+    Wide(34.dp, 20.dp, 42.dp, 23.dp, 36.dp, 4.dp, 5.dp, 34.dp, 12.5.sp)
 }
 
 /** The video's clock: hours, minutes and seconds, the milliseconds quieter. */
@@ -299,26 +456,60 @@ private fun Length(seconds: Double, ink: Color, m: DeckMetrics) {
     )
 }
 
-/** One round icon button inside the transport capsule. */
+/** One tactile round icon button inside the Liquid Glass transport capsule (spring press + radial touch light). */
 @Composable
 private fun DeckButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     m: DeckMetrics,
     ink: Color,
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    androidx.compose.material3.IconButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.size(m.button),
-        colors = androidx.compose.material3.IconButtonDefaults.iconButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.30f))
-    ) { Icon(icon, label, Modifier.size(m.glyph)) }
+    val haptic = LocalHapticFeedback.current
+    val touch = remember { GlassTouch() }
+    GlassTouchClock(touch, small = true)
+    Box(
+        Modifier
+            .size(m.button)
+            .graphicsLayer {
+                val s = 1f + 0.08f * touch.press
+                scaleX = s
+                scaleY = s
+                alpha = if (enabled) 1f else 0.32f
+            }
+            .clip(CircleShape)
+            .drawBehind {
+                val tl = if (Appearance.touchLight) touch.light else 0f
+                if (tl > 0.004f) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    drawCircle(
+                        Brush.radialGradient(listOf(ink.copy(alpha = 0.22f * tl), Color.Transparent), c + touch.at, size.maxDimension * 0.7f),
+                        size.maxDimension * 0.7f,
+                        c + touch.at
+                    )
+                }
+            }
+            .trackGlassPress(touch, enabled = enabled, small = true)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Button
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, label, Modifier.size(m.glyph), tint = ink)
+    }
 }
 
-/** Circular frosted glass wing button (Insert Line / Fullscreen), visually separating utilities from playback transport. */
+/** Circular Liquid Glass wing button (Insert Line / Fullscreen) with optical bevel, swell, and radial touch light. */
 @Composable
 private fun DeckWingButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     m: DeckMetrics,
     ink: Color,
@@ -326,31 +517,36 @@ private fun DeckWingButton(
     enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    val dark = isDarkScheme()
-    val fill = when {
-        light -> Color.White.copy(alpha = 0.14f)
-        dark -> Color.White.copy(alpha = 0.08f)
-        else -> ink.copy(alpha = 0.06f)
-    }
-    val rim = when {
-        light -> Color.White.copy(alpha = 0.22f)
-        dark -> Color.White.copy(alpha = 0.14f)
-        else -> ink.copy(alpha = 0.10f)
-    }
+    val haptic = LocalHapticFeedback.current
+    val touch = remember { GlassTouch() }
+    GlassTouchClock(touch, small = true)
     Box(
         Modifier
             .size(m.wing)
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(fill)
-            .border(androidx.compose.foundation.BorderStroke(0.8.dp, rim), androidx.compose.foundation.shape.CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .graphicsLayer {
+                val s = 1f + 0.08f * touch.press
+                scaleX = s
+                scaleY = s
+                alpha = if (enabled) 1f else 0.34f
+            }
+            .liquidDeckSurface(CircleShape, light = light, touch = touch)
+            .trackGlassPress(touch, enabled = enabled, small = true)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Button
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, label, Modifier.size(m.glyph), tint = ink.copy(alpha = if (enabled) 0.92f else 0.32f))
+        Icon(icon, label, Modifier.size(m.glyph), tint = ink.copy(alpha = 0.94f))
     }
 }
 
-/** Centered frosted Liquid Glass transport capsule: line back, frame back, elevated Play/Pause, frame forward, line forward. */
+/** Centered sculpted Liquid Glass transport capsule: line back, frame back, elevated Play/Pause, frame next, line next. */
 @Composable
 private fun TransportCapsule(
     vm: MainViewModel,
@@ -363,22 +559,9 @@ private fun TransportCapsule(
 ) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
-    val dark = isDarkScheme()
-    val pillFill = when {
-        light -> Color.White.copy(alpha = 0.12f)
-        dark -> Color.White.copy(alpha = 0.07f)
-        else -> scheme.onSurface.copy(alpha = 0.055f)
-    }
-    val pillRim = when {
-        light -> Color.White.copy(alpha = 0.20f)
-        dark -> Color.White.copy(alpha = 0.13f)
-        else -> scheme.onSurface.copy(alpha = 0.09f)
-    }
     Row(
         Modifier
-            .clip(RoundedCornerShape(50))
-            .background(pillFill)
-            .border(androidx.compose.foundation.BorderStroke(0.8.dp, pillRim), RoundedCornerShape(50))
+            .liquidDeckSurface(RoundedCornerShape(50), light = light)
             .padding(horizontal = if (m == DeckMetrics.Tight) 4.dp else 6.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(m.gap),
         verticalAlignment = Alignment.CenterVertically
@@ -409,46 +592,372 @@ private fun TransportCapsule(
     }
 }
 
-/** Compact tactile playback speed pill; a touch lists playback speeds. */
+/** Tactile Liquid Glass playback speed pill; tapping opens the live-refracting [LiquidSpeedSheet]. */
 @Composable
-private fun SpeedChip(player: MpvPlayer, accent: Color, ink: Color, light: Boolean, m: DeckMetrics) {
-    var menu by remember { mutableStateOf(false) }
+private fun SpeedChip(
+    player: MpvPlayer,
+    accent: Color,
+    ink: Color,
+    light: Boolean,
+    m: DeckMetrics,
+    onOpen: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     val active = player.speed != 1.0
-    val chipH = if (m == DeckMetrics.Tight) 22.dp else 25.dp
-    val textColor = if (active || !light) accent else ink
-    val bg = when {
-        active -> accent.copy(alpha = if (light) 0.24f else 0.14f)
-        light -> Color.White.copy(alpha = 0.14f)
-        else -> accent.copy(alpha = 0.08f)
+    val touch = remember { GlassTouch() }
+    GlassTouchClock(touch, small = true)
+    val chipH = if (m == DeckMetrics.Tight) 20.dp else 23.dp
+    val fg = when {
+        active && light -> Color.Black
+        active -> scheme.onPrimary
+        light -> Color.White
+        else -> accent
     }
-    val rim = when {
-        active -> accent.copy(alpha = 0.45f)
-        light -> Color.White.copy(alpha = 0.24f)
-        else -> accent.copy(alpha = 0.26f)
-    }
-    Box {
+    Row(
+        Modifier
+            .height(chipH)
+            .widthIn(min = if (m == DeckMetrics.Tight) 38.dp else 44.dp)
+            .graphicsLayer {
+                val s = 1f + 0.08f * touch.press
+                scaleX = s
+                scaleY = s
+            }
+            .liquidDeckSurface(
+                shape = RoundedCornerShape(50),
+                light = light,
+                tinted = active,
+                tint = if (light) Color.White else scheme.primary,
+                touch = touch
+            )
+            .trackGlassPress(touch, enabled = true, small = true)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onOpen()
+            }
+            .padding(horizontal = if (m == DeckMetrics.Tight) 7.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         Text(
             "${fmt(player.speed)}×",
-            color = textColor,
+            color = fg,
             fontWeight = FontWeight.Bold,
-            fontSize = if (m == DeckMetrics.Tight) 11.sp else 12.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier
-                .widthIn(min = if (m == DeckMetrics.Tight) 34.dp else 38.dp)
-                .height(chipH)
-                .clip(RoundedCornerShape(50))
-                .border(androidx.compose.foundation.BorderStroke(0.8.dp, rim), RoundedCornerShape(50))
-                .background(bg)
-                .clickable { menu = true }
-                .wrapContentHeight(Alignment.CenterVertically)
-                .padding(horizontal = 8.dp)
+            fontSize = if (m == DeckMetrics.Tight) 10.5.sp else 11.5.sp,
+            maxLines = 1
         )
-        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-            listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0).forEach { s ->
-                DropdownMenuItem(text = { Text("${fmt(s)}×", fontWeight = if (s == player.speed) FontWeight.Bold else null) }, onClick = { menu = false; player.changeSpeed(s) })
+        Icon(
+            Icons.Filled.KeyboardArrowDown,
+            contentDescription = "سرعة التشغيل",
+            modifier = Modifier.size(if (m == DeckMetrics.Tight) 12.dp else 13.dp),
+            tint = fg.copy(alpha = 0.78f)
+        )
+    }
+}
+
+/**
+ * In-window Liquid Glass playback speed selector hosted in [LocalShellOverlay] with real live
+ * [LocalBackdrop] AGSL refraction, spring physics, and tactile glass choice pills — replaces stock
+ * Material [DropdownMenu] across portrait, landscape, and fullscreen video.
+ */
+@Composable
+internal fun LiquidSpeedSheet(
+    visible: Boolean,
+    currentSpeed: Double,
+    onSelect: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val overlay = LocalShellOverlay.current
+    val tabShown = LocalTabShown.current
+    val dismissState = rememberUpdatedState(onDismiss)
+    val selectState = rememberUpdatedState(onSelect)
+    val speedState = rememberUpdatedState(currentSpeed)
+
+    LaunchedEffect(tabShown) {
+        if (!tabShown && visible) dismissState.value()
+    }
+
+    var mounted by remember { mutableStateOf(visible) }
+    val openAnim = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            mounted = true
+            openAnim.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 480f))
+        } else if (mounted) {
+            openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 560f))
+            mounted = false
+        }
+    }
+
+    BackHandler(enabled = visible && tabShown) { dismissState.value() }
+
+    val panel: @Composable () -> Unit = remember {
+        {
+            LiquidSpeedOverlayContent(
+                currentSpeed = speedState.value,
+                progress = { openAnim.value },
+                onSelect = { selectState.value(it) },
+                onDismiss = { dismissState.value() }
+            )
+        }
+    }
+
+    if (overlay != null) {
+        LaunchedEffect(overlay, mounted) {
+            if (mounted) overlay.content = panel
+            else if (overlay.content === panel) overlay.content = null
+        }
+        DisposableEffect(overlay) {
+            onDispose { if (overlay.content === panel) overlay.content = null }
+        }
+    } else if (mounted) {
+        panel()
+    }
+}
+
+@Composable
+private fun LiquidSpeedOverlayContent(
+    currentSpeed: Double,
+    progress: () -> Float,
+    onSelect: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val chrome = LocalChrome.current
+    val backdrop = LocalBackdrop.current
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val parts = rememberGlassParts()
+    val panelTouch = remember { GlassTouch() }
+    GlassTouchClock(panelTouch, small = false)
+    var panelOrigin by remember { mutableStateOf(Offset.Zero) }
+
+    val page = scheme.background
+    val paneColor = if (dark) scheme.surfaceContainerHigh else scheme.surfaceContainerLowest
+    val glowPrimary = scheme.primary.copy(alpha = if (dark) 0.14f else 0.16f)
+    val glowSecondary = scheme.secondary.copy(alpha = if (dark) 0.10f else 0.12f)
+    val cornerDp = 28.dp
+    val cornerPx = with(density) { cornerDp.toPx() }
+    val blurPx = with(density) { 12.dp.toPx() }
+    val baseScrim = if (dark) 0.44f else 0.26f
+
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .drawBehind {
+                val a = baseScrim * progress().coerceIn(0f, 1f)
+                if (a > 0.001f) drawRect(Color.Black.copy(alpha = a))
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+    ) {
+        val wide = maxWidth >= 560.dp
+        val railClearance = if (wide && chrome.wide) chrome.start else 16.dp
+        Box(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(start = railClearance, end = 16.dp, top = 16.dp, bottom = 18.dp),
+            contentAlignment = if (wide) Alignment.Center else Alignment.BottomCenter
+        ) {
+            Box(
+                Modifier
+                    .widthIn(min = 290.dp, max = if (wide) 520.dp else 400.dp)
+                    .fillMaxWidth()
+                    .onGloballyPositioned { if (it.isAttached) panelOrigin = it.positionInRoot() }
+                    .graphicsLayer {
+                        val p = progress().coerceIn(0f, 1.15f)
+                        val s = 0.90f + 0.10f * p
+                        scaleX = s
+                        scaleY = s
+                        translationY = (1f - p) * (if (wide) 14.dp.toPx() else 44.dp.toPx())
+                        alpha = p.coerceIn(0f, 1f)
+                    }
+                    .shadow(22.dp, RoundedCornerShape(cornerDp), ambientColor = Color.Black.copy(alpha = 0.26f), spotColor = Color.Black.copy(alpha = 0.30f))
+                    .drawBehind {
+                        val h = size.height.coerceAtLeast(1f)
+                        val unit = h / DESIGN_HEIGHT
+                        val optics = dialogGlass(
+                            dark = dark,
+                            paneColor = paneColor,
+                            radiusUnits = cornerPx / unit,
+                            frostBlurUnits = blurPx / unit
+                        ).copy(
+                            frost = if (dark) 0.56f else 0.64f,
+                            frostMix = 0.88f,
+                            borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.85f),
+                            borderWidthDp = 0.85f,
+                            bezelShine = if (dark) 0.36f else 0.54f,
+                            topRefl = if (dark) 0.12f else 0.18f
+                        )
+                        drawKitGlass(
+                            parts = parts,
+                            center = Offset(size.width / 2f, size.height / 2f),
+                            half = Size(size.width / 2f, size.height / 2f),
+                            unit = unit,
+                            optics = optics,
+                            surface = page,
+                            dark = dark,
+                            touch = panelTouch
+                        ) {
+                            if (backdrop != null) {
+                                val p = progress().coerceIn(0f, 1.15f)
+                                val ty = (1f - p) * (if (wide) 14.dp.toPx() else 44.dp.toPx())
+                                backdrop.drawAt(this, panelOrigin + Offset(0f, ty))
+                            } else {
+                                drawRect(page)
+                                drawRect(
+                                    Brush.radialGradient(
+                                        listOf(glowPrimary, Color.Transparent),
+                                        Offset(size.width * 0.85f, size.height * 0.1f),
+                                        size.maxDimension * 0.9f
+                                    )
+                                )
+                                drawRect(
+                                    Brush.radialGradient(
+                                        listOf(glowSecondary, Color.Transparent),
+                                        Offset(size.width * 0.15f, size.height * 0.9f),
+                                        size.maxDimension * 0.8f
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    .clip(RoundedCornerShape(cornerDp))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(scheme.primary.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(AppIcons.Activity, null, Modifier.size(18.dp), tint = scheme.primary)
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                swashTitle("سرعة التشغيل"),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.onSurface
+                            )
+                            Text(
+                                "الحالية: ${fmt(currentSpeed)}×",
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant
+                            )
+                        }
+                        if (currentSpeed != 1.0) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(scheme.primary.copy(alpha = 0.14f))
+                                    .clickable {
+                                        panelTouch.choiceFlash(brief = true)
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(1.0)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text("إعادة 1×", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .liquidDeckSurface(CircleShape, light = false)
+                                .clickable(onClick = onDismiss),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Close, "إغلاق", Modifier.size(15.dp), tint = scheme.onSurfaceVariant)
+                        }
+                    }
+
+                    // Tactile Liquid Glass speed pills: single studio strip on wide screens, 4 + 3 balanced rows on portrait
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        val pick: (Double) -> Unit = { s ->
+                            panelTouch.choiceFlash(brief = true)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(s)
+                        }
+                        if (wide) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                PLAYBACK_SPEEDS.forEach { s ->
+                                    SpeedOptionPill(s, selected = s == currentSpeed, modifier = Modifier.weight(1f)) { pick(s) }
+                                }
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PLAYBACK_SPEEDS.take(4).forEach { s ->
+                                        SpeedOptionPill(s, selected = s == currentSpeed, modifier = Modifier.weight(1f)) { pick(s) }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    PLAYBACK_SPEEDS.drop(4).forEach { s ->
+                                        SpeedOptionPill(s, selected = s == currentSpeed, modifier = Modifier.weight(1f)) { pick(s) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SpeedOptionPill(speed: Double, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val touch = remember { GlassTouch() }
+    GlassTouchClock(touch, small = true)
+    Box(
+        modifier
+            .height(42.dp)
+            .graphicsLayer {
+                val s = 1f + 0.06f * touch.press
+                scaleX = s
+                scaleY = s
+            }
+            .liquidDeckSurface(
+                shape = RoundedCornerShape(14.dp),
+                light = false,
+                tinted = selected,
+                tint = scheme.primary,
+                touch = touch
+            )
+            .trackGlassPress(touch, enabled = true, small = true)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            "${fmt(speed)}×",
+            fontSize = 13.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 
@@ -475,91 +984,215 @@ private fun FullscreenButton(vm: MainViewModel, m: DeckMetrics, ink: Color, ligh
 }
 
 /**
- * With a line open, what can be done to it at the video's place, as one seamless frosted segmented bar:
- * set start here, play line, set end here, and mark/update sync point.
+ * Precision Liquid Glass cue action bar: set start here, play line, set end here, and mark sync point.
+ * When [fixed] is true (landscape split-pane), keeps a strictly constant height (`m.strip`) and smoothly
+ * crossfades between active cue actions and a quick live-cue bar so the video NEVER shrinks or flickers.
  */
 @Composable
-private fun LineStrip(vm: MainViewModel, player: MpvPlayer, m: DeckMetrics, ink: Color, accent: Color, light: Boolean, wide: Boolean) {
+private fun LineStrip(
+    vm: MainViewModel,
+    player: MpvPlayer,
+    m: DeckMetrics,
+    ink: Color,
+    accent: Color,
+    light: Boolean,
+    wide: Boolean,
+    fixed: Boolean = false
+) {
     val ed = vm.editor
     val i = ed.selected
     val cue = i?.let { ed.cues.getOrNull(it) }
     val here = { (player.position * 1000).toLong() }
-    val dark = isDarkScheme()
-    androidx.compose.animation.AnimatedVisibility(cue != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-        // the line shown while it folds away
-        var last by remember { mutableStateOf(cue) }
-        if (cue != null) last = cue
-        val c = cue ?: last ?: return@AnimatedVisibility
-        val k = i ?: ed.cues.indexOfFirst { it.id == c.id }
-        val tight = m == DeckMetrics.Tight
+    val tight = m == DeckMetrics.Tight
+
+    val activeStrip: @Composable (Cue, Int) -> Unit = { c, k ->
         val pointed = ed.syncPoints.any { it.cueId == c.id }
-        val stripFill = when {
-            light -> Color.White.copy(alpha = 0.11f)
-            dark -> Color.White.copy(alpha = 0.07f)
-            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.055f)
-        }
-        val stripRim = when {
-            light -> Color.White.copy(alpha = 0.18f)
-            dark -> Color.White.copy(alpha = 0.13f)
-            else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
-        }
-        Box(Modifier.fillMaxWidth().padding(top = 1.dp), contentAlignment = Alignment.Center) {
-            Row(
-                Modifier
-                    .then(if (wide) Modifier.widthIn(max = 580.dp) else Modifier)
-                    .fillMaxWidth()
-                    .height(m.strip)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(stripFill)
-                    .border(androidx.compose.foundation.BorderStroke(0.8.dp, stripRim), RoundedCornerShape(14.dp)),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val segs: List<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> = listOf(
-                    Triple(AppIcons.SetStart, if (tight) "البداية" else "البداية هنا", { if (k >= 0) ed.setStartAt(k, here()) }),
-                    Triple(AppIcons.Play, if (tight) "تشغيل" else "تشغيل السطر", { player.playSpan(c.e.startMs, c.e.endMs) }),
-                    Triple(AppIcons.SetEnd, if (tight) "النهاية" else "النهاية هنا", { if (k >= 0) ed.setEndAt(k, here()) }),
-                    Triple(AppIcons.Sync, if (pointed) "نقطة ✓" else if (tight) "مزامنة" else "نقطة مزامنة", {
-                        if (k >= 0) {
-                            ed.setSyncPoint(k, here())
-                            vm.message = "نقطة مزامنة: السطر ${k + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (مزامنة بالنقاط من القائمة ⋮)"
-                        }
-                    })
+        Row(
+            Modifier
+                .then(if (wide) Modifier.widthIn(max = 580.dp) else Modifier)
+                .fillMaxWidth()
+                .height(m.strip)
+                .liquidDeckSurface(RoundedCornerShape(13.dp), light = light),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val segs: List<Triple<ImageVector, String, () -> Unit>> = listOf(
+                Triple(AppIcons.SetStart, if (tight) "البداية" else "البداية هنا", { if (k >= 0) ed.setStartAt(k, here()) }),
+                Triple(AppIcons.Play, if (tight) "تشغيل" else "تشغيل السطر", { player.playSpan(c.e.startMs, c.e.endMs) }),
+                Triple(AppIcons.SetEnd, if (tight) "النهاية" else "النهاية هنا", { if (k >= 0) ed.setEndAt(k, here()) }),
+                Triple(AppIcons.Sync, if (pointed) "نقطة ✓" else if (tight) "مزامنة" else "نقطة مزامنة", {
+                    if (k >= 0) {
+                        ed.setSyncPoint(k, here())
+                        vm.message = "نقطة مزامنة: السطر ${k + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (مزامنة بالنقاط من القائمة ⋮)"
+                    }
+                })
+            )
+            segs.forEachIndexed { n, (icon, label, act) ->
+                if (n > 0) Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
+                val on = n == 3 && pointed
+                LineStripSegment(
+                    icon = icon,
+                    label = label,
+                    tight = tight,
+                    active = on,
+                    enabled = player.loaded,
+                    ink = ink,
+                    accent = accent,
+                    light = light,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = act
                 )
-                segs.forEachIndexed { n, (icon, label, act) ->
-                    if (n > 0) Box(Modifier.width(1.dp).height(m.strip * 0.46f).background(ink.copy(alpha = 0.14f)))
-                    val on = n == 3 && pointed
+            }
+        }
+    }
+
+    if (fixed) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 1.dp)
+                .height(m.strip),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = cue != null,
+                transitionSpec = { Motion.fadeThrough() },
+                label = "fixedLineStrip"
+            ) { hasCue ->
+                if (hasCue && cue != null && i != null) {
+                    activeStrip(cue, i)
+                } else {
+                    val liveIdx = ed.playing
+                    val liveCue = liveIdx?.let { ed.cues.getOrNull(it) }
                     Row(
                         Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .then(if (on) Modifier.background(accent.copy(alpha = if (light) 0.24f else 0.16f)) else Modifier)
-                            .clickable(enabled = player.loaded, onClick = act)
-                            .padding(horizontal = 3.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                            .fillMaxWidth()
+                            .height(m.strip)
+                            .liquidDeckSurface(RoundedCornerShape(13.dp), light = light),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Icon(icon, null, Modifier.size(if (tight) 14.dp else 15.dp), tint = accent.copy(alpha = if (player.loaded) 1f else 0.4f))
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            label,
-                            fontSize = if (tight) 10.5.sp else 11.5.sp,
-                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                            color = (if (on) accent else ink).copy(alpha = if (player.loaded) 0.94f else 0.4f),
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                        )
+                        if (liveIdx != null && liveCue != null) {
+                            LineStripSegment(
+                                icon = AppIcons.EditNote,
+                                label = "تعديل سطر #${liveIdx + 1}",
+                                tight = true,
+                                active = false,
+                                enabled = true,
+                                ink = ink,
+                                accent = accent,
+                                light = light,
+                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                                onClick = { ed.selected = liveIdx }
+                            )
+                            Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
+                            val pointed = ed.syncPoints.any { it.cueId == liveCue.id }
+                            LineStripSegment(
+                                icon = AppIcons.Sync,
+                                label = if (pointed) "نقطة ✓" else "نقطة مزامنة",
+                                tight = true,
+                                active = pointed,
+                                enabled = player.loaded,
+                                ink = ink,
+                                accent = accent,
+                                light = light,
+                                modifier = Modifier.weight(0.85f).fillMaxHeight(),
+                                onClick = {
+                                    ed.setSyncPoint(liveIdx, here())
+                                    vm.message = "نقطة مزامنة: السطر ${liveIdx + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة"
+                                }
+                            )
+                        } else {
+                            Text(
+                                if (ed.cues.isEmpty()) "اضغط + لإضافة أول سطر من موضع الفيديو"
+                                else "اختر سطرًا لضبط البداية والنهاية والمزامنة",
+                                fontSize = 10.5.sp,
+                                color = ink.copy(alpha = 0.56f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp)
+                            )
+                        }
                     }
                 }
             }
         }
+    } else {
+        AnimatedVisibility(cue != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            var last by remember { mutableStateOf(cue) }
+            if (cue != null) last = cue
+            val c = cue ?: last ?: return@AnimatedVisibility
+            val k = i ?: ed.cues.indexOfFirst { it.id == c.id }
+            Box(Modifier.fillMaxWidth().padding(top = 1.dp), contentAlignment = Alignment.Center) {
+                activeStrip(c, k)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LineStripSegment(
+    icon: ImageVector,
+    label: String,
+    tight: Boolean,
+    active: Boolean,
+    enabled: Boolean,
+    ink: Color,
+    accent: Color,
+    light: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val touch = remember { GlassTouch() }
+    GlassTouchClock(touch, small = true)
+    Row(
+        modifier
+            .then(if (active) Modifier.background(accent.copy(alpha = if (light) 0.24f else 0.16f)) else Modifier)
+            .drawBehind {
+                val tl = if (Appearance.touchLight) touch.light else 0f
+                if (tl > 0.004f) {
+                    val at = Offset(size.width / 2f, size.height / 2f) + touch.at
+                    val r = max(size.width, size.height) * 0.75f
+                    drawCircle(
+                        Brush.radialGradient(listOf(accent.copy(alpha = 0.26f * tl), Color.Transparent), at, r),
+                        r,
+                        at
+                    )
+                }
+            }
+            .trackGlassPress(touch, enabled = enabled, small = true)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = enabled,
+                role = Role.Button
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            }
+            .alpha(if (enabled) 1f else 0.40f)
+            .padding(horizontal = 3.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, Modifier.size(if (tight) 13.dp else 14.5.dp), tint = accent)
+        Spacer(Modifier.width(3.dp))
+        Text(
+            label,
+            fontSize = if (tight) 10.sp else 11.sp,
+            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+            color = if (active) accent else ink.copy(alpha = 0.94f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
 /**
  * The picture's place in the layout: as large as fits at the video's shape; [VideoLayer] draws the picture there.
  * Implemented as a single subcomposition-free [Layout] reporting its fitted bounds on both [onPlaced] and
- * [onGloballyPositioned] so [VideoLayer] tracks animated [PlayerDeck] / [LineStrip] height changes on every frame
- * without ever lagging or overlapping the controls deck.
+ * [onGloballyPositioned] so [VideoLayer] tracks [PlayerDeck] height changes on every frame without ever
+ * lagging or overlapping the controls deck.
  */
 @Composable
 internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
@@ -656,7 +1289,7 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
 fun PlayerEffects(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
     val ed = vm.editor
     val player = slot.player ?: return
-    val scrubNow by androidx.compose.runtime.rememberUpdatedState(ui)
+    val scrubNow by rememberUpdatedState(ui)
     LaunchedEffect(player) {
         snapshotFlow { if (player.loaded) ((scrubNow.scrub ?: player.position) * 1000).toLong() else null }
             .collect { ed.playheadMs = it }
@@ -686,11 +1319,14 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
         c?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { c?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    LaunchedEffect(ui.controls, player?.paused, ui.scrub) {
-        if (ui.controls && player?.paused == false && ui.scrub == null) { delay(3200); ui.controls = false }
+    LaunchedEffect(ui.controls, player?.paused, ui.scrub, ui.speedOpen) {
+        if (ui.controls && player?.paused == false && ui.scrub == null && !ui.speedOpen) {
+            delay(3200)
+            ui.controls = false
+        }
     }
     Box(Modifier.fillMaxSize()) {
-        // Bottom cinema scrim + frosted dark-glass studio deck
+        // Bottom cinema scrim + dark Liquid Glass studio deck
         AnimatedVisibility(ui.controls && player != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
             val p = player ?: return@AnimatedVisibility
             Box(
@@ -698,7 +1334,7 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 10.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Column(
@@ -706,17 +1342,26 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                         .fillMaxWidth()
                         .widthIn(max = 820.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Color.Black.copy(alpha = 0.48f))
-                        .border(androidx.compose.foundation.BorderStroke(0.9.dp, Color.White.copy(alpha = 0.16f)), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .drawBehind {
+                            val shape = RoundedCornerShape(24.dp)
+                            val outline = shape.createOutline(size, layoutDirection, this)
+                            drawOutline(outline, Brush.verticalGradient(listOf(Color(0xA614171D), Color(0xBD0A0C10)), 0f, size.height))
+                            drawOutline(outline, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent), 0f, size.height * 0.42f))
+                            drawOutline(
+                                outline,
+                                Brush.linearGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.22f)), Offset.Zero, Offset(size.width, size.height)),
+                                style = Stroke(1.1.dp.toPx())
+                            )
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = Color.White)) {
-                        PlayerDeck(vm, p, ui, compact = false, light = true, onFullscreen = {})
+                        PlayerDeck(vm, p, ui, compact = false, light = true, fixedStrip = false, onFullscreen = {})
                     }
                 }
             }
         }
-        // Top frosted dark-glass exit button & video title pill (high contrast over pure black letterboxing)
+        // Top Liquid Glass exit button & video title pill
         AnimatedVisibility(ui.controls, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
             Row(
                 Modifier
@@ -726,16 +1371,24 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val exitTouch = remember { GlassTouch() }
+                GlassTouchClock(exitTouch, small = true)
                 Box(
                     Modifier
                         .size(40.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(Color.Black.copy(alpha = 0.56f))
-                        .border(androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), androidx.compose.foundation.shape.CircleShape)
+                        .graphicsLayer {
+                            val s = 1f + 0.08f * exitTouch.press
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.46f))
+                        .liquidDeckSurface(CircleShape, light = true, touch = exitTouch)
+                        .trackGlassPress(exitTouch, enabled = true, small = true)
                         .clickable { ed.fullscreen = false },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(AppIcons.FullscreenExit, "خروج من ملء الشاشة", Modifier.size(21.dp), tint = Color.White)
+                    Icon(AppIcons.FullscreenExit, "خروج من ملء الشاشة", Modifier.size(20.dp), tint = Color.White)
                 }
                 if (!ed.videoName.isNullOrBlank()) {
                     Spacer(Modifier.width(10.dp))
@@ -745,11 +1398,11 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .background(Color.Black.copy(alpha = 0.52f))
-                            .border(androidx.compose.foundation.BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)), RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = 0.44f))
+                            .liquidDeckSurface(RoundedCornerShape(50), light = true)
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }

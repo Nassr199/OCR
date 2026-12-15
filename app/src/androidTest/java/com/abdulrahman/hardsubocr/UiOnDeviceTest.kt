@@ -490,6 +490,20 @@ class UiOnDeviceTest {
             inst.runOnMainSync { val e = vm!!.editor; e.undo(); e.undo(); e.undo(); e.selected = 2 }
             Thread.sleep(800)
 
+            // 3.0.42: custom live-refracting Liquid Glass playback speed selector (replaces Material DropdownMenu)
+            if (tapText("1×")) {
+                if (waitText("سرعة التشغيل")) {
+                    Thread.sleep(700)
+                    shot("dev_2c_speed_sheet")
+                    tapText("1.5×")
+                    Thread.sleep(600)
+                    if (tapText("1.5×") && waitText("إعادة 1×")) {
+                        tapText("إعادة 1×")
+                        Thread.sleep(600)
+                    }
+                }
+            }
+
             // a finger moves the subtitle up a third of the picture
             val r = videoRect()
             report.append("video rect: ").append(r?.joinToString()).append('\n')
@@ -562,9 +576,10 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
-            note("land video rect (no line): " + videoRect()?.joinToString())
+            val landRectNoLine = videoRect()
+            note("land video rect (no line): " + landRectNoLine?.joinToString())
             shot("dev_6_editor_land")
-            // 3.0.36/41: the editor's tools on a phone on its side: floating Liquid Glass command palette, zero open/close tearing
+            // 3.0.36/42: the editor's tools on a phone on its side: live-refracting Liquid Glass command palette
             uiFrames("editor tools land open") {
                 if (tapText("المزيد")) waitText("تحديد الكل")
             }
@@ -574,13 +589,28 @@ class UiOnDeviceTest {
                 inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             }
             Thread.sleep(1200)
-            // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
+            // 3.0.42: opening a line in landscape MUST NOT shrink or resize the video (constant-height LineStrip)
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)
-            note("land video rect (line open): " + videoRect()?.joinToString())
+            val landRectLineOpen = videoRect()
+            note("land video rect (line open): " + landRectLineOpen?.joinToString() + " same=" + landRectNoLine.contentEquals(landRectLineOpen))
             shot("dev_6e_editor_land_line")
             inst.runOnMainSync { vm!!.editor.selected = null }
-            Thread.sleep(1200)
+            Thread.sleep(900)
+            // 3.0.42: Point Sync via Other Subtitle in landscape (verify CTA button full height & SlideStack animation)
+            if (tapText("المزيد") && waitText("مزامنة بالنقاط")) {
+                Thread.sleep(400)
+                if (tapText("مزامنة بالنقاط") && waitText("عبر ترجمة أخرى")) {
+                    Thread.sleep(600)
+                    tapText("عبر ترجمة أخرى")
+                    waitText("اختيار ملف ترجمة مرجعي")
+                    Thread.sleep(700)
+                    shot("dev_6f_point_sync_other_land")
+                    tapText("رجوع")
+                    waitText("المزيد")
+                    Thread.sleep(700)
+                }
+            }
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(2000)
@@ -594,13 +624,24 @@ class UiOnDeviceTest {
                 Thread.sleep(2500)
                 note("834 dp wide: density $dpi for $px px")
                 shot("dev_6c_extract_land_834")
+                // 3.0.42: standalone SRT in landscape twoPane shows smart EditorOverviewPane (no illogical link-images CTA)
+                inst.runOnMainSync {
+                    vm!!.editor.unlinkVideo()
+                    vm!!.editor.selected = null
+                    tab = Tab.EDITOR
+                }
+                Thread.sleep(1800)
+                shot("dev_6g_editor_overview_land")
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
                 shot("dev_6d_settings_land_834")
                 inst.uiAutomation.executeShellCommand("wm density reset").close()
                 Thread.sleep(3500)
                 current()?.let { a -> inst.runOnMainSync { show(a) } }
-                inst.runOnMainSync { tab = Tab.EDITOR }
+                inst.runOnMainSync {
+                    vm!!.editor.linkVideo(Uri.fromFile(clip), "clip.mp4")
+                    tab = Tab.EDITOR
+                }
                 Thread.sleep(2500)
             }
 
@@ -656,6 +697,13 @@ class UiOnDeviceTest {
             inst.runOnMainSync { tab = Tab.EDITOR }
             Thread.sleep(3500)
             shot("dev_8b_dark_editor")
+            // 3.0.42: dark-mode live-refracting Liquid Glass EditorToolsSheet
+            if (tapText("المزيد") && waitText("تحديد الكل")) {
+                Thread.sleep(800)
+                shot("dev_8e_dark_tools")
+                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                Thread.sleep(800)
+            }
             inst.runOnMainSync { tab = Tab.SETTINGS }
             Thread.sleep(3000)
             shot("dev_8c_dark_settings")

@@ -66,11 +66,11 @@ import kotlinx.coroutines.withContext
  * and with «تحويل الترميز تلقائيًا إلى UTF-8 عند الفتح» (the settings) it is saved as UTF-8.
  */
 @Composable
-fun EncodingPage(vm: MainViewModel, onClose: () -> Unit) {
+fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> Unit) {
     val ed = vm.editor
     val chrome = LocalChrome.current
     val scheme = MaterialTheme.colorScheme
-    TabBackHandler(onBack = onClose)
+    if (handleBack) TabBackHandler(onBack = onClose)
     val read = ed.readEnc
     var otherSave by remember { mutableStateOf(false) }
     // the encoding picked to read the file in (not yet read), and the file previewed in it

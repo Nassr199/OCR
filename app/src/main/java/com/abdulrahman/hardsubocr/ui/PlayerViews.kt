@@ -445,6 +445,7 @@ fun SeekBar(
     compact: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
     val haptic = LocalHapticFeedback.current
     var dragging by remember { mutableStateOf<Float?>(null) }
     val dur = duration.coerceAtLeast(0.001)
@@ -452,15 +453,16 @@ fun SeekBar(
     val scrub by rememberUpdatedState(onScrub)
     val seek by rememberUpdatedState(onSeek)
     val ink = if (light) Color.White else scheme.onSurface
-    val mark = if (light) Color.White.copy(alpha = 0.50f) else scheme.tertiary.copy(alpha = 0.55f)
-    val track = ink.copy(alpha = if (light) 0.26f else 0.14f)
+    val mark = if (light) Color.White.copy(alpha = 0.52f) else scheme.tertiary.copy(alpha = 0.56f)
+    val track = ink.copy(alpha = if (light) 0.24f else if (dark) 0.16f else 0.13f)
+    val trackRim = Color.White.copy(alpha = if (light) 0.22f else if (dark) 0.10f else 0.45f)
     val played = if (light) Color.White else scheme.primary
     val knobCore = scheme.primary
     // the lines as fractions of the video, those inside it only (once per change of the lines or the video)
     val spans = remember(entries, duration) { lineSpans(entries, duration) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-    val barHeight = if (compact) 26.dp else 34.dp
+    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+    val barHeight = if (compact) 20.dp else 24.dp
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Canvas(
             modifier
@@ -472,7 +474,7 @@ fun SeekBar(
                         val down = awaitFirstDown()
                         down.consume()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val pad = 10.dp.toPx()
+                        val pad = 9.dp.toPx()
                         fun at(x: Float) = ((x - pad) / (size.width - 2 * pad).coerceAtLeast(1f)).coerceIn(0f, 1f)
                         dragging = at(down.position.x)
                         scrub(dragging!! * dur)
@@ -495,43 +497,106 @@ fun SeekBar(
         ) {
             // the place is read while drawing: the bar redraws as the video plays, nothing else recomposes
             val f = dragging ?: (position() / dur).toFloat().coerceIn(0f, 1f)
-            val pad = 10.dp.toPx()
+            val pad = 9.dp.toPx()
             val w = (size.width - 2 * pad).coerceAtLeast(1f)
-            val cy = if (spans.isNotEmpty()) size.height * 0.38f else size.height * 0.5f
-            val th = ((if (compact) 3.6.dp else 4.2.dp) + 2.dp * grow).toPx()
-            drawRoundRect(track, Offset(pad, cy - th / 2), Size(w, th), CornerRadius(th / 2))
+            val cy = if (spans.isNotEmpty()) size.height * 0.36f else size.height * 0.5f
+            val th = ((if (compact) 3.4.dp else 4.0.dp) + 1.8.dp * grow).toPx()
+            val tr = CornerRadius(th / 2f)
+            // Recessed glass channel with delicate specular top highlight
+            drawRoundRect(track, Offset(pad, cy - th / 2f), Size(w, th), tr)
+            drawRoundRect(trackRim, Offset(pad, cy - th / 2f), Size(w, th), tr, style = Stroke(0.6.dp.toPx()))
             // the subtitle's lines, in a crisp lane directly under the track
             if (spans.isNotEmpty()) {
-                val my = cy + th / 2 + (if (compact) 3.5.dp else 4.5.dp).toPx()
-                val mh = (if (compact) 2.5.dp else 3.dp).toPx()
-                val r = CornerRadius(mh / 2)
+                val my = cy + th / 2f + (if (compact) 3.0.dp else 3.8.dp).toPx()
+                val mh = (if (compact) 2.2.dp else 2.6.dp).toPx()
+                val mr = CornerRadius(mh / 2f)
                 for (k in spans.indices step 2) {
                     val x0 = pad + spans.from(k) * w
                     val x1 = pad + spans.to(k) * w
                     val now = spans.index(k) == current
-                    val barH = if (now) mh + 1.5.dp.toPx() else mh
-                    val barY = if (now) my - 0.75.dp.toPx() else my
-                    drawRoundRect(if (now) knobCore else mark, Offset(x0, barY), Size((x1 - x0).coerceAtLeast(2f), barH), r)
+                    val barH = if (now) mh + 1.4.dp.toPx() else mh
+                    val barY = if (now) my - 0.7.dp.toPx() else my
+                    drawRoundRect(if (now) knobCore else mark, Offset(x0, barY), Size((x1 - x0).coerceAtLeast(2f), barH), mr)
                 }
             }
-            drawRoundRect(played, Offset(pad, cy - th / 2), Size(w * f, th), CornerRadius(th / 2))
-            val r = ((if (compact) 6.5.dp else 7.2.dp) + 2.8.dp * grow).toPx()
+            if (w * f > 0.5f) {
+                drawRoundRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(played.copy(alpha = 0.84f), played),
+                        startX = pad,
+                        endX = pad + w * f
+                    ),
+                    Offset(pad, cy - th / 2f),
+                    Size(w * f, th),
+                    tr
+                )
+            }
+            // Liquid Glass crystal thumb: frosted orb at rest -> luminous magnifying lens on drag
+            val r = ((if (compact) 5.8.dp else 6.6.dp) + 3.2.dp * grow).toPx()
             val kx = pad + w * f
             if (grow > 0.02f) {
-                drawCircle(knobCore.copy(alpha = 0.22f * grow), r + 5.dp.toPx() * grow, Offset(kx, cy))
+                drawCircle(
+                    androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(knobCore.copy(alpha = 0.30f * grow), Color.Transparent),
+                        Offset(kx, cy),
+                        r + 7.dp.toPx() * grow
+                    ),
+                    r + 7.dp.toPx() * grow,
+                    Offset(kx, cy)
+                )
             }
-            drawCircle(Color.Black.copy(alpha = 0.24f), r + 1.2.dp.toPx(), Offset(kx, cy + 1.dp.toPx()))
-            drawCircle(Color.White, r, Offset(kx, cy))
-            drawCircle(knobCore, r * 0.40f, Offset(kx, cy))
-            // while a finger holds it: crisp floating timecode pill cleanly above the knob
+            drawCircle(Color.Black.copy(alpha = 0.28f), r + 1.1.dp.toPx(), Offset(kx, cy + 1.1.dp.toPx()))
+            val bodyAlpha = 0.96f - 0.28f * grow
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = bodyAlpha), Color(0xFFE7ECF4).copy(alpha = bodyAlpha)),
+                    cy - r,
+                    cy + r
+                ),
+                r,
+                Offset(kx, cy)
+            )
+            // Specular crystal rim around the thumb
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
+                    Offset(kx - r, cy - r),
+                    Offset(kx + r, cy + r)
+                ),
+                r - 0.6.dp.toPx(),
+                Offset(kx, cy),
+                style = Stroke(1.15.dp.toPx())
+            )
+            drawCircle(knobCore.copy(alpha = 0.95f - 0.25f * grow), r * (0.38f - 0.08f * grow), Offset(kx, cy))
+            // while a finger holds it: crisp Liquid Glass floating timecode pill cleanly above the knob
             if (dragging != null && grow > 0.01f) {
                 val label = measurer.measure(videoClock(f * dur).substringBeforeLast('.').removePrefix("00:"), bubbleStyle)
-                val bw = label.size.width + 12.dp.toPx()
-                val bh = label.size.height + 5.dp.toPx()
-                val bx = (kx - bw / 2).coerceIn(0f, (size.width - bw).coerceAtLeast(0f))
-                val by = cy - r - bh - 5.dp.toPx()
-                drawRoundRect(knobCore.copy(alpha = grow), Offset(bx, by), Size(bw, bh), CornerRadius(bh / 2))
-                drawText(label, topLeft = Offset(bx + 6.dp.toPx(), by + 2.5.dp.toPx()), alpha = grow)
+                val bw = label.size.width + 14.dp.toPx()
+                val bh = label.size.height + 6.dp.toPx()
+                val bx = (kx - bw / 2f).coerceIn(0f, (size.width - bw).coerceAtLeast(0f))
+                val by = cy - r - bh - 6.dp.toPx()
+                val br = CornerRadius(bh / 2f)
+                drawRoundRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(
+                            androidx.compose.ui.graphics.lerp(knobCore, Color.White, 0.12f).copy(alpha = grow),
+                            androidx.compose.ui.graphics.lerp(knobCore, Color.Black, 0.10f).copy(alpha = grow)
+                        ),
+                        by,
+                        by + bh
+                    ),
+                    Offset(bx, by),
+                    Size(bw, bh),
+                    br
+                )
+                drawRoundRect(
+                    Color.White.copy(alpha = 0.42f * grow),
+                    Offset(bx + 0.5.dp.toPx(), by + 0.5.dp.toPx()),
+                    Size(bw - 1.dp.toPx(), bh - 1.dp.toPx()),
+                    br,
+                    style = Stroke(0.9.dp.toPx())
+                )
+                drawText(label, topLeft = Offset(bx + 7.dp.toPx(), by + 3.dp.toPx()), alpha = grow)
             }
         }
     }
