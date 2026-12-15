@@ -586,4 +586,155 @@ class LiquidTest {
         c.drawText("HardSub OCR 3.0", 20f, 80f, Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 56f; color = android.graphics.Color.WHITE })
         save(b, "font_loader_check")
     }
+
+    @Test
+    fun cue_text_edit_preserves_fix_rtl_while_editing_naturally() {
+        // File with Subtitle Edit "Fix RTL via Unicode" (RLE/PDF wrapping)
+        val raw = com.abdulrahman.hardsubocr.core.Rtl.embed("هل أنت بخير؟\nنعم، بخير.")
+        assertTrue("embedded text starts with RLE", CueTextEdit.hasEmbedding(raw))
+
+        val editable = CueTextEdit.toEditable(raw)
+        assertEquals("هل أنت بخير؟\nنعم، بخير.", editable)
+
+        // Simulating cursor at the visual end (after '؟') pressing Backspace deletes '؟' cleanly!
+        val afterBackspace = editable.replaceFirst("؟", "")
+        val saved = CueTextEdit.fromEditable(afterBackspace, hadEmbedding = true)
+        assertEquals(com.abdulrahman.hardsubocr.core.Rtl.embed("هل أنت بخير\nنعم، بخير."), saved)
+
+        // Plain Arabic (or Reverse RTL output without RLE/PDF) is NEVER modified or wrapped!
+        val reversed = com.abdulrahman.hardsubocr.core.Rtl.reverseStartEnd("هل أنت بخير؟")
+        assertTrue("Reverse RTL has no RLE/PDF", !CueTextEdit.hasEmbedding(reversed))
+        assertEquals(reversed, CueTextEdit.toEditable(reversed))
+        assertEquals("هل أنت بخير", CueTextEdit.fromEditable("هل أنت بخير", hadEmbedding = false))
+
+        // Cursor offset mapping for cue splitting skips invisible RLE/PDF accurately
+        val splitEditableIdx = editable.indexOf('\n')
+        val rawIdx = CueTextEdit.editableToRawOffset(raw, splitEditableIdx)
+        assertEquals('\n', raw[rawIdx])
+
+        // Find/Replace highlight range maps accurately into editable text
+        val matchStart = raw.indexOf("بخير")
+        val rawHit = com.abdulrahman.hardsubocr.core.FindReplace.Found(line = 0, index = matchStart, text = "بخير")
+        val mapped = CueTextEdit.mapFindHit(rawHit, line = 0, raw = raw)!!
+        assertEquals("بخير", editable.substring(mapped.index, mapped.index + mapped.text.length))
+    }
+
+    @Test
+    fun subtitle_editor_sync_point_replaces_duplicate_start_time() {
+        val ed = MainViewModel(rule.activity.application).editor
+        ed.previewForTest(
+            "test",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1000, 2000, "السطر الأول"),
+                com.abdulrahman.hardsubocr.core.SubEntry(1000, 2500, "سطر بنفس البداية"),
+                com.abdulrahman.hardsubocr.core.SubEntry(5000, 6000, "السطر الثالث")
+            ),
+            emptyList(),
+            null
+        )
+        ed.setSyncPoint(0, 1500)
+        assertEquals(1, ed.syncPointsNow().size)
+        // Setting a sync point on cue 1 (same original startMs = 1000) replaces cue 0's point, matching SE v5.5.0-rc6
+        ed.setSyncPoint(1, 1800)
+        val pts = ed.syncPointsNow()
+        assertEquals(1, pts.size)
+        assertEquals(1, pts[0].index)
+        assertEquals(1800L, pts[0].videoMs)
+
+        ed.setSyncPoint(2, 5800)
+        assertEquals(2, ed.syncPointsNow().size)
+        ed.removeSyncPoint(ed.cues[1].id)
+        assertEquals(1, ed.syncPointsNow().size)
+        assertEquals(2, ed.syncPointsNow()[0].index)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun point_sync_page_sets_and_applies_sync_point_without_video() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "no_video",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "مرحبًا بكم في الحلقة"),
+                com.abdulrahman.hardsubocr.core.SubEntry(5_000, 6_500, "هل أنت مستعد؟")
+            ),
+            emptyList(),
+            null
+        )
+        var closed = false
+        rule.setContent {
+            AppTheme {
+                PointSyncPage(vm = vm, slot = null, initialViaOther = false, onClose = { closed = true })
+            }
+        }
+        rule.waitForIdle()
+        // Tap first subtitle line -> SetSyncPointDialog opens with ZERO video attached
+        rule.onNodeWithText("مرحبًا بكم في الحلقة").performClick()
+        rule.waitForIdle()
+        // Step +1 second using stepper, then confirm point
+        rule.onNodeWithText("+1ث").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("حفظ النقطة").performClick()
+        rule.waitForIdle()
+        assertEquals(1, vm.editor.syncPointsNow().size)
+        assertEquals(2_000L, vm.editor.syncPointsNow()[0].videoMs)
+        // Apply sync -> both lines shift by +1000ms and page closes
+        rule.onNodeWithText("تطبيق (1)").performClick()
+        rule.waitForIdle()
+        assertTrue("PointSyncPage closed after apply", closed)
+        assertEquals(2_000L, vm.editor.cues[0].e.startMs)
+        assertEquals(6_000L, vm.editor.cues[1].e.startMs)
+    }
+
+    @Test
+    @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
+    fun editor_tools_palette_renders_and_runs_in_landscape() {
+        var visible by mutableStateOf(true)
+        var pointSyncClicked = false
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = false, short = true),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        EditorToolsSheet(
+                            title = "clip.srt",
+                            info = "4 سطر • SubRip • يُحفظ UTF-8",
+                            status = listOf(
+                                EditorToolStatus(AppIcons.Movie, "clip.mp4", true),
+                                EditorToolStatus(AppIcons.Save, "محفوظ", true)
+                            ),
+                            groups = listOf(
+                                EditorToolGroup("الملف", listOf(
+                                    EditorTool(AppIcons.FileOpen, "فتح ترجمة أخرى") {},
+                                    EditorTool(AppIcons.Save, "حفظ باسم") {}
+                                )),
+                                EditorToolGroup("الفيديو والمزامنة", listOf(
+                                    EditorTool(AppIcons.Sync, "مزامنة التوقيت") {},
+                                    EditorTool(AppIcons.SetStart, "مزامنة بالنقاط") { pointSyncClicked = true }
+                                )),
+                                EditorToolGroup("التحرير", listOf(
+                                    EditorTool(AppIcons.SelectAll, "تحديد الكل") {}
+                                ))
+                            ),
+                            onDismiss = { visible = false },
+                            visible = visible
+                        )
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(300)
+        rule.waitForIdle()
+        rule.onNodeWithText("تحديد الكل").assertExists()
+        rule.onNodeWithText("مزامنة بالنقاط").performClick()
+        rule.mainClock.advanceTimeBy(300)
+        rule.waitForIdle()
+        assertTrue("Point Sync tool clicked", pointSyncClicked)
+        assertTrue("Tools palette dismissed after tool run", !visible)
+    }
 }

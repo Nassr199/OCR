@@ -91,8 +91,71 @@ object SyncTools {
         return out
     }
 
-    /** A point of [pointSync]: the line [index] starts at [videoMs] on the video. */
+    /** A point of [pointSync]: the line [index] starts at [videoMs] on the video (or target timecode / other subtitle). */
     data class SyncPoint(val index: Int, val videoMs: Long)
+
+    /** Diagnostic info for one consecutive segment of [pointSync] (matching PointSyncer.Sync). */
+    data class PointSegment(
+        val fromIndex: Int,
+        val toIndex: Int,
+        val startPosMs: Long,
+        val endPosMs: Long,
+        val factor: Double,
+        val adjustSeconds: Double,
+        val valid: Boolean
+    )
+
+    /** Computes per-segment speed factor and offset for [pointsIn], and flags invalid non-increasing target times. */
+    fun pointSyncSegments(subtitles: List<SubEntry>, pointsIn: List<SyncPoint>): List<PointSegment> {
+        val sorted = pointsIn.filter { it.index in subtitles.indices }.sortedBy { it.index }
+        if (sorted.size < 2) return emptyList()
+        val out = ArrayList<PointSegment>(sorted.size - 1)
+        for (i in 1 until sorted.size) {
+            val a = sorted[i - 1]
+            val b = sorted[i]
+            val startPos = a.videoMs / 1000.0
+            val endPos = b.videoMs / 1000.0
+            val subStart = subtitles[a.index].startMs / 1000.0
+            val subEnd = subtitles[b.index].startMs / 1000.0
+            val subDiff = subEnd - subStart
+            val valid = endPos > startPos && subDiff >= 0.001
+            val factor = if (valid) (endPos - startPos) / subDiff else 1.0
+            val adjust = if (valid) startPos - subStart * factor else 0.0
+            out.add(PointSegment(a.index, b.index, a.videoMs, b.videoMs, factor, adjust, valid))
+        }
+        return out
+    }
+
+    /** True when [pointsIn] has at least one valid point and every consecutive pair is strictly increasing in target time and source start time. */
+    fun isPointSyncValid(subtitles: List<SubEntry>, pointsIn: List<SyncPoint>): Boolean {
+        val valid = pointsIn.filter { it.index in subtitles.indices }
+        if (valid.isEmpty()) return false
+        if (valid.size == 1) return true
+        return pointSyncSegments(subtitles, valid).all { it.valid }
+    }
+
+    /**
+     * Parses a Subtitle Edit timecode into non-negative milliseconds.
+     * Accepts `HH:MM:SS,mmm`, `HH:MM:SS.mmm`, `MM:SS,mmm`, `HH:MM:SS`, `MM:SS`, or decimal seconds (`83.450`).
+     */
+    fun parseTimecode(raw: String): Long? {
+        val s = raw.trim().replace('،', ',').replace('٫', '.')
+        if (s.isEmpty() || s.startsWith("-")) return null
+        val parts = s.split(':')
+        if (parts.size == 1) {
+            val sec = s.replace(',', '.').toDoubleOrNull() ?: return null
+            return if (sec >= 0 && !sec.isNaN() && !sec.isInfinite()) whole(sec * 1000.0) else null
+        }
+        if (parts.size !in 2..3) return null
+        val secPart = parts.last().replace(',', '.')
+        val sec = secPart.toDoubleOrNull() ?: return null
+        if (sec < 0 || sec >= 60.0 || sec.isNaN() || sec.isInfinite()) return null
+        val min = parts[parts.size - 2].toLongOrNull() ?: return null
+        if (min < 0 || (parts.size == 3 && min >= 60)) return null
+        val hrs = if (parts.size == 3) parts[0].toLongOrNull() ?: return null else 0L
+        if (hrs < 0) return null
+        return hrs * 3_600_000L + min * 60_000L + whole(sec * 1000.0)
+    }
 
     /** PointSyncer.PointSync. */
     fun pointSync(subtitles: List<SubEntry>, pointsIn: List<SyncPoint>): List<SubEntry> {

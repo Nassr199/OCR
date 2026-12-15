@@ -530,7 +530,27 @@ class UiOnDeviceTest {
             }
             if (tapText("المزيد")) {
                 waitText("تحديد الكل"); Thread.sleep(500)
-                if (tapText("مزامنة التوقيت")) { waitText("رجوع"); Thread.sleep(1200); shot("dev_5e_editor_sync"); tapText("رجوع"); Thread.sleep(1500) }
+                val madeBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.made
+                val openedBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened
+                if (tapText("مزامنة التوقيت")) {
+                    waitText("رجوع"); Thread.sleep(1200)
+                    shot("dev_5e_editor_sync")
+                    tapText("رجوع"); Thread.sleep(1200)
+                }
+                if (tapText("المزيد")) {
+                    waitText("تحديد الكل"); Thread.sleep(500)
+                    if (tapText("مزامنة بالنقاط")) {
+                        waitText("عبر ترجمة أخرى"); Thread.sleep(1000)
+                        shot("dev_5e2_point_sync")
+                        if (tapText("كم أصبحت جميلة يا فتاة")) {
+                            waitText("حفظ النقطة"); Thread.sleep(800)
+                            shot("dev_5e3_set_sync_point")
+                            tapText("إلغاء"); Thread.sleep(600)
+                        }
+                        tapText("رجوع"); Thread.sleep(1200)
+                    }
+                }
+                note("sync+pointsync mpv reuse: made=${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - madeBeforeSync} opened=${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - openedBeforeSync} playhead=${vm!!.editor.playheadMs}")
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
@@ -543,8 +563,16 @@ class UiOnDeviceTest {
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
             shot("dev_6_editor_land")
-            // 3.0.36: the editor's tools on a phone on its side: a card in the middle, all of it in view
-            if (tapText("المزيد")) { waitText("تحديد الكل"); Thread.sleep(1000); shot("dev_6a_editor_tools_land"); inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1500) }
+            // 3.0.36/41: the editor's tools on a phone on its side: floating Liquid Glass command palette, zero open/close tearing
+            uiFrames("editor tools land open") {
+                if (tapText("المزيد")) waitText("تحديد الكل")
+            }
+            Thread.sleep(600)
+            shot("dev_6a_editor_tools_land")
+            uiFrames("editor tools land close") {
+                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            }
+            Thread.sleep(1200)
             // 3.0.38: a line opened on its side: the deck grows, the picture shrinks while paused — drawn again at its new size
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)

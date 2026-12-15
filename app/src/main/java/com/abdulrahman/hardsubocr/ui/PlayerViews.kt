@@ -441,7 +441,8 @@ fun SeekBar(
     onSeek: (Double) -> Unit,
     modifier: Modifier = Modifier,
     current: Int? = null,
-    light: Boolean = false
+    light: Boolean = false,
+    compact: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = LocalHapticFeedback.current
@@ -451,26 +452,27 @@ fun SeekBar(
     val scrub by rememberUpdatedState(onScrub)
     val seek by rememberUpdatedState(onSeek)
     val ink = if (light) Color.White else scheme.onSurface
-    val mark = if (light) Color.White.copy(alpha = 0.55f) else scheme.tertiary.copy(alpha = 0.6f)
-    val track = ink.copy(alpha = if (light) 0.28f else 0.14f)
-    val played = scheme.primary
+    val mark = if (light) Color.White.copy(alpha = 0.50f) else scheme.tertiary.copy(alpha = 0.55f)
+    val track = ink.copy(alpha = if (light) 0.26f else 0.14f)
+    val played = if (light) Color.White else scheme.primary
+    val knobCore = scheme.primary
     // the lines as fractions of the video, those inside it only (once per change of the lines or the video)
     val spans = remember(entries, duration) { lineSpans(entries, duration) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val barHeight = if (compact) 30.dp else 34.dp
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Canvas(
             modifier
                 .fillMaxWidth()
-                .height(40.dp)
-                .clipToBounds()
+                .height(barHeight)
                 .pointerInput(enabled, dur) {
                     if (!enabled) return@pointerInput
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         down.consume()
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val pad = 12.dp.toPx()
+                        val pad = 10.dp.toPx()
                         fun at(x: Float) = ((x - pad) / (size.width - 2 * pad).coerceAtLeast(1f)).coerceIn(0f, 1f)
                         dragging = at(down.position.x)
                         scrub(dragging!! * dur)
@@ -493,38 +495,43 @@ fun SeekBar(
         ) {
             // the place is read while drawing: the bar redraws as the video plays, nothing else recomposes
             val f = dragging ?: (position() / dur).toFloat().coerceIn(0f, 1f)
-            val pad = 12.dp.toPx()
-            val w = size.width - 2 * pad
-            val cy = size.height * 0.42f
-            val th = (4.dp + 2.dp * grow).toPx()
+            val pad = 10.dp.toPx()
+            val w = (size.width - 2 * pad).coerceAtLeast(1f)
+            val cy = if (spans.isNotEmpty()) size.height * 0.38f else size.height * 0.5f
+            val th = ((if (compact) 3.6.dp else 4.2.dp) + 2.dp * grow).toPx()
             drawRoundRect(track, Offset(pad, cy - th / 2), Size(w, th), CornerRadius(th / 2))
-            // the subtitle's lines, in their lane under the track
+            // the subtitle's lines, in a crisp lane directly under the track
             if (spans.isNotEmpty()) {
-                val my = cy + th / 2 + 4.dp.toPx()
-                val mh = 3.dp.toPx()
+                val my = cy + th / 2 + (if (compact) 3.5.dp else 4.5.dp).toPx()
+                val mh = (if (compact) 2.5.dp else 3.dp).toPx()
                 val r = CornerRadius(mh / 2)
                 for (k in spans.indices step 2) {
                     val x0 = pad + spans.from(k) * w
                     val x1 = pad + spans.to(k) * w
                     val now = spans.index(k) == current
-                    drawRoundRect(if (now) played else mark, Offset(x0, if (now) my - 1.dp.toPx() else my), Size((x1 - x0).coerceAtLeast(2f), if (now) mh + 2.dp.toPx() else mh), r)
+                    val barH = if (now) mh + 1.5.dp.toPx() else mh
+                    val barY = if (now) my - 0.75.dp.toPx() else my
+                    drawRoundRect(if (now) knobCore else mark, Offset(x0, barY), Size((x1 - x0).coerceAtLeast(2f), barH), r)
                 }
             }
             drawRoundRect(played, Offset(pad, cy - th / 2), Size(w * f, th), CornerRadius(th / 2))
-            val r = (7.dp + 3.dp * grow).toPx()
+            val r = ((if (compact) 6.5.dp else 7.2.dp) + 2.8.dp * grow).toPx()
             val kx = pad + w * f
-            drawCircle(Color.Black.copy(alpha = 0.22f), r + 1.5.dp.toPx(), Offset(kx, cy + 1.dp.toPx()))
+            if (grow > 0.02f) {
+                drawCircle(knobCore.copy(alpha = 0.22f * grow), r + 5.dp.toPx() * grow, Offset(kx, cy))
+            }
+            drawCircle(Color.Black.copy(alpha = 0.24f), r + 1.2.dp.toPx(), Offset(kx, cy + 1.dp.toPx()))
             drawCircle(Color.White, r, Offset(kx, cy))
-            drawCircle(played, r * 0.42f, Offset(kx, cy))
-            // while a finger holds it: where the video is, in a bubble at the side of the knob that has room
+            drawCircle(knobCore, r * 0.40f, Offset(kx, cy))
+            // while a finger holds it: crisp floating timecode pill cleanly above the knob
             if (dragging != null && grow > 0.01f) {
                 val label = measurer.measure(videoClock(f * dur).substringBeforeLast('.').removePrefix("00:"), bubbleStyle)
                 val bw = label.size.width + 12.dp.toPx()
-                val bh = label.size.height + 6.dp.toPx()
-                val bx = (kx - bw / 2).coerceIn(0f, size.width - bw)
-                val by = (cy - r - bh - 3.dp.toPx()).coerceAtLeast(0f)
-                drawRoundRect(played.copy(alpha = grow), Offset(bx, by), Size(bw, bh), CornerRadius(bh / 2))
-                drawText(label, topLeft = Offset(bx + 6.dp.toPx(), by + 3.dp.toPx()), alpha = grow)
+                val bh = label.size.height + 5.dp.toPx()
+                val bx = (kx - bw / 2).coerceIn(0f, (size.width - bw).coerceAtLeast(0f))
+                val by = cy - r - bh - 5.dp.toPx()
+                drawRoundRect(knobCore.copy(alpha = grow), Offset(bx, by), Size(bw, bh), CornerRadius(bh / 2))
+                drawText(label, topLeft = Offset(bx + 6.dp.toPx(), by + 2.5.dp.toPx()), alpha = grow)
             }
         }
     }

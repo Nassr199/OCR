@@ -91,6 +91,14 @@ data class Chrome(
 
 val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
 
+/** In-window overlay host rendered above all tabs, video, and navigation chrome (avoids native Dialog window stutters over TextureView). */
+@androidx.compose.runtime.Stable
+class ShellOverlayHost {
+    var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+val LocalShellOverlay = staticCompositionLocalOf<ShellOverlayHost?> { null }
+
 /** From this width the navigation is a rail at the side (Material "medium" windows: tablets upright, phones on their side). */
 val WIDE_FROM = 600.dp
 
@@ -169,6 +177,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val running = state is JobState.Running
     // 3.0.39: the liquid-glass kit's glass: the page recorded once, every glass over it draws it through its lens
     val backdrop = rememberBackdrop()
+    val overlayHost = remember { ShellOverlayHost() }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) {
         val m = vm.message
@@ -245,7 +254,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             CompositionLocalProvider(
                 LocalChrome provides chrome,
                 LocalBarFold provides (if (wide) null else bar),
-                LocalBackdrop provides (if (glass) backdrop else null)
+                LocalBackdrop provides (if (glass) backdrop else null),
+                LocalShellOverlay provides overlayHost
             ) {
                 // 3.0.31: the editor with its video stays when another tab is shown (hidden, its video paused):
                 // back to it, the picture is there at once — no new player, no video opened anew
@@ -329,6 +339,15 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 .align(Alignment.BottomCenter)
                 .padding(bottom = chrome.bottom - (if (wide) 0.dp else 12.dp), start = chrome.start)
         )
+
+        overlayHost.content?.let { renderOverlay ->
+            CompositionLocalProvider(
+                LocalChrome provides chrome,
+                LocalBackdrop provides (if (glass) backdrop else null)
+            ) {
+                Box(Modifier.fillMaxSize().zIndex(10f)) { renderOverlay() }
+            }
+        }
     }
 }
 

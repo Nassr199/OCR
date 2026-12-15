@@ -65,7 +65,7 @@ import java.util.Locale
  * Every change is one undo step of the editor.
  */
 @Composable
-fun SyncPage(vm: MainViewModel, onClose: () -> Unit) {
+fun SyncPage(vm: MainViewModel, onOpenPointSync: (viaOther: Boolean) -> Unit = {}, onClose: () -> Unit) {
     val ed = vm.editor
     val s = vm.s
     val chrome = LocalChrome.current
@@ -114,7 +114,11 @@ fun SyncPage(vm: MainViewModel, onClose: () -> Unit) {
                     }
                 }
                 item(key = "adjust") { AdjustCard(vm, scope, selection, total) { delta -> total += delta } }
-                item(key = "points") { PointSyncCard(vm) { list, n -> apply(list, if (n == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ $n نقاط") } }
+                item(key = "points") {
+                    PointSyncCard(vm, onOpenPointSync) { list, n ->
+                        apply(list, if (n == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ $n نقاط")
+                    }
+                }
                 item(key = "speed") { SpeedCard(vm, original, scope, selection) { list, p -> apply(list, "السرعة ${fmtNum(p)}%") } }
                 item(key = "fps") { FrameRateCard(vm) { list, a, b -> apply(list, "من ${fmtNum(a)} إلى ${fmtNum(b)} إطار/ث") } }
             }
@@ -198,44 +202,82 @@ private fun MsField(ms: Long, onChange: (Long) -> Unit) {
 // ============================================================================ point sync
 
 @Composable
-private fun PointSyncCard(vm: MainViewModel, onApply: (List<com.abdulrahman.hardsubocr.core.SubEntry>, Int) -> Unit) {
+private fun PointSyncCard(
+    vm: MainViewModel,
+    onOpenPointSync: (viaOther: Boolean) -> Unit,
+    onApply: (List<com.abdulrahman.hardsubocr.core.SubEntry>, Int) -> Unit
+) {
     val ed = vm.editor
+    val entries = ed.cues.map { it.e }
     val points = ed.syncPointsNow()
-    SectionCard("مزامنة بالنقاط", "📍", cardPad, subtitle = "Point sync: سطر وموضعه الحقيقي في الفيديو") {
+    val segments = SyncTools.pointSyncSegments(entries, points)
+    val valid = SyncTools.isPointSyncValid(entries, points)
+    val hasInvalid = segments.any { !it.valid }
+
+    SectionCard("مزامنة بالنقاط", "📍", cardPad, subtitle = "Point sync: يدويًا أو بالفيديو أو عبر ترجمة أخرى") {
         if (points.isEmpty()) {
-            Hint(
-                if (ed.video == null) "تحتاج فيديو: افتحه من القائمة ⋮. ثم افتح سطرًا، وأوقف الفيديو حيث يُقال فعلًا، واضغط «نقطة مزامنة» تحت الفيديو."
-                else "افتح سطرًا، وأوقف الفيديو حيث يبدأ قوله فعلًا، ثم اضغط «نقطة مزامنة» تحت الفيديو. نقطة واحدة تنقل كل الأسطر؛ نقطتان أو أكثر (في أول الحلقة وآخرها مثلًا) تمدّان الأسطر بينهما."
-            )
+            Hint("عيّن نقطة أو أكثر لأي سطر (بإدخال التوقيت مباشرة، أو بالتقاط موضع الفيديو، أو بمطابقته مع ملف ترجمة مرجعي). نقطة واحدة تنقل كل الأسطر؛ نقطتان أو أكثر تمدّان الأسطر بينهما بدقة.")
         } else {
             points.forEach { p ->
-                val e = ed.cues.getOrNull(p.index)?.e ?: return@forEach
+                val e = entries.getOrNull(p.index) ?: return@forEach
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f))
+                        .clickable { onOpenPointSync(false) }
                         .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "${p.index + 1}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
-                        modifier = Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
+                        "#${p.index + 1}", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text("⁦${Timestamps.srt(e.startMs)} → ${Timestamps.srt(p.videoMs)}⁩", style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                        Text(e.text.replace('\n', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        Text(CueTextEdit.toEditable(e.text).replace('\n', ' '), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
-                    IconButton(onClick = { ed.syncPoints.removeAll { it.cueId == ed.cues[p.index].id } }) { Icon(Icons.Filled.Close, "حذف النقطة") }
+                    IconButton(onClick = { ed.removeSyncPoint(ed.cues[p.index].id) }) { Icon(Icons.Filled.Close, "حذف النقطة") }
                 }
+            }
+            if (hasInvalid) {
+                Spacer(Modifier.height(4.dp))
+                Text("الوقت الهدف لكل نقطة لاحقة يجب أن يكون أكبر من النقطة السابقة.", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+            } else if (segments.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                val info = segments.joinToString(" • ") { seg ->
+                    val label = SyncTools.adjustInfo(seg.factor, seg.adjustSeconds).ifEmpty { "×1.000" }
+                    "#${seg.fromIndex + 1}–#${seg.toIndex + 1}: ⁦$label⁩"
+                }
+                Text(info, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 LiquidButton(onClick = { ed.syncPoints.clear() }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("مسح النقاط") }
-                LiquidButton(onClick = {
-                    onApply(SyncTools.pointSync(ed.cues.map { it.e }, points), points.size)
-                    ed.syncPoints.clear()
-                }, material = GlassMaterial.Tinted, modifier = Modifier.weight(1f)) { Text("مزامنة") }
+                LiquidButton(
+                    onClick = {
+                        onApply(SyncTools.pointSync(entries, points), points.size)
+                        ed.syncPoints.clear()
+                    },
+                    enabled = valid,
+                    material = GlassMaterial.Tinted,
+                    modifier = Modifier.weight(1f)
+                ) { Text("تطبيق (${points.size})") }
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LiquidButton(
+                onClick = { onOpenPointSync(false) },
+                enabled = entries.isNotEmpty(),
+                material = if (points.isEmpty()) GlassMaterial.Tinted else GlassMaterial.Clear,
+                modifier = Modifier.weight(1f)
+            ) { Text("فتح مزامنة بالنقاط", maxLines = 1) }
+            LiquidButton(
+                onClick = { onOpenPointSync(true) },
+                enabled = entries.isNotEmpty(),
+                material = GlassMaterial.Clear,
+                modifier = Modifier.weight(1f)
+            ) { Text("عبر ترجمة أخرى", maxLines = 1) }
         }
     }
 }

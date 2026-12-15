@@ -477,11 +477,22 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     data class SyncPoint(val cueId: Long, val videoMs: Long)
     val syncPoints = mutableStateListOf<SyncPoint>()
 
-    /** The line [i] starts at [videoMs] (PointSyncViewModel.SetSyncPoint: one point per line, the newer kept). */
+    /**
+     * The line [i] starts at [videoMs] (Subtitle Edit v5.5.0-rc6 PointSyncViewModel.SetSyncPoint):
+     * a line has at most one sync point, and two points on lines with the exact same start time
+     * cannot define a speed factor, so the newer point replaces any existing point on the same line
+     * or sharing its original start time.
+     */
     fun setSyncPoint(i: Int, videoMs: Long) {
-        val id = cues.getOrNull(i)?.id ?: return
-        syncPoints.removeAll { it.cueId == id }
-        syncPoints.add(SyncPoint(id, videoMs.coerceAtLeast(0)))
+        val cue = cues.getOrNull(i) ?: return
+        val startMs = cue.e.startMs
+        val sameStartIds = cues.filter { it.e.startMs == startMs }.map { it.id }.toHashSet()
+        syncPoints.removeAll { it.cueId == cue.id || it.cueId in sameStartIds }
+        syncPoints.add(SyncPoint(cue.id, videoMs.coerceAtLeast(0)))
+    }
+
+    fun removeSyncPoint(cueId: Long) {
+        syncPoints.removeAll { it.cueId == cueId }
     }
 
     /** The points as indexes of the lines now (a point whose line was deleted is dropped). */

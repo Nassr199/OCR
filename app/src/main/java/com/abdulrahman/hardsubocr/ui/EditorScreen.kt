@@ -229,20 +229,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.36: «save as» asks the format first; opening another subtitle asks about unsaved changes first
     var saveAsDialog by remember { mutableStateOf(false) }
     var confirmOther by remember { mutableStateOf(false) }
-    // 3.0.28: the multiple replace page, over the list; 3.0.36: the synchronization page
+    // 3.0.28: the multiple replace page, over the list; 3.0.36: the synchronization page;
+    // 3.0.41: 4 = Subtitle Edit Point Sync, 5 = Point Sync via Other Subtitle
     var page by rememberSaveable { mutableStateOf(0) }
-    if (page == 1) {
-        MultipleReplacePage(vm, onClose = { page = 0 })
-        return
-    }
-    if (page == 3) {
-        EncodingPage(vm, onClose = { page = 0 })
-        return
-    }
-    if (page == 2) {
-        SyncPage(vm, onClose = { page = 0 })
-        return
-    }
+
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) ed.linkImages(com.abdulrahman.hardsubocr.data.Saf.folderFromTree(context, uri))
     }
@@ -270,13 +260,15 @@ private fun EditorWorkspace(vm: MainViewModel) {
 
     // back: the marks go first, then the find panel, the open cue, then the file (asking if it changed).
     // 3.0.31: only while the editor is the tab shown (kept hidden under another tab, back is that tab's)
-    TabBackHandler {
-        when {
-            ed.marking -> ed.endMarking()
-            searching -> { searching = false; ed.findHit = null }
-            ed.selected != null && !chrome.twoPane -> ed.selected = null
-            ed.dirty -> confirmClose = true
-            else -> ed.close()
+    if (page == 0) {
+        TabBackHandler {
+            when {
+                ed.marking -> ed.endMarking()
+                searching -> { searching = false; ed.findHit = null }
+                ed.selected != null && !chrome.twoPane -> ed.selected = null
+                ed.dirty -> confirmClose = true
+                else -> ed.close()
+            }
         }
     }
 
@@ -292,6 +284,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
             onSaveAs = { saveAsDialog = true },
             onOpenOther = { if (ed.dirty) confirmOther = true else openOther.launch(SUBTITLE_TYPES) },
             onSync = { page = 2 },
+            onPointSync = { page = 4 },
             onEncoding = { page = 3 },
             onShare = {
                 if (ed.dirty || ed.uri == null) save()
@@ -306,17 +299,18 @@ private fun EditorWorkspace(vm: MainViewModel) {
         )
     }
 
-    // 3.0.29: the video's player lives as long as a video is linked, whatever the layout shows of it
+    // 3.0.29/41: the video's player lives across subpages (Sync, Point Sync, Replace, Encoding) so mpv
+    // never tears down or changes surface while switching tools, and Point Sync can read/seek it live.
     val slot = rememberPlayer(ed.video)
     // 3.0.31: kept while another tab is shown: its video waits, paused
     PauseWhenHidden(slot)
     val look = remember { SubtitleLook(vm.s) }
     val ui = remember { EditorPlayerUi() }
     if (slot != null) PlayerEffects(vm, slot, ui)
-    val full = slot != null && ed.fullscreen
+    val full = page == 0 && slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    FoldsBar(listState)
+    if (page == 0) FoldsBar(listState)
     // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list)
     LaunchedEffect(Unit) {
         var auto = false
@@ -346,7 +340,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.29: the editor's box: its layout, and over it the video's one view (where its place is laid
     // out, or the whole screen), and the whole screen's controls
     Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.origin = it.positionInRoot() }) {
-        if (!full) {
+        if (page == 0 && !full) {
             if (slot != null && chrome.wide && chrome.short) {
                 // 3.0.29: a phone on its side with a video: the lines (opened in place) beside the video, the
                 // border between them dragged to give either more room
@@ -456,8 +450,30 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 }
             }
         }
-        if (slot != null) VideoLayer(vm, slot, look, ui, full)
-        if (full && slot != null) FullscreenControls(vm, slot, ui)
+        if (slot != null) {
+            VideoLayer(vm, slot, look, ui, full, parked = page != 0)
+            if (full) FullscreenControls(vm, slot, ui)
+        }
+        if (page != 0) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            ) {
+                AppBackground()
+                when (page) {
+                    1 -> MultipleReplacePage(vm, onClose = { page = 0 })
+                    2 -> SyncPage(
+                        vm,
+                        onOpenPointSync = { viaOther -> page = if (viaOther) 5 else 4 },
+                        onClose = { page = 0 }
+                    )
+                    3 -> EncodingPage(vm, onClose = { page = 0 })
+                    4 -> PointSyncPage(vm, slot, initialViaOther = false, onClose = { page = 0 })
+                    5 -> PointSyncPage(vm, slot, initialViaOther = true, onClose = { page = 0 })
+                }
+            }
+        }
     }
 
     if (confirmClose) {
@@ -605,6 +621,7 @@ private fun EditorBar(
     onSaveAs: () -> Unit,
     onOpenOther: () -> Unit,
     onSync: () -> Unit,
+    onPointSync: () -> Unit,
     onEncoding: () -> Unit,
     onShare: () -> Unit,
     onLink: () -> Unit,
@@ -676,47 +693,45 @@ private fun EditorBar(
             IconButton(onClick = { ed.redo() }, enabled = ed.canRedo) { Icon(AppIcons.Redo, "إعادة") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
-                // 3.0.36: the tools as a sheet of tiles, grouped as Subtitle Edit's menus
-                if (menu) {
-                    // 3.0.39: the tools follow what is open: their names say what they will do now, the
-                    // next step is marked, and what cannot be done yet (nothing to work on) is quiet
-                    val hasLines = ed.cues.isNotEmpty()
-                    val hasSubtitle = ed.uri != null || hasLines
-                    val hasVideo = ed.video != null
-                    val hasPics = ed.imagesFolder != null
-                    val points = ed.syncPoints.size
-                    EditorToolsSheet(
-                        title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else "\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069",
-                        info = if (!hasLines) "لا أسطر بعد • ${ed.format.title}" else "${ed.cues.size} سطر • ${ed.format.title} • يُحفظ ${ed.saveEnc.title}",
-                        status = listOf(
-                            EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName ?: "فيديو" else "بلا فيديو", hasVideo),
-                            EditorToolStatus(AppIcons.Image, if (hasPics) (if (ed.pics.isNotEmpty()) "${ed.pics.size} صورة" else "مجلد صور") else "بلا صور", hasPics),
-                            EditorToolStatus(AppIcons.Save, if (ed.dirty) "غير محفوظ" else if (ed.uri != null) "محفوظ" else "لم يُحفظ بعد", !ed.dirty && ed.uri != null)
-                        ),
-                        groups = listOf(
-                            EditorToolGroup("الملف", listOf(
-                                EditorTool(AppIcons.FileOpen, if (hasSubtitle) "فتح ترجمة أخرى" else "فتح ترجمة", primary = !hasSubtitle) { onOpenOther() },
-                                EditorTool(AppIcons.Save, if (ed.uri == null) "حفظ في ملف" else "حفظ باسم", enabled = hasLines, primary = hasLines && ed.uri == null && ed.dirty) { onSaveAs() },
-                                EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}") { onEncoding() },
-                                EditorTool(Icons.Filled.Share, "مشاركة الملف", enabled = hasLines) { onShare() }
-                            )),
-                            EditorToolGroup("الفيديو والصور", listOfNotNull(
-                                EditorTool(AppIcons.VideoLink, if (hasVideo) "تغيير الفيديو" else "فتح فيديو", primary = hasLines && !hasVideo && !hasPics) { onPickVideo() },
-                                if (hasVideo) EditorTool(AppIcons.FullscreenExit, "إغلاق الفيديو") { onCloseVideo() } else null,
-                                EditorTool(AppIcons.Image, if (hasPics) "تغيير مجلد الصور" else "ربط مجلد الصور") { onLink() },
-                                EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = hasLines, value = if (points > 0) "$points نقطة" else null) { onSync() }
-                            )),
-                            EditorToolGroup("التحرير", listOf(
-                                EditorTool(Icons.Filled.Search, "بحث واستبدال", enabled = hasLines) { if (!searching) onSearch() },
-                                EditorTool(AppIcons.FindReplace, "استبدال متعدد", enabled = hasLines) { onMultipleReplace() },
-                                EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines) { onRtl() },
-                                EditorTool(AppIcons.SelectLines, "تحديد أسطر", enabled = hasLines) { ed.startMarking(ed.selected ?: -1) },
-                                EditorTool(AppIcons.SelectAll, "تحديد الكل", enabled = hasLines) { ed.markAll() }
-                            ))
-                        ),
-                        onDismiss = { menu = false }
-                    )
-                }
+                // 3.0.36/41: in-window Liquid Glass tools overlay (floating command palette on landscape/tablet)
+                val hasLines = ed.cues.isNotEmpty()
+                val hasSubtitle = ed.uri != null || hasLines
+                val hasVideo = ed.video != null
+                val hasPics = ed.imagesFolder != null
+                val points = ed.syncPoints.size
+                EditorToolsSheet(
+                    title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else "\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069",
+                    info = if (!hasLines) "لا أسطر بعد • ${ed.format.title}" else "${ed.cues.size} سطر • ${ed.format.title} • يُحفظ ${ed.saveEnc.title}",
+                    status = listOf(
+                        EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName ?: "فيديو" else "بلا فيديو", hasVideo),
+                        EditorToolStatus(AppIcons.Image, if (hasPics) (if (ed.pics.isNotEmpty()) "${ed.pics.size} صورة" else "مجلد صور") else "بلا صور", hasPics),
+                        EditorToolStatus(AppIcons.Save, if (ed.dirty) "غير محفوظ" else if (ed.uri != null) "محفوظ" else "لم يُحفظ بعد", !ed.dirty && ed.uri != null)
+                    ),
+                    groups = listOf(
+                        EditorToolGroup("الملف", listOf(
+                            EditorTool(AppIcons.FileOpen, if (hasSubtitle) "فتح ترجمة أخرى" else "فتح ترجمة", primary = !hasSubtitle) { onOpenOther() },
+                            EditorTool(AppIcons.Save, if (ed.uri == null) "حفظ في ملف" else "حفظ باسم", enabled = hasLines, primary = hasLines && ed.uri == null && ed.dirty) { onSaveAs() },
+                            EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}") { onEncoding() },
+                            EditorTool(Icons.Filled.Share, "مشاركة الملف", enabled = hasLines) { onShare() }
+                        )),
+                        EditorToolGroup("الفيديو والمزامنة", listOfNotNull(
+                            EditorTool(AppIcons.VideoLink, if (hasVideo) "تغيير الفيديو" else "فتح فيديو", primary = hasLines && !hasVideo && !hasPics) { onPickVideo() },
+                            if (hasVideo) EditorTool(AppIcons.FullscreenExit, "إغلاق الفيديو") { onCloseVideo() } else null,
+                            EditorTool(AppIcons.Image, if (hasPics) "تغيير مجلد الصور" else "ربط مجلد الصور") { onLink() },
+                            EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = hasLines) { onSync() },
+                            EditorTool(AppIcons.SetStart, "مزامنة بالنقاط", enabled = hasLines, value = if (points > 0) "$points نقطة" else null) { onPointSync() }
+                        )),
+                        EditorToolGroup("التحرير", listOf(
+                            EditorTool(Icons.Filled.Search, "بحث واستبدال", enabled = hasLines) { if (!searching) onSearch() },
+                            EditorTool(AppIcons.FindReplace, "استبدال متعدد", enabled = hasLines) { onMultipleReplace() },
+                            EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines) { onRtl() },
+                            EditorTool(AppIcons.SelectLines, "تحديد أسطر", enabled = hasLines) { ed.startMarking(ed.selected ?: -1) },
+                            EditorTool(AppIcons.SelectAll, "تحديد الكل", enabled = hasLines) { ed.markAll() }
+                        ))
+                    ),
+                    onDismiss = { menu = false },
+                    visible = menu
+                )
             }
         }
         ed.openNote?.let { note ->
@@ -913,6 +928,49 @@ private fun CueText(text: String, maxLines: Int = Int.MAX_VALUE, rtl: Boolean = 
 }
 
 /**
+ * Handles invisible Unicode Fix-RTL embedding marks (U+202B RLE / U+202C PDF) transparently while
+ * editing a subtitle cue so Android's cursor & Backspace never invert or stall on hidden marks,
+ * while preserving exact Fix-RTL marks when saving and leaving Reverse-RTL lines untouched.
+ */
+internal object CueTextEdit {
+    fun hasEmbedding(raw: String): Boolean = raw.any { it == com.abdulrahman.hardsubocr.core.Rtl.RLE || it == com.abdulrahman.hardsubocr.core.Rtl.PDF }
+
+    /** Strips only RLE/PDF embedding marks for clean cursor/Backspace editing; all other characters stay verbatim. */
+    fun toEditable(raw: String): String {
+        if (!hasEmbedding(raw)) return raw
+        val sb = StringBuilder(raw.length)
+        for (c in raw) if (c != com.abdulrahman.hardsubocr.core.Rtl.RLE && c != com.abdulrahman.hardsubocr.core.Rtl.PDF) sb.append(c)
+        return sb.toString()
+    }
+
+    /** Re-applies Subtitle Edit's Fix-RTL embedding if the cue originally carried RLE/PDF marks. */
+    fun fromEditable(edited: String, hadEmbedding: Boolean): String =
+        if (hadEmbedding) com.abdulrahman.hardsubocr.core.Rtl.embed(edited) else edited
+
+    /** Maps a cursor offset in [toEditable(raw)] back to the exact offset in [raw] (for splitting). */
+    fun editableToRawOffset(raw: String, editableOffset: Int): Int {
+        if (!hasEmbedding(raw)) return editableOffset.coerceIn(0, raw.length)
+        var seen = 0
+        for (idx in raw.indices) {
+            if (raw[idx] == com.abdulrahman.hardsubocr.core.Rtl.RLE || raw[idx] == com.abdulrahman.hardsubocr.core.Rtl.PDF) continue
+            if (seen == editableOffset) return idx
+            seen++
+        }
+        return raw.length
+    }
+
+    /** Maps a [FindReplace.Found] match from [raw] into [toEditable(raw)] coordinates for highlighting. */
+    fun mapFindHit(hit: com.abdulrahman.hardsubocr.core.FindReplace.Found?, line: Int, raw: String): com.abdulrahman.hardsubocr.core.FindReplace.Found? {
+        if (hit == null || hit.line != line || !hasEmbedding(raw)) return hit
+        val endRaw = (hit.index + hit.text.length).coerceAtMost(raw.length)
+        if (hit.index < 0 || hit.index > endRaw) return null
+        var startEd = 0
+        for (k in 0 until hit.index) if (raw[k] != com.abdulrahman.hardsubocr.core.Rtl.RLE && raw[k] != com.abdulrahman.hardsubocr.core.Rtl.PDF) startEd++
+        return hit.copy(index = startEd, text = toEditable(hit.text))
+    }
+}
+
+/**
  * The cue being edited: its picture large, its text, its times (100 ms steps, or the picture's own),
  * and what can be done to it. [big]: the detail pane of a wide screen.
  */
@@ -922,24 +980,39 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
     val cue = ed.cues.getOrNull(i) ?: return
     val scheme = MaterialTheme.colorScheme
     val pic = ed.picFor(cue.e)
-    var field by remember(cue.id) { mutableStateOf(TextFieldValue(cue.e.text, TextRange(cue.e.text.length))) }
-    // undo / redo change the text from outside
-    LaunchedEffect(cue.e.text) { if (field.text != cue.e.text) field = TextFieldValue(cue.e.text, TextRange(cue.e.text.length)) }
+    var hadEmbedding by remember(cue.id) { mutableStateOf(CueTextEdit.hasEmbedding(cue.e.text)) }
+    var field by remember(cue.id) {
+        val clean = CueTextEdit.toEditable(cue.e.text)
+        mutableStateOf(TextFieldValue(clean, TextRange(clean.length)))
+    }
+    // External changes (undo / redo / RTL tool / Find & Replace) refresh both the embedding state and visible text.
+    LaunchedEffect(cue.e.text) {
+        val expectedRaw = CueTextEdit.fromEditable(field.text, hadEmbedding)
+        if (expectedRaw != cue.e.text) {
+            hadEmbedding = CueTextEdit.hasEmbedding(cue.e.text)
+            val clean = CueTextEdit.toEditable(cue.e.text)
+            field = TextFieldValue(clean, TextRange(clean.length))
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pic != null) SubPicture(pic, Modifier.fillMaxWidth(), widthPx = if (big) 1600 else 1080)
         else if (big) DetailNoPicture(ed.imagesFolder != null)
         CueMeta(i, cue.e, ed.flags(i))
+        val mappedHit = CueTextEdit.mapFindHit(ed.findHit, i, cue.e.text)
         OutlinedTextField(
             field,
-            { v -> field = v; ed.setText(i, v.text) },
+            { v ->
+                field = v
+                ed.setText(i, CueTextEdit.fromEditable(v.text, hadEmbedding))
+            },
             modifier = Modifier.fillMaxWidth(),
             // 3.0.28: the match of the find and replace, lit in place
-            visualTransformation = findHighlight(ed.findHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
-            // as the list and the video show it: as players lay it out (from the left), or in «Right-to-left mode»
-            // by its own letters
+            visualTransformation = findHighlight(mappedHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
+            // Natural content direction in the editing field so cursor & Backspace always match visual text order
+            // (Arabic edits RTL, English edits LTR) while list & video preview keep raw file / rtlMode display.
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                textDirection = if (ed.rtlMode) TextDirection.Content else TextDirection.Ltr,
-                textAlign = if (ed.rtlMode) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Right,
+                textDirection = TextDirection.Content,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                 fontSize = if (big) 19.sp else 17.sp
             ),
             minLines = 2,
@@ -959,8 +1032,9 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             CueAction(AppIcons.Merge, "دمج بالتالي", enabled = i < ed.cues.size - 1) { ed.mergeNext(i) }
             CueAction(AppIcons.Split, "تقسيم", enabled = cue.e.text.isNotBlank()) {
-                val at = field.selection.start.takeIf { field.selection.collapsed && it in 1 until field.text.length }
-                ed.split(i, at)
+                val edAt = field.selection.start.takeIf { field.selection.collapsed && it in 1 until field.text.length }
+                val rawAt = edAt?.let { CueTextEdit.editableToRawOffset(cue.e.text, it) }
+                ed.split(i, rawAt)
             }
             CueAction(AppIcons.Insert, "إدراج بعده") { ed.insertAfter(i) }
             Box {
