@@ -68,4 +68,65 @@ class SyncToolsTest {
         assertEquals(-3L, SyncTools.whole(-2.5))
         assertEquals(2L, SyncTools.whole(2.4999))
     }
+
+    @Test
+    fun parse_timecode_supports_subtitle_edit_formats_and_rejects_invalid() {
+        assertEquals(83_450L, SyncTools.parseTimecode("00:01:23,450"))
+        assertEquals(83_450L, SyncTools.parseTimecode("00:01:23.450"))
+        assertEquals(83_450L, SyncTools.parseTimecode("01:23,450"))
+        assertEquals(83_000L, SyncTools.parseTimecode("01:23"))
+        assertEquals(3_661_500L, SyncTools.parseTimecode("01:01:01.5"))
+        assertEquals(83_450L, SyncTools.parseTimecode("83.45"))
+        assertEquals(83_450L, SyncTools.parseTimecode("00:01:23،450"))
+        assertNull(SyncTools.parseTimecode(""))
+        assertNull(SyncTools.parseTimecode("-00:00:01,000"))
+        assertNull(SyncTools.parseTimecode("00:01:60,000"))
+        assertNull(SyncTools.parseTimecode("00:65:10,000"))
+        assertNull(SyncTools.parseTimecode("not-a-time"))
+    }
+
+    @Test
+    fun point_sync_segments_and_validation_catch_non_monotonic_targets() {
+        val validPts = listOf(SyncTools.SyncPoint(0, 2000), SyncTools.SyncPoint(2, 10000))
+        org.junit.Assert.assertTrue(SyncTools.isPointSyncValid(three, validPts))
+        val segs = SyncTools.pointSyncSegments(three, validPts)
+        assertEquals(1, segs.size)
+        assertEquals(2.0, segs[0].factor, 1e-9)
+        assertEquals(0.0, segs[0].adjustSeconds, 1e-9)
+        org.junit.Assert.assertTrue(segs[0].valid)
+
+        // Second point target <= first point target: invalid in Subtitle Edit PointSyncer
+        val badTarget = listOf(SyncTools.SyncPoint(0, 5000), SyncTools.SyncPoint(2, 4000))
+        org.junit.Assert.assertFalse(SyncTools.isPointSyncValid(three, badTarget))
+        org.junit.Assert.assertFalse(SyncTools.pointSyncSegments(three, badTarget)[0].valid)
+
+        // Single point is always valid (shifts all lines)
+        org.junit.Assert.assertTrue(SyncTools.isPointSyncValid(three, listOf(SyncTools.SyncPoint(1, 500))))
+        // Empty points list is invalid
+        org.junit.Assert.assertFalse(SyncTools.isPointSyncValid(three, emptyList()))
+    }
+
+    @Test
+    fun three_sync_points_apply_piecewise_segments() {
+        val five = listOf(
+            SubEntry(1000, 1500, "1"),
+            SubEntry(2000, 2500, "2"),
+            SubEntry(3000, 3500, "3"),
+            SubEntry(5000, 5500, "4"),
+            SubEntry(7000, 7500, "5")
+        )
+        // Segment 1 (0..2): 1s->2s, 3s->6s (factor 2.0, adjust 0)
+        // Segment 2 (2..4): 3s->6s, 7s->8s (factor 0.5, adjust +4.5s)
+        val pts = listOf(
+            SyncTools.SyncPoint(0, 2000),
+            SyncTools.SyncPoint(2, 6000),
+            SyncTools.SyncPoint(4, 8000)
+        )
+        val out = SyncTools.pointSync(five, pts)
+        assertEquals(listOf(2000L, 4000L, 6000L, 7000L, 8000L), out.map { it.startMs })
+        val segs = SyncTools.pointSyncSegments(five, pts)
+        assertEquals(2, segs.size)
+        assertEquals(2.0, segs[0].factor, 1e-9)
+        assertEquals(0.5, segs[1].factor, 1e-9)
+    }
 }
