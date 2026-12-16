@@ -14,8 +14,8 @@ android {
         applicationId = "com.abdulrahman.hardsubocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 66
-        versionName = "3.0.44"
+        versionCode = 67
+        versionName = "3.0.45"
         // 3.0.28: the device test of the video player (workflow "mpv check", on an emulator)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

@@ -269,6 +269,8 @@ class UiOnDeviceTest {
         assertTrue("no clip pushed", clip.exists())
         var tab by mutableStateOf(Tab.EXTRACT)
         var roi by mutableStateOf(false)
+        // 3.0.45: the guided setup over the shell, at this step (-1: closed)
+        var setup by mutableStateOf(-1)
         var vm: MainViewModel? = null
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         val show: (ComponentActivity) -> Unit = { act ->
@@ -279,6 +281,9 @@ class UiOnDeviceTest {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         if (roi) RoiScreen(model, onBack = {})
                         else Shell(model, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {})
+                        if (setup >= 0) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            com.abdulrahman.hardsubocr.ui.SetupFlow(model, onClose = { setup = -1 }, startStep = setup)
+                        }
                     }
                 }
             }
@@ -745,7 +750,31 @@ class UiOnDeviceTest {
             inst.runOnMainSync { tab = Tab.SETTINGS }
             Thread.sleep(3000)
             shot("dev_8c_dark_settings")
+            // 3.0.45: the settings list scrolled to its end: it runs on under the navigation bar, edge to edge
+            run {
+                val dm = inst.targetContext.resources.displayMetrics
+                val x = dm.widthPixels * 0.5f
+                repeat(3) {
+                    drag(x to dm.heightPixels * 0.75f, x to dm.heightPixels * 0.25f)
+                    Thread.sleep(700)
+                }
+                Thread.sleep(1500)
+                shot("dev_9a_settings_bottom")
+            }
             inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
+            // 3.0.45: the guided setup: its first step, then the next one (its own button)
+            inst.runOnMainSync { setup = 0 }
+            waitText("هل يعمل Vulkan على جوالي؟")
+            Thread.sleep(2000)
+            shot("dev_9b_setup_processing")
+            if (tapText("التالي")) {
+                waitText("في الصور")
+                Thread.sleep(2000)
+                shot("dev_9c_setup_merge")
+            }
+            note("setup: shown")
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(800)
         } finally {
             File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
             current().let { a -> inst.runOnMainSync { a?.finish() } }

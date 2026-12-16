@@ -61,6 +61,8 @@ object Appearance {
     var touchLight by mutableStateOf(true)
     /** 3.0.39: the glow of the look's colours behind every page. */
     var aura by mutableStateOf(Aura.SOFT)
+    /** 3.0.45: the screen at its full refresh rate while the app is on it (ScreenRate). */
+    var highRefresh by mutableStateOf(true)
 
     /** The colours in use: the look, light or dark, and black when the dark is the night's. */
     fun scheme(dark: Boolean): ColorScheme = design.scheme(dark).let { if (dark && black) night(it) else it }

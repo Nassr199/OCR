@@ -733,13 +733,44 @@ class GlassParts internal constructor(
     internal var changed = true
     internal var effect: androidx.compose.ui.graphics.RenderEffect? = null
 
-    /** Sets [name] on the shader when its value differs from the last. */
-    internal fun set(name: String, vararg v: Float) {
-        val old = values[name]
-        if (old != null && old.contentEquals(v)) return
-        values[name] = v.copyOf()
+    // 3.0.45: Sets [name] on the shader when its value differs from the last, with nothing allocated: a glass
+    // sets some fifty uniforms each time it draws, and the vararg form made an array for each (and a copy of each
+    // that changed) — thousands of small arrays a second while a bar or a lens moves, collected by the GC on the
+    // phone's threads. One array per uniform now, kept and written in place; the shader told by the overloads
+    // of one to four floats. Same values, same calls to the shader when they change.
+    private fun slot(name: String, n: Int): FloatArray =
+        values[name]?.takeIf { it.size == n } ?: FloatArray(n) { Float.NaN }.also { values[name] = it }
+
+    internal fun set(name: String, a: Float) {
+        val v = slot(name, 1)
+        if (v[0] == a) return
+        v[0] = a
         changed = true
-        (shader as RuntimeShader).setFloatUniform(name, v)
+        (shader as RuntimeShader).setFloatUniform(name, a)
+    }
+
+    internal fun set(name: String, a: Float, b: Float) {
+        val v = slot(name, 2)
+        if (v[0] == a && v[1] == b) return
+        v[0] = a; v[1] = b
+        changed = true
+        (shader as RuntimeShader).setFloatUniform(name, a, b)
+    }
+
+    internal fun set(name: String, a: Float, b: Float, c: Float) {
+        val v = slot(name, 3)
+        if (v[0] == a && v[1] == b && v[2] == c) return
+        v[0] = a; v[1] = b; v[2] = c
+        changed = true
+        (shader as RuntimeShader).setFloatUniform(name, a, b, c)
+    }
+
+    internal fun set(name: String, a: Float, b: Float, c: Float, d: Float) {
+        val v = slot(name, 4)
+        if (v[0] == a && v[1] == b && v[2] == c && v[3] == d) return
+        v[0] = a; v[1] = b; v[2] = c; v[3] = d
+        changed = true
+        (shader as RuntimeShader).setFloatUniform(name, a, b, c, d)
     }
 }
 

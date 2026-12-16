@@ -117,6 +117,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            // 3.0.45: the screen at its full refresh rate while the app is on it (ScreenRate.kt)
+            ScreenRateEffect(com.abdulrahman.hardsubocr.ui.theme.Appearance.highRefresh)
             // 3.0.26: the status and navigation bars' icons follow the app's light or dark, not only the phone's
             val dark = com.abdulrahman.hardsubocr.ui.theme.Appearance.dark(androidx.compose.foundation.isSystemInDarkTheme())
             LaunchedEffect(dark) {
@@ -149,6 +151,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     // tabs comes in from the left in Arabic, and goes back the same way it came.
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = { Motion.sharedAxisX(forward = targetState != Screen.HOME, rtl = rtl, distancePx = distance) },
@@ -162,6 +165,19 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             )
             Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
         }
+    }
+    // 3.0.45: the guided setup over everything (SetupFlow.kt): by itself once, then from Settings
+    androidx.compose.animation.AnimatedVisibility(
+        visible = vm.setupOpen,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) +
+            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(280), initialScale = 0.96f),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) +
+            androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(220), targetScale = 0.98f)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            SetupFlow(vm, onClose = { vm.closeSetup() })
+        }
+    }
     }
 }
 

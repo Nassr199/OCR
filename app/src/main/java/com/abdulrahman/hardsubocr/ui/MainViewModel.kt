@@ -208,6 +208,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     fun bumpSettings() { settingsVersion++ }
 
+    // 3.0.45: the guided setup (SetupFlow.kt): how videos are processed, how pieces are merged, what becomes of
+    // the subtitle images. Opens by itself once (the first start, and the first start after updating to 3.0.45),
+    // and again from Settings whenever asked.
+    var setupOpen by mutableStateOf(!s.setupDone)
+        private set
+    /** Bumped when the setup saves its choices: the settings pages read them anew. */
+    var setupVersion by mutableStateOf(0)
+        private set
+    fun openSetup() { setupOpen = true }
+    /** Closed, saved or not («لاحقًا» saves nothing): it does not open by itself again. */
+    fun closeSetup() { s.setupDone = true; setupOpen = false }
+    /** The setup's choices, saved as the settings pages save them. Each job reads them when it starts. */
+    fun applySetup(rust: Boolean, gpu: Boolean, merge: Choice, images: com.abdulrahman.hardsubocr.data.ImagesAfter) {
+        s.rust = rust
+        s.gpu = gpu
+        s.mergeChoice = merge
+        chooseImagesAfter(images)
+        setupVersion++
+    }
+
     init {
         s.lastMulti?.split('\u001E')?.mapNotNull { FolderRef.parse(it) }?.forEach { multi.add(MultiRow(it, -1)) }
         folder?.let { refreshFolderCount(it) }

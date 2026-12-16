@@ -832,4 +832,72 @@ class ScreenShots {
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_4_running_light() = shot("land_4_running_light", Tab.PROCESS, running)
+
+    // ------------------------------------------------------------------ 3.0.45: the guided setup, the screen's rate
+
+    /**
+     * The guided setup (SetupFlow.kt) at [step], on its own as it opens over the app. Rust taken as there: the
+     * native library does not load under Robolectric, and the pictures show the phone's choices.
+     */
+    private fun setupShot(name: String, step: Int, light: Boolean = false, before: (() -> Unit)? = null) {
+        JobManager.preview(JobState.Idle)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode =
+            if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
+        rule.setContent {
+            AppTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val vm: MainViewModel = viewModel()
+                    androidx.compose.runtime.remember(vm) { vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS); true }
+                    SetupFlow(vm, onClose = {}, startStep = step, rustAvailable = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        if (before != null) {
+            before()
+            rule.waitForIdle()
+        }
+        val view = rule.activity.window.decorView
+        val bmp = runCatching { hardwareShot(view) }.getOrElse {
+            println("hardware capture failed for $name: $it — software drawing")
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_60_setup_processing() = setupShot("phone_60_setup_processing", 0)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_61_setup_merge() = setupShot("phone_61_setup_merge", 1)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_setup_images() = setupShot("phone_62_setup_images", 2)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_63_setup_done() = setupShot("phone_63_setup_done", 3)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_64_setup_light() = setupShot("phone_64_setup_light", 0, light = true)
+    /** The merge step with «بدون دمج» chosen: the example's file gets the four images as they are. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_65_setup_merge_none() = setupShot("phone_65_setup_merge_none", 1) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("بدون دمج إطلاقًا"))
+        rule.onNodeWithText("بدون دمج إطلاقًا").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+    /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_66_setup_processing_gpu() = setupShot("phone_66_setup_processing_gpu", 0) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("هل يعمل Vulkan على جوالي؟"))
+        rule.mainClock.advanceTimeBy(800)
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_20_setup_processing() = setupShot("land_20_setup_processing", 0)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_21_setup_merge() = setupShot("land_21_setup_merge", 1)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_20_setup_merge() = setupShot("tablet_20_setup_merge", 1)
+
+    /** Appearance, at its last card: the screen's refresh rate, its rates and the measure. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_67_appearance_rate() = shot("phone_67_appearance_rate", Tab.SETTINGS) {
+        rule.onNodeWithText("المظهر").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قياس الإطارات أثناء الحركة"))
+        rule.mainClock.advanceTimeBy(800)
+    }
+    /** The settings list with the guided setup's row at the head of «المعالجة». */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_68_settings_setup_row() = shot("phone_68_settings_setup_row", Tab.SETTINGS)
 }
