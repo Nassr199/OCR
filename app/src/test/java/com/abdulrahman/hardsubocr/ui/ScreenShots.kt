@@ -871,33 +871,32 @@ class ScreenShots {
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
     }
 
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_60_setup_processing() = setupShot("phone_60_setup_processing", 0)
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_61_setup_merge() = setupShot("phone_61_setup_merge", 1)
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_setup_images() = setupShot("phone_62_setup_images", 2)
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_63_setup_done() = setupShot("phone_63_setup_done", 3)
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_64_setup_light() = setupShot("phone_64_setup_light", 0, light = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_80_setup_processing() = setupShot("phone_80_setup_processing", 0)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_81_setup_merge() = setupShot("phone_81_setup_merge", 1)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_82_setup_images() = setupShot("phone_82_setup_images", 2)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_83_setup_done() = setupShot("phone_83_setup_done", 3)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_84_setup_light() = setupShot("phone_84_setup_light", 0, light = true)
     /** The merge step with «بدون دمج» chosen: the example's file gets the four images as they are. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_65_setup_merge_none() = setupShot("phone_65_setup_merge_none", 1) {
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("بدون دمج إطلاقًا"))
-        rule.onNodeWithText("بدون دمج إطلاقًا").performClick()
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_85_setup_merge_none() = setupShot("phone_85_setup_merge_none", 1) {
+        rule.onNodeWithText("بدون دمج إطلاقًا").performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(1_500)
     }
     /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_66_setup_processing_gpu() = setupShot("phone_66_setup_processing_gpu", 0) {
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("هل يعمل Vulkan على جوالي؟"))
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_86_setup_processing_gpu() = setupShot("phone_86_setup_processing_gpu", 0) {
+        rule.onNodeWithText("هل يعمل Vulkan على جوالي؟").performScrollTo()
         rule.mainClock.advanceTimeBy(800)
     }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_20_setup_processing() = setupShot("land_20_setup_processing", 0)
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_21_setup_merge() = setupShot("land_21_setup_merge", 1)
-    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_20_setup_merge() = setupShot("tablet_20_setup_merge", 1)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_setup_processing() = setupShot("land_30_setup_processing", 0)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_setup_merge() = setupShot("land_31_setup_merge", 1)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_30_setup_merge() = setupShot("tablet_30_setup_merge", 1)
 
     /** Appearance, at its last card: the screen's refresh rate, its rates and the measure. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_67_appearance_rate() = shot("phone_67_appearance_rate", Tab.SETTINGS) {
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_87_appearance_rate() = shot("phone_87_appearance_rate", Tab.SETTINGS) {
         rule.onNodeWithText("المظهر").performClick()
         rule.mainClock.advanceTimeBy(1_500)
-        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قياس الإطارات أثناء الحركة"))
+        rule.onNodeWithText("قياس الإطارات أثناء الحركة").performScrollTo()
         rule.mainClock.advanceTimeBy(800)
     }
     /** The settings list with the guided setup's row at the head of «المعالجة». */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_68_settings_setup_row() = shot("phone_68_settings_setup_row", Tab.SETTINGS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_88_settings_setup_row() = shot("phone_88_settings_setup_row", Tab.SETTINGS)
 }
