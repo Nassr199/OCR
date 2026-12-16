@@ -34,27 +34,27 @@ data class Cue(val id: Long, val e: SubEntry)
 /** One subtitle picture of the linked folder: its times (from its name) and where it is. */
 data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String)
 
-/** Subtitle Edit's three right-to-left tools, done by hand on one line or on all ([Rtl]). */
+/** Right-to-left text direction tools applied on one line, selected lines, or the whole file ([Rtl]). */
 enum class RtlTool(val title: String, val note: String, val what: String) {
     REVERSE(
-        "عكس بداية السطر ونهايته", "Reverse RTL start/end",
-        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، فتظهر في مكانها الصحيح في المشغّلات التي تبدأ السطر من اليسار. وتطبيقه مرة ثانية يعيده كما كان."
+        "عكس بداية السطر ونهايته", "قلب الترقيم والشرطة بين الطرفين",
+        "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، فتظهر في موضعها الصحيح في المشغّلات التي تبدأ السطر من اليسار، وتطبيقه مرة أخرى يعيده كما كان."
     ),
     EMBED(
-        "علامات اتجاه يونيكود", "Fix RTL via Unicode tags",
-        "يضع حول كل سطر عربي علامتين لا تُريان تجعلان المشغّل يبدأه من اليمين، دون تغيير ترتيب حروفه."
+        "تضمين علامات اتجاه يونيكود", "توجيه السطر من اليمين لليسار",
+        "يضع حول كل سطر عربي علامتي توجيه غير مرئيتين تجعلان المشغّل يبدأه من اليمين دون تغيير ترتيب الحروف."
     ),
     REMOVE(
-        "إزالة علامات الاتجاه", "Remove Unicode control characters",
-        "يزيل علامات الاتجاه التي لا تُرى من الأسطر."
+        "إزالة علامات الاتجاه", "تنظيف محارف التحكم الخفية",
+        "يزيل علامات الاتجاه الخفية من الأسطر ويعيد النص صافيًا."
     )
 }
 
 /** 3.0.36: how the open file's encoding was found. */
 enum class EncHow(val title: String) {
-    BOM("من علامة BOM في الملف"),
-    DETECTED("اكتُشف تلقائيًا كما في Subtitle Edit"),
-    MANUAL("اخترته يدويًا"),
+    BOM("من علامة BOM في بداية الملف"),
+    DETECTED("اكتُشف تلقائيًا"),
+    MANUAL("اختيار يدوي"),
     WRITTEN("كتبه التطبيق عند الاستخراج")
 }
 
@@ -250,7 +250,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     private fun noteOf(texts: List<String>): String? =
-        if (texts.any { t -> t.any { it == Rtl.RLE || it == Rtl.PDF } }) "في أسطره علامات اتجاه يونيكود (Fix RTL): لا تُرى، وتبقى عند الحفظ." else null
+        if (texts.any { t -> t.any { it == Rtl.RLE || it == Rtl.PDF } }) "تتضمّن بعض الأسطر علامات اتجاه يونيكود خفية، وتُحفظ كما هي مع الملف." else null
 
     private var picsJob: kotlinx.coroutines.Job? = null
 
@@ -339,6 +339,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     fun setTimes(i: Int, startMs: Long, endMs: Long) = replace(SubEdit.retime(entries(), i, startMs, endMs), i)
+    fun setStartKeepDuration(i: Int, startMs: Long) = replace(SubEdit.setStartKeepDuration(entries(), i, startMs), i)
+    fun setDuration(i: Int, durationMs: Long) = replace(SubEdit.setDuration(entries(), i, durationMs), i)
     fun nudge(i: Int, startBy: Long, endBy: Long) {
         val e = cues.getOrNull(i)?.e ?: return
         setTimes(i, e.startMs + startBy, e.endMs + endBy)
@@ -465,9 +467,25 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         else cues.indices.lastOrNull { cues[it].e.startMs < ms - 250 }
     }
 
-    /** Subtitle Edit's «set start» / «set end» at the video's place (SetCueTimeHelper). */
+    /** Subtitle Edit's «set start» / «set end» / «set start and offset the rest» / «set end and go to next» at the video's place. */
     fun setStartAt(i: Int, ms: Long) = replace(SubEdit.setStartAt(entries(), i, ms), i)
     fun setEndAt(i: Int, ms: Long) = replace(SubEdit.setEndAt(entries(), i, ms), i)
+
+    /** Sets cue [i]'s start to [ms] and shifts cue [i] + all following cues by the exact same delta; returns deltaMs. */
+    fun setStartAndOffsetRest(i: Int, ms: Long): Long {
+        val e = cues.getOrNull(i)?.e ?: return 0L
+        val target = ms.coerceAtLeast(0)
+        val delta = target - e.startMs
+        if (delta == 0L) return 0L
+        retimeAll(SubEdit.setStartAndOffsetRest(entries(), i, target))
+        return delta
+    }
+
+    /** Sets cue [i]'s end to [ms] and advances selection to the next cue (Subtitle Edit's SetEndAndGoToNext). */
+    fun setEndAndGoToNext(i: Int, ms: Long) {
+        val nextSel = if (i + 1 < cues.size) i + 1 else i
+        replace(SubEdit.setEndAt(entries(), i, ms), nextSel)
+    }
 
     /** The match the find and replace stands on (its line opens with the match lit). */
     var findHit by mutableStateOf<com.abdulrahman.hardsubocr.core.FindReplace.Found?>(null)
@@ -528,8 +546,29 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     fun mergeNext(i: Int) = replace(SubEdit.mergeNext(entries(), i), i)
     fun split(i: Int, at: Int? = null) = replace(SubEdit.split(entries(), i, at), i)
+    fun insertBefore(i: Int) = replace(SubEdit.insertBefore(entries(), i), i)
     fun insertAfter(i: Int) = replace(SubEdit.insertAfter(entries(), i), i + 1)
     fun delete(i: Int) = replace(SubEdit.delete(entries(), i), if (i >= cues.size - 1) i - 1 else i)
+
+    fun autoBreak(i: Int) {
+        val c = cues.getOrNull(i) ?: return
+        val next = SubEdit.autoBreak(c.e.text)
+        if (next != c.e.text) {
+            push(); typing = null
+            cues[i] = c.copy(e = c.e.copy(text = next))
+            dirty = true
+        }
+    }
+
+    fun unbreak(i: Int) {
+        val c = cues.getOrNull(i) ?: return
+        val next = SubEdit.unbreak(c.e.text)
+        if (next != c.e.text) {
+            push(); typing = null
+            cues[i] = c.copy(e = c.e.copy(text = next))
+            dirty = true
+        }
+    }
 
     fun undo() {
         val s = undo.removeLastOrNull() ?: return

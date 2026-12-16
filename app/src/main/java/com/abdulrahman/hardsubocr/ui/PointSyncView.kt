@@ -175,7 +175,7 @@ fun PointSyncPage(
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("مزامنة بالنقاط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                 Hint(
-                    "Point Sync • ${ed.cues.size} سطر" + if (points.isNotEmpty()) " • ${points.size} نقطة" else "",
+                    "${ed.cues.size} سطر" + if (points.isNotEmpty()) " • ${points.size} نقطة" else " • اضغط أي سطر لتعيين نقطة",
                     maxLines = 1
                 )
             }
@@ -952,7 +952,7 @@ private fun SyncPointsSummaryCard(
             }
         }
         if (points.isEmpty()) {
-            Hint("اضغط أي سطر في القائمة لتعيين وقت بدايته الصحيح (يدويًا أو من الفيديو). نقطة واحدة تنقل كل الأسطر، ونقطتان أو أكثر (مثلاً عند الأول والأخير) تمدّان الأسطر بينهما بدقة Subtitle Edit.")
+            Hint("اضغط أي سطر في القائمة لتعيين وقت بدايته الصحيح (يدويًا أو من الفيديو). نقطة واحدة تزيح كل الأسطر، ونقطتان أو أكثر (مثلًا عند الأول والأخير) تضبطان التوقيت والسرعة بينهما بدقة.")
         } else {
             val showList = if (wide) points else points.take(4)
             showList.forEach { p ->

@@ -329,7 +329,8 @@ half4 main(float2 coord) {
     }
     // Pointer light: white laid over the glass, strongest where the press landed (engine.ts LIGHT).
     if (uLight.w > 0.0) {
-        float white = uLight.w * max(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0);
+        float d = clamp(1.0 - length(local - uLight.xy) / max(uLight.z, 1e-3), 0.0, 1.0);
+        float white = uLight.w * d * d * (3.0 - 2.0 * d);
         glass = mix(glass, float3(1.0), min(white, 1.0));
     }
     // Caustic: warm light gathering inside the bottom edge.
@@ -508,9 +509,9 @@ class GlassTouch {
     var held by mutableStateOf(false)
         private set
 
-    /** True while any press, glow, or pointer light is still active or settling. */
+    /** True while any press (including underdamped spring undershoot), glow, or pointer light is still active or settling. */
     val active: Boolean
-        get() = held || hold > 0f || press > 0.004f || glow > 0.004f || light > 0.004f
+        get() = held || hold > 0f || kotlin.math.abs(press) > 0.001f || glow > 0.0008f || light > 0.0008f
 
     /** Each change wakes the clock that moves the springs. */
     internal var wakes by mutableIntStateOf(0)
@@ -585,14 +586,14 @@ class GlassTouch {
         hold = max(0f, hold - dt)
         val a = pressS.step(if (held && pressing) 1f else 0f, Springs.Press.first, Springs.Press.second, dt)
         val b = glowS.step(if (lit) level else 0f, if (lit) t.rise else t.fade, 1f, dt)
-        val c = spreadS.step(if (lit || glowS.x > 0.004f) 1f else 0f, t.spreadSpeed, 1f, dt)
+        val c = spreadS.step(if (lit || glowS.x > 0.0008f) 1f else 0f, t.spreadSpeed, 1f, dt)
         val d = if (held) lightS.step(1f, (2f * PI.toFloat()) / Light.RISE, min(1f, max(0.05f, 1f - Light.RISE_BOUNCE)), dt)
         else lightS.step(0f, (2f * PI.toFloat()) / Light.FADE, 1f, dt)
         press = pressS.x
         glow = max(0f, glowS.x)
         spread = spreadS.x.coerceIn(0f, 1f)
         light = lightS.x.coerceIn(0f, 1f)
-        val glowMoving = holding || b || (c && glowS.x > 0.004f)
+        val glowMoving = holding || b || (c && glowS.x > 0.0008f)
         if (!glowMoving && !held) {
             brief = false
             choice = false
@@ -603,7 +604,7 @@ class GlassTouch {
 
     /** The glow's shape for the shader: centre and radius in design units of [unitPx], and its amount. */
     internal fun glowOf(unitPx: Float, heightPx: Float, small: Boolean): FloatArray? {
-        if (glow <= 0.004f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
+        if (glow <= 0.0008f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
         val base = if (small) GLOW_SMALL else GLOW
         val reach = if (choice) base.selectReach + base.selectSpread * spread else base.reach + base.spread * spread
         val r = heightPx * reach
@@ -612,7 +613,7 @@ class GlassTouch {
 
     /** The light under the finger for the shader: centre and radius in design units, and how white. */
     internal fun lightOf(unitPx: Float, halfW: Float, halfH: Float, density: Float, surface: Color): FloatArray? {
-        if (light <= 0.004f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
+        if (light <= 0.0008f || !com.abdulrahman.hardsubocr.ui.theme.Appearance.touchLight) return null
         val span = (Light.SIZE * 2f * max(halfW, halfH) / density).coerceIn(Light.SIZE_MIN, Light.SIZE_MAX) * density
         val strength = lerpF(Light.STRENGTH_DARK, Light.STRENGTH, smoothstep(0.25f, 0.6f, surface.luminance()))
         return floatArrayOf(at.x / unitPx, at.y / unitPx, span / unitPx, light * strength)
@@ -859,7 +860,7 @@ fun DrawScope.drawKitGlass(
     val lodC = max(optics.blurCenter + blurShift, 0f)
     val lodE = max(optics.blurEdge + blurShift, 0f)
     val frosted = optics.frostBlur > 0f
-    val needsSoft = textured && (frosted || (!radial && lodE > 0.01f))
+    val needsSoft = textured && optics.frost < 0.999f && (frosted || (!radial && lodE > 0.01f))
     val softW = 0.5f
     val wideW = 0.25f
     val softRow = if (needsSoft) h + 1 else 0
@@ -1252,6 +1253,9 @@ fun controlLens(press: Float, k: Float, restHeight: Float, frostAtRest: Float = 
     val pc = press.coerceIn(0f, 1f)
     val frost = frostAtRest * (1f - pc)
     val clear = 1f - frost
+    val restShadow = if (frostAtRest > 0.5f) 0.10f else 0.04f
+    val restRim = if (frostAtRest > 0.5f) 0.28f else 0.24f
+    val restBezel = if (frostAtRest > 0.5f) 0.26f else 0.34f
     return GlassOptics(
         textured = true,
         bevel = max(lerpF(restHeight * 0.42f, 62f * k, pc), 2f),
@@ -1262,15 +1266,16 @@ fun controlLens(press: Float, k: Float, restHeight: Float, frostAtRest: Float = 
         frost = frost,
         frostCenter = frostCenter,
         frostEdge = frostEdge,
-        rim = 0.55f * lerpF(0.04f, 1f, clear),
+        rim = lerpF(restRim, 0.55f, clear),
         caustic = 0.08f * clear,
         inner = 0.1f * clear,
         topRefl = 0.3f * clear,
         topBase = 0.02f,
         kitRim = true,
-        shadow = 0.12f * lerpF(0.55f, 1f, pc) * clear,
-        shadowSoftness = 34f * k * lerpF(0.6f, 1f, pc),
-        shadowOffset = 22f * k * lerpF(0.5f, 1f, pc)
+        bezelShine = lerpF(restBezel, 0.42f, pc),
+        shadow = lerpF(restShadow, 0.12f, pc),
+        shadowSoftness = lerpF(16f * k, 34f * k, pc),
+        shadowOffset = lerpF(7f * k, 22f * k, pc)
     )
 }
 

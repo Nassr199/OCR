@@ -252,4 +252,128 @@ object SyncTools {
 
     /** Lines that would start before the video's beginning (shown as a warning; Subtitle Edit allows them). */
     fun beforeZero(list: List<SubEntry>): Int = list.count { it.startMs < 0 }
+
+    /** Returns the indices affected by [scope] and [selected], in ascending order. */
+    fun targetIndices(size: Int, scope: Scope, selected: List<Int>): List<Int> = indices(size, scope, selected)
+
+    // ========================================================================= Adjust Duration (SE v5.5.0-rc6)
+
+    enum class DurationMode { SECONDS, PERCENT, FIXED, RECALCULATE }
+
+    /** An end time leaving [minGapMs] before [nextStartMs] and still at least 1 ms after [startMs] (AdjustDurationViewModel.ClampEndTime). */
+    private fun clampEndTime(startMs: Long, nextStartMs: Long, minGapMs: Long): Long {
+        val capped = nextStartMs - minGapMs
+        return if (capped <= startMs) startMs + 1 else capped
+    }
+
+    /**
+     * AdjustDurationViewModel.DoAdjustViaSeconds: adds [deltaMs] to duration (positive or negative),
+     * keeping at least 100 ms duration, capping before next line when extending, while allowing negative
+     * adjustments to shrink existing overlaps.
+     */
+    fun adjustDurationSeconds(
+        list: List<SubEntry>,
+        deltaMs: Long,
+        scope: Scope = Scope.ALL,
+        selected: List<Int> = emptyList(),
+        minGapMs: Long = SubEdit.MIN_GAP_MS
+    ): List<SubEntry> {
+        if (deltaMs == 0L || list.isEmpty()) return list
+        val take = indices(list.size, scope, selected).toHashSet()
+        return list.mapIndexed { i, cue ->
+            if (i !in take) return@mapIndexed cue
+            val next = list.getOrNull(i + 1)
+            var newEnd = cue.endMs + deltaMs
+            val minEnd = cue.startMs + 100L
+            if (deltaMs < 0 && newEnd < minEnd) newEnd = minEnd
+            val finalEnd = when {
+                next == null || newEnd <= next.startMs -> newEnd
+                else -> {
+                    val capped = next.startMs - minGapMs.coerceAtLeast(10L)
+                    when {
+                        capped > cue.endMs -> capped
+                        newEnd < cue.endMs -> newEnd
+                        else -> cue.endMs
+                    }
+                }
+            }
+            cue.copy(endMs = finalEnd.coerceAtLeast(cue.startMs + 1))
+        }
+    }
+
+    /** AdjustDurationViewModel.DoAdjustViaPercent: scales cue durations by [percent] %, capped before next cue. */
+    fun adjustDurationPercent(
+        list: List<SubEntry>,
+        percent: Double,
+        scope: Scope = Scope.ALL,
+        selected: List<Int> = emptyList(),
+        minGapMs: Long = SubEdit.MIN_GAP_MS
+    ): List<SubEntry> {
+        if (percent <= 0.0 || list.isEmpty()) return list
+        val take = indices(list.size, scope, selected).toHashSet()
+        return list.mapIndexed { i, cue ->
+            if (i !in take) return@mapIndexed cue
+            val next = list.getOrNull(i + 1)
+            val newDur = whole((cue.endMs - cue.startMs) * (percent / 100.0)).coerceAtLeast(100L)
+            val newEnd = cue.startMs + newDur
+            val finalEnd = if (next != null && newEnd > next.startMs) clampEndTime(cue.startMs, next.startMs, minGapMs) else newEnd
+            cue.copy(endMs = finalEnd)
+        }
+    }
+
+    /** AdjustDurationViewModel.DoAdjustViaFixed: sets every target cue to [fixedMs], capped before next cue. */
+    fun adjustDurationFixed(
+        list: List<SubEntry>,
+        fixedMs: Long,
+        scope: Scope = Scope.ALL,
+        selected: List<Int> = emptyList(),
+        minGapMs: Long = SubEdit.MIN_GAP_MS
+    ): List<SubEntry> {
+        if (fixedMs <= 0L || list.isEmpty()) return list
+        val take = indices(list.size, scope, selected).toHashSet()
+        return list.mapIndexed { i, cue ->
+            if (i !in take) return@mapIndexed cue
+            val next = list.getOrNull(i + 1)
+            val newEnd = cue.startMs + fixedMs
+            val finalEnd = if (next != null && newEnd > next.startMs) clampEndTime(cue.startMs, next.startMs, minGapMs) else newEnd
+            cue.copy(endMs = finalEnd)
+        }
+    }
+
+    /**
+     * AdjustDurationViewModel.DoAdjustViaRecalculate: computes optimal display duration from visible
+     * character count and [optimalCps] / [maxCps] (rounded up to whole ms per SE #14418), keeping
+     * [minGapMs] before the next cue and honoring [extendOnly].
+     */
+    fun adjustDurationRecalculate(
+        list: List<SubEntry>,
+        optimalCps: Double = SubEdit.OPTIMAL_CPS,
+        maxCps: Double = SubEdit.MAX_CPS,
+        extendOnly: Boolean = false,
+        scope: Scope = Scope.ALL,
+        selected: List<Int> = emptyList(),
+        minGapMs: Long = SubEdit.MIN_GAP_MS,
+        minDisplayMs: Long = SubEdit.MIN_DISPLAY_MS
+    ): List<SubEntry> {
+        if (optimalCps <= 1.0 || maxCps <= 1.0 || list.isEmpty()) return list
+        val take = indices(list.size, scope, selected).toHashSet()
+        return list.mapIndexed { i, cue ->
+            if (i !in take) return@mapIndexed cue
+            val chars = SubEdit.visibleCharCount(cue.text).toDouble()
+            val optMs = kotlin.math.ceil(chars * 1000.0 / optimalCps).toLong().coerceAtLeast(minDisplayMs)
+            val maxMs = kotlin.math.ceil(chars * 1000.0 / maxCps).toLong().coerceAtLeast(minDisplayMs)
+            val next = list.getOrNull(i + 1)
+            val maxEnd = if (next != null) next.startMs - minGapMs else Long.MAX_VALUE
+            val proposed = cue.startMs + optMs
+            val fallback = cue.startMs + maxMs
+            var finalEnd = when {
+                proposed <= maxEnd -> proposed
+                fallback <= maxEnd -> fallback
+                next != null -> clampEndTime(cue.startMs, next.startMs, minGapMs)
+                else -> proposed
+            }
+            if (extendOnly && finalEnd < cue.endMs) finalEnd = cue.endMs
+            cue.copy(endMs = finalEnd)
+        }
+    }
 }

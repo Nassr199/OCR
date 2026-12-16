@@ -129,4 +129,41 @@ class SyncToolsTest {
         assertEquals(2.0, segs[0].factor, 1e-9)
         assertEquals(0.5, segs[1].factor, 1e-9)
     }
+
+    @Test
+    fun adjust_duration_modes_match_subtitle_edit() {
+        val list = listOf(
+            SubEntry(1000, 2000, "مرحبًا بكم جميعًا هنا"),
+            SubEntry(2500, 4000, "سطر قصير")
+        )
+        // Seconds +800ms caps cue 0 cleanly before cue 1 (2500 - 24 = 2476)
+        val plus = SyncTools.adjustDurationSeconds(list, 800L)
+        assertEquals(2476L, plus[0].endMs)
+        assertEquals(4800L, plus[1].endMs)
+
+        // Negative seconds clamps at min 100ms duration
+        val minus = SyncTools.adjustDurationSeconds(list, -5000L)
+        assertEquals(1100L, minus[0].endMs)
+        assertEquals(2600L, minus[1].endMs)
+
+        // Percent 200% caps before next start with minGap
+        val pct = SyncTools.adjustDurationPercent(list, 200.0)
+        assertEquals(2476L, pct[0].endMs)
+        assertEquals(5500L, pct[1].endMs)
+
+        // Fixed 3000ms caps cue 0 before cue 1, sets cue 1 to 3000ms
+        val fixed = SyncTools.adjustDurationFixed(list, 3000L)
+        assertEquals(2476L, fixed[0].endMs)
+        assertEquals(5500L, fixed[1].endMs)
+
+        // Recalculate CPS (21 visible chars / 15 CPS = 1400ms -> 2400ms <= 2476ms)
+        val recalc = SyncTools.adjustDurationRecalculate(list, optimalCps = 15.0, maxCps = 25.0, extendOnly = false)
+        assertEquals(2400L, recalc[0].endMs)
+        assertEquals(3500L, recalc[1].endMs) // 8 chars -> min display 1000ms
+
+        // extendOnly never shrinks cue 1 from 1500ms down to 1000ms
+        val extOnly = SyncTools.adjustDurationRecalculate(list, optimalCps = 15.0, maxCps = 25.0, extendOnly = true)
+        assertEquals(2400L, extOnly[0].endMs)
+        assertEquals(4000L, extOnly[1].endMs)
+    }
 }

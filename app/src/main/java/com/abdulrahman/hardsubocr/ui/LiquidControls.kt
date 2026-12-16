@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,8 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -183,10 +187,19 @@ fun LiquidButton(
                     )
                     GlassMaterial.Clear -> buttonGlass(
                         p, page,
-                        tint = if (dark) 0.72f else max(clarity.tint, 0.78f),
-                        frostBlur = clarity.frost,
+                        tint = if (dark) 0.74f else max(clarity.tint, 0.80f),
+                        frostBlur = 0f,
                         radius = radUnits
                     ).copy(
+                        // Under-layer is uniform solid page: skipping redundant soft/wide blur passes cuts
+                        // layer count 3 -> 1 while keeping continuous 3D AGSL bevel, glow, and touch light
+                        // with ZERO visual snap when releasing a press.
+                        blurCenter = 0f,
+                        blurEdge = 0f,
+                        mirror = 0f,
+                        inner = lerpF(0.068f, 0.105f, p.coerceIn(0f, 1f)),
+                        topRefl = lerpF(0.18f, 0.28f, p.coerceIn(0f, 1f)),
+                        rim = lerpF(0.42f, 0.55f, p.coerceIn(0f, 1f)),
                         frostCenter = if (dark) scheme.surfaceContainerHighest else Color.White,
                         frostEdge = if (dark) scheme.surfaceContainerHigh else Color(0xFFF3F5F8),
                         borderColor = if (dark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.08f),
@@ -194,20 +207,15 @@ fun LiquidButton(
                         bezelShine = if (dark) 0.30f else 0.52f
                     )
                 }
-                // At rest, render crisp liquid glass directly on Canvas (zero nested GraphicsLayer / RenderEffect
-                // inside the shell backdrop). When pressed, pulled, or settling, run the live AGSL glass shader.
-                val live = touch.active || pullOffset != Offset.Zero
-                if (!live) {
-                    drawGlassFallback(
-                        c, Size(size.width / 2f, size.height / 2f), radPx, optics, page, dark, 1f, null, unit
-                    )
-                    return@drawBehind
-                }
                 val kx = size.width / 2f * 1.08f * 1.15f
                 val ky = size.height / 2f * 1.08f * 1.15f
                 val roomOptics = when (material) {
                     GlassMaterial.Tinted -> tintedGlass(1f, tint, radius = radUnits)
-                    GlassMaterial.Clear -> buttonGlass(1f, page, clarity.tint, clarity.frost, radius = radUnits)
+                    GlassMaterial.Clear -> buttonGlass(1f, page, clarity.tint, 0f, radius = radUnits).copy(
+                        blurCenter = 0f,
+                        blurEdge = 0f,
+                        mirror = 0f
+                    )
                 }
                 drawKitGlass(
                     parts, c, Size(size.width / 2f * k, size.height / 2f * k), unit,
@@ -450,14 +458,6 @@ fun LiquidSlider(
                 val cx = sim.thumbX(w, unit, rtl) + shiftX
                 val k = KitSlider.LENS_H / 120f
                 val optics = controlLens(pc, k, KitSlider.REST_H, frostAtRest = 1f, refraction = 37f)
-                if (pc <= 0.004f && !touch.active && abs(stretch) < 1e-3f) {
-                    drawGlassFallback(
-                        Offset(cx, cy), Size(hx, hy), min(hx, hy),
-                        optics.copy(shadow = 0.14f, shadowSoftness = 18f * k, shadowOffset = 8f * k, rim = 0.35f),
-                        page, dark, 1f, null, unit
-                    )
-                    return@drawBehind
-                }
                 val rx = KitSlider.LENS_W * 0.5f * 1.18f * unit
                 val ry = KitSlider.LENS_H * 0.5f * 1.18f * unit
                 drawKitGlass(
@@ -660,14 +660,6 @@ fun LiquidCheckbox(
                     frostAtRest = 0f,
                     refraction = lerpF(37f * k * KitCheck.REST_BEND, 37f * k, pc)
                 ).copy(radius = capRadius)
-                if (pc <= 0.004f && !touch.active) {
-                    drawGlassFallback(
-                        Offset(cx, cy), Size(half, half), capRadius * unit,
-                        optics.copy(bezelShine = if (dark) 0.24f else 0.42f, rim = 0.28f),
-                        page, dark, 1f, null, unit
-                    )
-                    return@drawBehind
-                }
                 val maxHalf = b * 0.5f * KitCheck.CAP * KitCheck.SWELL * 1.15f
                 drawKitGlass(
                     parts, Offset(cx, cy), Size(half, half), unit, optics, page, dark,
@@ -737,6 +729,7 @@ fun LiquidDialog(
     icon: (@Composable () -> Unit)? = null,
     actions: List<LiquidDialogAction> = emptyList(),
     stackActions: Boolean? = null,
+    maxWidth: Dp = 440.dp,
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null
@@ -748,6 +741,7 @@ fun LiquidDialog(
     icon = icon,
     actions = actions,
     stackActions = stackActions,
+    maxWidth = maxWidth,
     dismissOnClickOutside = dismissOnClickOutside,
     dismissOnBackPress = dismissOnBackPress,
     content = content
@@ -762,6 +756,7 @@ fun LiquidDialog(
     icon: (@Composable () -> Unit)? = null,
     actions: List<LiquidDialogAction> = emptyList(),
     stackActions: Boolean? = null,
+    maxWidth: Dp = 440.dp,
     dismissOnClickOutside: Boolean = true,
     dismissOnBackPress: Boolean = true,
     content: (@Composable ColumnScope.() -> Unit)? = null
@@ -791,8 +786,6 @@ fun LiquidDialog(
     val page = scheme.background
     val glowPrimary = scheme.primary.copy(alpha = if (dark) 0.14f else 0.16f)
     val glowSecondary = scheme.secondary.copy(alpha = if (dark) 0.10f else 0.12f)
-    val cornerDp = 32.dp
-    val cornerPx = with(density) { cornerDp.toPx() }
     val blurPx = with(density) { 10.25.dp.toPx() }
     val stacked = stackActions ?: (actions.size > 2)
 
@@ -805,7 +798,7 @@ fun LiquidDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.36f * fade))
@@ -814,13 +807,20 @@ fun LiquidDialog(
                     indication = null,
                     enabled = dismissOnClickOutside
                 ) { onDismissRequest() }
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
+            val shortLand = this.maxHeight < 460.dp
+            val cornerDp = if (shortLand) 26.dp else 32.dp
+            val cornerPx = with(density) { cornerDp.toPx() }
+            val boundedW = maxWidth.coerceAtMost(this.maxWidth)
             Box(
                 modifier
+                    .widthIn(max = boundedW)
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
@@ -866,13 +866,18 @@ fun LiquidDialog(
                         }
                     }
                     .clip(RoundedCornerShape(cornerDp))
-                    .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 14.dp)
+                    .padding(
+                        start = if (shortLand) 18.dp else 22.dp,
+                        end = if (shortLand) 18.dp else 22.dp,
+                        top = if (shortLand) 16.dp else 22.dp,
+                        bottom = if (shortLand) 12.dp else 14.dp
+                    )
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(if (shortLand) 8.dp else 12.dp)) {
                     if (icon != null) {
                         Box(
                             Modifier
-                                .size(48.dp)
+                                .size(if (shortLand) 40.dp else 48.dp)
                                 .clip(CircleShape)
                                 .background(scheme.onSurface.copy(alpha = 0.08f)),
                             contentAlignment = Alignment.Center
@@ -882,7 +887,7 @@ fun LiquidDialog(
                     }
                     Text(
                         title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = if (shortLand) 17.sp else 18.sp, fontWeight = FontWeight.Bold),
                         color = scheme.onSurface
                     )
                     if (description != null) {
@@ -895,24 +900,25 @@ fun LiquidDialog(
                     if (content != null) {
                         Column(
                             Modifier.weight(1f, fill = false),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (shortLand) 8.dp else 10.dp),
                             content = content
                         )
                     }
                     if (actions.isNotEmpty()) {
-                        Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(if (shortLand) 2.dp else 4.dp))
                         val runAction: (LiquidDialogAction) -> Unit = { act ->
                             paneTouch.choiceFlash(brief = true)
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             act.onClick()
                         }
+                        val minCapH = if (shortLand) 40.dp else 46.dp
                         if (stacked) {
                             Column(
                                 Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(if (shortLand) 8.dp else 10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.fillMaxWidth()) { runAction(act) }
+                                    DialogActionCapsule(act, Modifier.fillMaxWidth(), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         } else {
@@ -921,7 +927,7 @@ fun LiquidDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.weight(1f)) { runAction(act) }
+                                    DialogActionCapsule(act, Modifier.weight(1f), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         }
@@ -933,7 +939,7 @@ fun LiquidDialog(
 }
 
 @Composable
-private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, onClick: () -> Unit) {
+private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, minHeight: Dp = 46.dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val bg = when (action.style) {
@@ -949,7 +955,7 @@ private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, 
     val src = remember { MutableInteractionSource() }
     Box(
         modifier
-            .heightIn(min = 46.dp)
+            .heightIn(min = minHeight)
             .pressScale(src)
             .graphicsLayer { alpha = if (action.enabled) 1f else 0.4f }
             .clip(CircleShape)
@@ -961,7 +967,7 @@ private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, 
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

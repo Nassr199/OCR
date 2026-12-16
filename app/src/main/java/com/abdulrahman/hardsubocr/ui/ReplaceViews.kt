@@ -190,7 +190,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
-                    DropdownMenuItem(text = { Text("تصدير (Subtitle Edit .template)") }, onClick = { menu = false; exportJson.launch("SE_Replace_Rules.template") })
+                    DropdownMenuItem(text = { Text("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
                     DropdownMenuItem(text = { Text("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
                 }
             }
@@ -454,7 +454,7 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
             OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
             Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
-            if (type == MultiReplace.Type.RegularExpression) Hint("صيغة .NET كما في Subtitle Edit: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
+            if (type == MultiReplace.Type.RegularExpression) Hint("صيغة التعابير النمطية: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
             SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
             SwitchRow("مفعّلة", null, active) { active = it }
         }
@@ -798,7 +798,7 @@ internal val FindReplace.Mode.what: String
     get() = when (this) {
         FindReplace.Mode.CaseInsensitive -> "يجد ما كتبته كما هو، ولا يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A = a)."
         FindReplace.Mode.CaseSensitive -> "يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A ≠ a). لا أثر له في العربية."
-        FindReplace.Mode.RegularExpression -> "نمط بحث (Regex) بصيغة .NET كما في Subtitle Edit، مثل ⁦\\d+⁩ للأرقام، و⁦$1⁩ في الاستبدال."
+        FindReplace.Mode.RegularExpression -> "نمط بحث بالتعابير النمطية (Regex)، مثل \u2066\\d+\u2069 للأرقام، و\u2066$1\u2069 لإعادة استخدام المجموعة في الاستبدال."
     }
 
 /** The match found, lit in its line's text (no focus needed). */
