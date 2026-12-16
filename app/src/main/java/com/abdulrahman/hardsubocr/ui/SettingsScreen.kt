@@ -8,6 +8,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.Color
@@ -113,7 +117,8 @@ class SettingsUi(s: Settings) {
  */
 @Composable
 fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false) {
-    val u = remember { SettingsUi(vm.s) }
+    // 3.0.45: read anew when the guided setup saves its choices (it writes the same settings)
+    val u = remember(vm.setupVersion) { SettingsUi(vm.s) }
     val chrome = LocalChrome.current
     if (asTab && chrome.twoPane) {
         SettingsTwoPane(vm, u)
@@ -165,6 +170,8 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.APPEARANCE, onOpen, selected, (if (Appearance.black && Appearance.mode != com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT) (if (Appearance.mode == com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM) "النظام • ليلي" else "ليلي") else Appearance.mode.title) + " • ${Appearance.design.title}", last = true)
         }
         SettingsGroup("المعالجة", Modifier.reveal(1)) {
+            // 3.0.45: the guided setup again (SetupFlow.kt): video processing, merging, images, one step at a time
+            SettingsRow("🧭", "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
             Entry(SettingsPage.READING, onOpen, selected,
                 "Lens وVision ${u.workersLens} • الذكاء الاصطناعي ${u.workersAi} • إعادة ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
@@ -214,6 +221,10 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
         modifier = Modifier.padding(start = chrome.start).nestedScroll(bar.nestedScrollConnection),
         // the tab's own surface (the app background) shows through, under the frosted bar
         containerColor = Color.Transparent,
+        // 3.0.45: no room kept under the page for the navigation bar: the page scrolls on under it, edge to edge as
+        // every other tab does (its end padding, chrome.bottom, keeps the last card clear of the bars). The default
+        // insets ended the page above the gesture bar, a band cut straight across the bottom of the screen.
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
             val titleText: @Composable () -> Unit = { Text(swashTitle(title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             val back: @Composable () -> Unit = {

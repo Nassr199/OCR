@@ -519,7 +519,7 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
  * a little brighter while it waits.
  */
 @Composable
-private fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tone: Color) {
+internal fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tone: Color) {
     val scheme = MaterialTheme.colorScheme
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val track = scheme.outlineVariant.copy(alpha = 0.45f)

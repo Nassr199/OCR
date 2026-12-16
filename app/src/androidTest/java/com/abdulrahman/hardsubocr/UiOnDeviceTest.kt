@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -125,6 +126,22 @@ class UiOnDeviceTest {
      * The activity on screen now. Not ActivityScenario.onActivity after the start: it waits for the main
      * thread to be idle first, and a screen with a video on it need not ever be.
      */
+    /**
+     * 3.0.45: the activity made anew after a change of the screen's density (the test's activity is recreated; the
+     * app's own is not): waits for one other than [before] to be resumed — on the emulator a new activity can take
+     * more than the few seconds this test slept, and content set on the old one left the new one blank.
+     */
+    private fun awaitNew(before: ComponentActivity?, ms: Long = 20_000): ComponentActivity? {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            val a = current()
+            if (a != null && a !== before) return a
+            Thread.sleep(300)
+        }
+        note("no new activity in $ms ms")
+        return current()
+    }
+
     private fun current(): ComponentActivity? {
         var a: ComponentActivity? = null
         inst.runOnMainSync {
@@ -269,16 +286,25 @@ class UiOnDeviceTest {
         assertTrue("no clip pushed", clip.exists())
         var tab by mutableStateOf(Tab.EXTRACT)
         var roi by mutableStateOf(false)
+        // 3.0.45: the guided setup over the shell, at this step (-1: closed)
+        var setup by mutableStateOf(-1)
         var vm: MainViewModel? = null
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         val show: (ComponentActivity) -> Unit = { act ->
             val model = ViewModelProvider(act)[MainViewModel::class.java]
             vm = model
+            // 3.0.45: edge to edge, as MainActivity draws (the bars over the app, not black bands beside it)
+            act.enableEdgeToEdge()
             act.setContent {
+                // 3.0.45: the window at the screen's full rate, as MainActivity asks for it
+                com.abdulrahman.hardsubocr.ui.ScreenRateEffect()
                 AppTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         if (roi) RoiScreen(model, onBack = {})
                         else Shell(model, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {})
+                        if (setup >= 0) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            com.abdulrahman.hardsubocr.ui.SetupFlow(model, onClose = { setup = -1 }, startStep = setup)
+                        }
                     }
                 }
             }
@@ -388,6 +414,34 @@ class UiOnDeviceTest {
                 inst.runOnMainSync { tab = Tab.EXTRACT }
                 Thread.sleep(800)
             }
+            // 3.0.45 (early: the end of this test is past the step's time on the emulator): the settings list scrolled
+            // to its end — it runs on under the navigation bar, edge to edge — then the guided setup, two steps
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(1500)
+            run {
+                val dm = inst.targetContext.resources.displayMetrics
+                val x = dm.widthPixels * 0.5f
+                repeat(3) {
+                    drag(x to dm.heightPixels * 0.75f, x to dm.heightPixels * 0.25f)
+                    Thread.sleep(700)
+                }
+                Thread.sleep(1500)
+                shot("dev_9a_settings_bottom")
+            }
+            inst.runOnMainSync { tab = Tab.EXTRACT; setup = 0 }
+            waitText("اختبار المعالج الرسومي")
+            Thread.sleep(2000)
+            shot("dev_9b_setup_processing")
+            // the second step opened as it would be after «التالي» (the tree of the screen is read late on the
+            // emulator, so the button is not looked for by its text): the setup closed and opened at that step
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(600)
+            inst.runOnMainSync { setup = 1 }
+            Thread.sleep(3500)
+            shot("dev_9c_setup_merge")
+            note("setup: shown")
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(800)
             // the editor with the clip linked, a line open at 12 s
             inst.runOnMainSync {
                 val m = vm!!
@@ -646,9 +700,10 @@ class UiOnDeviceTest {
             run {
                 val px = inst.targetContext.resources.displayMetrics.widthPixels.coerceAtLeast(inst.targetContext.resources.displayMetrics.heightPixels)
                 val dpi = (px * 160f / 834f).toInt()
+                val before = current()
                 inst.uiAutomation.executeShellCommand("wm density $dpi").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(1500)
+                awaitNew(before)?.let { a -> inst.runOnMainSync { show(a) } }
                 Thread.sleep(2500)
                 note("834 dp wide: density $dpi for $px px")
                 shot("dev_6c_extract_land_834")
@@ -669,9 +724,10 @@ class UiOnDeviceTest {
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
                 shot("dev_6d_settings_land_834")
+                val at834 = current()
                 inst.uiAutomation.executeShellCommand("wm density reset").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(1500)
+                awaitNew(at834)?.let { a -> inst.runOnMainSync { show(a) } }
                 inst.runOnMainSync {
                     vm!!.editor.linkVideo(Uri.fromFile(clip), "clip.mp4")
                     tab = Tab.EDITOR
