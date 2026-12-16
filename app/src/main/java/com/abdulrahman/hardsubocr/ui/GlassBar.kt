@@ -423,8 +423,8 @@ fun LiquidTabs(
                     val hx = baseW / 2f * (1f + 0.12f * p)
                     val hy = baseH / 2f * (1f + 0.35f * p)
                     val highlight = GlassTokens.highlight(dark)
-                    // At rest (upstream glass-lens.tsx): crisp frosted highlight pill without running the shader.
-                    if (pc <= 0.004f && !lensTouch.active) {
+                    // At rest (upstream glass-lens.tsx): crisp frosted highlight pill once spring & touch light settle completely.
+                    if (abs(lens.pressed) <= 0.001f && !lensTouch.active) {
                         drawRoundRect(
                             highlight,
                             Offset(c.x - hx, c.y - hy),
@@ -600,7 +600,7 @@ fun LiquidAction(
         Motion.quick(), label = "actionInk"
     )
     val touch = remember { GlassTouch() }
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = false, needsWide = false)
     val page = scheme.background
     val density = LocalDensity.current
     val small = label == null

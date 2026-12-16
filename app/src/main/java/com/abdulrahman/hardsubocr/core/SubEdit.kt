@@ -82,6 +82,23 @@ object SubEdit {
     fun delete(list: List<SubEntry>, i: Int): List<SubEntry> =
         if (i in list.indices) list.toMutableList().apply { removeAt(i) } else list
 
+    const val MIN_GAP_MS = 24L
+    const val MAX_LINE_LENGTH = 42
+    const val OPTIMAL_CPS = 15.0
+    const val MAX_CPS = 25.0
+    const val MIN_DISPLAY_MS = 1000L
+    const val MAX_DISPLAY_MS = 7000L
+
+    /** A new empty cue before [i]: up to 1.5 s ending [minGapMs] before [i], without overlapping [i - 1]. */
+    fun insertBefore(list: List<SubEntry>, i: Int, defaultMs: Long = 1500, minGapMs: Long = MIN_GAP_MS): List<SubEntry> {
+        val target = list.getOrNull(i) ?: return insertAfter(list, -1)
+        val end = (target.startMs - minGapMs).coerceAtLeast(0)
+        val prevEnd = list.getOrNull(i - 1)?.endMs?.let { it + minGapMs } ?: 0L
+        val start = maxOf(prevEnd, (end - defaultMs).coerceAtLeast(0)).coerceAtMost(end)
+        val info = target.info?.let { CueInfo(extra = it.extra, region = it.region) }
+        return list.toMutableList().apply { add(i, SubEntry(start, end, "", info)) }
+    }
+
     /** New times for [i], kept in order (the end not before the start, nothing below zero). */
     fun retime(list: List<SubEntry>, i: Int, startMs: Long, endMs: Long): List<SubEntry> {
         if (i !in list.indices) return list
@@ -90,12 +107,27 @@ object SubEdit {
         return list.toMutableList().apply { this[i] = this[i].copy(startMs = s, endMs = e) }
     }
 
+    /** Subtitle Edit's StartTimeKeepDuration: moves start to [startMs] while keeping duration unchanged. */
+    fun setStartKeepDuration(list: List<SubEntry>, i: Int, startMs: Long): List<SubEntry> {
+        val e = list.getOrNull(i) ?: return list
+        val s = startMs.coerceAtLeast(0)
+        val dur = (e.endMs - e.startMs).coerceAtLeast(0)
+        return retime(list, i, s, s + dur)
+    }
+
+    /** Subtitle Edit's Duration setter: updates end time to keep [durationMs] (>= 100 ms) from start. */
+    fun setDuration(list: List<SubEntry>, i: Int, durationMs: Long): List<SubEntry> {
+        val e = list.getOrNull(i) ?: return list
+        val dur = durationMs.coerceAtLeast(100)
+        return retime(list, i, e.startMs, e.startMs + dur)
+    }
+
     /**
-     * 3.0.28: Subtitle Edit's SetCueTimeHelper.SetStart («set start» at the video's place): the start
+     * Subtitle Edit's SetCueTimeHelper.SetStart («set start» at the video's place): the start
      * there and the end kept; at or past the end, the end moves along so the line keeps its duration
      * (or [minMs], Subtitle Edit's minimum display time, when it had none).
      */
-    fun setStartAt(list: List<SubEntry>, i: Int, startMs: Long, minMs: Long = 1000): List<SubEntry> {
+    fun setStartAt(list: List<SubEntry>, i: Int, startMs: Long, minMs: Long = MIN_DISPLAY_MS): List<SubEntry> {
         val e = list.getOrNull(i) ?: return list
         val s = startMs.coerceAtLeast(0)
         if (s < e.endMs) return retime(list, i, s, e.endMs)
@@ -104,15 +136,121 @@ object SubEdit {
     }
 
     /** SetCueTimeHelper.SetEnd: the end there and the start kept; at or before the start, the start moves back (not below 0). */
-    fun setEndAt(list: List<SubEntry>, i: Int, endMs: Long, minMs: Long = 1000): List<SubEntry> {
+    fun setEndAt(list: List<SubEntry>, i: Int, endMs: Long, minMs: Long = MIN_DISPLAY_MS): List<SubEntry> {
         val e = list.getOrNull(i) ?: return list
         if (endMs > e.startMs) return retime(list, i, e.startMs, endMs)
         val d = (e.endMs - e.startMs).takeIf { it > 0 } ?: minMs
         return retime(list, i, (endMs - d).coerceAtLeast(0), endMs.coerceAtLeast(0))
     }
 
+    /**
+     * Subtitle Edit v5.5.0-rc6's WaveformSetStartAndOffsetTheRest: sets cue [i]'s start to [startMs]
+     * and shifts cue [i] and all following cues by the exact same delta, preserving every cue's duration.
+     */
+    fun setStartAndOffsetRest(list: List<SubEntry>, i: Int, startMs: Long): List<SubEntry> {
+        val e = list.getOrNull(i) ?: return list
+        val target = startMs.coerceAtLeast(0)
+        val delta = target - e.startMs
+        if (delta == 0L) return list
+        return list.mapIndexed { k, cue ->
+            if (k < i) cue
+            else {
+                val dur = (cue.endMs - cue.startMs).coerceAtLeast(0)
+                val ns = (cue.startMs + delta).coerceAtLeast(0)
+                cue.copy(startMs = ns, endMs = ns + dur)
+            }
+        }
+    }
+
     fun retext(list: List<SubEntry>, i: Int, text: String): List<SubEntry> =
         if (i in list.indices) list.toMutableList().apply { this[i] = this[i].copy(text = text) } else list
+
+    private val TAG_RE = Regex("<[^>]+>|\\{\\\\[^}]*\\}")
+    private val BIDI_CTRL = setOf('\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069')
+
+    private fun stripForMetrics(text: String): String {
+        val noTags = TAG_RE.replace(text, "")
+        val sb = StringBuilder(noTags.length)
+        for (c in noTags) if (c != '\r' && c !in BIDI_CTRL) sb.append(c)
+        return sb.toString()
+    }
+
+    /** Per-line visible character lengths (tags & invisible bidi control marks excluded), matching Subtitle Edit. */
+    fun lineLengths(text: String): List<Int> {
+        val clean = stripForMetrics(text)
+        if (clean.isEmpty()) return listOf(0)
+        return clean.split('\n').map { it.trim().length }
+    }
+
+    /** Total visible characters excluding line breaks, tags, and invisible bidi marks. */
+    fun visibleCharCount(text: String): Int = stripForMetrics(text).count { it != '\n' }
+
+    /** Characters per second (matching Subtitle Edit's SubtitleTextInfoHelper.GetCharactersPerSecond). */
+    fun cps(text: String, startMs: Long, endMs: Long): Double {
+        val durMs = endMs - startMs
+        if (durMs < 1) return 0.0
+        val chars = visibleCharCount(text)
+        return chars * 1000.0 / durMs
+    }
+
+    /** Subtitle Edit's UnbreakLine: joins multi-line text onto one clean line, preserving any RLE/PDF embedding. */
+    fun unbreak(text: String): String {
+        val embedded = text.any { it == Rtl.RLE || it == Rtl.PDF }
+        val raw = if (embedded) text.filterNot { it == Rtl.RLE || it == Rtl.PDF } else text
+        val joined = raw.replace("\r\n", "\n").split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+            .replace(Regex(" {2,}"), " ")
+        return if (embedded && joined.isNotEmpty()) Rtl.embed(joined) else joined
+    }
+
+    /**
+     * Subtitle Edit's AutoBreakLine: balances a cue cleanly across up to two lines respecting dialog
+     * dashes, Arabic/Latin clause punctuation, and [maxLineLength], while preserving RLE/PDF marks.
+     */
+    fun autoBreak(text: String, maxLineLength: Int = MAX_LINE_LENGTH): String {
+        val embedded = text.any { it == Rtl.RLE || it == Rtl.PDF }
+        val raw = if (embedded) text.filterNot { it == Rtl.RLE || it == Rtl.PDF } else text
+        val single = raw.replace("\r\n", "\n").split('\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+            .replace(Regex(" {2,}"), " ")
+        if (single.isEmpty()) return ""
+
+        // Dialog break: two speakers separated by a dash ("- ... - ..." or "... - ...")
+        val dialogBreak = Regex("(?<=\\S)\\s+(?=[-–—]\\s*\\S)").find(single)
+        val broken = if (dialogBreak != null && (single.startsWith("-") || single.startsWith("–") || single.startsWith("—"))) {
+            single.substring(0, dialogBreak.range.first).trim() + "\n" + single.substring(dialogBreak.range.last + 1).trim()
+        } else {
+            val visibleLen = visibleCharCount(single)
+            if (visibleLen <= maxLineLength && !raw.contains('\n')) {
+                single
+            } else {
+                val spaces = single.indices.filter { single[it] == ' ' }
+                if (spaces.isEmpty()) {
+                    single
+                } else {
+                    val mid = single.length / 2.0
+                    val punct = setOf('.', '?', '؟', '!', '،', ',', ';', '؛', ':')
+                    // Prefer breaking right after punctuation near the center; otherwise minimize line imbalance.
+                    val best = spaces.minByOrNull { idx ->
+                        val before = single.substring(0, idx).trim()
+                        val after = single.substring(idx + 1).trim()
+                        val over = maxOf(0, visibleCharCount(before) - maxLineLength) +
+                            maxOf(0, visibleCharCount(after) - maxLineLength)
+                        val dist = kotlin.math.abs(idx - mid)
+                        val punctBonus = if (idx > 0 && single[idx - 1] in punct) -6.0 else 0.0
+                        over * 100.0 + dist + punctBonus
+                    }
+                    if (best == null) single
+                    else single.substring(0, best).trim() + "\n" + single.substring(best + 1).trim()
+                }
+            }
+        }
+        return if (embedded && broken.isNotEmpty()) Rtl.embed(broken) else broken
+    }
 
     /** What a cue may need a look at, against its picture. */
     enum class Flag(val label: String) {

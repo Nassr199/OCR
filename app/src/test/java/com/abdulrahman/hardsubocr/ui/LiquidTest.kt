@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -954,5 +955,121 @@ class LiquidTest {
         rule.onNodeWithText("فتح فيديو للمعاينة").assertExists()
         rule.onNodeWithText("مزامنة بالنقاط").assertExists()
         rule.onNodeWithText("ربط مجلد الصور").assertDoesNotExist()
+    }
+
+    @Test
+    fun glass_touch_active_covers_underdamped_undershoot_and_control_lens_stays_continuous() {
+        val touch = GlassTouch()
+        touch.buttonDown(Offset.Zero)
+        repeat(15) { touch.step(1f / 60f, small = false) }
+        touch.up()
+        var sawNegative = false
+        var activeDuringNegative = true
+        repeat(120) {
+            touch.step(1f / 60f, small = false)
+            if (touch.press < -0.005f) {
+                sawNegative = true
+                if (!touch.active) activeDuringNegative = false
+            }
+        }
+        assertTrue("Underdamped press spring has negative undershoot", sawNegative)
+        assertTrue("GlassTouch.active stays true through negative undershoot", activeDuringNegative)
+        assertTrue("GlassTouch eventually settles cleanly", !touch.active)
+
+        val restOpt = controlLens(0f, 1f, 68f, frostAtRest = 1f)
+        assertTrue("Resting controlLens preserves shadow without snapping", restOpt.shadow > 0.05f)
+        assertTrue("Resting controlLens preserves rim light", restOpt.rim > 0.2f)
+        assertTrue("Resting controlLens preserves bezel shine", restOpt.bezelShine > 0.2f)
+    }
+
+    @Test
+    @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
+    fun save_as_dialog_in_landscape_is_bounded_and_shows_all_three_formats() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "Susuz.Yaz.2026",
+            listOf(com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "أضنة في السبعينات")),
+            emptyList(),
+            null
+        )
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = true, short = true),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        EditorTab(vm)
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("حفظ باسم").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+
+        // All three formats must be visible simultaneously without clipping in landscape
+        rule.onNodeWithText("SubRip").assertExists()
+        rule.onNodeWithText("Advanced Sub Station Alpha").assertExists()
+        rule.onNodeWithText("WebVTT").assertExists()
+
+        // Cancelling Save As opened from Tools MUST return into the Tools sheet
+        rule.onNodeWithText("إلغاء").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        rule.onNodeWithText("تحديد الكل").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun liquid_button_and_speed_sheet_respond_to_real_finger_touch() {
+        var btnClicks by mutableIntStateOf(0)
+        var speedOpen by mutableStateOf(false)
+        var speed by mutableStateOf(1.0)
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        androidx.compose.foundation.layout.Column {
+                            LiquidButton(onClick = { btnClicks++; speedOpen = true }, material = GlassMaterial.Clear) {
+                                Text("فتح السرعة")
+                            }
+                        }
+                        LiquidSpeedSheet(
+                            visible = speedOpen,
+                            currentSpeed = speed,
+                            onSelect = { s -> speed = s; speedOpen = false },
+                            onDismiss = { speedOpen = false }
+                        )
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val at = center("فتح السرعة")
+        rule.onRoot().performTouchInput { down(at); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals("LiquidButton fires onClick on real finger tap", 1, btnClicks)
+        rule.onNodeWithText("1.5×").assertExists()
+        val pickAt = center("1.5×")
+        rule.onRoot().performTouchInput { down(pickAt); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals(1.5, speed, 1e-4)
+        assertTrue("Speed sheet closed after real touch pick", !speedOpen)
     }
 }

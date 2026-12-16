@@ -35,4 +35,49 @@ class SubEditTest {
         assertEquals(2, SubEdit.bestOverlap(2000, 3000, pics))
         assertEquals(-1, SubEdit.bestOverlap(4000, 5000, pics))
     }
+
+    @Test
+    fun se_timing_and_offset_rest() {
+        val kept = SubEdit.setStartKeepDuration(l, 1, 2750)
+        assertEquals(2750L, kept[1].startMs)
+        assertEquals(3750L, kept[1].endMs)
+
+        val dur = SubEdit.setDuration(l, 1, 1800)
+        assertEquals(2000L, dur[1].startMs)
+        assertEquals(3800L, dur[1].endMs)
+        assertEquals(2100L, SubEdit.setDuration(l, 1, 20)[1].endMs)
+
+        // WaveformSetStartAndOffsetTheRest: shifts index and all following cues preserving durations
+        val shifted = SubEdit.setStartAndOffsetRest(l, 1, 2500)
+        assertEquals(SubEntry(1000, 2000, "- هوليا\n- ابتعدي"), shifted[0])
+        assertEquals(SubEntry(2500, 3500, "ماذا حدث؟"), shifted[1])
+        assertEquals(SubEntry(5500, 6500, "ماذا حدث؟"), shifted[2])
+
+        val before = SubEdit.insertBefore(l, 2)
+        assertEquals(4, before.size)
+        assertEquals(3476L, before[2].startMs)
+        assertEquals(4976L, before[2].endMs)
+    }
+
+    @Test
+    fun se_autobreak_unbreak_and_cps_metrics() {
+        val longAr = "كانت القرية هادئة تمامًا قبل أن تصل الرسالة التي غيّرت مصير الجميع."
+        val broken = SubEdit.autoBreak(longAr, maxLineLength = 42)
+        val parts = broken.split('\n')
+        assertEquals(2, parts.size)
+        assertTrue(parts.all { it.length <= 42 })
+        assertEquals(longAr, SubEdit.unbreak(broken))
+
+        // Dialog dashes split between the two speakers
+        val dialog = "- هل أنت متأكد مما تقول؟ - نعم، رأيته بنفسي."
+        assertEquals("- هل أنت متأكد مما تقول؟\n- نعم، رأيته بنفسي.", SubEdit.autoBreak(dialog))
+
+        // Preserves RLE/PDF embedding without stripping it
+        val embedded = Rtl.embed(longAr)
+        val embeddedBroken = SubEdit.autoBreak(embedded, maxLineLength = 42)
+        assertTrue(embeddedBroken.contains(Rtl.RLE) && embeddedBroken.contains(Rtl.PDF))
+        assertEquals(listOf(SubEdit.visibleCharCount("<i>مرحبا</i>\nبالجميع")), listOf(SubEdit.visibleCharCount("مرحبا بالجميع") - 1))
+        assertEquals(listOf(5, 7), SubEdit.lineLengths("<i>مرحبا</i>\nبالجميع"))
+        assertEquals(12.0, SubEdit.cps("<i>مرحبا</i>\nبالجميع", 0, 1000), 1e-6)
+    }
 }

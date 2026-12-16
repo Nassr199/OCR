@@ -105,7 +105,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                     }
                 }
                 item(key = "save") {
-                    SectionCard("الحفظ بـ", "💾", cardPad, subtitle = "«الترميز» في Subtitle Edit: يُكتب به الملف عند الحفظ") {
+                    SectionCard("ترميز الحفظ", "💾", cardPad, subtitle = "الترميز الذي يُكتب به الملف عند الحفظ") {
                         val options = buildList {
                             add(ChoiceItem(TextEnc.Utf8WithBom, TextEnc.Utf8WithBom.title, "المعتمد اليوم: يقرؤه أندرويد وويندوز والمشغّلات الحديثة"))
                             add(ChoiceItem(TextEnc.Utf8WithoutBom, TextEnc.Utf8WithoutBom.title, "UTF-8 بلا علامة في أوله، لأدوات ومواقع لا تريدها"))

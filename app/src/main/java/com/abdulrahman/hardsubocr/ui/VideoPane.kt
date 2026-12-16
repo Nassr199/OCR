@@ -8,8 +8,10 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -384,13 +386,13 @@ private fun Modifier.liquidDeckSurface(
 private fun Modifier.trackGlassPress(touch: GlassTouch, enabled: Boolean, small: Boolean = true): Modifier =
     this.pointerInput(enabled) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             if (!enabled) return@awaitEachGesture
             val c = Offset(size.width / 2f, size.height / 2f)
             if (small) touch.buttonDown(down.position - c) else touch.surfaceDown(down.position - c)
             try {
                 while (true) {
-                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val ch = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                 }
             } finally {
@@ -607,7 +609,7 @@ private fun SpeedChip(
     val active = player.speed != 1.0
     val touch = remember { GlassTouch() }
     GlassTouchClock(touch, small = true)
-    val chipH = if (m == DeckMetrics.Tight) 20.dp else 23.dp
+    val chipH = if (m == DeckMetrics.Tight) 24.dp else 27.dp
     val fg = when {
         active && light -> Color.Black
         active -> scheme.onPrimary
@@ -617,7 +619,7 @@ private fun SpeedChip(
     Row(
         Modifier
             .height(chipH)
-            .widthIn(min = if (m == DeckMetrics.Tight) 38.dp else 44.dp)
+            .widthIn(min = if (m == DeckMetrics.Tight) 44.dp else 50.dp)
             .graphicsLayer {
                 val s = 1f + 0.08f * touch.press
                 scaleX = s
@@ -639,7 +641,7 @@ private fun SpeedChip(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onOpen()
             }
-            .padding(horizontal = if (m == DeckMetrics.Tight) 7.dp else 9.dp),
+            .padding(horizontal = if (m == DeckMetrics.Tight) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -652,8 +654,8 @@ private fun SpeedChip(
         )
         Icon(
             Icons.Filled.KeyboardArrowDown,
-            contentDescription = "سرعة التشغيل",
-            modifier = Modifier.size(if (m == DeckMetrics.Tight) 12.dp else 13.dp),
+            contentDescription = null,
+            modifier = Modifier.size(if (m == DeckMetrics.Tight) 12.dp else 14.dp),
             tint = fg.copy(alpha = 0.78f)
         )
     }
@@ -688,8 +690,11 @@ internal fun LiquidSpeedSheet(
             mounted = true
             openAnim.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 480f))
         } else if (mounted) {
-            openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 560f))
-            mounted = false
+            try {
+                openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 560f))
+            } finally {
+                if (!visible) mounted = false
+            }
         }
     }
 
@@ -732,7 +737,7 @@ private fun LiquidSpeedOverlayContent(
     val backdrop = LocalBackdrop.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val panelTouch = remember { GlassTouch() }
     GlassTouchClock(panelTouch, small = false)
     var panelOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -984,7 +989,12 @@ private fun FullscreenButton(vm: MainViewModel, m: DeckMetrics, ink: Color, ligh
 }
 
 /**
- * Precision Liquid Glass cue action bar: set start here, play line, set end here, and mark sync point.
+ * Precision Liquid Glass cue timing bar matching Subtitle Edit's waveform/video timing workflow:
+ * - تعيين البداية هنا (Set start)
+ * - تعيين النهاية هنا (Set end; long-press: Set end and go to next cue)
+ * - إزاحة الباقي (Set start and offset the rest — shifts selected cue and all following cues)
+ * - معاينة السطر (Play selection — plays only this cue span)
+ *
  * When [fixed] is true (landscape split-pane), keeps a strictly constant height (`m.strip`) and smoothly
  * crossfades between active cue actions and a quick live-cue bar so the video NEVER shrinks or flickers.
  */
@@ -1006,42 +1016,95 @@ private fun LineStrip(
     val tight = m == DeckMetrics.Tight
 
     val activeStrip: @Composable (Cue, Int) -> Unit = { c, k ->
-        val pointed = ed.syncPoints.any { it.cueId == c.id }
         Row(
             Modifier
-                .then(if (wide) Modifier.widthIn(max = 580.dp) else Modifier)
+                .then(if (wide) Modifier.widthIn(max = 600.dp) else Modifier)
                 .fillMaxWidth()
                 .height(m.strip)
                 .liquidDeckSurface(RoundedCornerShape(13.dp), light = light),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            val segs: List<Triple<ImageVector, String, () -> Unit>> = listOf(
-                Triple(AppIcons.SetStart, if (tight) "البداية" else "البداية هنا", { if (k >= 0) ed.setStartAt(k, here()) }),
-                Triple(AppIcons.Play, if (tight) "تشغيل" else "تشغيل السطر", { player.playSpan(c.e.startMs, c.e.endMs) }),
-                Triple(AppIcons.SetEnd, if (tight) "النهاية" else "النهاية هنا", { if (k >= 0) ed.setEndAt(k, here()) }),
-                Triple(AppIcons.Sync, if (pointed) "نقطة ✓" else if (tight) "مزامنة" else "نقطة مزامنة", {
+            // Natural RTL reading order: Set Start -> Set End (long-press: End + Next) -> Offset Rest -> Play Selection
+            LineStripSegment(
+                icon = AppIcons.SetStart,
+                label = if (tight) "البداية" else "البداية هنا",
+                tight = tight,
+                active = false,
+                enabled = player.loaded && k >= 0,
+                ink = ink,
+                accent = accent,
+                light = light,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = {
                     if (k >= 0) {
-                        ed.setSyncPoint(k, here())
-                        vm.message = "نقطة مزامنة: السطر ${k + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة (مزامنة بالنقاط من القائمة ⋮)"
+                        val at = here()
+                        ed.setStartAt(k, at)
+                        vm.message = "بداية السطر #${k + 1} عند \u2066${com.abdulrahman.hardsubocr.core.Timestamps.srt(at)}\u2069"
                     }
-                })
+                }
             )
-            segs.forEachIndexed { n, (icon, label, act) ->
-                if (n > 0) Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
-                val on = n == 3 && pointed
-                LineStripSegment(
-                    icon = icon,
-                    label = label,
-                    tight = tight,
-                    active = on,
-                    enabled = player.loaded,
-                    ink = ink,
-                    accent = accent,
-                    light = light,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    onClick = act
-                )
-            }
+            Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
+            LineStripSegment(
+                icon = AppIcons.SetEnd,
+                label = if (tight) "النهاية" else "النهاية هنا",
+                tight = tight,
+                active = false,
+                enabled = player.loaded && k >= 0,
+                ink = ink,
+                accent = accent,
+                light = light,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onLongClick = {
+                    if (k >= 0) {
+                        val at = here()
+                        ed.setEndAndGoToNext(k, at)
+                        vm.message = "نهاية السطر #${k + 1} عند \u2066${com.abdulrahman.hardsubocr.core.Timestamps.srt(at)}\u2069 والانتقال للتالي"
+                    }
+                },
+                onClick = {
+                    if (k >= 0) {
+                        val at = here()
+                        ed.setEndAt(k, at)
+                        vm.message = "نهاية السطر #${k + 1} عند \u2066${com.abdulrahman.hardsubocr.core.Timestamps.srt(at)}\u2069"
+                    }
+                }
+            )
+            Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
+            LineStripSegment(
+                icon = AppIcons.Sync,
+                label = if (tight) "إزاحة الباقي" else "إزاحة ما بعده",
+                tight = tight,
+                active = false,
+                enabled = player.loaded && k >= 0,
+                ink = ink,
+                accent = accent,
+                light = light,
+                modifier = Modifier.weight(1.12f).fillMaxHeight(),
+                onClick = {
+                    if (k >= 0) {
+                        val at = here()
+                        val delta = ed.setStartAndOffsetRest(k, at)
+                        if (delta != 0L) {
+                            val sign = if (delta < 0) "−" else "+"
+                            val sec = String.format(java.util.Locale.ROOT, "%.3f", kotlin.math.abs(delta) / 1000.0)
+                            vm.message = "أُزيح السطر #${k + 1} وما بعده بمقدار \u2066$sign$sec\u2069 ث"
+                        }
+                    }
+                }
+            )
+            Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
+            LineStripSegment(
+                icon = AppIcons.Play,
+                label = if (tight) "معاينة" else "معاينة السطر",
+                tight = tight,
+                active = false,
+                enabled = player.loaded,
+                ink = ink,
+                accent = accent,
+                light = light,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = { player.playSpan(c.e.startMs, c.e.endMs) }
+            )
         }
     }
 
@@ -1074,37 +1137,33 @@ private fun LineStrip(
                         if (liveIdx != null && liveCue != null) {
                             LineStripSegment(
                                 icon = AppIcons.EditNote,
-                                label = "تعديل سطر #${liveIdx + 1}",
+                                label = "تحرير السطر #${liveIdx + 1}",
                                 tight = true,
                                 active = false,
                                 enabled = true,
                                 ink = ink,
                                 accent = accent,
                                 light = light,
-                                modifier = Modifier.weight(1.15f).fillMaxHeight(),
+                                modifier = Modifier.weight(1.1f).fillMaxHeight(),
                                 onClick = { ed.selected = liveIdx }
                             )
                             Box(Modifier.width(0.8.dp).height(m.strip * 0.44f).background(ink.copy(alpha = 0.14f)))
-                            val pointed = ed.syncPoints.any { it.cueId == liveCue.id }
                             LineStripSegment(
-                                icon = AppIcons.Sync,
-                                label = if (pointed) "نقطة ✓" else "نقطة مزامنة",
+                                icon = AppIcons.Play,
+                                label = "معاينة السطر",
                                 tight = true,
-                                active = pointed,
+                                active = false,
                                 enabled = player.loaded,
                                 ink = ink,
                                 accent = accent,
                                 light = light,
-                                modifier = Modifier.weight(0.85f).fillMaxHeight(),
-                                onClick = {
-                                    ed.setSyncPoint(liveIdx, here())
-                                    vm.message = "نقطة مزامنة: السطر ${liveIdx + 1} يبدأ عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(here())} • ${ed.syncPoints.size} نقطة"
-                                }
+                                modifier = Modifier.weight(0.9f).fillMaxHeight(),
+                                onClick = { player.playSpan(liveCue.e.startMs, liveCue.e.endMs) }
                             )
                         } else {
                             Text(
-                                if (ed.cues.isEmpty()) "اضغط + لإضافة أول سطر من موضع الفيديو"
-                                else "اختر سطرًا لضبط البداية والنهاية والمزامنة",
+                                if (ed.cues.isEmpty()) "اضغط + لإدراج أول سطر عند موضع الفيديو"
+                                else "اختر سطرًا لضبط بدايته ونهايته أو إزاحة ما بعده",
                                 fontSize = 10.5.sp,
                                 color = ink.copy(alpha = 0.56f),
                                 maxLines = 1,
@@ -1129,6 +1188,7 @@ private fun LineStrip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LineStripSegment(
     icon: ImageVector,
@@ -1140,6 +1200,7 @@ private fun LineStripSegment(
     accent: Color,
     light: Boolean,
     modifier: Modifier,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -1150,7 +1211,7 @@ private fun LineStripSegment(
             .then(if (active) Modifier.background(accent.copy(alpha = if (light) 0.24f else 0.16f)) else Modifier)
             .drawBehind {
                 val tl = if (Appearance.touchLight) touch.light else 0f
-                if (tl > 0.004f) {
+                if (tl > 0.001f) {
                     val at = Offset(size.width / 2f, size.height / 2f) + touch.at
                     val r = max(size.width, size.height) * 0.75f
                     drawCircle(
@@ -1161,15 +1222,22 @@ private fun LineStripSegment(
                 }
             }
             .trackGlassPress(touch, enabled = enabled, small = true)
-            .clickable(
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 enabled = enabled,
-                role = Role.Button
-            ) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
+                role = Role.Button,
+                onLongClick = onLongClick?.let { cb ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        cb()
+                    }
+                },
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
             .alpha(if (enabled) 1f else 0.40f)
             .padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.Center,

@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.positionInRoot
@@ -55,14 +56,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -85,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,6 +91,7 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.Rtl
 import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubFormat
+import com.abdulrahman.hardsubocr.core.SyncTools
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -174,7 +173,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
             }
             item(key = "file") {
                 SectionCard("فتح ملف ترجمة", "📄", cardPad.reveal(2)) {
-                    Hint("SubRip (‎.srt‎) أو Advanced Sub Station Alpha (‎.ass‎) أو WebVTT (‎.vtt‎)، كما يقرؤها Subtitle Edit. بعد فتحه اربطه بفيديو أو بمجلد صوره («اسم الفيديو_RGBImages»).")
+                    Hint("يدعم صيغ SubRip (\u2066.srt\u2069) وASSA (\u2066.ass\u2069) وWebVTT (\u2066.vtt\u2069). يمكنك بعد الفتح ربط الملف بفيديو أو بمجلد صور الترجمة.")
                     Spacer(Modifier.height(10.dp))
                     LiquidButton(onClick = onOpenFile, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
                         Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Text("اختيار ملف ترجمة")
@@ -183,7 +182,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
             }
             item(key = "video") {
                 SectionCard("البدء بفيديو", "🎬", cardPad.reveal(3)) {
-                    Hint("افتح الفيديو أولًا، ثم افتح ترجمته من القائمة ⋮، أو اكتب ترجمة جديدة عليه: «سطر جديد هنا» يضيف سطرًا من موضع الفيديو.")
+                    Hint("افتح الفيديو أولًا، ثم افتح ترجمته من قائمة الأدوات ⋮، أو اكتب ترجمة جديدة مباشرة من موضع الفيديو.")
                     Spacer(Modifier.height(10.dp))
                     LiquidButton(onClick = onOpenVideo, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                         Icon(AppIcons.VideoLink, null, Modifier.size(20.dp)); Text("اختيار فيديو")
@@ -194,8 +193,8 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
                 SectionCard("كيف تراجع", "🔍", cardPad.reveal(4)) {
                     HowLine("1", "كل سطر فوق صورته: الصورة هي ما كان على الشاشة في وقته، فلا حاجة للفيديو.")
                     HowLine("2", "«للمراجعة» يجمع ما يستحق نظرة: بلا نص، بلا حروف عربية، قصير جدًا، متداخل، أو أكثر من سطرين.")
-                    HowLine("3", "دمج وتقسيم وإدراج وحذف، وتعديل الوقت أو مطابقته بوقت الصورة. كل خطوة يمكن التراجع عنها.")
-                    HowLine("4", "زر الحفظ أسفل الشاشة يكتب الملف بصيغته؛ «حفظ باسم» يكتبه بصيغة أخرى كما يحوّلها Subtitle Edit.")
+                    HowLine("3", "دمج وتقسيم وموازنة الأسطر وتعديل التوقيت والمدة بدقة، وكل خطوة قابلة للتراجع.")
+                    HowLine("4", "زر الحفظ أسفل الشاشة يكتب الملف بصيغته الحالية؛ و«حفظ باسم» يصدّره بصيغة أخرى مع تحويل الوسوم تلقائيًا.")
                 }
             }
         }
@@ -223,15 +222,30 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(0) }  // 0 all, 1 to review
     var searching by rememberSaveable { mutableStateOf(false) }
+    var toolsMenu by remember { mutableStateOf(false) }
+    var returnToTools by remember { mutableStateOf(false) }
+    var pointSyncFromSync by remember { mutableStateOf(false) }
     var confirmClose by remember { mutableStateOf(false) }
     var rtlSheet by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    // 3.0.36: «save as» asks the format first; opening another subtitle asks about unsaved changes first
+    // «save as» asks the format first; opening another subtitle asks about unsaved changes first
     var saveAsDialog by remember { mutableStateOf(false) }
     var confirmOther by remember { mutableStateOf(false) }
-    // 3.0.28: the multiple replace page, over the list; 3.0.36: the synchronization page;
-    // 3.0.41: 4 = Subtitle Edit Point Sync, 5 = Point Sync via Other Subtitle
+    // 1 = Multiple Replace, 2 = Sync, 3 = Encoding, 4 = Point Sync, 5 = Point Sync via Other Subtitle
     var page by rememberSaveable { mutableStateOf(0) }
+
+    fun closeSubpage() {
+        if ((page == 4 || page == 5) && pointSyncFromSync) {
+            pointSyncFromSync = false
+            page = 2
+            return
+        }
+        page = 0
+        if (returnToTools) {
+            returnToTools = false
+            toolsMenu = true
+        }
+    }
 
     val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) ed.linkImages(com.abdulrahman.hardsubocr.data.Saf.folderFromTree(context, uri))
@@ -239,11 +253,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ed.linkVideo(uri)
     }
-    // 3.0.36: another subtitle file (the video, if any, stays)
+    // another subtitle file (the video, if any, stays)
     val openOther = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ed.openFile(uri) { vm.message = it }
     }
-    // 3.0.36: «save as» in each format, under its own type (Android names the file by it)
+    // «save as» in each format, under its own type (Android names the file by it)
     val onSavedAs: (android.net.Uri?) -> Unit = { uri -> if (uri != null) ed.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it }) }
     val saveAsSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.SUBRIP.mime), onSavedAs)
     val saveAsAss = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.ASSA.mime), onSavedAs)
@@ -265,21 +279,23 @@ private fun EditorWorkspace(vm: MainViewModel) {
         EditorBar(
             vm, review = review.size, filter = filter, onFilter = { filter = it },
             searching = searching,
+            toolsOpen = toolsMenu,
+            onToolsOpenChange = { toolsMenu = it },
             onSearch = { searching = !searching; if (!searching) ed.findHit = null },
             onClose = { if (ed.dirty) confirmClose = true else ed.close() },
-            onSaveAs = { saveAsDialog = true },
+            onSaveAs = { returnToTools = true; saveAsDialog = true },
             onOpenOther = { if (ed.dirty) confirmOther = true else openOther.launch(SUBTITLE_TYPES) },
-            onSync = { page = 2 },
-            onPointSync = { page = 4 },
-            onEncoding = { page = 3 },
+            onSync = { returnToTools = true; pointSyncFromSync = false; page = 2 },
+            onPointSync = { returnToTools = true; pointSyncFromSync = false; page = 4 },
+            onEncoding = { returnToTools = true; page = 3 },
             onShare = {
                 if (ed.dirty || ed.uri == null) save()
                 ed.uri?.let { shareSrt(context, it) }
             },
             onLink = { pickImages.launch(null) },
             onCloseImages = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" },
-            onRtl = { rtlSheet = true },
-            onMultipleReplace = { page = 1 },
+            onRtl = { returnToTools = true; rtlSheet = true },
+            onMultipleReplace = { returnToTools = true; page = 1 },
             onDeleteMarked = { confirmDelete = true },
             onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
             onCloseVideo = { ed.unlinkVideo() }
@@ -328,7 +344,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // while keeping the editor & VideoLayer composed underneath with zero mpv surface recreation.
     SlideStack(
         page = page.takeIf { it != 0 },
-        onBack = { page = 0 },
+        onBack = { closeSubpage() },
         base = {
             // back: marks -> find -> open cue -> close file (automatically paused by SlideStack's Covered when a tool is open)
             TabBackHandler {
@@ -413,7 +429,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                             review = review,
                                             hasVideo = slot != null,
                                             onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
-                                            onPointSync = { page = 4 }
+                                            onPointSync = { returnToTools = false; pointSyncFromSync = false; page = 4 }
                                         ) else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
                                             CueEditor(vm, i, big = true)
                                         }
@@ -465,16 +481,16 @@ private fun EditorWorkspace(vm: MainViewModel) {
         }
     ) { p ->
         when (p) {
-            1 -> MultipleReplacePage(vm, handleBack = false, onClose = { page = 0 })
+            1 -> MultipleReplacePage(vm, handleBack = false, onClose = { closeSubpage() })
             2 -> SyncPage(
                 vm,
-                onOpenPointSync = { viaOther -> page = if (viaOther) 5 else 4 },
+                onOpenPointSync = { viaOther -> pointSyncFromSync = true; page = if (viaOther) 5 else 4 },
                 handleBack = false,
-                onClose = { page = 0 }
+                onClose = { closeSubpage() }
             )
-            3 -> EncodingPage(vm, handleBack = false, onClose = { page = 0 })
-            4 -> PointSyncPage(vm, slot, initialViaOther = false, handleBack = false, onClose = { page = 0 })
-            5 -> PointSyncPage(vm, slot, initialViaOther = true, handleBack = false, onClose = { page = 0 })
+            3 -> EncodingPage(vm, handleBack = false, onClose = { closeSubpage() })
+            4 -> PointSyncPage(vm, slot, initialViaOther = false, handleBack = false, onClose = { closeSubpage() })
+            5 -> PointSyncPage(vm, slot, initialViaOther = true, handleBack = false, onClose = { closeSubpage() })
         }
     }
 
@@ -510,30 +526,116 @@ private fun EditorWorkspace(vm: MainViewModel) {
             )
         )
     }
-    if (rtlSheet) RtlSheet(vm, onDismiss = { rtlSheet = false })
+    if (rtlSheet) RtlSheet(
+        vm = vm,
+        onApplied = {
+            rtlSheet = false
+            returnToTools = false
+        },
+        onDismiss = {
+            rtlSheet = false
+            if (returnToTools) {
+                returnToTools = false
+                toolsMenu = true
+            }
+        }
+    )
     if (saveAsDialog) {
-        // 3.0.36: Subtitle Edit's «Save as» with its format list (the three formats the editor writes)
+        val wideDialog = chrome.wide
+        val closeSaveAs = {
+            saveAsDialog = false
+            if (returnToTools) {
+                returnToTools = false
+                toolsMenu = true
+            }
+        }
         LiquidDialog(
-            onDismissRequest = { saveAsDialog = false },
+            onDismissRequest = closeSaveAs,
             title = swashTitle("حفظ باسم"),
-            description = "الصيغة الآن ${ed.format.title}. بصيغة أخرى تُحوَّل الوسوم كما يحوّلها Subtitle Edit (يمكن التراجع عن التحويل).",
-            actions = listOf(LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { saveAsDialog = false })
+            description = "الصيغة الحالية ${ed.format.title}. عند اختيار صيغة أخرى تُحوَّل الوسوم تلقائيًا مع إمكانية التراجع.",
+            maxWidth = if (wideDialog) 540.dp else 420.dp,
+            actions = listOf(LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = closeSaveAs))
         ) {
-            SubFormat.entries.forEach { f ->
+            val scheme = MaterialTheme.colorScheme
+            val pickFormat: (SubFormat) -> Unit = { f ->
+                saveAsDialog = false
+                returnToTools = false
+                saveAsIn(f)
+            }
+            if (wideDialog) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (f == ed.format) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
-                        .clickable { saveAsDialog = false; saveAsIn(f) }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(f.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                        Hint("⁦${f.ext}⁩")
+                    SubFormat.entries.forEach { f ->
+                        val active = f == ed.format
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (active) scheme.primary.copy(alpha = 0.15f) else scheme.onSurface.copy(alpha = 0.07f))
+                                .border(
+                                    width = if (active) 1.5.dp else 0.8.dp,
+                                    color = if (active) scheme.primary else scheme.outlineVariant.copy(alpha = 0.35f),
+                                    shape = RoundedCornerShape(18.dp)
+                                )
+                                .clickable { pickFormat(f) }
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "\u2066${f.ext.uppercase(Locale.US)}\u2069",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) scheme.onPrimary else scheme.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (active) scheme.primary else scheme.primary.copy(alpha = 0.14f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                                if (active) Icon(AppIcons.Done, null, Modifier.size(16.dp), tint = scheme.primary)
+                            }
+                            Text(
+                                f.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
                     }
-                    if (f == ed.format) Icon(AppIcons.Done, null, tint = MaterialTheme.colorScheme.primary)
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SubFormat.entries.forEach { f ->
+                        val active = f == ed.format
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (active) scheme.primary.copy(alpha = 0.14f) else scheme.onSurface.copy(alpha = 0.07f))
+                                .border(
+                                    width = if (active) 1.2.dp else 0.dp,
+                                    color = if (active) scheme.primary else Color.Transparent,
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable { pickFormat(f) }
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(f.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Hint("\u2066${f.ext}\u2069")
+                            }
+                            if (active) Icon(AppIcons.Done, null, tint = scheme.primary)
+                        }
+                    }
                 }
             }
         }
@@ -559,13 +661,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
 }
 
 /**
- * 3.0.36: Subtitle Edit's three right-to-left tools (its Edit menu) — on the lines picked, or on every
- * line when none is picked (one undo step each). The editor shows each line as it is in the file (in
- * the direction of its first letter), so what a tool did is seen at once, the same in the list, in the
- * line being edited and on the video.
+ * Right-to-left display toggle and text direction repair tools on the selected lines or all lines.
  */
 @Composable
-private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
+private fun RtlSheet(vm: MainViewModel, onApplied: () -> Unit, onDismiss: () -> Unit) {
     val ed = vm.editor
     val picked = ed.marking && ed.marked.isNotEmpty()
     var rtl by remember { mutableStateOf(ed.rtlMode) }
@@ -576,17 +675,17 @@ private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SwitchRow(
-                "وضع من اليمين لليسار",
-                if (rtl) "مفعّل: السطر العربي يظهر كما يقرؤه قارئ العربية، في القائمة وعند التحرير وعلى الفيديو («Right-to-left mode» في Subtitle Edit). أطفئه لترى الأسطر كما هي في الملف."
-                else "مطفأ (العرض الأصلي): كل سطر يظهر كما هو في الملف، كما تعرضه المشغّلات ومعاينة Subtitle Edit، يبدأ من اليسار. فإن ظهرت النقطة أو علامة الاستفهام أو الشرطة في الطرف الخطأ فالسطر يحتاج إحدى الأداتين الأوليين.",
+                "وضع العرض من اليمين لليسار",
+                if (rtl) "مفعّل: يظهر السطر العربي باتجاهه الطبيعي في القائمة وعند التحرير وعلى الفيديو. أوقفه لمعاينة النص الخام كما هو مخزّن في الملف."
+                else "مطفأ (العرض الخام): يظهر كل سطر من اليسار تمامًا كما تقرؤه معظم المشغّلات. إذا ظهرت النقطة أو علامة الاستفهام أو الشرطة في الطرف الخطأ، فاستخدم إحدى الأداتين أدناه.",
                 rtl
             ) { rtl = it; vm.s.editorRtl = it; ed.rtlMode = it }
             Spacer(Modifier.height(2.dp))
             Text(
-                if (picked) "على ${ed.marked.size} سطر محدد" else "على كل الأسطر (${ed.cues.size})",
+                if (picked) "تطبيق على ${ed.marked.size} سطر محدد" else "تطبيق على كل الأسطر (${ed.cues.size})",
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary
             )
-            if (!picked) Hint("لتطبيقها على بعض الأسطر حدّدها أولًا من «تحديد أسطر».")
+            if (!picked) Hint("لتطبيق الأداة على أسطر محددة فقط، حدّدها أولًا من «تحديد أسطر».")
             RtlTool.entries.forEach { t ->
                 Column(
                     Modifier
@@ -594,7 +693,7 @@ private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
                         .clickable {
-                            onDismiss()
+                            onApplied()
                             val n = if (picked) ed.marked.size else ed.cues.size
                             if (picked) ed.rtlToolMarked(t) else ed.rtlTool(null, t)
                             vm.message = "«${t.title}» على $n سطر (يمكن التراجع)"
@@ -603,7 +702,7 @@ private fun RtlSheet(vm: MainViewModel, onDismiss: () -> Unit) {
                 ) {
                     Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Hint(t.what)
-                    Text("⁦${t.note}⁩", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                    Text(t.note, fontSize = 11.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
                 }
             }
         }
@@ -618,6 +717,8 @@ private fun EditorBar(
     filter: Int,
     onFilter: (Int) -> Unit,
     searching: Boolean,
+    toolsOpen: Boolean,
+    onToolsOpenChange: (Boolean) -> Unit,
     onSearch: () -> Unit,
     onClose: () -> Unit,
     onSaveAs: () -> Unit,
@@ -636,14 +737,13 @@ private fun EditorBar(
 ) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
-    var menu by remember { mutableStateOf(false) }
     var markMenu by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = LocalChrome.current.top + 4.dp, bottom = 6.dp, start = 8.dp, end = 8.dp)
     ) {
-        // 3.0.28: lines picked by hand — Subtitle Edit's selected lines and its «(selected lines)» tools
+        // Multi-selection toolbar
         AnimatedVisibility(ed.marking, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             Row(
                 Modifier
@@ -658,18 +758,35 @@ private fun EditorBar(
                 Text("${ed.marked.size} محدد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (ed.marked.size < ed.cues.size) TextButton(onClick = { ed.markAll() }) { Text("الكل") }
                 else TextButton(onClick = { ed.markNone() }) { Text("لا شيء") }
-                Box {
-                    IconButton(onClick = { markMenu = true }, enabled = ed.marked.isNotEmpty()) { Icon(AppIcons.Direction, "اتجاه النص") }
-                    DropdownMenu(markMenu, onDismissRequest = { markMenu = false }) {
-                        RtlTool.entries.forEach { t ->
-                            DropdownMenuItem(
-                                text = { Column { Text(t.title + " (الأسطر المحددة)"); Text(t.note, fontSize = 11.sp, color = scheme.onSurfaceVariant) } },
-                                onClick = { markMenu = false; ed.rtlToolMarked(t); vm.message = "«${t.title}» على ${ed.marked.size} سطر" }
-                            )
+                IconButton(onClick = { markMenu = true }, enabled = ed.marked.isNotEmpty()) { Icon(AppIcons.Direction, "اتجاه النص") }
+                IconButton(onClick = onDeleteMarked, enabled = ed.marked.isNotEmpty()) { Icon(Icons.Filled.Delete, "حذف المحدد", tint = scheme.error) }
+            }
+        }
+        if (markMenu) {
+            LiquidDialog(
+                onDismissRequest = { markMenu = false },
+                title = swashTitle("اتجاه الأسطر المحددة (${ed.marked.size})"),
+                actions = listOf(LiquidDialogAction("إغلاق", DialogActionStyle.Quiet) { markMenu = false })
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RtlTool.entries.forEach { t ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(scheme.onSurface.copy(alpha = 0.07f))
+                                .clickable {
+                                    markMenu = false
+                                    ed.rtlToolMarked(t)
+                                    vm.message = "«${t.title}» على ${ed.marked.size} سطر"
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Hint(t.note)
                         }
                     }
                 }
-                IconButton(onClick = onDeleteMarked, enabled = ed.marked.isNotEmpty()) { Icon(Icons.Filled.Delete, "حذف المحدد", tint = scheme.error) }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -687,7 +804,7 @@ private fun EditorBar(
                             ed.picsLoading -> "تحميل الصور…"
                             ed.pics.isNotEmpty() -> "${ed.pics.size} صورة"
                             else -> "بلا صور"
-                        } + (ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • ⁦${it.javaName}⁩" } ?: ""),
+                        } + (ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • \u2066${it.javaName}\u2069" } ?: ""),
                         maxLines = 1
                     )
                 }
@@ -695,8 +812,8 @@ private fun EditorBar(
             IconButton(onClick = { ed.undo() }, enabled = ed.canUndo) { Icon(AppIcons.Undo, "تراجع") }
             IconButton(onClick = { ed.redo() }, enabled = ed.canRedo) { Icon(AppIcons.Redo, "إعادة") }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
-                // 3.0.36/42: in-window live-refracting Liquid Glass tools overlay
+                IconButton(onClick = { onToolsOpenChange(true) }) { Icon(Icons.Filled.MoreVert, "المزيد") }
+                // In-window live-refracting Liquid Glass tools overlay
                 val hasLines = ed.cues.isNotEmpty()
                 val hasSubtitle = ed.uri != null || hasLines
                 val hasVideo = ed.video != null
@@ -733,8 +850,8 @@ private fun EditorBar(
                             EditorTool(AppIcons.SelectAll, "تحديد الكل", enabled = hasLines) { ed.markAll() }
                         ))
                     ),
-                    onDismiss = { menu = false },
-                    visible = menu
+                    onDismiss = { onToolsOpenChange(false) },
+                    visible = toolsOpen
                 )
             }
         }
@@ -975,21 +1092,24 @@ internal object CueTextEdit {
 }
 
 /**
- * The cue being edited: its picture large, its text, its times (100 ms steps, or the picture's own),
- * and what can be done to it. [big]: the detail pane of a wide screen.
+ * The cue being edited: picture (if linked), text with live CPS & line-length telemetry, smart
+ * Auto-Break / Unbreak, precision Start / End / Duration timing controls (selectable step,
+ * Start-keeps-duration mode, and direct HH:MM:SS,mmm editing), and sculpted Liquid Glass actions.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
     val ed = vm.editor
     val cue = ed.cues.getOrNull(i) ?: return
     val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
     val pic = ed.picFor(cue.e)
     var hadEmbedding by remember(cue.id) { mutableStateOf(CueTextEdit.hasEmbedding(cue.e.text)) }
     var field by remember(cue.id) {
         val clean = CueTextEdit.toEditable(cue.e.text)
         mutableStateOf(TextFieldValue(clean, TextRange(clean.length)))
     }
-    // External changes (undo / redo / RTL tool / Find & Replace) refresh both the embedding state and visible text.
+    // External changes (undo / redo / RTL tool / Find & Replace / AutoBreak) refresh embedding & visible text.
     LaunchedEffect(cue.e.text) {
         val expectedRaw = CueTextEdit.fromEditable(field.text, hadEmbedding)
         if (expectedRaw != cue.e.text) {
@@ -998,7 +1118,21 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             field = TextFieldValue(clean, TextRange(clean.length))
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+    var stepMs by rememberSaveable { mutableLongStateOf(100L) }
+    var keepDuration by rememberSaveable { mutableStateOf(false) }
+    var editTimeDialog by remember { mutableStateOf(false) }
+    var dirDialog by remember { mutableStateOf(false) }
+
+    val durMs = (cue.e.endMs - cue.e.startMs).coerceAtLeast(0L)
+    val cps = remember(cue.e.text, cue.e.startMs, cue.e.endMs) { SubEdit.cps(cue.e.text, cue.e.startMs, cue.e.endMs) }
+    val lengths = remember(cue.e.text) { SubEdit.lineLengths(cue.e.text) }
+    val highCps = cps > SubEdit.MAX_CPS
+    val longLine = lengths.any { it > SubEdit.MAX_LINE_LENGTH }
+    val badDur = durMs < SubEdit.MIN_DISPLAY_MS || durMs > SubEdit.MAX_DISPLAY_MS
+    val multiLine = field.text.contains('\n')
+
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (pic != null) SubPicture(pic, Modifier.fillMaxWidth(), widthPx = if (big) 1600 else 1080)
         else if (big && ed.imagesFolder != null) DetailNoPicture(linked = true)
         CueMeta(i, cue.e, ed.flags(i))
@@ -1010,51 +1144,199 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                 ed.setText(i, CueTextEdit.fromEditable(v.text, hadEmbedding))
             },
             modifier = Modifier.fillMaxWidth(),
-            // 3.0.28: the match of the find and replace, lit in place
+            // match of find & replace lit in place
             visualTransformation = findHighlight(mappedHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
             // Natural content direction in the editing field so cursor & Backspace always match visual text order
             // (Arabic edits RTL, English edits LTR) while list & video preview keep raw file / rtlMode display.
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textDirection = TextDirection.Content,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                fontSize = if (big) 19.sp else 17.sp
+                fontSize = if (big) 18.sp else 16.5.sp
             ),
-            minLines = 2,
-            shape = RoundedCornerShape(16.dp),
+            minLines = 1,
+            maxLines = 4,
+            shape = RoundedCornerShape(15.dp),
             keyboardOptions = KeyboardOptions.Default
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimeStepper("البداية", cue.e.startMs, Modifier.weight(1f), onMinus = { ed.nudge(i, -100, 0) }, onPlus = { ed.nudge(i, 100, 0) })
-            TimeStepper("النهاية", cue.e.endMs, Modifier.weight(1f), onMinus = { ed.nudge(i, 0, -100) }, onPlus = { ed.nudge(i, 0, 100) })
+
+        // Live Subtitle Edit telemetry (CPS + per-line character lengths) & smart Auto-Break / Unbreak
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            CueMetricPill(
+                text = String.format(Locale.US, "\u2066%.1f\u2069 حرف/ث", cps),
+                warn = highCps
+            )
+            CueMetricPill(
+                text = "طول: \u2066${lengths.joinToString("/")}\u2069",
+                warn = longLine
+            )
+            if (field.text.isNotBlank()) {
+                val breakLabel = if (multiLine) "دمج في سطر" else "موازنة السطرين"
+                Text(
+                    breakLabel,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(scheme.primary.copy(alpha = if (dark) 0.18f else 0.12f))
+                        .clickable {
+                            if (multiLine) ed.unbreak(i) else ed.autoBreak(i)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
         }
+
+        // Precision timing header: step size selector + Start-keeps-duration toggle
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            listOf(10L to "10 م.ث", 100L to "100 م.ث", 500L to "500 م.ث", 1000L to "1 ث").forEach { (v, lbl) ->
+                val active = stepMs == v
+                Text(
+                    lbl,
+                    fontSize = 11.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    color = if (active) scheme.onPrimary else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (active) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.72f))
+                        .clickable { stepMs = v }
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                )
+            }
+            Spacer(Modifier.width(2.dp))
+            Text(
+                if (keepDuration) "تثبيت المدة ✓" else "تثبيت المدة",
+                fontSize = 11.sp,
+                fontWeight = if (keepDuration) FontWeight.Bold else FontWeight.Medium,
+                color = if (keepDuration) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (keepDuration) scheme.primary.copy(alpha = 0.16f) else scheme.surfaceContainerHighest.copy(alpha = 0.6f))
+                    .border(
+                        width = if (keepDuration) 1.dp else 0.dp,
+                        color = if (keepDuration) scheme.primary.copy(alpha = 0.5f) else Color.Transparent,
+                        shape = RoundedCornerShape(50)
+                    )
+                    .clickable { keepDuration = !keepDuration }
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            )
+        }
+
+        // Start & End Liquid Glass time cards (tapping timecode opens direct HH:MM:SS,mmm editor)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CueTimeCard(
+                label = "البداية",
+                valueText = Timestamps.srt(cue.e.startMs),
+                modifier = Modifier.weight(1f),
+                onTapValue = { editTimeDialog = true },
+                onMinus = {
+                    if (keepDuration) ed.setStartKeepDuration(i, (cue.e.startMs - stepMs).coerceAtLeast(0))
+                    else ed.nudge(i, -stepMs, 0)
+                },
+                onPlus = {
+                    if (keepDuration) ed.setStartKeepDuration(i, cue.e.startMs + stepMs)
+                    else ed.nudge(i, stepMs, 0)
+                }
+            )
+            CueTimeCard(
+                label = "النهاية",
+                valueText = Timestamps.srt(cue.e.endMs),
+                modifier = Modifier.weight(1f),
+                onTapValue = { editTimeDialog = true },
+                onMinus = { ed.nudge(i, 0, -stepMs) },
+                onPlus = { ed.nudge(i, 0, stepMs) }
+            )
+        }
+
+        // Duration precision bar
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (badDur) Amber.copy(alpha = 0.14f) else scheme.surfaceContainerHighest.copy(alpha = 0.62f))
+                .border(
+                    width = 0.8.dp,
+                    color = if (badDur) Amber.copy(alpha = 0.45f) else scheme.outlineVariant.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "المدة",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (badDur) Amber else scheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.weight(1f))
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StepButton("−") { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }
+                    Text(
+                        String.format(Locale.US, "\u2066%.3f\u2069 ث", durMs / 1000.0),
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                        color = if (badDur) Amber else scheme.onSurface,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { editTimeDialog = true }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                    StepButton("+") { ed.setDuration(i, durMs + stepMs) }
+                }
+            }
+        }
+
         if (pic != null && (pic.startMs != cue.e.startMs || pic.endMs != cue.e.endMs)) {
             LiquidButton(onClick = { ed.timesFromPicture(i) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                 Icon(AppIcons.Sync, null, Modifier.size(18.dp))
-                Text("وقت الصورة: ⁦${Timestamps.srt(pic.startMs)} → ${Timestamps.srt(pic.endMs)}⁩", maxLines = 1, fontSize = 13.sp)
+                Text("مطابقة وقت الصورة: \u2066${Timestamps.srt(pic.startMs)} → ${Timestamps.srt(pic.endMs)}\u2069", maxLines = 1, fontSize = 12.5.sp)
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            CueAction(AppIcons.Merge, "دمج بالتالي", enabled = i < ed.cues.size - 1) { ed.mergeNext(i) }
-            CueAction(AppIcons.Split, "تقسيم", enabled = cue.e.text.isNotBlank()) {
+
+        // Sculpted Liquid Glass cue action dock
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(scheme.surfaceContainerHighest.copy(alpha = if (dark) 0.56f else 0.72f))
+                .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 4.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            CueAction(AppIcons.Merge, "دمج", enabled = i < ed.cues.size - 1, modifier = Modifier.weight(1f)) { ed.mergeNext(i) }
+            CueAction(AppIcons.Split, "تقسيم", enabled = cue.e.text.isNotBlank(), modifier = Modifier.weight(1f)) {
                 val edAt = field.selection.start.takeIf { field.selection.collapsed && it in 1 until field.text.length }
                 val rawAt = edAt?.let { CueTextEdit.editableToRawOffset(cue.e.text, it) }
                 ed.split(i, rawAt)
             }
-            CueAction(AppIcons.Insert, "إدراج بعده") { ed.insertAfter(i) }
-            Box {
-                var dir by remember { mutableStateOf(false) }
-                CueAction(AppIcons.Direction, "اتجاه") { dir = true }
-                DropdownMenu(dir, onDismissRequest = { dir = false }) {
-                    RtlTool.entries.forEach { t ->
-                        DropdownMenuItem(
-                            text = { Column { Text(t.title); Text(t.note, fontSize = 11.sp, color = scheme.onSurfaceVariant) } },
-                            onClick = { dir = false; ed.rtlTool(i, t) }
-                        )
-                    }
+            CueAction(
+                icon = AppIcons.Insert,
+                label = "إدراج",
+                modifier = Modifier.weight(1f),
+                onLongClick = {
+                    ed.insertBefore(i)
+                    vm.message = "أُدرج سطر جديد قبل السطر #${i + 1}"
                 }
-            }
-            CueAction(Icons.Filled.Delete, "حذف", tint = scheme.error) { ed.delete(i) }
+            ) { ed.insertAfter(i) }
+            CueAction(AppIcons.Direction, "اتجاه", modifier = Modifier.weight(1f)) { dirDialog = true }
+            CueAction(Icons.Filled.Delete, "حذف", tint = scheme.error, modifier = Modifier.weight(1f)) { ed.delete(i) }
         }
+
         if (!big) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { ed.selected = (i - 1).coerceAtLeast(0) }, enabled = i > 0) { Text("→ السابق") }
@@ -1068,45 +1350,137 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             }
         }
     }
-}
 
-@Composable
-private fun CueAction(icon: ImageVector, label: String, enabled: Boolean = true, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
-    val c = if (enabled) tint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-    Column(
-        Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 6.dp)
-            .widthIn(min = 54.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(icon, null, Modifier.size(22.dp), tint = c)
-        Spacer(Modifier.height(3.dp))
-        Text(label, fontSize = 11.sp, color = c, maxLines = 1)
+    if (dirDialog) {
+        LiquidDialog(
+            onDismissRequest = { dirDialog = false },
+            title = swashTitle("اتجاه السطر #${i + 1}"),
+            actions = listOf(LiquidDialogAction("إغلاق", DialogActionStyle.Quiet) { dirDialog = false })
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RtlTool.entries.forEach { t ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.onSurface.copy(alpha = 0.07f))
+                            .clickable {
+                                dirDialog = false
+                                ed.rtlTool(i, t)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    ) {
+                        Text(t.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                        Hint(t.note)
+                    }
+                }
+            }
+        }
+    }
+
+    if (editTimeDialog) {
+        DirectTimeDialog(
+            index = i,
+            startMs = cue.e.startMs,
+            endMs = cue.e.endMs,
+            onDismiss = { editTimeDialog = false },
+            onSave = { sMs, eMs ->
+                ed.setTimes(i, sMs, eMs)
+                editTimeDialog = false
+            }
+        )
     }
 }
 
-/** A time with a step down and up (100 ms). */
 @Composable
-private fun TimeStepper(label: String, ms: Long, modifier: Modifier = Modifier, onMinus: () -> Unit, onPlus: () -> Unit) {
+private fun CueMetricPill(text: String, warn: Boolean) {
     val scheme = MaterialTheme.colorScheme
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = if (warn) FontWeight.Bold else FontWeight.Medium,
+        color = if (warn) Amber else scheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (warn) Amber.copy(alpha = 0.16f) else scheme.surfaceContainerHighest.copy(alpha = 0.68f))
+            .padding(horizontal = 9.dp, vertical = 3.dp)
+    )
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun CueAction(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean = true,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit
+) {
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val c = if (enabled) tint else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHighest.copy(alpha = 0.7f))
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(13.dp))
+            .combinedClickable(
+                enabled = enabled,
+                onLongClick = onLongClick?.let { cb ->
+                    {
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        cb()
+                    }
+                },
+                onClick = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            )
+            .padding(horizontal = 3.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(icon, null, Modifier.size(20.dp), tint = c)
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Medium, color = c, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** Tactile Liquid Glass timing stepper card; tapping the timecode opens direct HH:MM:SS,mmm entry. */
+@Composable
+private fun CueTimeCard(
+    label: String,
+    valueText: String,
+    modifier: Modifier = Modifier,
+    onTapValue: () -> Unit,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(15.dp))
+            .background(scheme.surfaceContainerHighest.copy(alpha = if (dark) 0.64f else 0.78f))
+            .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f), RoundedCornerShape(15.dp))
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // in the reading order of a time: minus on the left, plus on the right, whatever the language
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StepButton("−", onMinus)
-                    Text(Timestamps.srt(ms), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 2.dp))
-                    StepButton("+", onPlus)
-                }
+        Spacer(Modifier.height(1.dp))
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepButton("−", onMinus)
+                Text(
+                    valueText,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onTapValue)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                )
+                StepButton("+", onPlus)
             }
         }
     }
@@ -1114,10 +1488,102 @@ private fun TimeStepper(label: String, ms: Long, modifier: Modifier = Modifier, 
 
 @Composable
 private fun StepButton(text: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(scheme.primary.copy(alpha = 0.11f))
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = scheme.primary) }
+}
+
+/** Direct millisecond-accurate HH:MM:SS,mmm & duration editor dialog for a single cue. */
+@Composable
+private fun DirectTimeDialog(
+    index: Int,
+    startMs: Long,
+    endMs: Long,
+    onDismiss: () -> Unit,
+    onSave: (Long, Long) -> Unit
+) {
+    val scheme = MaterialTheme.colorScheme
+    var startText by remember(startMs) { mutableStateOf(Timestamps.srt(startMs)) }
+    var endText by remember(endMs) { mutableStateOf(Timestamps.srt(endMs)) }
+    var durText by remember(startMs, endMs) { mutableStateOf(String.format(Locale.ROOT, "%.3f", (endMs - startMs).coerceAtLeast(0L) / 1000.0)) }
+
+    val parsedStart = SyncTools.parseTimecode(startText)
+    val parsedEnd = SyncTools.parseTimecode(endText)
+    val valid = parsedStart != null && parsedEnd != null && parsedEnd >= parsedStart
+
+    LiquidDialog(
+        onDismissRequest = onDismiss,
+        title = swashTitle("توقيت السطر #${index + 1}"),
+        description = "أدخل التوقيت بصيغة ساعة:دقيقة:ثانية,مللي أو عدّل المدة بالثواني.",
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = onDismiss),
+            LiquidDialogAction("حفظ", DialogActionStyle.Solid, enabled = valid) {
+                if (parsedStart != null && parsedEnd != null) onSave(parsedStart, parsedEnd)
+            }
+        )
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                OutlinedTextField(
+                    startText,
+                    { v ->
+                        startText = v
+                        val s = SyncTools.parseTimecode(v)
+                        val e = SyncTools.parseTimecode(endText)
+                        if (s != null && e != null && e >= s) {
+                            durText = String.format(Locale.ROOT, "%.3f", (e - s) / 1000.0)
+                        }
+                    },
+                    label = { Text("البداية") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    endText,
+                    { v ->
+                        endText = v
+                        val s = SyncTools.parseTimecode(startText)
+                        val e = SyncTools.parseTimecode(v)
+                        if (s != null && e != null && e >= s) {
+                            durText = String.format(Locale.ROOT, "%.3f", (e - s) / 1000.0)
+                        }
+                    },
+                    label = { Text("النهاية") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    durText,
+                    { v ->
+                        durText = v
+                        val s = SyncTools.parseTimecode(startText)
+                        val dSec = v.replace(',', '.').trim().toDoubleOrNull()
+                        if (s != null && dSec != null && dSec >= 0.1) {
+                            endText = Timestamps.srt(s + Math.round(dSec * 1000.0))
+                        }
+                    },
+                    label = { Text("المدة (ثانية)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (!valid) {
+                Text("تأكد من صحة الصيغة وأن النهاية ليست قبل البداية.", fontSize = 12.sp, color = scheme.error)
+            }
+        }
+    }
 }
 
 /**
