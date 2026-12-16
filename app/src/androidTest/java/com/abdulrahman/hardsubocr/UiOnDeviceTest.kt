@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -276,6 +277,8 @@ class UiOnDeviceTest {
         val show: (ComponentActivity) -> Unit = { act ->
             val model = ViewModelProvider(act)[MainViewModel::class.java]
             vm = model
+            // 3.0.45: edge to edge, as MainActivity draws (the bars over the app, not black bands beside it)
+            act.enableEdgeToEdge()
             act.setContent {
                 // 3.0.45: the window at the screen's full rate, as MainActivity asks for it
                 com.abdulrahman.hardsubocr.ui.ScreenRateEffect()
@@ -395,6 +398,32 @@ class UiOnDeviceTest {
                 inst.runOnMainSync { tab = Tab.EXTRACT }
                 Thread.sleep(800)
             }
+            // 3.0.45 (early: the end of this test is past the step's time on the emulator): the settings list scrolled
+            // to its end — it runs on under the navigation bar, edge to edge — then the guided setup, two steps
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(1500)
+            run {
+                val dm = inst.targetContext.resources.displayMetrics
+                val x = dm.widthPixels * 0.5f
+                repeat(3) {
+                    drag(x to dm.heightPixels * 0.75f, x to dm.heightPixels * 0.25f)
+                    Thread.sleep(700)
+                }
+                Thread.sleep(1500)
+                shot("dev_9a_settings_bottom")
+            }
+            inst.runOnMainSync { tab = Tab.EXTRACT; setup = 0 }
+            waitText("اختبار المعالج الرسومي")
+            Thread.sleep(2000)
+            shot("dev_9b_setup_processing")
+            if (tapText("التالي")) {
+                waitText("في الصور")
+                Thread.sleep(2000)
+                shot("dev_9c_setup_merge")
+            }
+            note("setup: shown")
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(800)
             // the editor with the clip linked, a line open at 12 s
             inst.runOnMainSync {
                 val m = vm!!
@@ -752,31 +781,7 @@ class UiOnDeviceTest {
             inst.runOnMainSync { tab = Tab.SETTINGS }
             Thread.sleep(3000)
             shot("dev_8c_dark_settings")
-            // 3.0.45: the settings list scrolled to its end: it runs on under the navigation bar, edge to edge
-            run {
-                val dm = inst.targetContext.resources.displayMetrics
-                val x = dm.widthPixels * 0.5f
-                repeat(3) {
-                    drag(x to dm.heightPixels * 0.75f, x to dm.heightPixels * 0.25f)
-                    Thread.sleep(700)
-                }
-                Thread.sleep(1500)
-                shot("dev_9a_settings_bottom")
-            }
             inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
-            // 3.0.45: the guided setup: its first step, then the next one (its own button)
-            inst.runOnMainSync { setup = 0 }
-            waitText("اختبار المعالج الرسومي")
-            Thread.sleep(2000)
-            shot("dev_9b_setup_processing")
-            if (tapText("التالي")) {
-                waitText("في الصور")
-                Thread.sleep(2000)
-                shot("dev_9c_setup_merge")
-            }
-            note("setup: shown")
-            inst.runOnMainSync { setup = -1 }
-            Thread.sleep(800)
         } finally {
             File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
             current().let { a -> inst.runOnMainSync { a?.finish() } }
