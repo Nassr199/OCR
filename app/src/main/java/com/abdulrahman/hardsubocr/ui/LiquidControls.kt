@@ -798,7 +798,7 @@ fun LiquidDialog(
         )
     ) {
         // 3.0.45: a dialog is a window of its own: it votes for the screen's full rate too (ScreenRate.kt)
-        ScreenRateEffect(com.abdulrahman.hardsubocr.ui.theme.Appearance.highRefresh)
+        ScreenRateEffect()
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()

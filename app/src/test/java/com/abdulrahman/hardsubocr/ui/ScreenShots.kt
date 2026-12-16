@@ -883,20 +883,13 @@ class ScreenShots {
     }
     /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_86_setup_processing_gpu() = setupShot("phone_86_setup_processing_gpu", 0) {
-        rule.onNodeWithText("هل يعمل Vulkan على جوالي؟").performScrollTo()
+        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
         rule.mainClock.advanceTimeBy(800)
     }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_setup_processing() = setupShot("land_30_setup_processing", 0)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_setup_merge() = setupShot("land_31_setup_merge", 1)
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_30_setup_merge() = setupShot("tablet_30_setup_merge", 1)
 
-    /** Appearance, at its last card: the screen's refresh rate, its rates and the measure. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_87_appearance_rate() = shot("phone_87_appearance_rate", Tab.SETTINGS) {
-        rule.onNodeWithText("المظهر").performClick()
-        rule.mainClock.advanceTimeBy(1_500)
-        rule.onNodeWithText("قياس الإطارات أثناء الحركة").performScrollTo()
-        rule.mainClock.advanceTimeBy(800)
-    }
     /** The settings list with the guided setup's row at the head of «المعالجة». */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_88_settings_setup_row() = shot("phone_88_settings_setup_row", Tab.SETTINGS)
 }

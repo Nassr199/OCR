@@ -219,11 +219,6 @@ class Settings(context: Context) {
         get() = sp.getBoolean("setup_done", false)
         set(v) = putBool("setup_done", v)
 
-    /** 3.0.45: the screen at its full refresh rate while the app is on it (on unless turned off). */
-    var highRefresh: Boolean
-        get() = sp.getBoolean("screen_high_refresh", true)
-        set(v) = putBool("screen_high_refresh", v)
-
     /** 3.0.29: the dark is the night's true black (OLED). */
     var themeBlack: Boolean
         get() = sp.getBoolean("theme_black", false)

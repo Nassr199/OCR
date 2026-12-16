@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,81 +141,6 @@ internal fun AppearancePage(s: Settings) {
             Modifier.padding(top = 6.dp, start = 4.dp)
         )
     }
-    SettingsCard("سلاسة الحركة") { ScreenRateCard(s) }
-}
-
-/**
- * 3.0.45: the screen's refresh rate (ScreenRate.kt): the request, on or off; the display's top rate and its rate
- * now; and a measure of the frames the app itself draws in a second while something moves (a line drawn across
- * the card for a second and a half, each frame counted) — what the eye sees, on this phone.
- */
-@Composable
-private fun ScreenRateCard(s: Settings) {
-    val scheme = MaterialTheme.colorScheme
-    val view = androidx.compose.ui.platform.LocalView.current
-    var readAt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    val top = androidx.compose.runtime.remember(view, readAt) { view.display?.let { ScreenRate.fastest(it).refreshRate } }
-    val now = androidx.compose.runtime.remember(view, readAt) { view.display?.refreshRate }
-    // the mode changes a moment after the window asks: read again then
-    androidx.compose.runtime.LaunchedEffect(Appearance.highRefresh) {
-        kotlinx.coroutines.delay(600)
-        readAt++
-    }
-    SwitchRow(
-        "أعلى معدل تحديث للشاشة",
-        "يطلب التطبيق أعلى معدل تدعمه شاشتك ما دام ظاهرًا، فيبقى التمرير والانتقال بسلاسة شاشتك كاملة، حتى وفيديو مفتوح في المحرر. يستهلك بطارية أكثر قليلًا. أطفئه ليقرر الجوال بنفسه كما كان.",
-        Appearance.highRefresh
-    ) { Appearance.highRefresh = it; s.highRefresh = it }
-    Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StatTile("أعلى ما تدعمه الشاشة", top?.let { "${kotlin.math.round(it).toInt()} هرتز" } ?: "—", scheme.primary, Modifier.weight(1f))
-        StatTile("معدل الشاشة الآن", now?.let { "${kotlin.math.round(it).toInt()} هرتز" } ?: "—", scheme.primary, Modifier.weight(1f))
-    }
-    Spacer(Modifier.height(10.dp))
-    var measuring by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var measured by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Float?>(null) }
-    val sweep = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(measuring) {
-        if (!measuring) return@LaunchedEffect
-        val start = androidx.compose.runtime.withFrameNanos { it }
-        var frames = 0
-        var last = start
-        while (last - start < 1_500_000_000L) {
-            last = androidx.compose.runtime.withFrameNanos { it }
-            frames++
-            sweep.floatValue = ((last - start) / 1_500_000_000f).coerceIn(0f, 1f)
-        }
-        measured = if (last > start) frames * 1_000_000_000f / (last - start) else null
-        sweep.floatValue = 0f
-        readAt++
-        measuring = false
-    }
-    // the moving line the measure draws (and counts): each frame a new picture, as a scroll is
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(scheme.outlineVariant.copy(alpha = 0.35f))
-            .drawBehind {
-                val f = sweep.floatValue
-                if (f > 0f) drawRect(scheme.primary, size = Size(size.width * f, size.height))
-            }
-    )
-    Spacer(Modifier.height(10.dp))
-    LiquidButton(
-        onClick = { measured = null; measuring = true },
-        enabled = !measuring,
-        material = GlassMaterial.Clear,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text(if (measuring) "جارٍ القياس…" else "قياس الإطارات أثناء الحركة") }
-    val m = measured
-    Hint(
-        if (m != null) "رسم التطبيق ${kotlin.math.round(m).toInt()} إطارًا في الثانية أثناء الحركة على هذا الجوال" +
-            (if (top != null && m < top * 0.85f) " — أقل من معدل الشاشة: الجوال لم يعطِ التطبيق معدله الأعلى (توفير الطاقة أو إعداد معدل التحديث في الجوال)." else ".")
-        else "يقيس ما يراه المستخدم فعلًا: عدد الإطارات التي يرسمها التطبيق في الثانية أثناء الحركة.",
-        Modifier.padding(top = 6.dp, start = 4.dp)
-    )
 }
 
 /**

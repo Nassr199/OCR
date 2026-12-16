@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             // 3.0.45: the screen at its full refresh rate while the app is on it (ScreenRate.kt)
-            ScreenRateEffect(com.abdulrahman.hardsubocr.ui.theme.Appearance.highRefresh)
+            ScreenRateEffect()
             // 3.0.26: the status and navigation bars' icons follow the app's light or dark, not only the phone's
             val dark = com.abdulrahman.hardsubocr.ui.theme.Appearance.dark(androidx.compose.foundation.isSystemInDarkTheme())
             LaunchedEffect(dark) {

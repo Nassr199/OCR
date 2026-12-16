@@ -277,6 +277,8 @@ class UiOnDeviceTest {
             val model = ViewModelProvider(act)[MainViewModel::class.java]
             vm = model
             act.setContent {
+                // 3.0.45: the window at the screen's full rate, as MainActivity asks for it
+                com.abdulrahman.hardsubocr.ui.ScreenRateEffect()
                 AppTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         if (roi) RoiScreen(model, onBack = {})
@@ -764,7 +766,7 @@ class UiOnDeviceTest {
             inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
             // 3.0.45: the guided setup: its first step, then the next one (its own button)
             inst.runOnMainSync { setup = 0 }
-            waitText("هل يعمل Vulkan على جوالي؟")
+            waitText("اختبار المعالج الرسومي")
             Thread.sleep(2000)
             shot("dev_9b_setup_processing")
             if (tapText("التالي")) {

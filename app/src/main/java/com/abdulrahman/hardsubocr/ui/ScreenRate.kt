@@ -2,13 +2,15 @@ package com.abdulrahman.hardsubocr.ui
 
 import android.app.Activity
 import android.content.ContextWrapper
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.view.Display
 import android.view.View
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -27,8 +29,8 @@ import androidx.compose.ui.window.DialogWindowProvider
  *  - on Android 15 and later, the window's Compose view votes "high" each time it draws
  *    ([View.setRequestedFrameRate] with [View.REQUESTED_FRAME_RATE_CATEGORY_HIGH]), so a screen that adapts its rate
  *    to what is drawn (adaptive refresh rate) goes to its top rate while anything moves, and rests when nothing does.
- * Off (Settings → Appearance), the window asks for nothing and the view votes as it did before: the phone decides.
- * A phone set by its owner to 60 Hz, or saving battery, keeps its limit: an app's request is only a preference.
+ * Always on, nothing to set. A phone set by its owner to 60 Hz, or saving battery, or too warm, keeps its limit: an
+ * app's request is a preference the system weighs, not an order.
  */
 object ScreenRate {
     /** The display's fastest mode at the resolution it shows now (its current mode when none is faster). */
@@ -52,9 +54,9 @@ object ScreenRate {
         return null
     }
 
-    /** Asks for the fastest mode on [window] ([on]) or for none; only when that changes what the window asks for. */
-    fun apply(window: Window, display: Display?, on: Boolean) {
-        val want = if (on && display != null) fastest(display).modeId else 0
+    /** Asks for the fastest mode on [window]; only when that changes what the window asks for. */
+    fun apply(window: Window, display: Display?) {
+        val want = if (display != null) fastest(display).modeId else 0
         val lp = window.attributes
         if (lp.preferredDisplayModeId == want) return
         lp.preferredDisplayModeId = want
@@ -63,23 +65,32 @@ object ScreenRate {
 }
 
 /**
- * The window this is composed in at the screen's full rate while [on] (see [ScreenRate]). Asked again when the
- * screen's size or orientation changes (a mode is the display's, at one resolution). In the activity and in each
- * dialog, which is a window of its own.
+ * The window this is composed in at the screen's full rate, always (see [ScreenRate]): asked when composed, again
+ * when the screen's size or orientation changes, and again whenever the display itself changes (a mode switched,
+ * a resolution changed in the phone's settings), so a request the system dropped is made anew. Nothing to set and
+ * nothing shown: it works in the background. In the activity and in each dialog, which is a window of its own.
  */
 @Composable
-fun ScreenRateEffect(on: Boolean) {
+fun ScreenRateEffect() {
     val view = LocalView.current
     val config = LocalConfiguration.current
-    // the view's own vote before this changed it, to put back when turned off
-    val before = remember(view) { if (Build.VERSION.SDK_INT >= 35) view.requestedFrameRate else 0f }
-    DisposableEffect(view, on, config.orientation, config.screenWidthDp, config.screenHeightDp, config.densityDpi) {
-        runCatching {
-            ScreenRate.windowOf(view)?.let { ScreenRate.apply(it, view.display, on) }
-            if (Build.VERSION.SDK_INT >= 35) {
-                view.requestedFrameRate = if (on) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else before
+    DisposableEffect(view, config.orientation, config.screenWidthDp, config.screenHeightDp, config.densityDpi) {
+        val ask = {
+            runCatching {
+                ScreenRate.windowOf(view)?.let { ScreenRate.apply(it, view.display) }
+                if (Build.VERSION.SDK_INT >= 35) view.requestedFrameRate = View.REQUESTED_FRAME_RATE_CATEGORY_HIGH
             }
+            Unit
         }
-        onDispose { }
+        ask()
+        val displays = view.context.getSystemService(DisplayManager::class.java)
+        val listener = object : DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            // asks only when what it would ask differs from what the window asks now (ScreenRate.apply): no loop
+            override fun onDisplayChanged(displayId: Int) { if (displayId == view.display?.displayId) ask() }
+        }
+        runCatching { displays?.registerDisplayListener(listener, Handler(Looper.getMainLooper())) }
+        onDispose { runCatching { displays?.unregisterDisplayListener(listener) } }
     }
 }

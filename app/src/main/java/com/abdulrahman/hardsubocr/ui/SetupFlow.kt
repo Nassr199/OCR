@@ -66,7 +66,7 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
  * of one subtitle are merged, and what becomes of the subtitle images afterwards.
  *
  * Drawn as the extraction tab's step card is (3.0.31): the same glass card, the ring of three arcs lit as each
- * step is done with the step's icon inside, «الخطوة ٢ من ٣» above its title; the choices as the app's liquid
+ * step is done with the step's icon inside, «الخطوة 2 من 3» above its title; the choices as the app's liquid
  * tiles and lists; its buttons the Liquid controls (3.0.40), side by side, 48 dp. Steps move along the reading
  * direction (shared axis); back goes a step back.
  *
@@ -178,7 +178,7 @@ private class SetupStepInfo(val title: String, val note: String, val icon: Image
 private fun stepInfo(k: Int, summary: String): SetupStepInfo = when (k) {
     0 -> SetupStepInfo(
         "معالجة الفيديو",
-        "تحليل الإطارات أثقل ما في استخراج الفيديو. النتيجة واحدة في كل طريقة (تُطابَق كل طريقة بالأخرى بكسلًا بكسل أثناء التحليل، وأي اختلاف يوقفها)، والفرق في السرعة وحدها.",
+        "كيف تُحلَّل إطارات الفيديو بحثًا عن الترجمة. كل الطرق تعطي النتيجة نفسها، والفرق في السرعة فقط.",
         AppIcons.Tune
     )
     1 -> SetupStepInfo(
@@ -197,7 +197,7 @@ private fun stepInfo(k: Int, summary: String): SetupStepInfo = when (k) {
 /** What the setup will save (its last page), line by line. */
 private fun summary(vm: MainViewModel, rust: Boolean, gpu: Boolean, merge: Choice, images: ImagesAfter, rustAvailable: Boolean): String =
     listOf(
-        "المعالجة: " + (if (rust && rustAvailable) "Rust" else "Kotlin") + (if (gpu) " مع Vulkan" else " على المعالج المركزي وحده"),
+        "المعالجة: " + (if (rust && rustAvailable) "سريع (Rust)" else "أساسي (Kotlin)") + (if (gpu) "، مع المعالج الرسومي" else "، بدون المعالج الرسومي"),
         "الدمج: " + vm.mergeLabel(merge),
         "الصور: " + imagesLabel(images)
     ).joinToString("\n")
@@ -290,39 +290,39 @@ private fun ProcessingChoices(
     SettingsCard("المعالج المركزي") {
         LiquidTiles(
             listOf(
-                TileSpec("🦀", "Rust", "كود أصلي بتعليمات NEON على أنوية جوالك", badge = if (rustAvailable) "موصى به" else null, icon = AppIcons.Sparkle, mark = Color(0xFFFFA25C) to Color(0xFFD9482B)),
-                TileSpec("⚙", "Kotlin", "طريقة 3.0.33 كما هي", icon = AppIcons.Tune, mark = Color(0xFFA594FF) to Color(0xFF5845D2))
+                TileSpec("🦀", "سريع (Rust)", "أسرع عادةً", badge = if (rustAvailable) "موصى به" else null, icon = AppIcons.Sparkle, mark = Color(0xFFFFA25C) to Color(0xFFD9482B)),
+                TileSpec("⚙", "أساسي (Kotlin)", "للمقارنة أو عند مشكلة", icon = AppIcons.Tune, mark = Color(0xFFA594FF) to Color(0xFF5845D2))
             ),
             selected = if (rust && rustAvailable) 0 else 1,
             enabled = rustAvailable,
             modifier = Modifier.padding(top = 4.dp)
         ) { onRust(it == 0) }
         Hint(
-            if (!rustAvailable) "مكتبة Rust غير متاحة على هذا الجهاز: يعمل Kotlin."
-            else if (rust) "يحلل Rust كل إطار على الأنوية ويتابع الأسطر على خيط مستقل بينما يُفك ترميز الإطار التالي. يُطابَق بـ Kotlin أثناء التحليل، ولا يبقى إلا إن كان أسرع منه على جوالك؛ وإلا عاد التحليل إلى Kotlin وحده."
-            else "Kotlin هو الطريقة التي يُطابَق بها Rust: النتيجة نفسها، أبطأ عادةً. اختره لتقارن السرعة على الحلقة نفسها.",
+            if (!rustAvailable) "الطريقة السريعة غير متاحة على هذا الجهاز، فتعمل الطريقة الأساسية."
+            else if (rust) "يقارن التطبيق نتيجته بالطريقة الأساسية أثناء التحليل. إن اختلفت النتيجة أو لم يكن أسرع على جوالك، رجع إلى الطريقة الأساسية تلقائيًا."
+            else "الطريقة التي تُقارَن بها الطريقة السريعة. النتيجة نفسها، وعادةً أبطأ.",
             Modifier.padding(top = 8.dp, start = 4.dp)
         )
     }
     SettingsCard("المعالج الرسومي") {
         LiquidTiles(
             listOf(
-                TileSpec("🧮", "المعالج المركزي وحده", "بلا تجربة المعالج الرسومي", icon = AppIcons.Activity, mark = Color(0xFF6FD3B8) to Color(0xFF1E8C78)),
-                TileSpec("🖥", "مع Vulkan", "يُجرَّب على المعالج الرسومي", icon = AppIcons.Scan, mark = Color(0xFF64B5FF) to Color(0xFF2F5BD8))
+                TileSpec("🧮", "بدون المعالج الرسومي", "المعالج المركزي فقط", icon = AppIcons.Activity, mark = Color(0xFF6FD3B8) to Color(0xFF1E8C78)),
+                TileSpec("🖥", "مع المعالج الرسومي", "عبر Vulkan، إن ناسب جوالك", icon = AppIcons.Scan, mark = Color(0xFF64B5FF) to Color(0xFF2F5BD8))
             ),
             selected = if (gpu) 1 else 0,
             enabled = true,
             modifier = Modifier.padding(top = 4.dp)
         ) { onGpu(it == 1) }
         Hint(
-            if (gpu) "يحلل المحرك أول 30 إطارًا على المعالجين معًا ويطابق النتيجتين بكسلًا بكسل، ثم يُبقي المعالج الرسومي ما لم تكن أنوية المعالج المركزي أسرع منه بأكثر من الربع. على جوال أنويته قوية قد يكون «المعالج المركزي وحده» أسرع."
-            else "كل التحليل على أنوية المعالج المركزي، بلا تجربة ولا مقارنة في أول الإطارات.",
+            if (gpu) "في أول 30 إطارًا يحلل التطبيق على المعالجين ويقارن النتيجة والسرعة، ثم يكمل على المعالج الرسومي ما لم يكن المعالج المركزي أسرع منه بوضوح. في بعض الجوالات يكون «بدون المعالج الرسومي» أسرع."
+            else "كل التحليل على المعالج المركزي من البداية.",
             Modifier.padding(top = 8.dp, start = 4.dp)
         )
-        Hint("سجل كل استخراج يذكر أي معالج عمل وكم إطارًا في الثانية، فتقارن على جوالك.", Modifier.padding(top = 4.dp, start = 4.dp))
+        Hint("سجل الاستخراج يذكر المعالج الذي استُعمل وسرعته.", Modifier.padding(top = 4.dp, start = 4.dp))
         Spacer(Modifier.height(8.dp))
         LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-            Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "هل يعمل Vulkan على جوالي؟")
+            Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
         }
         val test = vm.gpuTest
         ResultLine(test, ok = test != null && !test.contains("✖") && !test.contains("⚠"))
@@ -349,7 +349,7 @@ private fun MergeChoices(vm: MainViewModel, merge: Choice, onMerge: (Choice) -> 
         MergePreview(mode)
         Hint(
             (if (merge == Choice.AUTO) "مع ${engineName(vm.engine)} (المحرك المختار الآن): ${modeName(mode)}. " else "") +
-                "النتيجة محسوبة بدالة الدمج نفسها التي يستعملها التطبيق.",
+                "المثال يُحسب بطريقة الدمج نفسها التي يستعملها التطبيق.",
             Modifier.padding(top = 8.dp, start = 4.dp)
         )
     }
