@@ -222,6 +222,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(0) }  // 0 all, 1 to review
     var searching by rememberSaveable { mutableStateOf(false) }
+    var stepMs by rememberSaveable { mutableLongStateOf(100L) }
+    var keepDuration by rememberSaveable { mutableStateOf(false) }
     var toolsMenu by remember { mutableStateOf(false) }
     var returnToTools by remember { mutableStateOf(false) }
     var pointSyncFromSync by remember { mutableStateOf(false) }
@@ -374,7 +376,12 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                         contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
                                     ) {
                                         items(shown, key = { ed.cues[it].id }) { i ->
-                                            CueCard(vm, i, Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp))
+                                            CueCard(
+                                                vm, i,
+                                                stepMs = stepMs, onStepMs = { stepMs = it },
+                                                keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
                                         }
                                         if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                     }
@@ -403,12 +410,14 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     contentPadding = PaddingValues(bottom = chrome.bottom)
                                 ) {
                                     items(shown, key = { ed.cues[it].id }) { i ->
-                                        CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
+                                        CueRow(vm, i, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                                     }
                                     if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                 }
                             }
-                            BoxWithConstraints(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 12.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
+                            // Bottom inset lives inside the scrollable detail column so the cue action dock
+                            // never hard-clips above the gesture bar in landscape two-pane mode.
+                            BoxWithConstraints(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 8.dp, end = 16.dp, start = 4.dp)) {
                                 val colH = maxHeight
                                 Column(Modifier.fillMaxSize()) {
                                     // 3.0.28: the video above the open line; 3.0.29: its height dragged by the bar under it
@@ -428,10 +437,21 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                             vm = vm,
                                             review = review,
                                             hasVideo = slot != null,
+                                            bottomPadding = chrome.bottom,
                                             onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
                                             onPointSync = { returnToTools = false; pointSyncFromSync = false; page = 4 }
-                                        ) else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-                                            CueEditor(vm, i, big = true)
+                                        ) else Column(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState())
+                                                .imePadding()
+                                                .padding(bottom = chrome.bottom)
+                                        ) {
+                                            CueEditor(
+                                                vm, i, big = true,
+                                                stepMs = stepMs, onStepMs = { stepMs = it },
+                                                keepDuration = keepDuration, onKeepDuration = { keepDuration = it }
+                                            )
                                         }
                                     }
                                 }
@@ -465,7 +485,12 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
                                 ) {
                                     items(shown, key = { ed.cues[it].id }) { i ->
-                                        CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
+                                        CueCard(
+                                            vm, i,
+                                            stepMs = stepMs, onStepMs = { stepMs = it },
+                                            keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                        )
                                     }
                                     if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                 }
@@ -903,7 +928,15 @@ private fun EmptyFilter(filter: Int) {
 /** A cue on a phone: its picture, its times, its text; chosen, it opens in place to edit. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
+private fun CueCard(
+    vm: MainViewModel,
+    i: Int,
+    stepMs: Long,
+    onStepMs: (Long) -> Unit,
+    keepDuration: Boolean,
+    onKeepDuration: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val ed = vm.editor
     val cue = ed.cues.getOrNull(i) ?: return
     val selected = ed.selected == i && !ed.marking
@@ -915,12 +948,19 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
         when { selected || marked -> scheme.primary.copy(alpha = 0.7f); now -> scheme.tertiary.copy(alpha = 0.85f); else -> Color.Transparent },
         Motion.quick(), label = "cueRing"
     )
+    val cardShape = RoundedCornerShape(24.dp)
     Column(
         modifier
             .fillMaxWidth()
-            .glassCard(RoundedCornerShape(24.dp), refract = false)
-            .border(1.5.dp, ring, RoundedCornerShape(24.dp))
-            .animateContentSize(Motion.soft())
+            .glassCard(cardShape, refract = false)
+            .border(1.5.dp, ring, cardShape)
+            .animateContentSize(
+                androidx.compose.animation.core.spring(
+                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                    stiffness = 560f,
+                    visibilityThreshold = androidx.compose.ui.unit.IntSize(1, 1)
+                )
+            )
             // 3.0.28: a long press starts picking lines (Subtitle Edit's selection); then a tap picks
             .then(
                 if (selected) Modifier
@@ -931,7 +971,11 @@ private fun CueCard(vm: MainViewModel, i: Int, modifier: Modifier = Modifier) {
             )
             .padding(10.dp)
     ) {
-        if (selected) CueEditor(vm, i, big = false)
+        if (selected) CueEditor(
+            vm, i, big = false,
+            stepMs = stepMs, onStepMs = onStepMs,
+            keepDuration = keepDuration, onKeepDuration = onKeepDuration
+        )
         else {
             val pic = ed.picFor(cue.e)
             if (pic != null) {
@@ -1098,7 +1142,15 @@ internal object CueTextEdit {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
+private fun CueEditor(
+    vm: MainViewModel,
+    i: Int,
+    big: Boolean,
+    stepMs: Long,
+    onStepMs: (Long) -> Unit,
+    keepDuration: Boolean,
+    onKeepDuration: (Boolean) -> Unit
+) {
     val ed = vm.editor
     val cue = ed.cues.getOrNull(i) ?: return
     val scheme = MaterialTheme.colorScheme
@@ -1119,8 +1171,6 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
         }
     }
 
-    var stepMs by rememberSaveable { mutableLongStateOf(100L) }
-    var keepDuration by rememberSaveable { mutableStateOf(false) }
     var editTimeDialog by remember { mutableStateOf(false) }
     var dirDialog by remember { mutableStateOf(false) }
 
@@ -1213,7 +1263,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(if (active) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.72f))
-                        .clickable { stepMs = v }
+                        .clickable { onStepMs(v) }
                         .padding(horizontal = 9.dp, vertical = 3.dp)
                 )
             }
@@ -1232,7 +1282,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                         color = if (keepDuration) scheme.primary.copy(alpha = 0.5f) else Color.Transparent,
                         shape = RoundedCornerShape(50)
                     )
-                    .clickable { keepDuration = !keepDuration }
+                    .clickable { onKeepDuration(!keepDuration) }
                     .padding(horizontal = 9.dp, vertical = 3.dp)
             )
         }
@@ -1597,6 +1647,7 @@ private fun EditorOverviewPane(
     vm: MainViewModel,
     review: List<Int>,
     hasVideo: Boolean,
+    bottomPadding: androidx.compose.ui.unit.Dp = 0.dp,
     onPickVideo: () -> Unit,
     onPointSync: () -> Unit
 ) {
@@ -1618,7 +1669,7 @@ private fun EditorOverviewPane(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = minH)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = bottomPadding + 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(

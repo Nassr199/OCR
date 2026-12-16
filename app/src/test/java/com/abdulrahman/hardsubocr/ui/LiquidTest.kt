@@ -1072,4 +1072,118 @@ class LiquidTest {
         assertEquals(1.5, speed, 1e-4)
         assertTrue("Speed sheet closed after real touch pick", !speedOpen)
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun cue_step_and_keep_duration_persist_across_nudges_and_cue_navigation() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "episode",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1_000, 3_000, "السطر الأول"),
+                com.abdulrahman.hardsubocr.core.SubEntry(4_000, 6_000, "السطر الثاني")
+            ),
+            emptyList(),
+            null
+        )
+        vm.editor.selected = 0
+        val initialId0 = vm.editor.cues[0].id
+        val initialId1 = vm.editor.cues[1].id
+
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                    LocalTabShown provides true
+                ) {
+                    EditorTab(vm)
+                }
+            }
+        }
+        rule.waitForIdle()
+
+        // Pick 10 ms step & enable Keep Duration
+        rule.onNodeWithText("10 م.ث").performClick()
+        rule.onNodeWithText("تثبيت المدة").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
+
+        // Nudge start + twice using Start's '+' button (must NOT reset step back to 100 ms or change cue.id)
+        val plusNodes = rule.onAllNodes(androidx.compose.ui.test.hasText("+"))
+        plusNodes[0].performClick()
+        rule.waitForIdle()
+        assertEquals("cue 0 id preserved after 1st nudge", initialId0, vm.editor.cues[0].id)
+        assertEquals("1st nudge used 10 ms", 1_010L, vm.editor.cues[0].e.startMs)
+        assertEquals("duration kept at 2000 ms", 3_010L, vm.editor.cues[0].e.endMs)
+
+        plusNodes[0].performClick()
+        rule.waitForIdle()
+        assertEquals("cue 0 id preserved after 2nd nudge", initialId0, vm.editor.cues[0].id)
+        assertEquals("2nd nudge STILL used 10 ms (did not reset to 100 ms)", 1_020L, vm.editor.cues[0].e.startMs)
+        assertEquals("duration still kept at 2000 ms", 3_020L, vm.editor.cues[0].e.endMs)
+        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
+
+        // Navigate to next cue via «التالي ←»: step (10 ms) & keepDuration must persist cleanly
+        rule.onNodeWithText("التالي ←").performClick()
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals(1, vm.editor.selected)
+        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.hasText("+"))[0].performClick()
+        rule.waitForIdle()
+        assertEquals("cue 1 id preserved after nudge", initialId1, vm.editor.cues[1].id)
+        assertEquals("cue 1 nudge inherited 10 ms step", 4_010L, vm.editor.cues[1].e.startMs)
+        assertEquals("cue 1 duration kept at 2000 ms", 6_010L, vm.editor.cues[1].e.endMs)
+    }
+
+    @Test
+    @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
+    fun two_pane_landscape_cue_editor_action_dock_fits_without_bottom_clip() {
+        val vm = MainViewModel(rule.activity.application)
+        vm.editor.previewForTest(
+            "episode",
+            listOf(
+                com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "السطر الأول"),
+                com.abdulrahman.hardsubocr.core.SubEntry(2_544, 3_544, "بالطبع هيا نبدأ...")
+            ),
+            emptyList(),
+            null
+        )
+        vm.editor.selected = 1
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalChrome provides Chrome(top = 16.dp, bottom = 44.dp, start = 104.dp, wide = true, twoPane = true, short = true),
+                    LocalTabShown provides true
+                ) {
+                    EditorTab(vm)
+                }
+            }
+        }
+        rule.waitForIdle()
+        val rootBottom = rule.onRoot().fetchSemanticsNode().boundsInRoot.bottom
+        val mergeBounds = rule.onNodeWithText("دمج").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Action dock row must not be hard-clipped above viewport bottom (merge bottom=${mergeBounds.bottom}, root=$rootBottom)",
+            mergeBounds.bottom <= rootBottom + 1f
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun process_log_renders_streaming_lines_cleanly() {
+        var lines by mutableStateOf((1..8).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "🖼 00:00:0$k,000 → 00:00:0${k + 1},000 (1 إطار)") })
+        rule.setContent {
+            AppTheme {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                    logSection(lines, LogFilter.ALL) {}
+                }
+            }
+        }
+        rule.waitForIdle()
+        lines = listOf(com.abdulrahman.hardsubocr.job.LogLine(9L, "🖼 00:00:09,000 → 00:00:10,000 (1 إطار)")) + lines
+        rule.waitForIdle()
+        rule.onNodeWithText("🖼 00:00:09,000 → 00:00:10,000 (1 إطار)").assertExists()
+        rule.onNodeWithText("9 سطر").assertExists()
+    }
 }

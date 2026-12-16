@@ -661,6 +661,11 @@ class UiOnDeviceTest {
                 waitText("فتح فيديو للمعاينة")
                 Thread.sleep(900)
                 shot("dev_6g_editor_overview_land")
+                // 3.0.44: standalone SRT in landscape twoPane with cue open: action dock unclipped down to bottom edge
+                inst.runOnMainSync { vm!!.editor.selected = 2 }
+                waitText("دمج")
+                Thread.sleep(800)
+                shot("dev_6i_editor_two_pane_line_land")
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
                 shot("dev_6d_settings_land_834")

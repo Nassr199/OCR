@@ -338,9 +338,27 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         dirty = true
     }
 
-    fun setTimes(i: Int, startMs: Long, endMs: Long) = replace(SubEdit.retime(entries(), i, startMs, endMs), i)
-    fun setStartKeepDuration(i: Int, startMs: Long) = replace(SubEdit.setStartKeepDuration(entries(), i, startMs), i)
-    fun setDuration(i: Int, durationMs: Long) = replace(SubEdit.setDuration(entries(), i, durationMs), i)
+    /** Updates cue timestamps in place without changing cue IDs (keeps UI focus, step choice, marks, and sync points steady). */
+    private fun retimeInPlace(next: List<SubEntry>, select: Int?) {
+        if (next.size != cues.size) {
+            replace(next, select)
+            return
+        }
+        val nextSel = select?.coerceIn(0, (cues.size - 1).coerceAtLeast(0))?.takeIf { cues.isNotEmpty() }
+        val changed = cues.indices.any { cues[it].e != next[it] }
+        if (!changed) {
+            selected = nextSel
+            return
+        }
+        push(); typing = null
+        for (k in cues.indices) if (cues[k].e != next[k]) cues[k] = cues[k].copy(e = next[k])
+        selected = nextSel
+        dirty = true
+    }
+
+    fun setTimes(i: Int, startMs: Long, endMs: Long) = retimeInPlace(SubEdit.retime(entries(), i, startMs, endMs), i)
+    fun setStartKeepDuration(i: Int, startMs: Long) = retimeInPlace(SubEdit.setStartKeepDuration(entries(), i, startMs), i)
+    fun setDuration(i: Int, durationMs: Long) = retimeInPlace(SubEdit.setDuration(entries(), i, durationMs), i)
     fun nudge(i: Int, startBy: Long, endBy: Long) {
         val e = cues.getOrNull(i)?.e ?: return
         setTimes(i, e.startMs + startBy, e.endMs + endBy)
@@ -468,8 +486,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     /** Subtitle Edit's «set start» / «set end» / «set start and offset the rest» / «set end and go to next» at the video's place. */
-    fun setStartAt(i: Int, ms: Long) = replace(SubEdit.setStartAt(entries(), i, ms), i)
-    fun setEndAt(i: Int, ms: Long) = replace(SubEdit.setEndAt(entries(), i, ms), i)
+    fun setStartAt(i: Int, ms: Long) = retimeInPlace(SubEdit.setStartAt(entries(), i, ms), i)
+    fun setEndAt(i: Int, ms: Long) = retimeInPlace(SubEdit.setEndAt(entries(), i, ms), i)
 
     /** Sets cue [i]'s start to [ms] and shifts cue [i] + all following cues by the exact same delta; returns deltaMs. */
     fun setStartAndOffsetRest(i: Int, ms: Long): Long {
@@ -484,7 +502,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     /** Sets cue [i]'s end to [ms] and advances selection to the next cue (Subtitle Edit's SetEndAndGoToNext). */
     fun setEndAndGoToNext(i: Int, ms: Long) {
         val nextSel = if (i + 1 < cues.size) i + 1 else i
-        replace(SubEdit.setEndAt(entries(), i, ms), nextSel)
+        retimeInPlace(SubEdit.setEndAt(entries(), i, ms), nextSel)
     }
 
     /** The match the find and replace stands on (its line opens with the match lit). */
