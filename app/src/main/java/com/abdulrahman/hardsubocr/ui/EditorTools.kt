@@ -293,7 +293,7 @@ private fun EditorToolsOverlayContent(
                                     radiusUnits = cornerPx / unit,
                                     frostBlurUnits = blurPx / unit
                                 ).copy(
-                                    frost = if (dark) 0.56f else 0.64f,
+                                    frost = if (dark) 0.60f else 0.68f,
                                     frostMix = 0.87f,
                                     borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.86f),
                                     borderWidthDp = 0.85f,
@@ -448,7 +448,7 @@ private fun EditorToolsOverlayContent(
                                     radiusUnits = cornerPx / unit,
                                     frostBlurUnits = blurPx / unit
                                 ).copy(
-                                    frost = if (dark) 0.56f else 0.64f,
+                                    frost = if (dark) 0.60f else 0.68f,
                                     frostMix = 0.87f,
                                     borderColor = if (dark) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.86f),
                                     borderWidthDp = 0.85f,

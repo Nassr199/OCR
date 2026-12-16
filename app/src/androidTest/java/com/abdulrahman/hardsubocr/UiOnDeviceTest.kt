@@ -496,10 +496,13 @@ class UiOnDeviceTest {
                     Thread.sleep(700)
                     shot("dev_2c_speed_sheet")
                     tapText("1.5×")
-                    Thread.sleep(600)
-                    if (tapText("1.5×") && waitText("إعادة 1×")) {
-                        tapText("إعادة 1×")
-                        Thread.sleep(600)
+                    if (waitText("1.5×")) {
+                        Thread.sleep(400)
+                        if (tapText("1.5×") && waitText("سرعة التشغيل")) {
+                            tapText("1×")
+                            waitText("1×")
+                            Thread.sleep(500)
+                        }
                     }
                 }
             }
@@ -630,7 +633,8 @@ class UiOnDeviceTest {
                     vm!!.editor.selected = null
                     tab = Tab.EDITOR
                 }
-                Thread.sleep(1800)
+                waitText("فتح فيديو للمعاينة")
+                Thread.sleep(900)
                 shot("dev_6g_editor_overview_land")
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
@@ -690,20 +694,24 @@ class UiOnDeviceTest {
                 Thread.sleep(320)
                 shot("dev_8d_dark_tab_pressed")
                 send(touch(MotionEvent.ACTION_UP, downAt, listOf(p)))
-                Thread.sleep(800)
+                Thread.sleep(1500)
             }
-            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false }
-            Thread.sleep(800)
-            inst.runOnMainSync { tab = Tab.EDITOR }
-            Thread.sleep(3500)
+            inst.runOnMainSync {
+                com.abdulrahman.hardsubocr.ui.theme.Appearance.black = true
+                vm!!.editor.selected = 2
+                tab = Tab.EDITOR
+            }
+            waitText("المزيد")
+            Thread.sleep(1200)
             shot("dev_8b_dark_editor")
-            // 3.0.42: dark-mode live-refracting Liquid Glass EditorToolsSheet
+            // 3.0.42: OLED dark-mode live-refracting Liquid Glass EditorToolsSheet
             if (tapText("المزيد") && waitText("تحديد الكل")) {
-                Thread.sleep(800)
+                Thread.sleep(900)
                 shot("dev_8e_dark_tools")
                 inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                Thread.sleep(800)
+                Thread.sleep(900)
             }
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false }
             inst.runOnMainSync { tab = Tab.SETTINGS }
             Thread.sleep(3000)
             shot("dev_8c_dark_settings")

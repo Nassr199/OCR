@@ -856,7 +856,7 @@ private fun LiquidSpeedOverlayContent(
                                 color = scheme.onSurface
                             )
                             Text(
-                                "الحالية: ${fmt(currentSpeed)}×",
+                                "الحالية: \u2066${fmt(currentSpeed)}×\u2069",
                                 fontSize = 11.5.sp,
                                 color = scheme.onSurfaceVariant
                             )
@@ -873,7 +873,7 @@ private fun LiquidSpeedOverlayContent(
                                     }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
-                                Text("إعادة 1×", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary)
+                                Text("إعادة \u20661×\u2069", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary)
                             }
                             Spacer(Modifier.width(8.dp))
                         }
