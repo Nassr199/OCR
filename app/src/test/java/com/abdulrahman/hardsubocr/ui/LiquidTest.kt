@@ -1026,4 +1026,50 @@ class LiquidTest {
         rule.waitForIdle()
         rule.onNodeWithText("تحديد الكل").assertExists()
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun liquid_button_and_speed_sheet_respond_to_real_finger_touch() {
+        var btnClicks by mutableIntStateOf(0)
+        var speedOpen by mutableStateOf(false)
+        var speed by mutableStateOf(1.0)
+        val host = ShellOverlayHost()
+        rule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalShellOverlay provides host,
+                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                    LocalTabShown provides true
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        androidx.compose.foundation.layout.Column {
+                            LiquidButton(onClick = { btnClicks++; speedOpen = true }, material = GlassMaterial.Clear) {
+                                Text("فتح السرعة")
+                            }
+                        }
+                        LiquidSpeedSheet(
+                            visible = speedOpen,
+                            currentSpeed = speed,
+                            onSelect = { s -> speed = s; speedOpen = false },
+                            onDismiss = { speedOpen = false }
+                        )
+                        host.content?.invoke()
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val at = center("فتح السرعة")
+        rule.onRoot().performTouchInput { down(at); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals("LiquidButton fires onClick on real finger tap", 1, btnClicks)
+        rule.onNodeWithText("1.5×").assertExists()
+        val pickAt = center("1.5×")
+        rule.onRoot().performTouchInput { down(pickAt); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(400)
+        rule.waitForIdle()
+        assertEquals(1.5, speed, 1e-4)
+        assertTrue("Speed sheet closed after real touch pick", !speedOpen)
+    }
 }

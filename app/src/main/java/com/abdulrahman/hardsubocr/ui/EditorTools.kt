@@ -143,8 +143,11 @@ fun EditorToolsSheet(
         } else if (mounted) {
             val v = flungVelocity
             flungVelocity = 0f
-            openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f), initialVelocity = v)
-            mounted = false
+            try {
+                openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f), initialVelocity = v)
+            } finally {
+                if (!visible) mounted = false
+            }
         }
     }
 
@@ -211,7 +214,7 @@ private fun EditorToolsOverlayContent(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val panelTouch = remember { GlassTouch() }
     GlassTouchClock(panelTouch, small = false)
 

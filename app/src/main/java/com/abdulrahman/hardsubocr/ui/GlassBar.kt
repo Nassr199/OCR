@@ -600,7 +600,7 @@ fun LiquidAction(
         Motion.quick(), label = "actionInk"
     )
     val touch = remember { GlassTouch() }
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = false, needsWide = false)
     val page = scheme.background
     val density = LocalDensity.current
     val small = label == null

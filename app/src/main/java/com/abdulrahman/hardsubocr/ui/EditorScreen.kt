@@ -563,12 +563,18 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 saveAsIn(f)
             }
             if (wideDialog) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     SubFormat.entries.forEach { f ->
                         val active = f == ed.format
                         Column(
                             Modifier
                                 .weight(1f)
+                                .fillMaxHeight()
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (active) scheme.primary.copy(alpha = 0.15f) else scheme.onSurface.copy(alpha = 0.07f))
                                 .border(
@@ -579,7 +585,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                 .clickable { pickFormat(f) }
                                 .padding(horizontal = 10.dp, vertical = 12.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
@@ -1126,7 +1132,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
     val badDur = durMs < SubEdit.MIN_DISPLAY_MS || durMs > SubEdit.MAX_DISPLAY_MS
     val multiLine = field.text.contains('\n')
 
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (pic != null) SubPicture(pic, Modifier.fillMaxWidth(), widthPx = if (big) 1600 else 1080)
         else if (big && ed.imagesFolder != null) DetailNoPicture(linked = true)
         CueMeta(i, cue.e, ed.flags(i))
@@ -1145,10 +1151,11 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 textDirection = TextDirection.Content,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                fontSize = if (big) 19.sp else 17.sp
+                fontSize = if (big) 18.sp else 16.5.sp
             ),
-            minLines = 2,
-            shape = RoundedCornerShape(16.dp),
+            minLines = 1,
+            maxLines = 4,
+            shape = RoundedCornerShape(15.dp),
             keyboardOptions = KeyboardOptions.Default
         )
 
@@ -1182,7 +1189,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                         .clickable {
                             if (multiLine) ed.unbreak(i) else ed.autoBreak(i)
                         }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
                 )
             }
         }
@@ -1207,7 +1214,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                         .clip(RoundedCornerShape(50))
                         .background(if (active) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.72f))
                         .clickable { stepMs = v }
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 )
             }
             Spacer(Modifier.width(2.dp))
@@ -1226,7 +1233,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                         shape = RoundedCornerShape(50)
                     )
                     .clickable { keepDuration = !keepDuration }
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
             )
         }
 
@@ -1267,7 +1274,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                     color = if (badDur) Amber.copy(alpha = 0.45f) else scheme.outlineVariant.copy(alpha = 0.35f),
                     shape = RoundedCornerShape(14.dp)
                 )
-                .padding(horizontal = 10.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -1281,13 +1288,13 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     StepButton("−") { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }
                     Text(
-                        String.format(Locale.US, "%.3f s", durMs / 1000.0),
+                        String.format(Locale.US, "\u2066%.3f\u2069 ث", durMs / 1000.0),
                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
                         color = if (badDur) Amber else scheme.onSurface,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { editTimeDialog = true }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                     StepButton("+") { ed.setDuration(i, durMs + stepMs) }
                 }
@@ -1453,14 +1460,14 @@ private fun CueTimeCard(
     val dark = isDarkScheme()
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(15.dp))
             .background(scheme.surfaceContainerHighest.copy(alpha = if (dark) 0.64f else 0.78f))
-            .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .border(0.8.dp, if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.78f), RoundedCornerShape(15.dp))
+            .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(1.dp))
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StepButton("−", onMinus)
@@ -1471,7 +1478,7 @@ private fun CueTimeCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(onClick = onTapValue)
-                        .padding(horizontal = 4.dp, vertical = 3.dp)
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 )
                 StepButton("+", onPlus)
             }
@@ -1484,12 +1491,12 @@ private fun StepButton(text: String, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier
-            .size(30.dp)
+            .size(28.dp)
             .clip(CircleShape)
             .background(scheme.primary.copy(alpha = 0.11f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
-    ) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = scheme.primary) }
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = scheme.primary) }
 }
 
 /** Direct millisecond-accurate HH:MM:SS,mmm & duration editor dialog for a single cue. */

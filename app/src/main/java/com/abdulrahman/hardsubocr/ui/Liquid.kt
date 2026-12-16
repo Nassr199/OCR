@@ -288,7 +288,7 @@ internal fun BoxScope.KitLens(
     corner: () -> Float,
     glass: () -> Float
 ) {
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val dark = isDarkScheme()
     val page = MaterialTheme.colorScheme.background
     var origin by remember { mutableStateOf(Offset.Zero) }

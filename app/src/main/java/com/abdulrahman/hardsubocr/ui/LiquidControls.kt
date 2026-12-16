@@ -133,7 +133,7 @@ fun LiquidButton(
     val density = LocalDensity.current
     val page = scheme.background
     val touch = remember { GlassTouch() }
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = false, needsWide = false)
     var boxSize by remember { mutableStateOf(Size.Zero) }
     val small = boxSize.width <= boxSize.height * 2.1f
     GlassTouchClock(touch, small = small)
@@ -179,7 +179,6 @@ fun LiquidButton(
                 val p = touch.press
                 val k = 1f + 0.08f * p
                 val c = Offset(size.width / 2f, size.height / 2f)
-                val radPx = shapeRadius?.let { with(density) { it.toPx() } } ?: min(size.width, size.height) / 2f
                 val radUnits = shapeRadius?.let { with(density) { it.toPx() } / unit }
                 val optics = when (material) {
                     GlassMaterial.Tinted -> tintedGlass(p, tint, radius = radUnits).copy(
@@ -227,13 +226,13 @@ fun LiquidButton(
             }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     if (!latestEnabled) return@awaitEachGesture
                     val c = Offset(size.width / 2f, size.height / 2f)
                     touch.buttonDown(down.position - c)
                     try {
                         while (true) {
-                            val ev = awaitPointerEvent()
+                            val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                             val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                             if (!ch.pressed) break
                             if (latestPull) pullTarget = ch.position - down.position
@@ -295,7 +294,7 @@ fun LiquidSlider(
 
     val sim = remember { KitSlider(fraction) }
     val touch = remember { GlassTouch() }
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     GlassTouchClock(touch, small = true)
 
     val latestOnChange by rememberUpdatedState(onValueChange)
@@ -542,7 +541,7 @@ fun LiquidCheckbox(
     val haptic = LocalHapticFeedback.current
     val sim = remember { KitCheck(if (checked) 1f else 0f) }
     val touch = remember { GlassTouch() }
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     GlassTouchClock(touch, small = true)
 
     LaunchedEffect(checked) {
@@ -765,7 +764,7 @@ fun LiquidDialog(
     val dark = isDarkScheme()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val paneTouch = remember { GlassTouch() }
     GlassTouchClock(paneTouch, small = false)
 

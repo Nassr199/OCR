@@ -490,14 +490,15 @@ class UiOnDeviceTest {
             inst.runOnMainSync { val e = vm!!.editor; e.undo(); e.undo(); e.undo(); e.selected = 2 }
             Thread.sleep(800)
 
-            // 3.0.42: custom live-refracting Liquid Glass playback speed selector (replaces Material DropdownMenu)
+            // 3.0.42/43: custom live-refracting Liquid Glass playback speed selector (replaces Material DropdownMenu)
             if (tapText("1×")) {
-                if (waitText("سرعة التشغيل")) {
+                note("tap 1× at=$lastTapRect")
+                if (waitText("1.5×")) {
                     Thread.sleep(700)
                     shot("dev_2c_speed_sheet")
                     tapText("1.5×")
                     if (waitText("1.5×")) {
-                        Thread.sleep(400)
+                        Thread.sleep(500)
                         if (tapText("1.5×") && waitText("سرعة التشغيل")) {
                             tapText("1×")
                             waitText("1×")
@@ -610,7 +611,8 @@ class UiOnDeviceTest {
             uiFrames("editor tools land close") {
                 inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             }
-            Thread.sleep(1200)
+            waitText("المزيد")
+            Thread.sleep(800)
             // 3.0.42: opening a line in landscape MUST NOT shrink or resize the video (constant-height LineStrip)
             inst.runOnMainSync { vm!!.editor.selected = 2 }
             Thread.sleep(1800)
@@ -618,7 +620,8 @@ class UiOnDeviceTest {
             note("land video rect (line open): " + landRectLineOpen?.joinToString() + " same=" + landRectNoLine.contentEquals(landRectLineOpen))
             shot("dev_6e_editor_land_line")
             inst.runOnMainSync { vm!!.editor.selected = null }
-            Thread.sleep(900)
+            waitText("المزيد")
+            Thread.sleep(700)
             // 3.0.42/43: Point Sync via Other Subtitle in landscape (verify CTA button full height & return to Tools)
             if (tapText("المزيد") && waitText("مزامنة بالنقاط")) {
                 Thread.sleep(400)

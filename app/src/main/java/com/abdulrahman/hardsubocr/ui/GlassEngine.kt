@@ -720,7 +720,15 @@ internal object GlassShader {
  * layer the same effect, so nothing of it is redone).
  */
 @Stable
-class GlassParts internal constructor(internal val shader: Any?, val sampler: GraphicsLayer, val soft: GraphicsLayer, val wide: GraphicsLayer) {
+class GlassParts internal constructor(
+    private val enableShader: Boolean,
+    val sampler: GraphicsLayer,
+    val soft: GraphicsLayer?,
+    val wide: GraphicsLayer?
+) {
+    internal val shader: Any? by lazy {
+        if (enableShader && Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_GLASS_SOURCE) else null
+    }
     internal val values = HashMap<String, FloatArray>()
     internal var changed = true
     internal var effect: androidx.compose.ui.graphics.RenderEffect? = null
@@ -736,13 +744,12 @@ class GlassParts internal constructor(internal val shader: Any?, val sampler: Gr
 }
 
 @Composable
-fun rememberGlassParts(): GlassParts {
+fun rememberGlassParts(needsSoft: Boolean = true, needsWide: Boolean = true): GlassParts {
     val sampler = rememberGraphicsLayer()
-    val soft = rememberGraphicsLayer()
-    val wide = rememberGraphicsLayer()
+    val soft = if (needsSoft) rememberGraphicsLayer() else null
+    val wide = if (needsWide) rememberGraphicsLayer() else null
     return remember(sampler, soft, wide) {
-        val shader = if (Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_GLASS_SOURCE) else null
-        GlassParts(shader, sampler, soft, wide)
+        GlassParts(enableShader = Build.VERSION.SDK_INT >= 33, sampler = sampler, soft = soft, wide = wide)
     }
 }
 
@@ -840,9 +847,11 @@ fun DrawScope.drawKitGlass(
     // shadow is all but faded). What its rim mirrors lies further out: the wide copy reaches that far.
     val box = room ?: androidx.compose.ui.geometry.Rect(center.x - half.width, center.y - half.height, center.x + half.width, center.y + half.height)
     val big = roomOptics ?: optics
+    val softLayer = parts.soft
+    val wideLayer = parts.wide
     val radial = optics.radialDpX > 0f || optics.radialDpY > 0f
     val textured = optics.textured
-    val mirrors = textured && !optics.kitRim && optics.mirror > 0f
+    val mirrors = wideLayer != null && textured && !optics.kitRim && optics.mirror > 0f
     val reachCss = (box.height / density * 0.55f).coerceIn(24f, 96f)
     val reach = if (mirrors) reachCss * density / unit else 0f
     val shadowSide = if (big.shadow > 0f || optics.shadow > 0f) big.shadowSoftness * 1.5f else 0f
@@ -860,7 +869,7 @@ fun DrawScope.drawKitGlass(
     val lodC = max(optics.blurCenter + blurShift, 0f)
     val lodE = max(optics.blurEdge + blurShift, 0f)
     val frosted = optics.frostBlur > 0f
-    val needsSoft = textured && optics.frost < 0.999f && (frosted || (!radial && lodE > 0.01f))
+    val needsSoft = softLayer != null && textured && optics.frost < 0.999f && (frosted || (!radial && lodE > 0.01f))
     val softW = 0.5f
     val wideW = 0.25f
     val softRow = if (needsSoft) h + 1 else 0
@@ -890,15 +899,15 @@ fun DrawScope.drawKitGlass(
         val src = around ?: under
         if (src != null) translate(-left, -topY) { src() }
     }
-    if (needsSoft) {
-        parts.soft.renderEffect = BlurEffect(softSigma * softW, softSigma * softW, TileMode.Clamp)
-        parts.soft.record(plain, layoutDirection, IntSize(ceil(w * softW).toInt() + 1, softH)) {
+    if (needsSoft && softLayer != null) {
+        softLayer.renderEffect = BlurEffect(softSigma * softW, softSigma * softW, TileMode.Clamp)
+        softLayer.record(plain, layoutDirection, IntSize(ceil(w * softW).toInt() + 1, softH)) {
             scale(softW, softW, pivot = Offset.Zero) { drawUnder() }
         }
     }
-    if (wideRow > 0) {
-        parts.wide.renderEffect = BlurEffect(wideSigma * wideW, wideSigma * wideW, TileMode.Clamp)
-        parts.wide.record(plain, layoutDirection, IntSize(ceil(wideFullW * wideW).toInt() + 1, wideH)) {
+    if (wideRow > 0 && wideLayer != null) {
+        wideLayer.renderEffect = BlurEffect(wideSigma * wideW, wideSigma * wideW, TileMode.Clamp)
+        wideLayer.record(plain, layoutDirection, IntSize(ceil(wideFullW * wideW).toInt() + 1, wideH)) {
             scale(wideW, wideW, pivot = Offset.Zero) { translate(ext, ext) { drawAround() } }
         }
     }
@@ -972,8 +981,8 @@ fun DrawScope.drawKitGlass(
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) { drawUnder() }
-            if (softRow > 0) translate(0f, softRow.toFloat()) { drawLayer(parts.soft) }
-            if (wideRow > 0) translate(0f, wideRow.toFloat()) { drawLayer(parts.wide) }
+            if (softRow > 0 && softLayer != null) translate(0f, softRow.toFloat()) { drawLayer(softLayer) }
+            if (wideRow > 0 && wideLayer != null) translate(0f, wideRow.toFloat()) { drawLayer(wideLayer) }
         } else {
             // tinted glass reads nothing under it, but its picture must hold something: an empty one is
             // skipped by the renderer, effect and all (3.0.39's first build drew no main button)

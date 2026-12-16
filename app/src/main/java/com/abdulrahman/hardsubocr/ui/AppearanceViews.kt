@@ -156,7 +156,7 @@ private fun GlassStage(modifier: Modifier) {
     GlassTouchClock(bar, small = false)
     GlassTouchClock(button, small = true)
     val barParts = rememberGlassParts()
-    val buttonParts = rememberGlassParts()
+    val buttonParts = rememberGlassParts(needsSoft = false, needsWide = false)
     val clarity = Appearance.clarity
     val page = scheme.background
     val colours = listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer, scheme.secondaryContainer)

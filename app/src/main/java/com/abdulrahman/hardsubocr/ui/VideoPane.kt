@@ -386,13 +386,13 @@ private fun Modifier.liquidDeckSurface(
 private fun Modifier.trackGlassPress(touch: GlassTouch, enabled: Boolean, small: Boolean = true): Modifier =
     this.pointerInput(enabled) {
         awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
+            val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             if (!enabled) return@awaitEachGesture
             val c = Offset(size.width / 2f, size.height / 2f)
             if (small) touch.buttonDown(down.position - c) else touch.surfaceDown(down.position - c)
             try {
                 while (true) {
-                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    val ch = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     if (!ch.pressed) break
                 }
             } finally {
@@ -609,7 +609,7 @@ private fun SpeedChip(
     val active = player.speed != 1.0
     val touch = remember { GlassTouch() }
     GlassTouchClock(touch, small = true)
-    val chipH = if (m == DeckMetrics.Tight) 20.dp else 23.dp
+    val chipH = if (m == DeckMetrics.Tight) 24.dp else 27.dp
     val fg = when {
         active && light -> Color.Black
         active -> scheme.onPrimary
@@ -619,7 +619,7 @@ private fun SpeedChip(
     Row(
         Modifier
             .height(chipH)
-            .widthIn(min = if (m == DeckMetrics.Tight) 38.dp else 44.dp)
+            .widthIn(min = if (m == DeckMetrics.Tight) 44.dp else 50.dp)
             .graphicsLayer {
                 val s = 1f + 0.08f * touch.press
                 scaleX = s
@@ -641,7 +641,7 @@ private fun SpeedChip(
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onOpen()
             }
-            .padding(horizontal = if (m == DeckMetrics.Tight) 7.dp else 9.dp),
+            .padding(horizontal = if (m == DeckMetrics.Tight) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -654,8 +654,8 @@ private fun SpeedChip(
         )
         Icon(
             Icons.Filled.KeyboardArrowDown,
-            contentDescription = "سرعة التشغيل",
-            modifier = Modifier.size(if (m == DeckMetrics.Tight) 12.dp else 13.dp),
+            contentDescription = null,
+            modifier = Modifier.size(if (m == DeckMetrics.Tight) 12.dp else 14.dp),
             tint = fg.copy(alpha = 0.78f)
         )
     }
@@ -690,8 +690,11 @@ internal fun LiquidSpeedSheet(
             mounted = true
             openAnim.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 480f))
         } else if (mounted) {
-            openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 560f))
-            mounted = false
+            try {
+                openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 560f))
+            } finally {
+                if (!visible) mounted = false
+            }
         }
     }
 
@@ -734,7 +737,7 @@ private fun LiquidSpeedOverlayContent(
     val backdrop = LocalBackdrop.current
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val parts = rememberGlassParts()
+    val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val panelTouch = remember { GlassTouch() }
     GlassTouchClock(panelTouch, small = false)
     var panelOrigin by remember { mutableStateOf(Offset.Zero) }
