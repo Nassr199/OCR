@@ -91,13 +91,15 @@ fun PointSyncPage(
     vm: MainViewModel,
     slot: PlayerSlot?,
     initialViaOther: Boolean = false,
+    handleBack: Boolean = true,
     onClose: () -> Unit
 ) {
     val ed = vm.editor
     val chrome = LocalChrome.current
+    val compactLand = chrome.wide && chrome.short
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    TabBackHandler(onBack = onClose)
+    if (handleBack) TabBackHandler(onBack = onClose)
     androidx.compose.runtime.DisposableEffect(slot) {
         onDispose { slot?.player?.pause() }
     }
@@ -166,7 +168,7 @@ fun PointSyncPage(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = chrome.top + 4.dp, start = 8.dp, end = 12.dp, bottom = 4.dp),
+                .padding(top = chrome.top + (if (compactLand) 2.dp else 4.dp), start = 8.dp, end = 12.dp, bottom = if (compactLand) 2.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
@@ -191,7 +193,12 @@ fun PointSyncPage(
         }
 
         // Mode selector (Point Sync vs Point Sync via Other Subtitle)
-        Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = if (compactLand) 2.dp else 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
             Segmented(
                 listOf(0 to "مزامنة بالنقاط", 1 to "عبر ترجمة أخرى"),
                 mode,
@@ -411,22 +418,88 @@ private fun PointSyncViaOtherBody(
     val scheme = MaterialTheme.colorScheme
 
     if (otherLines.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = COLUMN_MAX)
-                    .fillMaxWidth()
-                    .glassCard(RoundedCornerShape(24.dp))
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(AppIcons.FileOpen, null, Modifier.size(40.dp), tint = scheme.primary)
-                Text(swashTitle("مزامنة عبر ترجمة أخرى"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("اختر ملف ترجمة مضبوط التوقيت (مثلاً الترجمة الإنجليزية الأصلية لنفس الحلقة). ثم اربط سطرًا من ترجمتك بما يقابله في الترجمة المرجعية عند البداية والنهاية دون الحاجة لفيديو.")
-                LiquidButton(onClick = onPickOther, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
-                    Icon(AppIcons.FileOpen, null, Modifier.size(18.dp))
-                    Text("اختيار ملف ترجمة مرجعي")
+        Box(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = if (wide) 8.dp else 16.dp,
+                    bottom = chrome.bottom
+                ),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            if (wide) {
+                Row(
+                    Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .glassCard(RoundedCornerShape(24.dp))
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Box(
+                        Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(scheme.primary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.FileOpen, null, Modifier.size(26.dp), tint = scheme.primary)
+                    }
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            swashTitle("مزامنة عبر ترجمة أخرى"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Hint("اختر ملف ترجمة مضبوط التوقيت (مثلاً الترجمة الإنجليزية الأصلية لنفس الحلقة)، ثم اربط سطرًا من ترجمتك بما يقابله عند البداية والنهاية دون الحاجة لفيديو.")
+                    }
+                    LiquidButton(
+                        onClick = onPickOther,
+                        material = GlassMaterial.Tinted,
+                        minHeight = 48.dp,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                    ) {
+                        Icon(AppIcons.FileOpen, null, Modifier.size(18.dp))
+                        Text("اختيار ملف ترجمة مرجعي", maxLines = 1)
+                    }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .widthIn(max = COLUMN_MAX)
+                        .fillMaxWidth()
+                        .glassCard(RoundedCornerShape(24.dp))
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(scheme.primary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(AppIcons.FileOpen, null, Modifier.size(28.dp), tint = scheme.primary)
+                    }
+                    Text(swashTitle("مزامنة عبر ترجمة أخرى"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Hint("اختر ملف ترجمة مضبوط التوقيت (مثلاً الترجمة الإنجليزية الأصلية لنفس الحلقة). ثم اربط سطرًا من ترجمتك بما يقابله في الترجمة المرجعية عند البداية والنهاية دون الحاجة لفيديو.")
+                    LiquidButton(
+                        onClick = onPickOther,
+                        material = GlassMaterial.Tinted,
+                        minHeight = 48.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(AppIcons.FileOpen, null, Modifier.size(18.dp))
+                        Text("اختيار ملف ترجمة مرجعي")
+                    }
                 }
             }
         }
@@ -437,15 +510,16 @@ private fun PointSyncViaOtherBody(
     val rightFiltered = remember(otherLines, rightSearch) { filterCueIndices(otherLines, rightSearch) }
     val leftEntry = entries.getOrNull(selectedLeft)
     val rightEntry = otherLines.getOrNull(selectedRight)
+    val compactLand = wide && chrome.short
 
     val pairBar: @Composable () -> Unit = {
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp)
-                .glassCard(RoundedCornerShape(20.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 12.dp, vertical = if (compactLand) 2.dp else 4.dp)
+                .glassCard(RoundedCornerShape(if (compactLand) 18.dp else 20.dp))
+                .padding(horizontal = 12.dp, vertical = if (compactLand) 6.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compactLand) 4.dp else 6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(

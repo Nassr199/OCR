@@ -258,20 +258,6 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
     val save = { if (!vm.saveEditor()) saveAsIn(ed.format) }
 
-    // back: the marks go first, then the find panel, the open cue, then the file (asking if it changed).
-    // 3.0.31: only while the editor is the tab shown (kept hidden under another tab, back is that tab's)
-    if (page == 0) {
-        TabBackHandler {
-            when {
-                ed.marking -> ed.endMarking()
-                searching -> { searching = false; ed.findHit = null }
-                ed.selected != null && !chrome.twoPane -> ed.selected = null
-                ed.dirty -> confirmClose = true
-                else -> ed.close()
-            }
-        }
-    }
-
     val review by remember { derivedStateOf { ed.cues.indices.filter { ed.flags(it).isNotEmpty() } } }
     val shown by remember { derivedStateOf { if (filter == 1) review else ed.cues.indices.toList() } }
 
@@ -291,6 +277,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 ed.uri?.let { shareSrt(context, it) }
             },
             onLink = { pickImages.launch(null) },
+            onCloseImages = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" },
             onRtl = { rtlSheet = true },
             onMultipleReplace = { page = 1 },
             onDeleteMarked = { confirmDelete = true },
@@ -302,7 +289,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.29/41: the video's player lives across subpages (Sync, Point Sync, Replace, Encoding) so mpv
     // never tears down or changes surface while switching tools, and Point Sync can read/seek it live.
     val slot = rememberPlayer(ed.video)
-    // 3.0.31: kept while another tab is shown: its video waits, paused
+    // 3.0.31: kept while another tab is shown: its video waits, paused (stays active across Point Sync preview)
     PauseWhenHidden(slot)
     val look = remember { SubtitleLook(vm.s) }
     val ui = remember { EditorPlayerUi() }
@@ -310,7 +297,6 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val full = page == 0 && slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    if (page == 0) FoldsBar(listState)
     // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list)
     LaunchedEffect(Unit) {
         var auto = false
@@ -337,142 +323,158 @@ private fun EditorWorkspace(vm: MainViewModel) {
         if (pos >= 0) listState.animateScrollToItem(pos)
     }
 
-    // 3.0.29: the editor's box: its layout, and over it the video's one view (where its place is laid
-    // out, or the whole screen), and the whole screen's controls
-    Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.origin = it.positionInRoot() }) {
-        if (page == 0 && !full) {
-            if (slot != null && chrome.wide && chrome.short) {
-                // 3.0.29: a phone on its side with a video: the lines (opened in place) beside the video, the
-                // border between them dragged to give either more room
-                var side by remember { mutableStateOf(vm.s.editorVideoSide.coerceIn(0.32f, 0.68f)) }
-                BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start)) {
-                    val total = with(density) { maxWidth.toPx() }
-                    Row(Modifier.fillMaxSize()) {
-                        Column(Modifier.weight(1f - side).fillMaxHeight()) {
-                            bar()
-                            LazyColumn(
-                                Modifier.weight(1f).fillMaxWidth().imePadding(),
-                                state = listState,
-                                contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
-                            ) {
-                                items(shown, key = { ed.cues[it].id }) { i ->
-                                    CueCard(vm, i, Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp))
-                                }
-                                if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
-                            }
-                        }
-                        SplitHandle(
-                            vertical = false,
-                            onDrag = { d -> side = (side - d / total).coerceIn(0.32f, 0.68f) },
-                            onDone = { vm.s.editorVideoSide = side },
-                            thickness = 18.dp
-                        )
-                        VideoPane(
-                            vm, slot, ui,
-                            Modifier.weight(side).fillMaxHeight().padding(top = chrome.top + 6.dp, bottom = 8.dp, end = 12.dp),
-                            fill = true, compact = true
-                        )
-                    }
+    // 3.0.42: SlideStack gives every editor tool page (Multiple Replace, Sync, Encoding, Point Sync)
+    // the app's native iOS/Telegram slide-over transition, parallax depth, and interactive swipe/predictive back
+    // while keeping the editor & VideoLayer composed underneath with zero mpv surface recreation.
+    SlideStack(
+        page = page.takeIf { it != 0 },
+        onBack = { page = 0 },
+        base = {
+            // back: marks -> find -> open cue -> close file (automatically paused by SlideStack's Covered when a tool is open)
+            TabBackHandler {
+                when {
+                    ed.marking -> ed.endMarking()
+                    searching -> { searching = false; ed.findHit = null }
+                    ed.selected != null && !chrome.twoPane -> ed.selected = null
+                    ed.dirty -> confirmClose = true
+                    else -> ed.close()
                 }
-            } else if (chrome.twoPane) {
-                var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.2f, 0.7f)) }
-                Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-                    Column(Modifier.weight(0.46f).fillMaxHeight()) {
-                        bar()
-                        LazyColumn(
-                            Modifier.weight(1f).fillMaxWidth(),
-                            state = listState,
-                            contentPadding = PaddingValues(bottom = chrome.bottom)
-                        ) {
-                            items(shown, key = { ed.cues[it].id }) { i ->
-                                CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
-                            }
-                            if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
-                        }
-                    }
-                    BoxWithConstraints(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 16.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
-                        val colH = maxHeight
-                        Column(Modifier.fillMaxSize()) {
-                            // 3.0.28: the video above the open line; 3.0.29: its height dragged by the bar under it
-                            if (slot != null) {
-                                VideoPane(vm, slot, ui, Modifier.fillMaxWidth(), videoModifier = Modifier.heightIn(max = colH * share))
+            }
+            FoldsBar(listState)
+            Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.origin = it.positionInRoot() }) {
+                if (!full) {
+                    if (slot != null && chrome.wide && chrome.short) {
+                        // 3.0.29: a phone on its side with a video: the lines (opened in place) beside the video, the
+                        // border between them dragged to give either more room
+                        var side by remember { mutableStateOf(vm.s.editorVideoSide.coerceIn(0.32f, 0.68f)) }
+                        BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start)) {
+                            val total = with(density) { maxWidth.toPx() }
+                            Row(Modifier.fillMaxSize()) {
+                                Column(Modifier.weight(1f - side).fillMaxHeight()) {
+                                    bar()
+                                    LazyColumn(
+                                        Modifier.weight(1f).fillMaxWidth().imePadding(),
+                                        state = listState,
+                                        contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
+                                    ) {
+                                        items(shown, key = { ed.cues[it].id }) { i ->
+                                            CueCard(vm, i, Modifier.animateItem().padding(horizontal = 8.dp, vertical = 4.dp))
+                                        }
+                                        if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                                    }
+                                }
                                 SplitHandle(
-                                    vertical = true,
-                                    onDrag = { d -> share = (share + d / with(density) { colH.toPx() }).coerceIn(0.2f, 0.7f) },
-                                    onDone = { vm.s.editorVideoShare = share },
+                                    vertical = false,
+                                    onDrag = { d -> side = (side - d / total).coerceIn(0.32f, 0.68f) },
+                                    onDone = { vm.s.editorVideoSide = side },
                                     thickness = 16.dp
                                 )
+                                VideoPane(
+                                    vm, slot, ui,
+                                    Modifier.weight(side).fillMaxHeight().padding(top = chrome.top + 4.dp, bottom = 6.dp, end = 12.dp),
+                                    fill = true, compact = true
+                                )
                             }
-                            val sel = ed.selected
-                            AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
-                                val i = ed.cues.indexOfFirst { it.id == id }
-                                if (i < 0) DetailPlaceholder(ed.pics.isEmpty(), onLink = { pickImages.launch(null) })
-                                else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-                                    CueEditor(vm, i, big = true)
+                        }
+                    } else if (chrome.twoPane) {
+                        var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.2f, 0.7f)) }
+                        Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
+                            Column(Modifier.weight(0.46f).fillMaxHeight()) {
+                                bar()
+                                LazyColumn(
+                                    Modifier.weight(1f).fillMaxWidth(),
+                                    state = listState,
+                                    contentPadding = PaddingValues(bottom = chrome.bottom)
+                                ) {
+                                    items(shown, key = { ed.cues[it].id }) { i ->
+                                        CueRow(vm, i, Modifier.animateItem().padding(horizontal = 12.dp, vertical = 4.dp))
+                                    }
+                                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                                }
+                            }
+                            BoxWithConstraints(Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 12.dp, bottom = chrome.bottom, end = 16.dp, start = 4.dp)) {
+                                val colH = maxHeight
+                                Column(Modifier.fillMaxSize()) {
+                                    // 3.0.28: the video above the open line; 3.0.29: its height dragged by the bar under it
+                                    if (slot != null) {
+                                        VideoPane(vm, slot, ui, Modifier.fillMaxWidth(), videoModifier = Modifier.heightIn(max = colH * share))
+                                        SplitHandle(
+                                            vertical = true,
+                                            onDrag = { d -> share = (share + d / with(density) { colH.toPx() }).coerceIn(0.2f, 0.7f) },
+                                            onDone = { vm.s.editorVideoShare = share },
+                                            thickness = 14.dp
+                                        )
+                                    }
+                                    val sel = ed.selected
+                                    AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
+                                        val i = ed.cues.indexOfFirst { it.id == id }
+                                        if (i < 0) EditorOverviewPane(
+                                            vm = vm,
+                                            review = review,
+                                            hasVideo = slot != null,
+                                            onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+                                            onPointSync = { page = 4 }
+                                        ) else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+                                            CueEditor(vm, i, big = true)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.16f, 0.62f)) }
+                        BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+                            val screenH = maxHeight
+                            Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                                bar()
+                                // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
+                                if (slot != null) {
+                                    // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
+                                    // the video's surface): the lines found keep their room under the find bar
+                                    VideoPane(
+                                        vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                        videoModifier = Modifier.heightIn(max = screenH * share),
+                                        controls = !searching
+                                    )
+                                    SplitHandle(
+                                        vertical = true,
+                                        onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
+                                        onDone = { vm.s.editorVideoShare = share },
+                                        thickness = 12.dp
+                                    )
+                                }
+                                LazyColumn(
+                                    Modifier.weight(1f).fillMaxWidth().imePadding(),
+                                    state = listState,
+                                    contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
+                                ) {
+                                    items(shown, key = { ed.cues[it].id }) { i ->
+                                        CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
+                                    }
+                                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                 }
                             }
                         }
                     }
                 }
-            } else {
-                var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.16f, 0.62f)) }
-                BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
-                    val screenH = maxHeight
-                    Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
-                        bar()
-                        // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
-                        if (slot != null) {
-                            // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
-                            // the video's surface): the lines found keep their room under the find bar
-                            VideoPane(
-                                vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                videoModifier = Modifier.heightIn(max = screenH * share),
-                                controls = !searching
-                            )
-                            SplitHandle(
-                                vertical = true,
-                                onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
-                                onDone = { vm.s.editorVideoShare = share },
-                                thickness = 14.dp
-                            )
-                        }
-                        LazyColumn(
-                            Modifier.weight(1f).fillMaxWidth().imePadding(),
-                            state = listState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
-                        ) {
-                            items(shown, key = { ed.cues[it].id }) { i ->
-                                CueCard(vm, i, Modifier.animateItem().padding(horizontal = 16.dp, vertical = 6.dp))
-                            }
-                            if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
-                        }
-                    }
+                if (slot != null) {
+                    VideoLayer(vm, slot, look, ui, full, parked = page != 0)
+                    if (full) FullscreenControls(vm, slot, ui)
                 }
             }
         }
-        if (slot != null) {
-            VideoLayer(vm, slot, look, ui, full, parked = page != 0)
-            if (full) FullscreenControls(vm, slot, ui)
-        }
-        if (page != 0) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-            ) {
-                AppBackground()
-                when (page) {
-                    1 -> MultipleReplacePage(vm, onClose = { page = 0 })
-                    2 -> SyncPage(
-                        vm,
-                        onOpenPointSync = { viaOther -> page = if (viaOther) 5 else 4 },
-                        onClose = { page = 0 }
-                    )
-                    3 -> EncodingPage(vm, onClose = { page = 0 })
-                    4 -> PointSyncPage(vm, slot, initialViaOther = false, onClose = { page = 0 })
-                    5 -> PointSyncPage(vm, slot, initialViaOther = true, onClose = { page = 0 })
-                }
-            }
+    ) { p ->
+        when (p) {
+            1 -> MultipleReplacePage(vm, handleBack = false, onClose = { page = 0 })
+            2 -> SyncPage(
+                vm,
+                onOpenPointSync = { viaOther -> page = if (viaOther) 5 else 4 },
+                handleBack = false,
+                onClose = { page = 0 }
+            )
+            3 -> EncodingPage(vm, handleBack = false, onClose = { page = 0 })
+            4 -> PointSyncPage(vm, slot, initialViaOther = false, handleBack = false, onClose = { page = 0 })
+            5 -> PointSyncPage(vm, slot, initialViaOther = true, handleBack = false, onClose = { page = 0 })
         }
     }
 
@@ -625,6 +627,7 @@ private fun EditorBar(
     onEncoding: () -> Unit,
     onShare: () -> Unit,
     onLink: () -> Unit,
+    onCloseImages: () -> Unit,
     onRtl: () -> Unit,
     onMultipleReplace: () -> Unit,
     onDeleteMarked: () -> Unit,
@@ -693,11 +696,11 @@ private fun EditorBar(
             IconButton(onClick = { ed.redo() }, enabled = ed.canRedo) { Icon(AppIcons.Redo, "إعادة") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
-                // 3.0.36/41: in-window Liquid Glass tools overlay (floating command palette on landscape/tablet)
+                // 3.0.36/42: in-window live-refracting Liquid Glass tools overlay
                 val hasLines = ed.cues.isNotEmpty()
                 val hasSubtitle = ed.uri != null || hasLines
                 val hasVideo = ed.video != null
-                val hasPics = ed.imagesFolder != null
+                val hasPics = ed.imagesFolder != null || ed.pics.isNotEmpty()
                 val points = ed.syncPoints.size
                 EditorToolsSheet(
                     title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else "\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069",
@@ -718,6 +721,7 @@ private fun EditorBar(
                             EditorTool(AppIcons.VideoLink, if (hasVideo) "تغيير الفيديو" else "فتح فيديو", primary = hasLines && !hasVideo && !hasPics) { onPickVideo() },
                             if (hasVideo) EditorTool(AppIcons.FullscreenExit, "إغلاق الفيديو") { onCloseVideo() } else null,
                             EditorTool(AppIcons.Image, if (hasPics) "تغيير مجلد الصور" else "ربط مجلد الصور") { onLink() },
+                            if (hasPics) EditorTool(Icons.Filled.Close, "إغلاق مجلد الصور") { onCloseImages() } else null,
                             EditorTool(AppIcons.Sync, "مزامنة التوقيت", enabled = hasLines) { onSync() },
                             EditorTool(AppIcons.SetStart, "مزامنة بالنقاط", enabled = hasLines, value = if (points > 0) "$points نقطة" else null) { onPointSync() }
                         )),
@@ -996,7 +1000,7 @@ private fun CueEditor(vm: MainViewModel, i: Int, big: Boolean) {
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pic != null) SubPicture(pic, Modifier.fillMaxWidth(), widthPx = if (big) 1600 else 1080)
-        else if (big) DetailNoPicture(ed.imagesFolder != null)
+        else if (big && ed.imagesFolder != null) DetailNoPicture(linked = true)
         CueMeta(i, cue.e, ed.flags(i))
         val mappedHit = CueTextEdit.mapFindHit(ed.findHit, i, cue.e.text)
         OutlinedTextField(
@@ -1116,21 +1120,185 @@ private fun StepButton(text: String, onClick: () -> Unit) {
     ) { Text(text, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
 }
 
+/**
+ * 3.0.42: Smart Liquid Glass workspace overview for the landscape / tablet detail pane when no
+ * subtitle line is selected yet — displays file metadata, live stats (cues, duration, review items
+ * with one-tap jump), and logical contextual actions (open video, point sync, start editing) without
+ * pushing an unrelated image-folder link prompt on standalone subtitle files.
+ */
 @Composable
-private fun DetailPlaceholder(noPictures: Boolean, onLink: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(AppIcons.EditNote, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(10.dp))
-        Text(swashTitle("اختر سطرًا من القائمة"), style = MaterialTheme.typography.titleMedium)
-        Hint("يظهر هنا بصورته الكبيرة لتعدّل نصه ووقته.")
-        if (noPictures) {
-            Spacer(Modifier.height(14.dp))
-            LiquidButton(onClick = onLink, material = GlassMaterial.Tinted) { Icon(AppIcons.Image, null, Modifier.size(18.dp)); Text("ربط مجلد الصور") }
+private fun EditorOverviewPane(
+    vm: MainViewModel,
+    review: List<Int>,
+    hasVideo: Boolean,
+    onPickVideo: () -> Unit,
+    onPointSync: () -> Unit
+) {
+    val ed = vm.editor
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val lastEnd = ed.cues.lastOrNull()?.e?.endMs ?: 0L
+    val spanText = Timestamps.srt(lastEnd).substringBeforeLast(',')
+    val reviewCount = review.size
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val minH = maxHeight
+        Box(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = minH)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
+                        .glassCard(RoundedCornerShape(26.dp))
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(scheme.primary.copy(alpha = if (dark) 0.18f else 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(AppIcons.Subtitles, null, Modifier.size(22.dp), tint = scheme.primary)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Hint(
+                        "${ed.format.title} • ${ed.saveEnc.title}" + if (ed.dirty) " • غير محفوظ" else "",
+                        maxLines = 1
+                    )
+                }
+            }
+
+            // Live file metrics strip
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OverviewStatTile(
+                    label = "الأسطر",
+                    value = "${ed.cues.size}",
+                    accent = scheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                OverviewStatTile(
+                    label = "المدة",
+                    value = "\u2066$spanText\u2069",
+                    accent = scheme.onSurface,
+                    modifier = Modifier.weight(1.25f)
+                )
+                OverviewStatTile(
+                    label = "للمراجعة",
+                    value = "$reviewCount",
+                    accent = if (reviewCount > 0) Amber else com.abdulrahman.hardsubocr.ui.theme.Good,
+                    modifier = Modifier.weight(1f),
+                    onClick = if (reviewCount > 0) { { ed.selected = review.first() } } else null
+                )
+            }
+
+            if (ed.cues.isNotEmpty()) {
+                if (!hasVideo) {
+                    LiquidButton(
+                        onClick = onPickVideo,
+                        material = GlassMaterial.Tinted,
+                        minHeight = 44.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(AppIcons.VideoLink, null, Modifier.size(18.dp))
+                        Text("فتح فيديو للمعاينة")
+                    }
+                } else {
+                    LiquidButton(
+                        onClick = { ed.selected = 0 },
+                        material = GlassMaterial.Tinted,
+                        minHeight = 44.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(AppIcons.EditNote, null, Modifier.size(18.dp))
+                        Text("تعديل أول سطر")
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidButton(
+                        onClick = { ed.selected = if (reviewCount > 0) review.first() else 0 },
+                        material = GlassMaterial.Clear,
+                        minHeight = 40.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(if (reviewCount > 0) Icons.Filled.Warning else AppIcons.EditNote, null, Modifier.size(16.dp))
+                        Text(if (reviewCount > 0) "أول مراجعة" else "بدء التحرير", fontSize = 12.5.sp, maxLines = 1)
+                    }
+                    LiquidButton(
+                        onClick = onPointSync,
+                        material = GlassMaterial.Clear,
+                        minHeight = 40.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(AppIcons.SetStart, null, Modifier.size(16.dp))
+                        Text("مزامنة بالنقاط", fontSize = 12.5.sp, maxLines = 1)
+                    }
+                }
+            }
+
+            Text(
+                "اضغط على أي سطر من القائمة لتعديل نصه وتوقيته مباشرةً.",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2
+            )
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun OverviewStatTile(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(scheme.surfaceContainerHighest.copy(alpha = if (dark) 0.55f else 0.70f))
+            .border(0.75.dp, Color.White.copy(alpha = if (dark) 0.12f else 0.65f), shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            value,
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(label, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
