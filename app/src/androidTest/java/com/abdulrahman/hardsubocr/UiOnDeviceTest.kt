@@ -126,6 +126,22 @@ class UiOnDeviceTest {
      * The activity on screen now. Not ActivityScenario.onActivity after the start: it waits for the main
      * thread to be idle first, and a screen with a video on it need not ever be.
      */
+    /**
+     * 3.0.45: the activity made anew after a change of the screen's density (the test's activity is recreated; the
+     * app's own is not): waits for one other than [before] to be resumed — on the emulator a new activity can take
+     * more than the few seconds this test slept, and content set on the old one left the new one blank.
+     */
+    private fun awaitNew(before: ComponentActivity?, ms: Long = 20_000): ComponentActivity? {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            val a = current()
+            if (a != null && a !== before) return a
+            Thread.sleep(300)
+        }
+        note("no new activity in $ms ms")
+        return current()
+    }
+
     private fun current(): ComponentActivity? {
         var a: ComponentActivity? = null
         inst.runOnMainSync {
@@ -416,11 +432,13 @@ class UiOnDeviceTest {
             waitText("اختبار المعالج الرسومي")
             Thread.sleep(2000)
             shot("dev_9b_setup_processing")
-            if (tapText("التالي")) {
-                waitText("في الصور")
-                Thread.sleep(2000)
-                shot("dev_9c_setup_merge")
-            }
+            // the second step opened as it would be after «التالي» (the tree of the screen is read late on the
+            // emulator, so the button is not looked for by its text): the setup closed and opened at that step
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(600)
+            inst.runOnMainSync { setup = 1 }
+            Thread.sleep(3500)
+            shot("dev_9c_setup_merge")
             note("setup: shown")
             inst.runOnMainSync { setup = -1 }
             Thread.sleep(800)
@@ -682,9 +700,10 @@ class UiOnDeviceTest {
             run {
                 val px = inst.targetContext.resources.displayMetrics.widthPixels.coerceAtLeast(inst.targetContext.resources.displayMetrics.heightPixels)
                 val dpi = (px * 160f / 834f).toInt()
+                val before = current()
                 inst.uiAutomation.executeShellCommand("wm density $dpi").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(1500)
+                awaitNew(before)?.let { a -> inst.runOnMainSync { show(a) } }
                 Thread.sleep(2500)
                 note("834 dp wide: density $dpi for $px px")
                 shot("dev_6c_extract_land_834")
@@ -705,9 +724,10 @@ class UiOnDeviceTest {
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
                 shot("dev_6d_settings_land_834")
+                val at834 = current()
                 inst.uiAutomation.executeShellCommand("wm density reset").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(1500)
+                awaitNew(at834)?.let { a -> inst.runOnMainSync { show(a) } }
                 inst.runOnMainSync {
                     vm!!.editor.linkVideo(Uri.fromFile(clip), "clip.mp4")
                     tab = Tab.EDITOR

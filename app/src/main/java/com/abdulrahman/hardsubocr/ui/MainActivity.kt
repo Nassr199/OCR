@@ -152,6 +152,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
     Box(Modifier.fillMaxSize()) {
+    // 3.0.45: under the guided setup the app is out of reach of a screen reader too (only the setup is read)
+    Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = { Motion.sharedAxisX(forward = targetState != Screen.HOME, rtl = rtl, distancePx = distance) },
@@ -165,6 +167,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             )
             Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
         }
+    }
     }
     // 3.0.45: the guided setup over everything (SetupFlow.kt): by itself once, then from Settings
     androidx.compose.animation.AnimatedVisibility(
