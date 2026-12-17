@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,7 +30,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
@@ -308,35 +311,44 @@ private fun PresetRow(p: LocalPresets.Preset, enabled: Boolean, onDownload: () -
 private fun ServerSetup(vm: MainViewModel, enabled: Boolean) {
     val l = vm.local
     SectionLabel("الخادم")
+    // Arabic labels on the right, the address and the name typed left to right
+    val ltr = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+    OutlinedTextField(
+        value = l.serverUrl, onValueChange = { l.changeServerUrl(it) },
+        label = { Text("عنوان الخادم") }, placeholder = { Text("http://192.168.1.5:8080", style = ltr) },
+        singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), textStyle = ltr,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = l.serverModel, onValueChange = { l.changeServerModel(it) },
+        label = { Text("اسم النموذج في الخادم (اختياري)") },
+        singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), textStyle = ltr,
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = l.serverKey, onValueChange = { l.changeServerKey(it) },
+        label = { Text("مفتاح الخادم (اختياري)") },
+        singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp), textStyle = ltr,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Hint("مثال لتشغيل الخادم في Termux أو على حاسوبك:", Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp, bottom = 4.dp))
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(Modifier.fillMaxWidth()) {
-            OutlinedTextField(
-                value = l.serverUrl, onValueChange = { l.changeServerUrl(it) },
-                placeholder = { Text("http://192.168.1.5:8080") },
-                singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = l.serverModel, onValueChange = { l.changeServerModel(it) },
-                placeholder = { Text("model name (optional)") },
-                singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = l.serverKey, onValueChange = { l.changeServerKey(it) },
-                placeholder = { Text("API key (optional)") },
-                singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
-                visualTransformation = PasswordVisualTransformation(),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        Text(
+            "llama-server -m model.gguf --mmproj mmproj.gguf --host 0.0.0.0 --port 8080",
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        )
     }
     Hint(
-        "مثال في Termux أو على حاسوبك: llama-server -m النموذج.gguf --mmproj ملف-الرؤية.gguf --host 0.0.0.0 --port 8080. " +
-            "عنوان http يُرسل الصور داخل شبكتك بلا تشفير؛ استخدمه في شبكة تثق بها. المفتاح يُحفظ مشفّرًا.",
+        "عنوان http يُرسل الصور داخل شبكتك بلا تشفير؛ استخدمه في شبكة تثق بها. المفتاح يُحفظ مشفّرًا.",
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
     )
     Spacer(Modifier.height(12.dp))
