@@ -134,7 +134,8 @@ jobs:
           for u in \
             https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
             https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
-            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4; do
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
             if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
           done
           ffmpeg -v error -y -stream_loop 5 -i clip.mp4 -t 50.5 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
