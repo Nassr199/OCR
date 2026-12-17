@@ -60,7 +60,7 @@ for abi in ${LLM_ABIS:-arm64-v8a x86_64}; do
   accel=0
   [ "$ACCEL" = 1 ] && [ "$abi" = arm64-v8a ] && accel=1
   [ "$accel" = 1 ] && libs="$libs libggml-opencl.so libggml-hexagon.so"
-  htp="v73 v75 v79 v81 v85"   # the NPU's kernels, one per Hexagon version (Snapdragon 8 Gen 3 … 8 Elite Gen 6)
+  htp="v73 v75 v79 v81 v85"   # the NPU's kernels, one per Hexagon version (v73 = Snapdragon 8 Gen 2, and newer)
   STAGE=native/llm/out/$abi
   if [ "$(cat "$STAGE/.stamp" 2>/dev/null || true)" = "$STAMP" ]; then
     echo "$abi: up to date ($STAMP)"
@@ -86,7 +86,8 @@ for abi in ${LLM_ABIS:-arm64-v8a x86_64}; do
       "${extra[@]}" > "$B.configure.log" 2>&1 || { tail -40 "$B.configure.log"; exit 1; }
     targets="hsocr_llm"
     for v in $variants; do targets="$targets ggml-cpu-$v"; done
-    [ "$accel" = 1 ] && targets="$targets ggml-opencl ggml-hexagon"
+    # the NPU's kernels are llama.cpp's own sub-builds (one per Hexagon version, built with the Hexagon SDK's tools)
+    [ "$accel" = 1 ] && { targets="$targets ggml-opencl ggml-hexagon"; for v in $htp; do targets="$targets htp-$v"; done; }
     cmake --build "$B" --parallel "$(nproc)" --target $targets > "$B.build.log" 2>&1 || { grep -E "error|FAILED" "$B.build.log" | head -30; exit 1; }
     rm -rf "$STAGE" && mkdir -p "$STAGE"
     for l in $libs; do
