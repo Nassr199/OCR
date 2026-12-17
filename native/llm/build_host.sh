@@ -17,6 +17,7 @@ for p in native/llm/patches/*.patch; do
   git -C "$SRC" apply --reverse --check "$PWD/$p" 2>/dev/null || git -C "$SRC" apply "$PWD/$p"
 done
 B=${LLM_HOST_BUILD:-native/llm/build/host}
+mkdir -p "$(dirname "$B")"
 extra=()
 [ "$(uname -m)" = aarch64 ] && extra+=(-DGGML_CPU_KLEIDIAI=ON)
 cmake -S native/llm -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
