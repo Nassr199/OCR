@@ -1,0 +1,31 @@
+abi x86_64, arm64-v8a · cores 2 · threads 2
+LlmNative.available = true
+model: qwen35 Q4_K_M thinks=true · vision file: clip qwen3vl_merger vision=true
+«مرحبًا بكم» → «مرحبا بكم» in 84162 ms (load included) · picture 423 tokens, 79393 + 467 ms
+the model ran on: CPU (its own process, llm/LlmService)
+«هل رأيت إلى أين ذهب؟» → «هل رأيت إلى أين ذهب؟» in 62312 ms · 441 tokens
+«- هل أنت بخير؟ ⏎ - نعم، أنا بخير.» → «- هل أنت بخير؟ - نعم، أنا بخير.» in 66927 ms · 441 tokens
+empty picture → «»
+a reading stopped half way: stopped in 191 ms
+the model's process: pid 5188 (the app's: 5026)
+the reading when its process was killed: توقفت عملية النموذج المحلي أثناء قراءة الصورة: أنهاها النظام (SIGKILL)، غالبًا لنقص الذاكرة (ذاكرة الجوال 2.6 غ.ب) التطبيق نفسه لم يتوقف.
+the next reading, its process started again: «هل رأيت إلى أين ذهب؟ نعم» in 52602 ms
+--- the clip: 10 subtitles found by the scanner
+  1.0–  4.2 s  «لاتتوقف الآن، الطريق ما زال طويلًا»  52789 ms
+  4.6–  7.8 s  «هل رأيت إلى أين ذهب؟»  51972 ms
+  8.1– 12.0 s  «كما نظن أن الشتاء لن ينتهي لكن الربيع جاء في موعده»  51550 ms
+ 12.4– 15.0 s  «سأعود قبل أن تغيب الشمس»  51148 ms
+ 15.3– 18.8 s  «انتبه! الحافة قريبة جدًا»  51789 ms
+ 19.2– 23.0 s  «شكرًا لك... لن أنسى هذا أبدًا»  51352 ms
+ 23.4– 27.0 s  ««ما الذي تبحثين عنه هنا؟»»  50838 ms
+ 27.4– 31.5 s  «إنه صغير، لكنه شجاع أكثر مما تظن»  50648 ms
+ 31.9– 36.0 s  «اتبعيني، وابقي قريبة من الجدار ولا تنظري إلى الأسفل»  50322 ms
+ 36.4– 40.0 s  «٣ أيام فقط... ثم نعود إلى البيت»  49527 ms
+average 51193 ms a subtitle
+15 صورة • لكل صورة في المتوسط: إدخال 485 وحدة، إخراج 9، تفكير 0
+released (the model's process ends)
+shot dev_L1_next_step: true
+shot dev_L2_panel: true
+«تجربة النموذج» on the screen: ✓ قرأ «مرحبا بكم»: الحروف صحيحة، والتشكيل يختلف عن «مرحبًا بكم» — قراءة الصورة 49.1 ث (وتحميل النموذج 10.7 ث، مرة واحدة في كل مهمة) — على المعالج المركزي
+shot dev_L3_test_result: true
+✓ done
