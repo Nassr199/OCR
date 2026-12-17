@@ -74,7 +74,7 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     if (LlmNative.available) {
         Segmented(listOf(LocalRuntime.DEVICE to "على الجوال", LocalRuntime.SERVER to "على خادم"), l.runtime, enabled) { l.chooseRuntime(it) }
         Hint(
-            if (l.runtime == LocalRuntime.DEVICE) "يعمل النموذج داخل التطبيق على معالج الجوال. يُحمَّل في أول صورة من كل مهمة، ثم تُقرأ الصور واحدة بعد الأخرى، ويُغلق في نهاية المهمة لتعود ذاكرته إلى الجوال."
+            if (l.runtime == LocalRuntime.DEVICE) "يعمل النموذج على الجوال في عملية خاصة به: إن انهار أو أغلقه النظام لم يتوقف التطبيق. يُحمَّل في أول صورة من كل مهمة، ثم تُقرأ الصور واحدة بعد الأخرى، ويُغلق في نهاية المهمة لتعود ذاكرته إلى الجوال."
             else "يقرأ النموذج على جهاز آخر في شبكتك أو في Termux على الجوال نفسه: خادم llama.cpp ‏(llama-server) أو LM Studio أو Ollama، بواجهة OpenAI المتوافقة.",
             Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
         )

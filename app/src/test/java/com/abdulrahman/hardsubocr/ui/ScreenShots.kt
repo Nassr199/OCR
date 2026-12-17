@@ -984,9 +984,17 @@ class ScreenShots {
     /** 3.0.47: where the model computes, after the NPU or GPU ended the model's process once («تلقائي» on the CPU). */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99_local_device() =
         localShot("phone_99_local_device", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true)
+        }, scrollTo = "حذف النموذج من الجوال") {
+            rule.onNodeWithText("وحدة الذكاء").assertExists()
+        }
+
+    /** 3.0.47: the model's process ended during the test (the words the app gives, from Android's record). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99b_local_process_ended() =
+        localShot("phone_99b_local_process_ended", {
             it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true,
                 test = LocalModelsUi.Test(false, "✖ توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ (ذاكرة الجوال 16.0 غ.ب). جرّب نموذجًا أصغر أو حجم صورة أصغر.\nالتطبيق نفسه لم يتوقف."))
-        }, scrollTo = "يعمل على")
+        }, scrollTo = "▶ تجربة النموذج")
 
     /** A phone without 64-bit ARM: the panel says so and reads through a server. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {
