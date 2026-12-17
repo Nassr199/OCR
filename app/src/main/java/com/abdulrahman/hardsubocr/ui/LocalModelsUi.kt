@@ -148,9 +148,9 @@ class LocalModelsUi(
         test = null
     }
 
-    fun setServerUrl(v: String) { serverUrl = v; s.localServerUrl = v; test = null }
-    fun setServerModel(v: String) { serverModel = v; s.localServerModel = v; test = null }
-    fun setServerKey(v: String) { serverKey = v; s.localServerKey = v; test = null }
+    fun changeServerUrl(v: String) { serverUrl = v; s.localServerUrl = v; test = null }
+    fun changeServerModel(v: String) { serverModel = v; s.localServerModel = v; test = null }
+    fun changeServerKey(v: String) { serverKey = v; s.localServerKey = v; test = null }
     fun chooseCrossCheck(on: Boolean) { crossCheck = on; s.localCrossCheck = on }
 
     fun chooseDetail(d: LocalDetail) { selected?.let { update(it.copy(detail = d)) }; test = null }

@@ -40,8 +40,10 @@ enum class LocalPromptMode { AS_WRITTEN, BARE, CUSTOM }
 
 /**
  * The picture's size as the model sees it, in its image tokens (the model's own minimum is ignored: Nuqta's files
- * enlarge everything to about 1 MP, which on subtitle strips cost three times the time and made it invent text on
- * pictures without Arabic — measured on real episodes, 2026-12-17).
+ * enlarge everything to about 1 MP). Measured with Nuqta 0.8B on 24 subtitle pictures of real episodes (2026-12-17,
+ * 2 x86 cores): FAST (~186–273 tokens) 3.1 s a picture, 10 of 24 read as BALANCED did and most of the rest worse;
+ * BALANCED (~414–441) 5.9 s, nothing written on a picture without text; FINE (~1100) 18.1 s, one word better, but a
+ * sentence invented on a picture without text — as the model's own 1 MP default did.
  */
 enum class LocalDetail(val minTokens: Int, val maxTokens: Int) {
     FAST(160, 1024),

@@ -187,9 +187,9 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
             ) { l.chooseDetail(it) }
             Hint(
                 when (m.detail) {
-                    LocalDetail.FAST -> "أقل وحدات للصورة: الأسرع، وقد تضيع الحروف الصغيرة والتشكيل."
-                    LocalDetail.BALANCED -> "ما قِسناه على حلقات حقيقية: نحو ثلث وقت حجم النموذج الأصلي، ولم يخترع نصًا في صور بلا ترجمة."
-                    LocalDetail.FINE -> "صورة أكبر للخط الصغير: أبطأ بقرابة الضعف أو أكثر."
+                    LocalDetail.FAST -> "صورة أصغر: نحو نصف وقت «متوازن»، لكنه أخطأ في حروف أكثر حين قِسناه بنموذج نقطة على 24 صورة من حلقات حقيقية."
+                    LocalDetail.BALANCED -> "المقترح: في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
+                    LocalDetail.FINE -> "صورة أكبر للخط الصغير جدًا: نحو ثلاثة أضعاف وقت «متوازن». في قياسنا صحّح كلمة، لكنه كتب جملة في صورة بلا ترجمة."
                 },
                 Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
             )
@@ -307,7 +307,7 @@ private fun ServerSetup(vm: MainViewModel, enabled: Boolean) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(Modifier.fillMaxWidth()) {
             OutlinedTextField(
-                value = l.serverUrl, onValueChange = { l.setServerUrl(it) },
+                value = l.serverUrl, onValueChange = { l.changeServerUrl(it) },
                 placeholder = { Text("http://192.168.1.5:8080") },
                 singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -315,14 +315,14 @@ private fun ServerSetup(vm: MainViewModel, enabled: Boolean) {
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = l.serverModel, onValueChange = { l.setServerModel(it) },
+                value = l.serverModel, onValueChange = { l.changeServerModel(it) },
                 placeholder = { Text("model name (optional)") },
                 singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
-                value = l.serverKey, onValueChange = { l.setServerKey(it) },
+                value = l.serverKey, onValueChange = { l.changeServerKey(it) },
                 placeholder = { Text("API key (optional)") },
                 singleLine = true, enabled = enabled, shape = RoundedCornerShape(16.dp),
                 visualTransformation = PasswordVisualTransformation(),
