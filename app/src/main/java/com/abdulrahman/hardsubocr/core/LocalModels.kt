@@ -35,8 +35,18 @@ import java.util.Base64
 /** Where a local model runs. */
 enum class LocalRuntime { DEVICE, SERVER }
 
-/** What the model is told: as the subtitle is written (the default), without tashkeel, or the user's own words. */
-enum class LocalPromptMode { AS_WRITTEN, BARE, CUSTOM }
+/**
+ * 3.0.47: where the phone's model computes. AUTO: the NPU (Hexagon) if the phone has one, else the GPU (Adreno,
+ * OpenCL), else the CPU — a device that cannot load the model hands it to the next one; after a device ended the
+ * model's process, AUTO stays on the CPU until the user asks for that device again.
+ */
+enum class LocalAccel(val key: String) { AUTO("auto"), CPU("cpu"), GPU("gpu"), NPU("npu") }
+
+/**
+ * What the model is told: as the subtitle is written (the default), or the user's own words. 3.0.47: «بلا تشكيل»
+ * (BARE) is gone — the subtitle is read as written; a model saved with it reads «كما كُتبت» (an unknown name).
+ */
+enum class LocalPromptMode { AS_WRITTEN, CUSTOM }
 
 /**
  * The picture's size as the model sees it, in its image tokens (the model's own minimum is ignored: Nuqta's files
@@ -46,6 +56,8 @@ enum class LocalPromptMode { AS_WRITTEN, BARE, CUSTOM }
  * sentence invented on a picture without text — as the model's own 1 MP default did.
  */
 enum class LocalDetail(val minTokens: Int, val maxTokens: Int) {
+    /** 3.0.47: the model file's own picture size (each family has its own: PaddleOCR-VL, Gemma 4…). */
+    AUTO(0, 0),
     FAST(160, 1024),
     BALANCED(400, 1536),
     FINE(1024, 2560)
@@ -68,7 +80,8 @@ data class LocalModel(
     val thinks: Boolean = false,
     val promptMode: LocalPromptMode = LocalPromptMode.AS_WRITTEN,
     val customPrompt: String = "",
-    val detail: LocalDetail = LocalDetail.BALANCED
+    /** The picture's size: a known model's measured one, else the model file's own. */
+    val detail: LocalDetail = LocalPresets.find(preset)?.detail ?: LocalDetail.AUTO
 ) {
     val totalBytes: Long get() = modelBytes + mmprojBytes
 
@@ -88,7 +101,7 @@ data class LocalModel(
                 preset = o.s("preset"), thinks = o.b("thinks") ?: false,
                 promptMode = o.s("prompt")?.let { n -> LocalPromptMode.entries.firstOrNull { it.name == n } } ?: LocalPromptMode.AS_WRITTEN,
                 customPrompt = o.s("custom").orEmpty(),
-                detail = o.s("detail")?.let { n -> LocalDetail.entries.firstOrNull { it.name == n } } ?: LocalDetail.BALANCED
+                detail = o.s("detail")?.let { n -> LocalDetail.entries.firstOrNull { it.name == n } } ?: LocalPresets.find(o.s("preset"))?.detail ?: LocalDetail.AUTO
             )
         }.getOrNull()
 
@@ -118,8 +131,11 @@ object LocalPresets {
         val model: File,
         val mmproj: File,
         val asWritten: String,
-        val bare: String,
-        val english: String
+        val english: String,
+        /** Its instruction is a task name, not words about the text (PaddleOCR-VL: «OCR:»). */
+        val taskPrompt: Boolean = false,
+        /** The picture size measured best for it (the model file's own when not measured). */
+        val detail: LocalDetail = LocalDetail.AUTO
     ) {
         val totalBytes: Long get() = model.bytes + mmproj.bytes
     }
@@ -138,11 +154,33 @@ object LocalPresets {
         model = File("nuqta-ocr-0.8b-Q4_K_M.gguf", NUQTA_REPO + "nuqta-ocr-0.8b-Q4_K_M.gguf", 559_595_520L, "e68f6da1531330fa499e30f4b8d240936299ee6e1e2865dd01aa8ec482960f07"),
         mmproj = File("nuqta-ocr-0.8b-mmproj-f16.gguf", NUQTA_REPO + "nuqta-ocr-0.8b-mmproj-f16.gguf", 204_986_688L, "ca24aaf3a572147676411ba661f754eeadb66aa1daf8d133dc001e556370ed41"),
         asWritten = "Transcribe the Arabic text in this image exactly as written. Include only the diacritics (tashkeel) that are visible in the image.",
-        bare = "Transcribe the Arabic text in this image without any diacritics.",
-        english = "Transcribe the text in this image exactly as written."
+        english = "Transcribe the text in this image exactly as written.",
+        // measured on 24 subtitle pictures of real episodes (2026-12-17): the model's own 1 MP invented text on
+        // pictures without any; about 400 tokens did not, and read as well
+        detail = LocalDetail.BALANCED
     )
 
-    val ALL = listOf(NUQTA_08B)
+    private const val PADDLE_REPO = "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF/resolve/160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2/"
+
+    /**
+     * 3.0.47: PaddleOCR-VL 1.8 (PaddlePaddle / Baidu, Apache-2.0; December 2026): the 0.9B recognition model of the
+     * PaddleOCR-VL pipeline, in GGUF by its authors. Its instruction is a task name — «OCR:» for text — and it reads
+     * pictures at its own size.
+     */
+    val PADDLE_18 = Preset(
+        id = "paddleocr-vl-1.8",
+        name = "PaddleOCR-VL 1.8",
+        note = "نموذج Baidu للتعرّف على النص في 109 لغات",
+        licence = "Apache-2.0",
+        model = File("PaddleOCR-VL-1.8-GGUF.gguf", PADDLE_REPO + "PaddleOCR-VL-1.8-GGUF.gguf", 935_768_736L, "01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac"),
+        mmproj = File("PaddleOCR-VL-1.8-GGUF-mmproj.gguf", PADDLE_REPO + "PaddleOCR-VL-1.8-GGUF-mmproj.gguf", 881_770_560L, "7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567"),
+        asWritten = "OCR:",
+        english = "OCR:",
+        taskPrompt = true,
+        detail = LocalDetail.AUTO
+    )
+
+    val ALL = listOf(NUQTA_08B, PADDLE_18)
 
     fun find(id: String?): Preset? = ALL.firstOrNull { it.id == id }
 }
@@ -152,11 +190,6 @@ fun localPrompt(m: LocalModel, lang: SubLang): String {
     val preset = LocalPresets.find(m.preset)
     return when (m.promptMode) {
         LocalPromptMode.CUSTOM -> m.customPrompt.trim().ifEmpty { localPrompt(m.copy(promptMode = LocalPromptMode.AS_WRITTEN), lang) }
-        LocalPromptMode.BARE -> when {
-            lang == SubLang.ENGLISH -> preset?.english ?: Prompts.ENGLISH_PROMPT
-            preset != null -> preset.bare
-            else -> Prompts.SUBTITLE_PROMPT + "\n\nWrite the text without any diacritics (tashkeel)."
-        }
         LocalPromptMode.AS_WRITTEN -> when {
             lang == SubLang.ENGLISH -> preset?.english ?: Prompts.ENGLISH_PROMPT
             preset != null -> preset.asWritten
@@ -187,33 +220,50 @@ interface LocalRunner {
 }
 
 /**
- * On the phone ([LlmNative]): the model is loaded at the first reading (and again only if its files or settings
- * change), one reading at a time. A stopped job stops the reading at its next token.
+ * The phone's own model, in its own process (llm/LlmClient → llm/LlmService, ":llm"): loads a model, reads a
+ * picture, stops a reading. A model that crashes there, or that the system kills for its memory, ends that process
+ * only: the host then fails the reading with the reason (OcrError.Fatal), and the app goes on.
+ */
+interface LocalModelHost {
+    /** Loads [config] unless it is what is loaded; the device used ("HTP0", "GPUOpenCL", "CPU (…)") or an error. */
+    suspend fun load(config: LlmNative.Config): Result<String>
+    suspend fun read(image: ByteArray, prompt: String, maxTokens: Int, thinkOff: Boolean): Result<LlmNative.Answer>
+    /** Stops a reading in progress at its next step. */
+    fun cancel()
+}
+
+/**
+ * On the phone: the model is loaded at the first reading (and again only if its files or settings change), one
+ * reading at a time. A stopped job stops the reading at its next step (the picture's encoding included).
  */
 class LocalDeviceRunner(
     private val config: LlmNative.Config,
-    private val backendDir: String
+    private val host: LocalModelHost
 ) : LocalRunner {
     override val where = "على الجوال"
     override val parallel = 1
+
+    /** The device the model runs on, once loaded (for the log and «تجربة النموذج»). */
+    @Volatile var device: String = ""
+        private set
 
     override suspend fun read(image: PreparedImage, prompt: String, maxTokens: Int): LocalAnswer = GATE.withLock {
         // the wait for the model is a coroutine's (a stopped job stops waiting at once); the reading itself is
         // stopped through the engine's own flag, and the gate is held until the engine has let go of the model
         coroutineScope {
             val work = async(Dispatchers.IO) {
-                LlmNative.ensure(config, backendDir)?.let { throw OcrError.Fatal("تعذّر تحميل النموذج المحلي: $it") }
+                device = host.load(config).getOrElse { throw it as? OcrError ?: OcrError.Fatal("تعذّر تحميل النموذج المحلي: ${it.message}") }
                 ensureActive()
                 // a thinking block is closed before the answer when the model's template has one (the engine checks)
-                LlmNative.read(image.bytes, prompt, maxTokens, thinkOff = true)
+                host.read(image.bytes, prompt, maxTokens, thinkOff = true)
             }
             val r = try {
                 work.await()
             } catch (e: CancellationException) {
-                LlmNative.cancel()
+                host.cancel()
                 throw e
             }
-            val a = r.getOrElse { throw OcrError.Failed("النموذج المحلي لم يقرأ الصورة: ${it.message}") }
+            val a = r.getOrElse { throw it as? OcrError ?: OcrError.Failed("النموذج المحلي لم يقرأ الصورة: ${it.message}") }
             val finish = when (a.finish) {
                 LlmNative.FINISH_STOP -> "stop"
                 LlmNative.FINISH_LENGTH -> "length"
@@ -341,6 +391,9 @@ class LocalEngine(
             ":${model.detail.name.lowercase()}" + (if (lang == SubLang.ARABIC) "" else ":${lang.code}") + ":r$READING_VERSION"
 
     val parallel: Int get() = runner.parallel
+
+    /** Where the phone's model ran ("HTP0", "GPUOpenCL", "CPU"…), once loaded; "" on a server. */
+    val device: String get() = (runner as? LocalDeviceRunner)?.device.orEmpty()
 
     /** The last answer (its token counts and times): «تجربة النموذج» shows how long the picture took. */
     @Volatile var last: LocalAnswer? = null

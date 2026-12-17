@@ -6,6 +6,7 @@ import com.abdulrahman.hardsubocr.core.CleanMode
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
@@ -144,15 +145,25 @@ class Settings(context: Context) {
         set(v) = put("local_runtime", v.name)
 
     /** A server of the user's: its address (http://192.168.1.5:8080), the model's name there, an optional key. */
+    /** 3.0.47: where the phone's model computes (LocalAccel). */
+    var localAccel: LocalAccel
+        get() = enumOf("local_accel", LocalAccel.AUTO)
+        set(v) = put("local_accel", v.name)
+
+    /** 3.0.47: the GPU or NPU ended the model's process once: AUTO keeps to the CPU until the user picks a device again. */
+    var localAccelFailed: Boolean
+        get() = sp.getBoolean("local_accel_failed", false)
+        set(v) = putBool("local_accel_failed", v)
+
     /** A model download handed to the system's download manager (LocalModelStore.Download), until it is in. */
     var localDownload: String?
         get() = sp.getString("local_download", null)
         set(v) = put("local_download", v)
 
-    /** Local models: each image read from two pictures, as the AI engines' «التحقق المزدوج» (off by default, see LocalModels.kt). */
+    /** Local models' «التحقق المزدوج»: withdrawn with the AI engines' in 3.0.47 (always off). */
     var localCrossCheck: Boolean
-        get() = sp.getBoolean("local_cross_check", false)
-        set(v) = putBool("local_cross_check", v)
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 
     var localServerUrl: String
         get() = str("local_server_url", "")
@@ -524,10 +535,14 @@ class Settings(context: Context) {
      */
     fun enhanceFor(kind: EngineKind): Boolean = !kind.isClassicOcr
 
-    /** Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus). */
+    /**
+     * Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus).
+     * 3.0.47: withdrawn — the user found it spoiled readings that one reading of the picture got right. Always off;
+     * a saved value is no longer read.
+     */
     var aiCrossCheck: Boolean
-        get() = sp.getBoolean("ai_cross_check", true)
-        set(v) = putBool("ai_cross_check", v)
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 
     fun stabilizeFor(kind: EngineKind): Boolean = !kind.isClassicOcr && subLang == SubLang.ARABIC && cleanModeFor(kind) != CleanMode.PRO &&
         (profileFor(kind)?.stabilize ?: false)

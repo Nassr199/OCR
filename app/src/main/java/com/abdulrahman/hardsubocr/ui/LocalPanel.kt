@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalDetail
 import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPresets
@@ -73,7 +74,7 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     if (LlmNative.available) {
         Segmented(listOf(LocalRuntime.DEVICE to "على الجوال", LocalRuntime.SERVER to "على خادم"), l.runtime, enabled) { l.chooseRuntime(it) }
         Hint(
-            if (l.runtime == LocalRuntime.DEVICE) "يعمل النموذج داخل التطبيق على معالج الجوال. يُحمَّل في أول صورة من كل مهمة، ثم تُقرأ الصور واحدة بعد الأخرى، ويُغلق في نهاية المهمة لتعود ذاكرته إلى الجوال."
+            if (l.runtime == LocalRuntime.DEVICE) "يعمل النموذج على الجوال في عملية خاصة به: إن انهار أو أغلقه النظام لم يتوقف التطبيق. يُحمَّل في أول صورة من كل مهمة، ثم تُقرأ الصور واحدة بعد الأخرى، ويُغلق في نهاية المهمة لتعود ذاكرته إلى الجوال."
             else "يقرأ النموذج على جهاز آخر في شبكتك أو في Termux على الجوال نفسه: خادم llama.cpp ‏(llama-server) أو LM Studio أو Ollama، بواجهة OpenAI المتوافقة.",
             Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
         )
@@ -109,7 +110,7 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     }
 }
 
-/** What the model is told, the cross-check, and the model test: for the model on the phone or on the server. */
+/** What the model is told and the model test: for the model on the phone or on the server. */
 @Composable
 private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     val l = vm.local
@@ -118,14 +119,17 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     SectionLabel("التعليمات")
     val preset = LocalPresets.find(m.preset)
     Segmented(
-        listOf(LocalPromptMode.AS_WRITTEN to "كما كُتبت", LocalPromptMode.BARE to "بلا تشكيل", LocalPromptMode.CUSTOM to "مخصّصة"),
+        listOf(LocalPromptMode.AS_WRITTEN to "كما كُتبت", LocalPromptMode.CUSTOM to "مخصّصة"),
         l.promptMode, enabled
     ) { l.choosePrompt(it) }
     Hint(
         when (l.promptMode) {
-            LocalPromptMode.AS_WRITTEN -> if (preset != null) "تعليمات ${preset.name} نفسها: النص كما كُتب، مع التشكيل الظاهر في الصورة فقط."
-                else "تعليمات قسم الذكاء الاصطناعي نفسها التي يُعطاها Gemini وOpenRouter: النص كما هو حرفًا بحرف، مع تشكيله."
-            LocalPromptMode.BARE -> "يُطلب النص بلا تشكيل." + if (preset != null) " (تعليمات ${preset.name} لذلك)" else ""
+            LocalPromptMode.AS_WRITTEN -> when {
+                // a model with one published task prompt (PaddleOCR-VL: «OCR:»)
+                preset != null && preset.taskPrompt -> "تعليمة ${preset.name} المنشورة «${preset.asWritten}\u200E»: يكتب النص الذي يراه في الصورة."
+                preset != null -> "تعليمات ${preset.name} نفسها: النص كما كُتب، مع التشكيل الظاهر في الصورة فقط."
+                else -> "تعليمات قسم الذكاء الاصطناعي نفسها التي يُعطاها Gemini وOpenRouter: النص كما هو حرفًا بحرف، مع تشكيله."
+            }
             LocalPromptMode.CUSTOM -> "تعليماتك أنت، تُرسل كما تكتبها مع كل صورة. فارغة = «كما كُتبت»."
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
@@ -147,13 +151,6 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     }
 
     Spacer(Modifier.height(8.dp))
-    SwitchRow(
-        "التحقق المزدوج",
-        "كما في Gemini وOpenRouter: تُقرأ كل صورة من نظرتين، وتحسم ثالثة إن اختلفتا. النموذج المحلي يعطي القراءة نفسها كلما قرأ الصورة نفسها، فالفائدة تأتي من النظرة المحسّنة وحدها، والوقت قرابة الضعف.",
-        l.crossCheck,
-        enabled
-    ) { l.chooseCrossCheck(it) }
-
     // ---------------------------------------------------------------- the test
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         TextButton(onClick = { l.runTest() }, enabled = enabled && !l.testing && !busy && l.ready) {
@@ -257,15 +254,31 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     if (mem > 0 && m.totalBytes * 2 > mem) {
         Hint("⚠️ ذاكرة هذا الجوال (${LocalModelStore.gb(mem)}) قليلة على «${m.name}»: قد يغلق النظام التطبيق أثناء القراءة. جرّبه أولًا.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
     }
+    SectionLabel("يعمل على")
+    Segmented(
+        listOf(LocalAccel.AUTO to "تلقائي", LocalAccel.CPU to "المعالج", LocalAccel.GPU to "الرسومي", LocalAccel.NPU to "وحدة الذكاء"),
+        l.accel, enabled && !l.testing
+    ) { l.chooseAccel(it) }
+    Hint(
+        when (l.accel) {
+            LocalAccel.AUTO -> "وحدة الذكاء (NPU) إن كانت في الجوال، وإلا المعالج الرسومي، وإلا المعالج المركزي. إن تعذّر تحميل النموذج على إحداها انتقل إلى التالية."
+            LocalAccel.CPU -> "المعالج المركزي بأنويته السريعة: الطريقة التي قِسناها وتحققنا من قراءاتها."
+            LocalAccel.GPU -> "معالج Adreno الرسومي (OpenCL) في جوالات Snapdragon. لم يُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
+            LocalAccel.NPU -> "وحدة Hexagon في Snapdragon 8 Gen 2 فأحدث، عبر محرك كوالكوم في llama.cpp (تجريبي فيه). لم تُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
+        } + if (l.accelFailed && l.accel == LocalAccel.AUTO) "\n⚠️ توقفت عملية النموذج على المعالج الرسومي أو وحدة الذكاء في آخر مرة، فيعمل «تلقائي» الآن على المعالج المركزي. اختر الوحدة نفسها لتجربتها مرة أخرى." else "",
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+    )
+    Spacer(Modifier.height(12.dp))
     SectionLabel("حجم الصورة للنموذج")
     Segmented(
-        listOf(LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
+        listOf(LocalDetail.AUTO to "حجم النموذج", LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
         m.detail, enabled && !l.testing
     ) { l.chooseDetail(it) }
     Hint(
         when (m.detail) {
+            LocalDetail.AUTO -> "الحجم الذي صُمّم النموذج عليه (لكل نموذج حجمه). المقترح لأي نموذج لم نقسه."
             LocalDetail.FAST -> "صورة أصغر: نحو نصف وقت «متوازن»، لكنه أخطأ في حروف أكثر حين قِسناه بنموذج نقطة على 24 صورة من حلقات حقيقية."
-            LocalDetail.BALANCED -> "المقترح: في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
+            LocalDetail.BALANCED -> "في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
             LocalDetail.FINE -> "صورة أكبر للخط الصغير جدًا: نحو ثلاثة أضعاف وقت «متوازن». في قياسنا صحّح كلمة، لكنه كتب جملة في صورة بلا ترجمة."
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)

@@ -26,7 +26,7 @@ licence is GPL-3.0-or-later.
 | lua 5.2 | MIT |
 | libunibreak | Zlib |
 | liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1) | MIT |
-| llama.cpp / ggml (The ggml authors; commit 5aeac37), the local models' runtime (`native/llm`, built in CI) | MIT |
+| llama.cpp / ggml (The ggml authors; commit 60b2c97), the local models' runtime (`native/llm`, built in CI) | MIT |
 | KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
 
 The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the knob
@@ -60,10 +60,20 @@ of the Software, and to permit persons to whom the Software is furnished to do s
 conditions: The above copyright notice and this permission notice shall be included in all copies or
 substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
-No model is shipped in the APK. The known model offered for download, Nuqta-Arabic-OCR 0.8B (Salah
-AlHaismawi, Mohamed Saleh Tulib, Ahmed ElSayed Mohamed Ibrahim; huggingface.co/SalahALHaismawi), is
-licensed Apache-2.0 by its authors and is downloaded by the user from its own page; its instructions (two
-sentences) are used as its authors publish them. Any other model a user brings in keeps its own licence.
+3.0.47: llama.cpp's own GPU (OpenCL, for Adreno) and NPU (Hexagon) backends are built from the same MIT
+sources, in Qualcomm's public Snapdragon toolchain image (ghcr.io/snapdragon-toolchain/arm64-android), as
+llama.cpp's own releases build them, with the app's three small patches to llama.cpp (`native/llm/patches`: the
+stop button inside the vision encoder, Qwen-VL pictures kept in proportion, a NEON path for BF16 dot products); the NPU's code (`libggml-htp-v*.so`) runs on the phone's Hexagon DSP
+through the phone's own FastRPC library (`libcdsprpc.so`), and the GPU's through the phone's own OpenCL
+driver (`libOpenCL.so`); neither of the phone's libraries is shipped in the APK. llama.cpp's chat templates
+(`common/`, MIT, with its own Jinja engine and the vendored nlohmann/json, MIT) render each model's own prompt format.
+
+No model is shipped in the APK. The known models offered for download keep their authors' licences and are
+downloaded by the user from their own pages: Nuqta-Arabic-OCR 0.8B (Salah AlHaismawi, Mohamed Saleh Tulib,
+Ahmed ElSayed Mohamed Ibrahim; huggingface.co/SalahALHaismawi), Apache-2.0, whose instructions (two
+sentences) are used as its authors publish them; and PaddleOCR-VL 1.8 (PaddlePaddle / Baidu;
+huggingface.co/PaddlePaddle), Apache-2.0, given its published task prompt «OCR:». Any other model a user
+brings in keeps its own licence.
 
 ## Not covered by the GPL / خارج ترخيص GPL
 

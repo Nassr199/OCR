@@ -4,7 +4,6 @@ import android.content.Context
 import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.AiUsage
 import com.abdulrahman.hardsubocr.core.EngineKind
-import com.abdulrahman.hardsubocr.core.LlmNative
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.ItemOutcome
@@ -174,7 +173,7 @@ class JobRunner(
 
     /** The phone's model goes back to the phone's memory when the job no longer reads with it. */
     private fun releaseLocal() {
-        if (req.engine == EngineKind.LOCAL && req.localRuntime == LocalRuntime.DEVICE) LlmNative.release()
+        if (req.engine == EngineKind.LOCAL && req.localRuntime == LocalRuntime.DEVICE) com.abdulrahman.hardsubocr.llm.LlmClient.releaseAll(context)
     }
 
     @Volatile private var visionEngine: VisionEngine? = null

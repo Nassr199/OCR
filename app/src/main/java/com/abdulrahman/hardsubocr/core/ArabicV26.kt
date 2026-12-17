@@ -4,7 +4,7 @@ package com.abdulrahman.hardsubocr.core
  * Port of the diacritics guard of ocr_windows_v2.6.py (regex-free, same results as Python):
  *  - fix_fragmented_arabic_words   : "سِ لِ م تِ" -> "سِلِمتِ"
  *  - sanitize_word_diacritics       : strips harakat from words that are obviously over-marked
- *  - conservative_clean_diacritics  : both of the above + tatweel removal
+ *  - conservative_clean_diacritics  : both of the above (3.0.47: tatweel is kept — it is drawn on the screen)
  *  - stabilize_consecutive_diacritics: consecutive frames of the same subtitle keep only the
  *                                     harakat that ALL frames agree on (kills random hallucinated marks)
  */
@@ -70,21 +70,22 @@ object ArabicV26 {
         return fixed.joinToString("\n")
     }
 
+    /** 3.0.47: counted without tatweel (as v2.6), but the word keeps its tatweel (v2.6 removed it). */
     fun sanitizeWordDiacritics(word0: String): String {
         if (word0.isEmpty()) return word0
         val word = word0.replace(TATWEEL.toString(), "")
         val letters = countBaseLetters(word)
-        if (letters == 0) return word
+        if (letters == 0) return word0
         val diacritics = countDiacritics(word)
-        if (diacritics == 0) return word
-        if (diacritics > letters) return stripDiacritics(word)
-        if (diacritics.toDouble() / maxOf(letters, 1) > 0.60) return stripDiacritics(word)
-        if (letters <= 4 && diacritics >= 3) return stripDiacritics(word)
-        return word
+        if (diacritics == 0) return word0
+        if (diacritics > letters) return stripDiacritics(word0)
+        if (diacritics.toDouble() / maxOf(letters, 1) > 0.60) return stripDiacritics(word0)
+        if (letters <= 4 && diacritics >= 3) return stripDiacritics(word0)
+        return word0
     }
 
     fun conservativeCleanDiacritics(text: String): String {
-        val t = fixFragmentedArabicWords(text).replace(TATWEEL.toString(), "")
+        val t = fixFragmentedArabicWords(text)
         return t.split('\n').joinToString("\n") { line ->
             ArabicText.pySplitWs(line).joinToString(" ") { sanitizeWordDiacritics(it) }
         }
@@ -93,7 +94,7 @@ object ArabicV26 {
     /**
      * Cleaning of the exact reading (AiProfile.V26, the default of Gemini and OpenRouter): v2.6's
      * clean_ocr_output + conservative_clean_diacritics unchanged — model replies, JSON and code
-     * blocks removed, fragmented words joined, over-marked words stripped, tatweel removed — keeping
+     * blocks removed, fragmented words joined, over-marked words stripped (tatweel kept since 3.0.47) — keeping
      * also «…», «» and the en/em dash, and a dialogue dash written against its word spaced as on screen.
      */
     fun cleanExact(raw: String): String {
@@ -111,7 +112,7 @@ object ArabicV26 {
                 if (parts.isNotEmpty()) parts[parts.size - 1].marks += ch
                 continue
             }
-            if (ch == TATWEEL) continue
+            // 3.0.47: tatweel is a part of the text (consecutive frames that differ in it keep the least marked one)
             parts.add(Part(ch, ""))
         }
         return parts

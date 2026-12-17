@@ -617,9 +617,10 @@ object AiRecipe {
     /**
      * Version of what the AI reads (picture and instructions). Part of the resume-memory key: readings
      * made by an older recipe are not taken again. 2 = 2.9.0 (the original picture instead of v2.6's
-     * grayscale one; the cross-check adds "|x" to the key).
+     * grayscale one; the cross-check adds "|x" to the key). 3 = 3.0.47 (the instruction keeps the punctuation
+     * character drawn and the tatweel).
      */
-    const val READING_VERSION = 2
+    const val READING_VERSION = 3
 
     fun cacheId(engine: String, model: String, profile: AiProfile, thinking: ThinkingLevel, high: Boolean, lang: SubLang): String =
         "$engine:$model:${profile.id}:t=${thinking.api ?: "auto"}:${if (high) "hi" else "def"}" + (if (lang == SubLang.ARABIC) "" else ":${lang.code}") +

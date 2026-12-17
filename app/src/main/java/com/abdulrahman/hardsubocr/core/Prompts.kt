@@ -112,6 +112,11 @@ object Prompts {
      * - watermarks: a website, channel or watermark name is not dialogue even in Arabic and next to
      *   the subtitle (v2.6 named watermarks but not Arabic ones);
      * - repeats: «بخير بخير أجل أنا بخير» was read with a third «بخير» (models miscount repeated words).
+     * 3.0.47 (the user's «as written, nothing added, nothing dropped»; measured on Gemini 4 Hydrogen, 200 pictures of
+     * the user's hardest episode, the original picture):
+     * - punctuation: the exact character drawn — the episode's Latin commas came back as Arabic ones (17 pictures
+     *   right with this line that were wrong without it, 4 the other way; the model itself varies run to run);
+     * - tatweel: kept where it is drawn («كـ هيي»; the model wrote it, the cleaning removed it until 3.0.47).
      */
     const val SUBTITLE_PROMPT: String =
         "You are performing ULTRA-PRECISE Optical Character Recognition (OCR) on Arabic subtitle images.\n" +
@@ -123,12 +128,13 @@ object Prompts {
         "- Read the base Arabic letters first. Never invent or repair letters.\n" +
         "- Write every word exactly as many times as it appears in the image. Dialogue often repeats a word or a phrase: count the repetitions in the image and never add or drop one.\n" +
         "- Preserve punctuation, numbers, brackets, spacing, and line breaks exactly when visible.\n" +
+        "- Write each punctuation mark as the exact character drawn: a Latin comma (,) stays a Latin comma and an Arabic comma (،) stays an Arabic comma; an ellipsis keeps the number of dots drawn.\n" +
         "- Arabic diacritics are OPTIONAL, not required.\n" +
         "- Add a diacritic only if it is unmistakably visible in the pixels and clearly attached to a specific letter.\n" +
         "- If a diacritic is faint, blurred, stylized, tiny, partially cut, or uncertain, OMIT it.\n" +
         "- Never add grammatical endings from context.\n" +
         "- Never split a word into separate letters.\n" +
-        "- Never add tatweel/kashida (ـ).\n" +
+        "- Keep tatweel/kashida (ـ) exactly where it is drawn (for example قـ or بـ); never add one that is not drawn.\n" +
         "- If no Arabic subtitle dialogue exists, output an empty string \"\".\n" +
         "\n" +
         "Output only the subtitle text with no commentary.\n" +

@@ -68,7 +68,7 @@ data class JobRequest(
     val mediaHigh: Boolean,
     val stabilize: Boolean,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */
-    val aiCrossCheck: Boolean = true,
+    val aiCrossCheck: Boolean = false,
     /** 3.0.46: the local model chosen, where it runs and, on a server, where the server is (its key is never logged). */
     val localModel: com.abdulrahman.hardsubocr.core.LocalModel? = null,
     val localRuntime: com.abdulrahman.hardsubocr.core.LocalRuntime = com.abdulrahman.hardsubocr.core.LocalRuntime.DEVICE,

@@ -14,6 +14,11 @@ struct LoadOptions {
     int n_ctx = 4096;             // context: the picture's tokens + the instruction + the answer
     int image_min_tokens = 0;     // 0 = the model file's own
     int image_max_tokens = 0;     // 0 = the model file's own
+    // 3.0.47: where the model runs: "cpu"; "gpu" (Adreno, OpenCL); "npu" (Hexagon); "auto" = the NPU, else the GPU,
+    // else the CPU. A device that cannot load the model falls back to the next one, the CPU last.
+    std::string device = "cpu";
+    std::string cache_dir;        // where the GPU's compiled kernels are kept between runs ("" = none)
+    std::string crash_note;       // a file the engine writes llama.cpp's last words to if it aborts ("" = none)
 };
 
 struct ReadStats {
@@ -34,9 +39,15 @@ struct ModelInfo {
     bool vision = false;
     // the CPU backend that was chosen and the processor features it uses ("CPU: NEON DOTPROD FP16_VA MATMUL_INT8…")
     std::string cpu;
+    // where the model runs ("HTP0", "GPUOpenCL", "CPU") and why, when a device asked for was not used
+    std::string device;
+    // every compute device this phone offered ("CPU; GPUOpenCL (Adreno …); HTP0 (Hexagon)")
+    std::string devices;
 };
 
 bool load(const LoadOptions & o, std::string & err);
+// the prompt as the model is given it (the lab, the log)
+std::string debug_prompt(const std::string & prompt, bool think_off);
 bool loaded();
 void unload();
 ModelInfo info();

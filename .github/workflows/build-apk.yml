@@ -63,10 +63,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: native/llm/out
-          key: llm-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}
+          key: llm-accel-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}
 
-      - name: Local models runtime (llama.cpp + the reading engine, arm64-v8a, 16 KB pages)
-        run: LLM_ABIS=arm64-v8a bash native/llm/build_android.sh
+      # 3.0.47: inside Qualcomm's Snapdragon toolchain image (Android NDK, Hexagon SDK, OpenCL SDK), as llama.cpp's
+      # docs/backend/snapdragon build it: the CPU variants, the Adreno GPU (OpenCL) and the Hexagon NPU backends
+      - name: Local models runtime (llama.cpp + the reading engine; CPU, Adreno GPU, Hexagon NPU; arm64-v8a, 16 KB pages)
+        run: |
+          if [ "$(cat native/llm/out/arm64-v8a/.stamp 2>/dev/null)" = "" ]; then docker pull -q ghcr.io/snapdragon-toolchain/arm64-android:v0.8; fi
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace -e HOME=/tmp \
+            -e LLM_ABIS=arm64-v8a -e LLM_ACCEL=1 ghcr.io/snapdragon-toolchain/arm64-android:v0.8 bash native/llm/build_android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/
 
       - name: Build debug APK
         env:
@@ -108,7 +114,7 @@ jobs:
             echo "SubScan marker (subscan worker) found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'subscan')"
             echo "English prompt marker found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'precise OCR engine for subtitles')"
             echo "Vulkan libraries: $(unzip -l "$f" | grep -c 'libhsocrvk.so')"
-            echo "Local models runtime: $(unzip -l "$f" | grep -cE 'lib/arm64-v8a/lib(hsocr_llm|llama|mtmd|ggml[^ ]*)\.so')"
+            echo "Local models runtime: $(unzip -l "$f" | grep -cE 'lib/arm64-v8a/lib(hsocr_llm|llama|llama-common|mtmd|ggml[^ ]*)\.so') (GPU $(unzip -l "$f" | grep -c 'libggml-opencl.so'), NPU kernels $(unzip -l "$f" | grep -c 'libggml-htp-v'))"
             echo "Title font (scrambled weights): $(unzip -l "$f" | grep -c 'assets/type/t')  — plain font files: $(unzip -l "$f" | grep -ci '\.otf')"
             unzip -l "$f" | grep 'libhsocrvk.so' || true
           done

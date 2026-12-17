@@ -901,6 +901,12 @@ class ScreenShots {
         modelBytes = 559_595_520L, mmprojBytes = 204_986_688L, arch = "qwen35", quant = "Q4_K_M",
         sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, thinks = true
     )
+    private val paddleModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id, name = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.name,
+        modelFile = "PaddleOCR-VL-1.8-GGUF.gguf", mmprojFile = "PaddleOCR-VL-1.8-GGUF-mmproj.gguf",
+        modelBytes = 935_768_736L, mmprojBytes = 881_770_560L, arch = "paddleocr", quant = "Q8_0",
+        sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id
+    )
     private val otherModel = com.abdulrahman.hardsubocr.core.LocalModel(
         id = "m-3f9a0c11d2e4", name = "Qwen3-VL-2B-Instruct-Q4_K_M", modelFile = "Qwen3-VL-2B-Instruct-Q4_K_M.gguf", mmprojFile = "mmproj-F16.gguf",
         modelBytes = 1_107_000_000L, mmprojBytes = 819_000_000L, arch = "qwen3vl", quant = "Q4_K_M", sha256 = "3f9a0c11d2e4aa"
@@ -909,7 +915,7 @@ class ScreenShots {
     /** The local engine chosen, on a phone that runs models, with [state] set on its panel; the engine card open. */
     private fun localShot(
         name: String, state: (LocalModelsUi) -> Unit, scrollTo: String? = null, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
-        openCard: Boolean = true, check: (() -> Unit)? = null
+        openCard: Boolean = true, scrollToPart: Boolean = false, check: (() -> Unit)? = null
     ) {
         com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = true
         try {
@@ -922,7 +928,7 @@ class ScreenShots {
                     rule.onNodeWithText("محرك القراءة").performClick()
                     rule.mainClock.advanceTimeBy(1_500)
                 }
-                scrollTo?.let { rule.onAllNodesWithText(it).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
+                scrollTo?.let { rule.onAllNodesWithText(it, substring = scrollToPart).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
                 check?.invoke()
             }
         } finally {
@@ -974,6 +980,21 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_32_local_model() =
         localShot("land_32_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** 3.0.47: where the model computes, after the NPU or GPU ended the model's process once («تلقائي» on the CPU). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99_local_device() =
+        localShot("phone_99_local_device", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true)
+        }, scrollTo = "حذف النموذج من الجوال") {
+            rule.onNodeWithText("وحدة الذكاء").assertExists()
+        }
+
+    /** 3.0.47: the model's process ended during the test (the words the app gives, from Android's record). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99b_local_process_ended() =
+        localShot("phone_99b_local_process_ended", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true,
+                test = LocalModelsUi.Test(false, "✖ توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ (ذاكرة الجوال 16.0 غ.ب). جرّب نموذجًا أصغر أو حجم صورة أصغر.\nالتطبيق نفسه لم يتوقف."))
+        }, scrollTo = "التطبيق نفسه لم يتوقف", scrollToPart = true)
 
     /** A phone without 64-bit ARM: the panel says so and reads through a server. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {

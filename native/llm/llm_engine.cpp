@@ -13,10 +13,12 @@
 #include <mutex>
 #include <vector>
 
+#include "ggml.h"
 #include "ggml-backend.h"
 #include "llama.h"
 #include "mtmd-helper.h"
 #include "mtmd.h"
+#include "chat.h"
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -38,8 +40,12 @@ static llama_context * g_ctx = nullptr;
 static LoadOptions g_opt;
 static ModelInfo g_info;
 static std::atomic<bool> g_cancel{false};
+static common_chat_templates_ptr g_tmpls;   // the model's chat template for llama.cpp's Jinja engine
+static std::vector<std::string> g_stops;    // extra stop strings some templates ask for
 
 static constexpr int N_BATCH = 2048;
+static int g_batch = N_BATCH;   // the loaded model's batch and step (see load_on)
+static int g_ubatch = 512;
 
 static double now_ms() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -75,6 +81,7 @@ static std::string cpu_description() {
 static void free_all() {
     if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
     if (g_mtmd) { mtmd_free(g_mtmd); g_mtmd = nullptr; }
+    g_tmpls.reset();
     if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     g_info = ModelInfo{};
 }
@@ -96,14 +103,104 @@ ModelInfo info() {
 
 void cancel() { g_cancel.store(true); }
 
+// llama.cpp's last words before an abort (GGML_ASSERT, GGML_ABORT), written to the crash note: the process dies
+// right after, and the app reads them to say why
+static char g_crash_note[1024] = {0};
+static void on_ggml_abort(const char * message) {
+    if (!g_crash_note[0] || !message) return;
+    FILE * f = fopen(g_crash_note, "w");
+    if (f) { fputs(message, f); fclose(f); }
+}
+
+static bool starts_with(const char * s, const char * prefix) { return s && strncmp(s, prefix, strlen(prefix)) == 0; }
+
+// The compute devices other than the CPU: the Hexagon NPU ("HTP…") and the GPU (OpenCL…, Vulkan…)
+static ggml_backend_dev_t find_device(const std::string & kind) {
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t d = ggml_backend_dev_get(i);
+        const char * name = ggml_backend_dev_name(d);
+        const enum ggml_backend_dev_type t = ggml_backend_dev_type(d);
+        if (kind == "npu" && starts_with(name, "HTP")) return d;
+        if (kind == "gpu" && !starts_with(name, "HTP") && (t == GGML_BACKEND_DEVICE_TYPE_GPU || t == GGML_BACKEND_DEVICE_TYPE_IGPU)) return d;
+    }
+    return nullptr;
+}
+
+static std::string device_list() {
+    std::string out;
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t d = ggml_backend_dev_get(i);
+        if (!out.empty()) out += "; ";
+        out += ggml_backend_dev_name(d);
+        const char * desc = ggml_backend_dev_description(d);
+        if (desc && *desc) { out += " ("; out += desc; out += ")"; }
+    }
+    return out;
+}
+
+// One attempt on one device (nullptr = the CPU): the model, its vision file, its context
+static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string & err) {
+    free_all();
+    static ggml_backend_dev_t devs[2] = {nullptr, nullptr};
+    llama_model_params mp = llama_model_default_params();
+    if (dev) {
+        devs[0] = dev;
+        mp.devices = devs;
+        mp.n_gpu_layers = 999;   // every layer on the device; what it cannot do stays on the CPU
+    } else {
+        mp.n_gpu_layers = 0;     // the phone's CPU (its fast cores)
+    }
+    mp.load_mode = LLAMA_LOAD_MODE_MMAP;   // the file is mapped, not copied into memory
+    g_model = llama_model_load_from_file(o.model_path.c_str(), mp);
+    if (!g_model) { err = "the model file could not be loaded (not a model this version reads, or damaged)"; return false; }
+
+    mtmd_context_params cp = mtmd_context_params_default();
+    cp.use_gpu = dev != nullptr;
+    cp.device = dev;
+    cp.n_threads = o.n_threads;
+    cp.print_timings = false;
+    cp.warmup = false;     // the first reading is the warm-up
+    // on the CPU flash attention was measured and kept; on a device, llama.cpp decides per device
+    cp.flash_attn_type = dev ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    if (o.image_min_tokens > 0) cp.image_min_tokens = o.image_min_tokens;
+    if (o.image_max_tokens > 0) cp.image_max_tokens = o.image_max_tokens;
+    g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
+    if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
+    if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
+
+    // models whose picture tokens attend to each other (Gemma 4 12B, 26B, 31B) read a whole picture in one step:
+    // the step must hold the largest picture (1120 tokens unless a size was chosen); the others keep 512
+    g_ubatch = 512;
+    if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(512, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
+    g_batch = std::max(N_BATCH, g_ubatch);
+    llama_context_params cx = llama_context_default_params();
+    cx.n_ctx = (uint32_t) o.n_ctx;
+    cx.n_batch = (uint32_t) g_batch;
+    cx.n_ubatch = (uint32_t) g_ubatch;
+    cx.n_threads = o.n_threads;
+    cx.n_threads_batch = o.n_threads;
+    cx.no_perf = true;
+    cx.flash_attn_type = dev ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    g_ctx = llama_init_from_model(g_model, cx);
+    if (!g_ctx) { free_all(); err = "not enough memory for the model's context"; return false; }
+    return true;
+}
+
 bool load(const LoadOptions & o, std::string & err) {
     std::lock_guard<std::mutex> lk(g_mu);
+    snprintf(g_crash_note, sizeof(g_crash_note), "%s", o.crash_note.c_str());
     static bool backends = false;
     if (!backends) {
         llama_log_set(on_log, nullptr);
         mtmd_helper_log_set(on_log, nullptr);
+        ggml_set_abort_callback(on_ggml_abort);
+        // the Hexagon NPU's kernels (libggml-htp-v*.so) are in the app's library folder: llama.cpp gives the DSP that
+        // path itself (an absolute path first, its own fallbacks after), the system's DSP search paths untouched
+        if (!o.backend_dir.empty()) setenv("GGML_HEXAGON_LIBHTP_DIR", o.backend_dir.c_str(), 1);
+        // the GPU keeps its compiled OpenCL programs here between runs
+        if (!o.cache_dir.empty()) setenv("GGML_OPENCL_KERNEL_CACHE_DIR", o.cache_dir.c_str(), 1);
         // the CPU backend in its variants (baseline ARMv8, dot product + fp16, int8 matrix multiply…): the best
-        // one this processor supports is chosen by its own features
+        // one this processor supports is chosen by its own features; the GPU and NPU backends when they are there
         if (!o.backend_dir.empty()) ggml_backend_load_all_from_path(o.backend_dir.c_str());
         else ggml_backend_load_all();
         llama_backend_init();
@@ -112,34 +209,34 @@ bool load(const LoadOptions & o, std::string & err) {
     free_all();
     if (ggml_backend_dev_count() == 0) { err = "no compute backend could be loaded"; return false; }
 
-    llama_model_params mp = llama_model_default_params();
-    mp.n_gpu_layers = 0;   // the phone's CPU (its fast cores)
-    mp.load_mode = LLAMA_LOAD_MODE_MMAP;   // the file is mapped, not copied into memory
-    g_model = llama_model_load_from_file(o.model_path.c_str(), mp);
-    if (!g_model) { err = "the model file could not be loaded (not a model this version reads, or damaged)"; return false; }
-
-    mtmd_context_params cp = mtmd_context_params_default();
-    cp.use_gpu = false;
-    cp.n_threads = o.n_threads;
-    cp.print_timings = false;
-    cp.warmup = false;     // the first reading is the warm-up
-    cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    if (o.image_min_tokens > 0) cp.image_min_tokens = o.image_min_tokens;
-    if (o.image_max_tokens > 0) cp.image_max_tokens = o.image_max_tokens;
-    g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
-    if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
-    if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
-
-    llama_context_params cx = llama_context_default_params();
-    cx.n_ctx = (uint32_t) o.n_ctx;
-    cx.n_batch = N_BATCH;
-    cx.n_ubatch = 512;
-    cx.n_threads = o.n_threads;
-    cx.n_threads_batch = o.n_threads;
-    cx.no_perf = true;
-    cx.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    g_ctx = llama_init_from_model(g_model, cx);
-    if (!g_ctx) { free_all(); err = "not enough memory for the model's context"; return false; }
+    // the devices to try, in order: the one asked for, then the CPU
+    std::vector<std::pair<std::string, ggml_backend_dev_t>> order;
+    if (o.device == "npu" || o.device == "auto") if (auto d = find_device("npu")) order.push_back({"npu", d});
+    if (o.device == "gpu" || o.device == "auto") if (auto d = find_device("gpu")) order.push_back({"gpu", d});
+    order.push_back({"cpu", nullptr});
+    std::string why;
+    bool ok = false;
+    std::string used;
+    for (const auto & [kind, dev] : order) {
+        std::string e;
+        try {
+            ok = load_on(o, dev, e);
+        } catch (const std::exception & x) {
+            free_all();
+            ok = false;
+            e = x.what();
+        }
+        if (ok) { used = dev ? ggml_backend_dev_name(dev) : "CPU"; break; }
+        LLM_LOG(LLM_WARN, "load on %s failed: %s", dev ? ggml_backend_dev_name(dev) : "CPU", e.c_str());
+        if (!why.empty()) why += "; ";
+        why += std::string(dev ? ggml_backend_dev_name(dev) : "CPU") + ": " + e;
+        err = e;
+    }
+    if (!ok) return false;
+    const bool asked_device = o.device == "gpu" || o.device == "npu";
+    if (asked_device && used == "CPU" && why.empty()) why = o.device == "npu" ? "no NPU on this phone" : "no GPU backend on this phone";
+    g_info.device = used + (why.empty() ? "" : " (" + why + ")");
+    g_info.devices = device_list();
     llama_set_abort_callback(g_ctx, abort_cb, nullptr);
     hsocr_clip_set_abort_callback(abort_cb, nullptr);
 
@@ -147,6 +244,12 @@ bool load(const LoadOptions & o, std::string & err) {
     if (llama_model_meta_val_str(g_model, "general.architecture", arch, sizeof(arch)) > 0) g_info.arch = arch;
     const char * tmpl = llama_model_chat_template(g_model, nullptr);
     if (tmpl) g_info.chat_template = tmpl;
+    try {
+        g_tmpls = common_chat_templates_init(g_model, "");
+    } catch (const std::exception & e) {
+        g_tmpls.reset();
+        LLM_LOG(LLM_WARN, "chat template not usable by the jinja engine: %s", e.what());
+    }
     g_info.vision = true;
     g_info.cpu = cpu_description();
     g_opt = o;
@@ -156,8 +259,35 @@ bool load(const LoadOptions & o, std::string & err) {
 
 // The instruction in the model's own chat format: the picture first, then the instruction (the order vision
 // models are trained on), and the assistant's turn opened. Templates llama.cpp does not know fall back to ChatML.
+// The model's own chat template, run by llama.cpp's Jinja engine as llama-server runs it (Gemma 4's <|turn>,
+// PaddleOCR-VL's "User: … Assistant:", Qwen's ChatML with its thinking switch…). The legacy formatter, which knows
+// only a list of older templates, is the fallback when the Jinja engine cannot render the template.
+
 static std::string format_prompt(const std::string & prompt, bool think_off) {
     const std::string user = std::string(mtmd_default_marker()) + prompt;
+    g_stops.clear();
+    if (g_tmpls) {
+        try {
+            common_chat_templates_inputs in;
+            common_chat_msg msg;
+            msg.role = "user";
+            msg.content = user;
+            in.messages.push_back(msg);
+            in.add_generation_prompt = true;
+            in.use_jinja = true;
+            in.enable_thinking = !think_off;
+            in.chat_template_kwargs["enable_thinking"] = think_off ? "false" : "true";
+            common_chat_params p = common_chat_templates_apply(g_tmpls.get(), in);
+            std::string text = p.prompt.str();
+            g_stops = p.additional_stops;
+            // a template that opens a thinking block the switch did not close: an empty one closes it
+            if (think_off && g_info.chat_template.find("<think>") != std::string::npos &&
+                text.rfind("</think>") == std::string::npos) text += "<think>\n\n</think>\n\n";
+            if (!text.empty()) return text;
+        } catch (const std::exception & e) {
+            LLM_LOG(LLM_WARN, "chat template (jinja): %s — the legacy formatter is used", e.what());
+        }
+    }
     llama_chat_message msg{"user", user.c_str()};
     const char * tmpl = g_info.chat_template.empty() ? nullptr : g_info.chat_template.c_str();
     std::vector<char> buf(user.size() * 2 + 1024);
@@ -168,10 +298,14 @@ static std::string format_prompt(const std::string & prompt, bool think_off) {
     }
     std::string text = n > 0 ? std::string(buf.data(), (size_t) n)
                               : "<|im_start|>user\n" + user + "<|im_end|>\n<|im_start|>assistant\n";
-    // a template with a thinking block (Qwen3 / Qwen3.5 and their fine-tunes, Nuqta among them): an empty one
-    // closes it, so the model writes the answer straight away
     if (think_off && g_info.chat_template.find("<think>") != std::string::npos) text += "<think>\n\n</think>\n\n";
     return text;
+}
+
+// The rendered prompt, for the lab and the log
+std::string debug_prompt(const std::string & prompt, bool think_off) {
+    std::lock_guard<std::mutex> lk(g_mu);
+    return format_prompt(prompt, think_off);
 }
 
 // The end of [s] is one piece written over and over: a short one (under 16 bytes) 8 times or more, a longer
@@ -230,7 +364,7 @@ bool read(const uint8_t * image, size_t len, const std::string & prompt, int max
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
     llama_pos n_past = 0;
-    if (mtmd_helper_eval_chunks(g_mtmd, g_ctx, chunks.ptr.get(), 0, 0, N_BATCH, true, &n_past) != 0) {
+    if (mtmd_helper_eval_chunks(g_mtmd, g_ctx, chunks.ptr.get(), 0, 0, g_batch, true, &n_past) != 0) {
         if (g_cancel.load()) { st.finish = FINISH_CANCEL; st.encode_ms = now_ms() - t0; return true; }
         err = "the picture could not be read";
         return false;
@@ -252,6 +386,16 @@ bool read(const uint8_t * image, size_t len, const std::string & prompt, int max
         const int n = llama_token_to_piece(vocab, tok, piece, sizeof(piece), 0, false);
         if (n > 0) out.append(piece, (size_t) n);
         st.out_tokens++;
+        // a stop string of the template (written as text, not as an end token): the answer ends before it
+        bool stopped = false;
+        for (const std::string & stop : g_stops) {
+            if (!stop.empty() && out.size() >= stop.size() && out.compare(out.size() - stop.size(), stop.size(), stop) == 0) {
+                out.resize(out.size() - stop.size());
+                stopped = true;
+                break;
+            }
+        }
+        if (stopped) { st.finish = FINISH_STOP; break; }
         if (out.size() >= 64 && repeating(out)) { st.finish = FINISH_LOOP; break; }
         batch.n_tokens = 1;
         batch.token[0] = tok;

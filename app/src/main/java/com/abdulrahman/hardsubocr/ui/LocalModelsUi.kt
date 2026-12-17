@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.abdulrahman.hardsubocr.core.AiConsensus
 import com.abdulrahman.hardsubocr.core.AiUsage
 import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalDetail
 import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPresets
@@ -54,6 +55,10 @@ class LocalModelsUi(
     var serverKey by mutableStateOf(s.localServerKey)
         private set
     var crossCheck by mutableStateOf(s.localCrossCheck)
+        private set
+    var accel by mutableStateOf(s.localAccel)
+        private set
+    var accelFailed by mutableStateOf(s.localAccelFailed)
         private set
     var serverPreset by mutableStateOf(s.localServerPreset)
         private set
@@ -153,6 +158,26 @@ class LocalModelsUi(
     fun changeServerKey(v: String) { serverKey = v; s.localServerKey = v; test = null }
     fun chooseCrossCheck(on: Boolean) { crossCheck = on; s.localCrossCheck = on }
 
+    /** Where the phone's model computes; choosing a device again forgets that it failed once. */
+    fun chooseAccel(a: LocalAccel) {
+        accel = a; s.localAccel = a
+        accelFailed = false; s.localAccelFailed = false
+        test = null
+    }
+
+    /** The device's name in words. */
+    fun deviceName(device: String): String {
+        val base = device.substringBefore(" (")
+        val name = when {
+            base.startsWith("HTP") -> "وحدة الذكاء (Hexagon)"
+            base.startsWith("GPU") || base.contains("OpenCL", true) || base.contains("Vulkan", true) -> "المعالج الرسومي"
+            base == "CPU" -> "المعالج المركزي"
+            else -> base
+        }
+        val why = device.substringAfter(" (", "").removeSuffix(")")
+        return if (why.isEmpty()) name else "$name — لم يُستعمل غيره: $why"
+    }
+
     fun chooseDetail(d: LocalDetail) { selected?.let { update(it.copy(detail = d)) }; test = null }
 
     fun chooseServerPreset(id: String) { serverPreset = id; s.localServerPreset = id; test = null }
@@ -173,7 +198,7 @@ class LocalModelsUi(
 
     fun delete(m: LocalModel) {
         if (JobManager.isRunning && s.engine == com.abdulrahman.hardsubocr.core.EngineKind.LOCAL) { say("أوقف الاستخراج أولاً"); return }
-        LlmNative.release()
+        com.abdulrahman.hardsubocr.llm.LlmClient.releaseAll(context)
         store.delete(m)
         save(models.filter { it.id != m.id })
         say("حُذف «${m.name}» من الجوال")
@@ -317,7 +342,8 @@ class LocalModelsUi(
                 val a = engine.last
                 val readSec = a?.let { (it.encodeMs + it.genMs) / 1000.0 }?.takeIf { it > 0 }
                 val timing = if (readSec != null && runtime == LocalRuntime.DEVICE) {
-                    "قراءة الصورة ${fmt(readSec)} ث" + (if (sec - readSec >= 0.5) " (وتحميل النموذج ${fmt(sec - readSec)} ث، مرة واحدة في كل مهمة)" else "")
+                    "قراءة الصورة ${fmt(readSec)} ث" + (if (sec - readSec >= 0.5) " (وتحميل النموذج ${fmt(sec - readSec)} ث، مرة واحدة في كل مهمة)" else "") +
+                        engine.device.takeIf { it.isNotEmpty() }?.let { " — على ${deviceName(it)}" }.orEmpty()
                 } else "${fmt(sec)} ث"
                 val same = AiConsensus.key(text) == AiConsensus.key(LocalJob.SAMPLE_TEXT)
                 test = when {
@@ -331,9 +357,10 @@ class LocalModelsUi(
                 throw e
             } catch (e: Exception) {
                 test = Test(false, "✖ " + (e.message ?: e.javaClass.simpleName))
+                accelFailed = s.localAccelFailed
             } finally {
                 testing = false
-                if (runtime == LocalRuntime.DEVICE && !JobManager.isRunning) withContext(Dispatchers.IO) { LlmNative.release() }
+                if (runtime == LocalRuntime.DEVICE && !JobManager.isRunning) com.abdulrahman.hardsubocr.llm.LlmClient.releaseAll(context)
             }
         }
     }
@@ -343,9 +370,12 @@ class LocalModelsUi(
     /** The app's screenshots on the JVM only: the panel's states without files, downloads or a model. */
     internal fun preview(
         models: List<LocalModel> = emptyList(), selected: String = "", runtime: LocalRuntime = LocalRuntime.DEVICE,
-        download: LocalModelStore.Download? = null, done: Long = 0, total: Long = 0, test: Test? = null
+        download: LocalModelStore.Download? = null, done: Long = 0, total: Long = 0, test: Test? = null,
+        accel: LocalAccel = LocalAccel.AUTO, accelFailed: Boolean = false
     ) {
         poll?.cancel()
+        this.accel = accel
+        this.accelFailed = accelFailed
         this.models = models
         this.selectedId = selected
         this.runtime = runtime
