@@ -958,10 +958,10 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_94_local_model() =
         localShot("phone_94_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
 
-    /** Further down: the instructions, the cross-check and the model test's result. */
+    /** Further down: the instructions, the cross-check and the model test's result (its text as the CI emulator gave it). */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_95_local_test() =
         localShot("phone_95_local_test", {
-            it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id, test = LocalModelsUi.Test(true, "✓ قرأ «مرحبًا بكم» كما هي — قراءة الصورة 1.9 ث (وتحميل النموذج 2.4 ث، مرة واحدة في كل مهمة)"))
+            it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id, test = LocalModelsUi.Test(true, "✓ قرأ «مرحبا بكم»: الحروف صحيحة، والتشكيل يختلف عن «مرحبًا بكم» — قراءة الصورة 49.7 ث (وتحميل النموذج 2.4 ث، مرة واحدة في كل مهمة)"))
         }, scrollTo = "▶ تجربة النموذج")
 
     /** On a server: its address, the model's name there and what kind of model it is. */

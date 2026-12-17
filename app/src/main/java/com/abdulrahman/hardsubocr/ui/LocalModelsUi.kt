@@ -322,7 +322,9 @@ class LocalModelsUi(
                 val same = AiConsensus.key(text) == AiConsensus.key(LocalJob.SAMPLE_TEXT)
                 test = when {
                     text.isBlank() -> Test(false, "⚠️ النموذج يعمل لكنه لم يقرأ نصًا في صورة التجربة «${LocalJob.SAMPLE_TEXT}» — $timing")
-                    same -> Test(true, "✓ قرأ «$text» كما هي — $timing")
+                    text.trim() == LocalJob.SAMPLE_TEXT -> Test(true, "✓ قرأ «$text» كما كُتبت — $timing")
+                    // the same letters; the tashkeel or the spacing differ (as the cross-check compares readings)
+                    same -> Test(true, "✓ قرأ «$text»: الحروف صحيحة، والتشكيل يختلف عن «${LocalJob.SAMPLE_TEXT}» — $timing")
                     else -> Test(false, "⚠️ قرأ «${text.replace('\n', ' ').take(80)}» والمكتوب «${LocalJob.SAMPLE_TEXT}» — $timing")
                 }
             } catch (e: CancellationException) {
