@@ -44,6 +44,8 @@ static common_chat_templates_ptr g_tmpls;   // the model's chat template for lla
 static std::vector<std::string> g_stops;    // extra stop strings some templates ask for
 
 static constexpr int N_BATCH = 2048;
+static int g_batch = N_BATCH;   // the loaded model's batch and step (see load_on)
+static int g_ubatch = 512;
 
 static double now_ms() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -166,10 +168,15 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
     if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
     if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
 
+    // models whose picture tokens attend to each other (Gemma 4 12B, 26B, 31B) read a whole picture in one step:
+    // the step must hold the largest picture (1120 tokens unless a size was chosen); the others keep 512
+    g_ubatch = 512;
+    if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(512, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
+    g_batch = std::max(N_BATCH, g_ubatch);
     llama_context_params cx = llama_context_default_params();
     cx.n_ctx = (uint32_t) o.n_ctx;
-    cx.n_batch = N_BATCH;
-    cx.n_ubatch = 512;
+    cx.n_batch = (uint32_t) g_batch;
+    cx.n_ubatch = (uint32_t) g_ubatch;
     cx.n_threads = o.n_threads;
     cx.n_threads_batch = o.n_threads;
     cx.no_perf = true;
@@ -357,7 +364,7 @@ bool read(const uint8_t * image, size_t len, const std::string & prompt, int max
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
     llama_pos n_past = 0;
-    if (mtmd_helper_eval_chunks(g_mtmd, g_ctx, chunks.ptr.get(), 0, 0, N_BATCH, true, &n_past) != 0) {
+    if (mtmd_helper_eval_chunks(g_mtmd, g_ctx, chunks.ptr.get(), 0, 0, g_batch, true, &n_past) != 0) {
         if (g_cancel.load()) { st.finish = FINISH_CANCEL; st.encode_ms = now_ms() - t0; return true; }
         err = "the picture could not be read";
         return false;
