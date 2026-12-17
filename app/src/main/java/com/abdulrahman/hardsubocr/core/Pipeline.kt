@@ -35,7 +35,7 @@ enum class CleanMode {
 
     /**
      * Google Lens / Google Vision: the subtitle as on screen — lines, dialogue dashes, punctuation and
-     * tashkeel kept; Latin letters, lines without Arabic and tatweel removed (ClassicText).
+     * tashkeel kept; Latin letters and lines without Arabic removed (ClassicText; tatweel kept since 3.0.47).
      */
     CLASSIC
 }

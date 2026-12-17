@@ -6,7 +6,7 @@ import java.text.Normalizer
  * Cleaning for Google Lens and Google Vision that keeps the subtitle's shape: every line as it is on
  * the screen, dialogue dashes, punctuation, quotes, numbers and the tashkeel the picture shows.
  * Only what is not the subtitle goes: Latin letters (crew names read on the same row), lines with no
- * Arabic letter, tatweel, and spaces OCR puts before closing punctuation («ماذا حدث ؟»).
+ * Arabic letter, and spaces OCR puts before closing punctuation («ماذا حدث ؟»). 3.0.47: tatweel stays (قـ).
  *
  * Unlike the AI cleanings there is no phrase or reply handling: an OCR result never contains a
  * model's answer, so a subtitle that says «لا يوجد نص» stays.
@@ -18,7 +18,7 @@ object ClassicText {
 
     private fun keep(c: Char): Boolean {
         val x = c.code
-        return (x in 0x0600..0x06FF && x != 0x0640) || x in 0x0750..0x077F || x in 0x08A0..0x08FF ||
+        return x in 0x0600..0x06FF || x in 0x0750..0x077F || x in 0x08A0..0x08FF ||
             c in '0'..'9' || c == ' ' || PUNCT.indexOf(c) >= 0
     }
 
