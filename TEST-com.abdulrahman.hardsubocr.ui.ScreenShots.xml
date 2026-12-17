@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.ScreenShots" tests="110" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:21" hostname="runnervmee2he" time="104.408">
+  <properties/>
+  <testcase name="phone_13_about" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.645"/>
+  <testcase name="land_10_settings_834" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.067"/>
+  <testcase name="phone_82_setup_images" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.781"/>
+  <testcase name="tablet_4_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.16"/>
+  <testcase name="phone_51_page_pulled_back" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.766"/>
+  <testcase name="phone_59_editor_rtl_mode" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.929"/>
+  <testcase name="tablet_5_upright_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.063"/>
+  <testcase name="phone_53_settings_rust" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.083"/>
+  <testcase name="phone_88_settings_setup_row" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.87"/>
+  <testcase name="phone_84_setup_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.801"/>
+  <testcase name="phone_32b_bar_over_content_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.848"/>
+  <testcase name="phone_30_editor_reverse_line" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.911"/>
+  <testcase name="phone_17_done_images" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.851"/>
+  <testcase name="land_31_setup_merge" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.869"/>
+  <testcase name="land_7_editor" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.962"/>
+  <testcase name="tablet_3_done" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.99"/>
+  <testcase name="phone_12_video_stages" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.874"/>
+  <testcase name="land_5_settings_scrolled" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.961"/>
+  <testcase name="phone_96_local_server" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.89"/>
+  <testcase name="land_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.806"/>
+  <testcase name="phone_43_graphite_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.846"/>
+  <testcase name="phone_36_editor_marks" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.877"/>
+  <testcase name="phone_48_bar_folded" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.874"/>
+  <testcase name="land_8_home" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.947"/>
+  <testcase name="phone_39_multiple_replace_rules" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.117"/>
+  <testcase name="phone_86_setup_processing_gpu" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.795"/>
+  <testcase name="phone_55_editor_find_replace" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.95"/>
+  <testcase name="land_9_extract_834" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.868"/>
+  <testcase name="land_30_setup_processing" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.791"/>
+  <testcase name="phone_18_editor_start" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.848"/>
+  <testcase name="phone_80_setup_processing" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.829"/>
+  <testcase name="phone_57_editor_sync" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.028"/>
+  <testcase name="phone_47_key_saved_moves_on" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.067"/>
+  <testcase name="phone_81_setup_merge" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.723"/>
+  <testcase name="phone_23_appearance" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.158"/>
+  <testcase name="tablet_9_dusk_editor" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.95"/>
+  <testcase name="tablet_30_setup_merge" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.81"/>
+  <testcase name="phone_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.831"/>
+  <testcase name="phone_29_deck_engine" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.193"/>
+  <testcase name="phone_5_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.878"/>
+  <testcase name="phone_52_page_swiped_away" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.127"/>
+  <testcase name="phone_49_settings_sliding_in" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.417"/>
+  <testcase name="phone_14_background_card" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.894"/>
+  <testcase name="phone_11_region" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.561"/>
+  <testcase name="phone_44_vision_key_step" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.81"/>
+  <testcase name="phone_31_ready" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.797"/>
+  <testcase name="phone_21_editor_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.957"/>
+  <testcase name="phone_42_night_appearance" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.127"/>
+  <testcase name="phone_20_editor_cue" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.885"/>
+  <testcase name="phone_60_narrow_appearance_dusk" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.849"/>
+  <testcase name="phone_93_local_download" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.765"/>
+  <testcase name="phone_97_local_model_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.825"/>
+  <testcase name="tablet_7_editor" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.954"/>
+  <testcase name="phone_54_editor_menu" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.153"/>
+  <testcase name="tablet_8_upright_editor" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.913"/>
+  <testcase name="phone_37_marks_reversed" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.742"/>
+  <testcase name="phone_56_editor_direction" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.884"/>
+  <testcase name="phone_92_local_add" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.758"/>
+  <testcase name="phone_19_editor" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.806"/>
+  <testcase name="phone_32_bar_over_content" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.75"/>
+  <testcase name="phone_28_subtitle_file" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.807"/>
+  <testcase name="phone_25_sapphire" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.82"/>
+  <testcase name="phone_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.664"/>
+  <testcase name="phone_26_dusk_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.757"/>
+  <testcase name="phone_62_editor_encoding_manual" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.961"/>
+  <testcase name="phone_94_local_model" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.863"/>
+  <testcase name="tablet_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.053"/>
+  <testcase name="phone_16_thinking_large_text" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.634"/>
+  <testcase name="phone_40_multiple_replace_preview" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.97"/>
+  <testcase name="phone_8_lens_held" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.869"/>
+  <testcase name="phone_31b_ready_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.703"/>
+  <testcase name="phone_27_sand_dark_on_light_phone" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.793"/>
+  <testcase name="phone_90_local_next_step" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.832"/>
+  <testcase name="tablet_6_upright_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.917"/>
+  <testcase name="phone_99_local_device" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.849"/>
+  <testcase name="phone_61_editor_encoding" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.9"/>
+  <testcase name="phone_34_deck_motion_close" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="4.084"/>
+  <testcase name="land_32_local_model" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.918"/>
+  <testcase name="phone_83_setup_done" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.698"/>
+  <testcase name="phone_85_setup_merge_none" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.987"/>
+  <testcase name="phone_98_local_no_arm64" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.778"/>
+  <testcase name="phone_99b_local_process_ended" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.82"/>
+  <testcase name="tablet_12_multiple_replace" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.095"/>
+  <testcase name="land_3_settings" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.811"/>
+  <testcase name="phone_95_local_test" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.76"/>
+  <testcase name="phone_7_small_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.549"/>
+  <testcase name="phone_24_appearance_sand_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.078"/>
+  <testcase name="phone_14b_background_card_small" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.682"/>
+  <testcase name="land_6_region" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.412"/>
+  <testcase name="phone_41_night" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.776"/>
+  <testcase name="phone_91_local_tiles" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.749"/>
+  <testcase name="tablet_11_home_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.852"/>
+  <testcase name="phone_22_editor_small_review" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.601"/>
+  <testcase name="tablet_2_running" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.823"/>
+  <testcase name="tablet_10_upright_home" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.905"/>
+  <testcase name="phone_50_step_source" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.79"/>
+  <testcase name="land_1_extract" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.859"/>
+  <testcase name="phone_58_editor_save_as" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.826"/>
+  <testcase name="phone_38_find_replace" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.807"/>
+  <testcase name="phone_33_deck_motion_open" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="4.68"/>
+  <testcase name="phone_17b_done_images_confirm" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.736"/>
+  <testcase name="phone_3_done" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.769"/>
+  <testcase name="land_4_running_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.677"/>
+  <testcase name="phone_45_key_entry" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.849"/>
+  <testcase name="phone_10_settings_video_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.876"/>
+  <testcase name="phone_4_idle" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.65"/>
+  <testcase name="phone_46_engine_tiles" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="1.067"/>
+  <testcase name="phone_9_settings_video" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.906"/>
+  <testcase name="phone_15_settings_background" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.91"/>
+  <testcase name="phone_6_extract_light" classname="com.abdulrahman.hardsubocr.ui.ScreenShots" time="0.745"/>
+  <system-out><![CDATA[hardware capture failed for phone_13_about: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_10_settings_834: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_82_setup_images: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_4_settings: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_51_page_pulled_back: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_59_editor_rtl_mode: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_5_upright_running: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_53_settings_rust: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_88_settings_setup_row: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_84_setup_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_32b_bar_over_content_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_30_editor_reverse_line: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_17_done_images: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_31_setup_merge: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_7_editor: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_3_done: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_12_video_stages: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_5_settings_scrolled: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_96_local_server: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_2_running: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_43_graphite_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_36_editor_marks: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_48_bar_folded: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_8_home: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_39_multiple_replace_rules: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_86_setup_processing_gpu: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_55_editor_find_replace: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_9_extract_834: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_30_setup_processing: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_18_editor_start: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_80_setup_processing: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_57_editor_sync: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_47_key_saved_moves_on: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_81_setup_merge: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_23_appearance: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_9_dusk_editor: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_30_setup_merge: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_1_extract: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_29_deck_engine: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_5_settings: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_52_page_swiped_away: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_49_settings_sliding_in: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_14_background_card: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_44_vision_key_step: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_31_ready: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_21_editor_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_42_night_appearance: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_20_editor_cue: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_60_narrow_appearance_dusk: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_93_local_download: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_97_local_model_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_7_editor: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_54_editor_menu: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_8_upright_editor: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_37_marks_reversed: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_56_editor_direction: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_92_local_add: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_19_editor: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_32_bar_over_content: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_28_subtitle_file: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_25_sapphire: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_2_running: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_26_dusk_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_62_editor_encoding_manual: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_94_local_model: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_1_extract: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_16_thinking_large_text: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_40_multiple_replace_preview: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_8_lens_held: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_31b_ready_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_27_sand_dark_on_light_phone: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_90_local_next_step: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_6_upright_extract: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_99_local_device: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_61_editor_encoding: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_34_deck_motion_close: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_32_local_model: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_83_setup_done: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_85_setup_merge_none: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_98_local_no_arm64: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_99b_local_process_ended: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_12_multiple_replace: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_3_settings: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_95_local_test: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_7_small_running: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_24_appearance_sand_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_14b_background_card_small: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_41_night: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_91_local_tiles: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_11_home_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_22_editor_small_review: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_2_running: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for tablet_10_upright_home: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_50_step_source: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_1_extract: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_58_editor_save_as: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_38_find_replace: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_33_deck_motion_open: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_17b_done_images_confirm: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_3_done: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for land_4_running_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_45_key_entry: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_10_settings_video_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_4_idle: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_46_engine_tiles: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_9_settings_video: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_15_settings_background: java.lang.IllegalStateException: no frame from the renderer — software drawing
+hardware capture failed for phone_6_extract_light: java.lang.IllegalStateException: no frame from the renderer — software drawing
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

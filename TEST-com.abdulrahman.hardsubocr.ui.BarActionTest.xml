@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.BarActionTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:12" hostname="runnervmee2he" time="0.013">
+  <properties/>
+  <testcase name="extraction_starts_or_stops" classname="com.abdulrahman.hardsubocr.ui.BarActionTest" time="0.011"/>
+  <testcase name="processing_stops_a_running_job_and_has_nothing_else" classname="com.abdulrahman.hardsubocr.ui.BarActionTest" time="0.0"/>
+  <testcase name="the_editor_opens_saves_or_says_saved_whatever_runs" classname="com.abdulrahman.hardsubocr.ui.BarActionTest" time="0.0"/>
+  <testcase name="kit_springs_settle_where_they_are_sent" classname="com.abdulrahman.hardsubocr.ui.BarActionTest" time="0.001"/>
+  <testcase name="settings_have_no_button_but_a_jobs_stop" classname="com.abdulrahman.hardsubocr.ui.BarActionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

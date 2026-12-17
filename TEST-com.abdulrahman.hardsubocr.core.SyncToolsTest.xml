@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SyncToolsTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:12" hostname="runnervmee2he" time="0.006">
+  <properties/>
+  <testcase name="one_sync_point_shifts_everything" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.001"/>
+  <testcase name="change_speed_scales_from_the_original_times_without_compounding" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.001"/>
+  <testcase name="three_sync_points_apply_piecewise_segments" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.001"/>
+  <testcase name="parse_timecode_supports_subtitle_edit_formats_and_rejects_invalid" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="change_frame_rate_uses_exact_ntsc_rates_and_keeps_joins" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="point_sync_segments_and_validation_catch_non_monotonic_targets" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="two_sync_points_stretch_the_lines_between_and_after" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="visual_sync_needs_the_end_scene_after_the_start" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.002"/>
+  <testcase name="adjust_duration_modes_match_subtitle_edit" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.001"/>
+  <testcase name="rounding_is_half_away_from_zero" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <testcase name="adjust_moves_lines_keeping_their_duration_by_scope" classname="com.abdulrahman.hardsubocr.core.SyncToolsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

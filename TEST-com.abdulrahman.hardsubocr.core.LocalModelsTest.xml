@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LocalModelsTest" tests="26" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:07" hostname="runnervmee2he" time="4.828">
+  <properties/>
+  <testcase name="aServerAnswerCutByLengthIsCut" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="1.56"/>
+  <testcase name="theServerGetsThePictureAndTheInstruction" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.002"/>
+  <testcase name="aStoppedReadingStopsTheJob" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="anEmptyCustomInstructionFallsBack" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="readsAModelHeader" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.013"/>
+  <testcase name="aCutAnswerIsAskedOnceMore" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="1.501"/>
+  <testcase name="aProcessThatDiedStopsTheJobWithItsReason" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.029"/>
+  <testcase name="theServersRefusals" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.003"/>
+  <testcase name="anotherModelGetsTheAiSectionsInstruction" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="theResumeMemoryKnowsWhatReadTheImage" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.002"/>
+  <testcase name="modelsSurviveTheirJson" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="aCutHeaderIsAnError" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.004"/>
+  <testcase name="anAnswerCutTwiceIsNeverTheSubtitle" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="1.502"/>
+  <testcase name="aKnownModelGetsItsOwnInstructions" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="theServerAddress" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="refusesWhatIsNotAGguf" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="aStoppedJobStopsTheReadingInTheModelsProcess" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.204"/>
+  <testcase name="anAnswerWithoutArabicLettersIsNoSubtitle" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="localModelsFollowTheAiRules" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="thinkingAndFencesAreRemoved" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="aWholeAnswerIsTaken" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="thePicturesHandedInAgainAreNotReadAgain" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="paddleOcrIsToldItsTask" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="thePhonesModelReadsThroughItsProcess" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.001"/>
+  <testcase name="readsAVisionHeader" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <testcase name="quantNames" classname="com.abdulrahman.hardsubocr.core.LocalModelsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

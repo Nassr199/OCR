@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SubEditTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:12" hostname="runnervmee2he" time="0.005">
+  <properties/>
+  <testcase name="se_autobreak_unbreak_and_cps_metrics" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.004"/>
+  <testcase name="merge_split_insert_delete" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.0"/>
+  <testcase name="flags_and_pictures" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.0"/>
+  <testcase name="se_timing_and_offset_rest" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

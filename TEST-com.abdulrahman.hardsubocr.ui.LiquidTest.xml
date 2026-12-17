@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.LiquidTest" tests="31" skipped="0" failures="0" errors="0" timestamp="2026-12-17T19:11:12" hostname="runnervmee2he" time="8.695">
+  <properties/>
+  <testcase name="save_as_dialog_in_landscape_is_bounded_and_shows_all_three_formats" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="2.748"/>
+  <testcase name="switch_follows_a_drag_and_a_tap" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.19"/>
+  <testcase name="cue_text_edit_preserves_fix_rtl_while_editing_naturally" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.07"/>
+  <testcase name="liquid_button_and_speed_sheet_respond_to_real_finger_touch" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.2"/>
+  <testcase name="touch_light_obeys_surface_vs_button_rules" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.064"/>
+  <testcase name="rail_tap_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.333"/>
+  <testcase name="rail_drag_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.231"/>
+  <testcase name="folding_bar_taps_through_extract_process_settings_extract" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="1.026"/>
+  <testcase name="point_sync_page_sets_and_applies_sync_point_without_video" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.625"/>
+  <testcase name="glass_touch_active_covers_underdamped_undershoot_and_control_lens_stays_continuous" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.075"/>
+  <testcase name="bar_transition_extract_to_settings_has_no_horizontal_glitch" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.506"/>
+  <testcase name="editor_overview_pane_shows_smart_actions_not_image_link_in_landscape" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.148"/>
+  <testcase name="landscape_settings_page_scrolls" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.182"/>
+  <testcase name="every_tap_moves_the_lens_as_liquid_glass" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.14"/>
+  <testcase name="editor_tools_portrait_drag_to_dismiss_closes_cleanly" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.108"/>
+  <testcase name="switch_draws_in_a_software_canvas" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.125"/>
+  <testcase name="bar_drag_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.172"/>
+  <testcase name="editor_tools_palette_renders_and_runs_in_landscape" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.097"/>
+  <testcase name="two_pane_landscape_cue_editor_action_dock_fits_without_bottom_clip" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.191"/>
+  <testcase name="kit_glass_shader_compiles" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.072"/>
+  <testcase name="title_font_loads_from_memory" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.091"/>
+  <testcase name="subtitle_editor_sync_point_replaces_duplicate_start_time" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.045"/>
+  <testcase name="liquid_controls_interact_and_draw_in_software" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.179"/>
+  <testcase name="liquid_speed_sheet_opens_and_selects_speed" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.09"/>
+  <testcase name="point_sync_via_other_empty_button_fits_in_landscape" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.143"/>
+  <testcase name="bar_folds_and_opens_when_the_page_cannot_scroll" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.161"/>
+  <testcase name="bar_tap_reaches_every_tab" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.129"/>
+  <testcase name="landscape_video_spot_shrinks_and_never_overlaps_deck" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.09"/>
+  <testcase name="process_log_renders_streaming_lines_cleanly" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.121"/>
+  <testcase name="subtitle_editor_unlink_images_clears_folder_and_pics" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.073"/>
+  <testcase name="cue_step_and_keep_duration_persist_across_nudges_and_cue_navigation" classname="com.abdulrahman.hardsubocr.ui.LiquidTest" time="0.261"/>
+  <system-out><![CDATA[glass at its peak on each tap: [0.81210256, 0.81210256, 0.81210256]
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
