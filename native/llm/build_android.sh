@@ -4,7 +4,7 @@
 #  - libhsocr_llm.so: this app's reading engine and its JNI (llm_engine.cpp, llm_jni.cpp)
 # arm64-v8a for the phones: the CPU backend in three variants, the best one chosen at run time by the processor's own
 # features (baseline ARMv8; dot product + fp16; + int8 matrix multiply), with KleidiAI's kernels: about 5 MB in the APK.
-# x86_64 for the emulator of the device test (the release APK keeps the two ARM ABIs, and armeabi-v7a gets none: a
+# x86_64 for the emulator of the device test (four variants: its CPU may hide AVX2) (the release APK keeps the two ARM ABIs, and armeabi-v7a gets none: a
 # 32-bit phone cannot hold these models). No OpenMP (ggml's own thread pool: no libomp.so to ship). Every library is
 # stripped and checked for 16 KB pages (Android 15+).
 set -euo pipefail
@@ -26,19 +26,25 @@ fetch_llama() {
     git -C "$SRC" fetch -q --depth 1 origin "$LLAMA_COMMIT"
     git -C "$SRC" checkout -q FETCH_HEAD
   fi
+  # the app's patches (native/llm/patches): applied once (a tree that has them already is left as it is)
+  for p in native/llm/patches/*.patch; do
+    [ -e "$p" ] || continue
+    if git -C "$SRC" apply --reverse --check "$PWD/$p" 2>/dev/null; then echo "patch $(basename "$p"): in place"
+    else git -C "$SRC" apply "$PWD/$p" && echo "patch $(basename "$p"): applied"; fi
+  done
   echo "llama.cpp $(git -C "$SRC" rev-parse --short HEAD)"
 }
 
 # The stripped libraries are staged in native/llm/out/<abi> with a stamp of what made them (this script, the
 # engine's sources, llama.cpp's commit, the NDK): CI keeps that folder in its cache and builds again only when one
 # of them changed. LLM_ABIS picks the ABIs (default both).
-STAMP=$( (cat native/llm/build_android.sh native/llm/CMakeLists.txt native/llm/*.cpp native/llm/*.h; echo "$LLAMA_COMMIT $(basename "$NDK")") | sha256sum | cut -c1-16)
+STAMP=$( (cat native/llm/build_android.sh native/llm/CMakeLists.txt native/llm/*.cpp native/llm/*.h native/llm/patches/*.patch; echo "$LLAMA_COMMIT $(basename "$NDK")") | sha256sum | cut -c1-16)
 GEN="Unix Makefiles"; command -v ninja >/dev/null && GEN=Ninja
 OUT=app/src/main/jniLibs
 for abi in ${LLM_ABIS:-arm64-v8a x86_64}; do
   case "$abi" in
     arm64-v8a) variants="android_armv8.0_1 android_armv8.2_2 android_armv8.6_1" ;;
-    x86_64) variants="x64 haswell" ;;
+    x86_64) variants="x64 sse42 sandybridge haswell" ;;
     *) echo "unknown ABI: $abi"; exit 1 ;;
   esac
   libs="libhsocr_llm.so libllama.so libmtmd.so libggml.so libggml-base.so"

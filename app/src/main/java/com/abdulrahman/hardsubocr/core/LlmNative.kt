@@ -33,6 +33,9 @@ object LlmNative {
         private set
     @Volatile var chatTemplate: String = ""
         private set
+    /** The CPU backend chosen for this processor and the features it uses (for the log and the device test). */
+    @Volatile var cpu: String = ""
+        private set
 
     /** Loads [c] unless it is what is loaded; the error in words (English, from the engine) or null. */
     @Synchronized
@@ -40,12 +43,18 @@ object LlmNative {
         if (!lib) return "local models are not available on this device (64-bit ARM only)"
         if (loadedConfig == c && nativeLoaded()) return null
         loadedConfig = null
+        val t0 = System.nanoTime()
         val err = nativeLoad(c.model, c.mmproj, backendDir, c.threads, c.nCtx, c.minImageTokens, c.maxImageTokens)
-        if (err != null) return err
+        if (err != null) {
+            DiagLog.w("ai", "local model not loaded: $err")
+            return err
+        }
         loadedConfig = c
         val info = nativeInfo()
         arch = info.getOrNull(0)?.toString(Charsets.UTF_8).orEmpty()
         chatTemplate = info.getOrNull(1)?.toString(Charsets.UTF_8).orEmpty()
+        cpu = info.getOrNull(2)?.toString(Charsets.UTF_8).orEmpty()
+        DiagLog.i("ai", "local model loaded in ${(System.nanoTime() - t0) / 1_000_000} ms: $arch · ${c.threads} threads · picture ${c.minImageTokens}–${c.maxImageTokens} tokens · $cpu")
         return null
     }
 

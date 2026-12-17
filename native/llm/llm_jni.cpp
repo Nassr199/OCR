@@ -61,13 +61,14 @@ JNIEXPORT void JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeCanc
     hsocr_llm::cancel();
 }
 
-// [architecture, chat template] as UTF-8
+// [architecture, chat template, CPU backend and its features] as UTF-8
 JNIEXPORT jobjectArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeInfo(JNIEnv * env, jclass) {
     const hsocr_llm::ModelInfo i = hsocr_llm::info();
     jclass bytesClass = env->FindClass("[B");
-    jobjectArray a = env->NewObjectArray(2, bytesClass, nullptr);
+    jobjectArray a = env->NewObjectArray(3, bytesClass, nullptr);
     env->SetObjectArrayElement(a, 0, bytes(env, i.arch));
     env->SetObjectArrayElement(a, 1, bytes(env, i.chat_template));
+    env->SetObjectArrayElement(a, 2, bytes(env, i.cpu));
     return a;
 }
 

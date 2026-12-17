@@ -32,6 +32,8 @@ struct ModelInfo {
     std::string arch;
     std::string chat_template;
     bool vision = false;
+    // the CPU backend that was chosen and the processor features it uses ("CPU: NEON DOTPROD FP16_VA MATMUL_INT8…")
+    std::string cpu;
 };
 
 bool load(const LoadOptions & o, std::string & err);

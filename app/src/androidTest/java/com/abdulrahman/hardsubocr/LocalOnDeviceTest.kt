@@ -138,6 +138,7 @@ class LocalOnDeviceTest {
             var t0 = SystemClock.elapsedRealtime()
             val sample = engine.recognize(LocalJob.sample())
             note("«${LocalJob.SAMPLE_TEXT}» → «$sample» in ${SystemClock.elapsedRealtime() - t0} ms (load included) · ${engine.last?.let { "picture ${it.imageTokens} tokens, ${it.encodeMs} + ${it.genMs} ms" }}")
+            note("cpu backend: ${LlmNative.cpu}")
             assertEquals(AiConsensus.key(LocalJob.SAMPLE_TEXT), AiConsensus.key(sample))
             for (lines in listOf(listOf("هل رأيت إلى أين ذهب؟"), listOf("- هل أنت بخير؟", "- نعم، أنا بخير."))) {
                 t0 = SystemClock.elapsedRealtime()
@@ -153,7 +154,7 @@ class LocalOnDeviceTest {
             val big = drawn(listOf("كنا نظن أن الشتاء لن ينتهي", "لكن الربيع جاء في موعده"))
             val other = LocalJob.engine(ctx, NoNetwork, m.copy(promptMode = com.abdulrahman.hardsubocr.core.LocalPromptMode.BARE), LocalRuntime.DEVICE, "", "", "", 1, SubLang.ARABIC, AiUsage())
             val job = async(Dispatchers.Default) { runCatching { other.recognize(big) } }
-            delay(800)
+            delay(3000) // inside the picture's encoding (the longest part)
             t0 = SystemClock.elapsedRealtime()
             job.cancel()
             job.join()

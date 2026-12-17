@@ -52,7 +52,7 @@ jobs:
           path: |
             native/llm/out
             nuqta
-          key: llm-x86-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h') }}-nuqta-65f1372
+          key: llm-x86-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}-nuqta-65f1372
 
       - name: Local models runtime (llama.cpp + the reading engine, x86_64)
         run: LLM_ABIS=x86_64 bash native/llm/build_android.sh

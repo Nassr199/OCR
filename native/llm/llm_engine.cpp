@@ -53,6 +53,25 @@ static void on_log(ggml_log_level level, const char * text, void *) {
 // a running decode stops when a stop was asked (llama.cpp checks it between graph nodes)
 static bool abort_cb(void *) { return g_cancel.load(std::memory_order_relaxed); }
 
+// native/llm/patches/clip-abort.patch: the same stop for the vision encoder (the longest part of a reading)
+extern "C" void hsocr_clip_set_abort_callback(ggml_abort_callback cb, void * data);
+
+// The CPU backend chosen among the variants, and the features it reports as used
+static std::string cpu_description() {
+    std::string out;
+    for (size_t i = 0; i < ggml_backend_reg_count(); i++) {
+        ggml_backend_reg_t reg = ggml_backend_reg_get(i);
+        if (!out.empty()) out += "; ";
+        out += ggml_backend_reg_name(reg);
+        auto get_features = (ggml_backend_get_features_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_get_features");
+        if (!get_features) continue;
+        for (ggml_backend_feature * f = get_features(reg); f && f->name; f++) {
+            if (f->value && strcmp(f->value, "0") != 0) { out += ' '; out += f->name; if (strcmp(f->value, "1") != 0) { out += '='; out += f->value; } }
+        }
+    }
+    return out;
+}
+
 static void free_all() {
     if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
     if (g_mtmd) { mtmd_free(g_mtmd); g_mtmd = nullptr; }
@@ -122,12 +141,14 @@ bool load(const LoadOptions & o, std::string & err) {
     g_ctx = llama_init_from_model(g_model, cx);
     if (!g_ctx) { free_all(); err = "not enough memory for the model's context"; return false; }
     llama_set_abort_callback(g_ctx, abort_cb, nullptr);
+    hsocr_clip_set_abort_callback(abort_cb, nullptr);
 
     char arch[128] = {0};
     if (llama_model_meta_val_str(g_model, "general.architecture", arch, sizeof(arch)) > 0) g_info.arch = arch;
     const char * tmpl = llama_model_chat_template(g_model, nullptr);
     if (tmpl) g_info.chat_template = tmpl;
     g_info.vision = true;
+    g_info.cpu = cpu_description();
     g_opt = o;
     LLM_LOG(LLM_INFO, "loaded %s (%s), ctx %d, threads %d", o.model_path.c_str(), g_info.arch.c_str(), o.n_ctx, o.n_threads);
     return true;
