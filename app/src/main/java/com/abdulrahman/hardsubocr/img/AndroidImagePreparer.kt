@@ -57,7 +57,8 @@ class AndroidImagePreparer(
                 }
             }
             else -> {
-                val passThrough = mime == "image/png" || mime == "image/jpeg" || mime == "image/webp"
+                // local models (llama.cpp, on the phone or a server) decode PNG and JPEG only: WebP is re-encoded
+                val passThrough = mime == "image/png" || mime == "image/jpeg" || (mime == "image/webp" && kind != EngineKind.LOCAL)
                 if (passThrough && longest <= 3072) PreparedImage(bytes, mime, w, h)
                 else encodePng(bytes, w, h, 3072)
             }

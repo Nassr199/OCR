@@ -68,7 +68,13 @@ data class JobRequest(
     val mediaHigh: Boolean,
     val stabilize: Boolean,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */
-    val aiCrossCheck: Boolean = true
+    val aiCrossCheck: Boolean = true,
+    /** 3.0.46: the local model chosen, where it runs and, on a server, where the server is (its key is never logged). */
+    val localModel: com.abdulrahman.hardsubocr.core.LocalModel? = null,
+    val localRuntime: com.abdulrahman.hardsubocr.core.LocalRuntime = com.abdulrahman.hardsubocr.core.LocalRuntime.DEVICE,
+    val localServerUrl: String = "",
+    val localServerModel: String = "",
+    val localServerKey: String = ""
 )
 
 /** One line of the live log; [id] keeps the list smooth when new lines arrive. */

@@ -366,7 +366,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         SettingsPage.MERGE -> SettingsCard("طريقة الدمج") {
             ChoiceList(
                 listOf(
-                    ChoiceItem(Choice.AUTO, vm.mergeLabel(Choice.AUTO), "Lens وVision: دمج التكرار. Gemini وOpenRouter: دمج الانقسام فقط."),
+                    ChoiceItem(Choice.AUTO, vm.mergeLabel(Choice.AUTO), "Lens وVision: دمج التكرار. Gemini وOpenRouter والنماذج المحلية: دمج الانقسام فقط."),
                     ChoiceItem(Choice.PRO, vm.mergeLabel(Choice.PRO), "يجمع المقاطع المتتالية المتطابقة تقريبًا (90% فأكثر) التي يفصلها أقل من ثلث ثانية في ترجمة واحدة"),
                     ChoiceItem(Choice.STRICT_OR_PRECISE, vm.mergeLabel(Choice.STRICT_OR_PRECISE), "يجمع فقط مقطعين متلاصقين بالنص نفسه (ترجمة انقسمت إلى صورتين)، ولا يدمج نصين مختلفين أبدًا"),
                     ChoiceItem(Choice.NONE, vm.mergeLabel(Choice.NONE), "كل صورة ترجمة مستقلة بتوقيتها، حتى لو تكرر النص")
@@ -447,7 +447,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             Hint(
                 "يستخرج الترجمة المدمجة في الفيديو ويحوّلها إلى ملف SRT. " +
                     "يكتشف الترجمة في الفيديو مباشرة بطريقة مصمَّمة للخط العربي، ثم يقرأ النص بالمحرك الذي تختاره: " +
-                    "Google Lens أو Google Cloud Vision أو Gemini أو OpenRouter. ويقرأ أيضًا مجلدات صور الترجمة التي تحمل أسماؤها التوقيت (كما يحفظها VideoSubFinder)."
+                    "Google Lens أو Google Cloud Vision أو Gemini أو OpenRouter، أو نموذج محلي تختاره يعمل على جوالك. ويقرأ أيضًا مجلدات صور الترجمة التي تحمل أسماؤها التوقيت (كما يحفظها VideoSubFinder)."
             )
             Spacer(Modifier.height(8.dp))
             Text(

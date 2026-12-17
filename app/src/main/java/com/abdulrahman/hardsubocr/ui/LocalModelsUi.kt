@@ -1,0 +1,357 @@
+package com.abdulrahman.hardsubocr.ui
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.abdulrahman.hardsubocr.core.AiConsensus
+import com.abdulrahman.hardsubocr.core.AiUsage
+import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalDetail
+import com.abdulrahman.hardsubocr.core.LocalModel
+import com.abdulrahman.hardsubocr.core.LocalPresets
+import com.abdulrahman.hardsubocr.core.LocalPromptMode
+import com.abdulrahman.hardsubocr.core.LocalRuntime
+import com.abdulrahman.hardsubocr.data.LocalModelStore
+import com.abdulrahman.hardsubocr.data.Settings
+import com.abdulrahman.hardsubocr.job.JobManager
+import com.abdulrahman.hardsubocr.job.LocalJob
+import com.abdulrahman.hardsubocr.net.Net
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/**
+ * 3.0.46: the state of the «محلي» engine panel — the models brought in, the one chosen, where it runs, a model
+ * coming in (copied from the phone or downloading) and the model test. Kept apart from MainViewModel; the panel
+ * reads it through vm.local.
+ */
+class LocalModelsUi(
+    private val context: Context,
+    private val s: Settings,
+    private val scope: CoroutineScope,
+    private val say: (String) -> Unit
+) {
+    val store = LocalModelStore(context)
+
+    var models by mutableStateOf(s.localModels)
+        private set
+    var selectedId by mutableStateOf(s.localModelId)
+        private set
+    var runtime by mutableStateOf(if (LlmNative.available) s.localRuntime else LocalRuntime.SERVER)
+        private set
+    var serverUrl by mutableStateOf(s.localServerUrl)
+        private set
+    var serverModel by mutableStateOf(s.localServerModel)
+        private set
+    var serverKey by mutableStateOf(s.localServerKey)
+        private set
+    var crossCheck by mutableStateOf(s.localCrossCheck)
+        private set
+    var serverPreset by mutableStateOf(s.localServerPreset)
+        private set
+    var serverPrompt by mutableStateOf(s.localServerPrompt)
+        private set
+    var serverCustom by mutableStateOf(s.localServerCustom)
+        private set
+
+    /** Copying or checking a model: what is being done and how far (0..1), or null. */
+    var work by mutableStateOf<String?>(null)
+        private set
+    var workFraction by mutableStateOf(0f)
+        private set
+    private var workJob: Job? = null
+
+    /** One file of a pair, picked alone: the panel asks for the other one. */
+    var pending by mutableStateOf<LocalModelStore.Picked?>(null)
+        private set
+
+    var download by mutableStateOf(LocalModelStore.Download.parse(s.localDownload))
+        private set
+    var downloadDone by mutableStateOf(0L)
+        private set
+    var downloadTotal by mutableStateOf(0L)
+        private set
+    private var poll: Job? = null
+
+    class Test(val ok: Boolean, val text: String)
+
+    var test by mutableStateOf<Test?>(null)
+        private set
+    var testing by mutableStateOf(false)
+        private set
+
+    init {
+        // models whose files are gone (cleared storage) leave the list
+        val present = models.filter { store.filesOf(it) != null }
+        if (present.size != models.size) save(present)
+        if (download != null) watchDownload()
+    }
+
+    val selected: LocalModel? get() = models.firstOrNull { it.id == selectedId }
+
+    /**
+     * The model a job reads with: on the phone the one chosen among those brought in; on a server, the model the
+     * server holds, described by its name there and what kind it is (a known model's instructions, or the AI
+     * engines' instruction for any other) — its files are not needed on the phone.
+     */
+    val effective: LocalModel?
+        get() = when (runtime) {
+            LocalRuntime.DEVICE -> selected
+            LocalRuntime.SERVER -> {
+                val p = LocalPresets.find(serverPreset)
+                LocalModel(
+                    id = "server:" + serverModel.trim().ifEmpty { p?.id ?: "model" },
+                    name = serverModel.trim().ifEmpty { p?.name ?: "نموذج الخادم" },
+                    modelFile = "", mmprojFile = "", modelBytes = 0, mmprojBytes = 0,
+                    preset = p?.id, promptMode = serverPrompt, customPrompt = serverCustom
+                )
+            }
+        }
+
+    /** Ready to read: a model chosen, and where it runs set up. */
+    val ready: Boolean get() = notReady() == null
+
+    /** Why it cannot start yet, in words, or null. */
+    fun notReady(): String? = when (runtime) {
+        LocalRuntime.DEVICE -> when {
+            !LlmNative.available -> "تشغيل النماذج على الجوال يحتاج معالجًا 64 بت (ARM64) — اختر «على خادم»"
+            selected == null -> "أضِف نموذجًا محليًا أولاً من قسم «محلي»"
+            else -> null
+        }
+        LocalRuntime.SERVER -> if (serverUrl.isBlank()) "أدخل عنوان الخادم أولاً في قسم «محلي»" else null
+    }
+
+    private fun save(list: List<LocalModel>) {
+        models = list
+        s.localModels = list
+        if (list.none { it.id == selectedId }) choose(list.firstOrNull()?.id ?: "")
+    }
+
+    private fun update(m: LocalModel) = save(models.map { if (it.id == m.id) m else it })
+
+    fun choose(id: String) {
+        selectedId = id; s.localModelId = id
+        test = null
+    }
+
+    fun chooseRuntime(r: LocalRuntime) {
+        if (r == LocalRuntime.DEVICE && !LlmNative.available) return
+        runtime = r; s.localRuntime = r
+        test = null
+    }
+
+    fun setServerUrl(v: String) { serverUrl = v; s.localServerUrl = v; test = null }
+    fun setServerModel(v: String) { serverModel = v; s.localServerModel = v; test = null }
+    fun setServerKey(v: String) { serverKey = v; s.localServerKey = v; test = null }
+    fun chooseCrossCheck(on: Boolean) { crossCheck = on; s.localCrossCheck = on }
+
+    fun chooseDetail(d: LocalDetail) { selected?.let { update(it.copy(detail = d)) }; test = null }
+
+    fun chooseServerPreset(id: String) { serverPreset = id; s.localServerPreset = id; test = null }
+
+    /** The instruction's form: of the model chosen on the phone, or of the server's model. */
+    val promptMode: LocalPromptMode get() = if (runtime == LocalRuntime.SERVER) serverPrompt else selected?.promptMode ?: LocalPromptMode.AS_WRITTEN
+    val customPrompt: String get() = if (runtime == LocalRuntime.SERVER) serverCustom else selected?.customPrompt.orEmpty()
+
+    fun choosePrompt(p: LocalPromptMode) {
+        if (runtime == LocalRuntime.SERVER) { serverPrompt = p; s.localServerPrompt = p } else selected?.let { update(it.copy(promptMode = p)) }
+        test = null
+    }
+
+    fun setCustomPrompt(t: String) {
+        if (runtime == LocalRuntime.SERVER) { serverCustom = t; s.localServerCustom = t } else selected?.let { update(it.copy(customPrompt = t)) }
+        test = null
+    }
+
+    fun delete(m: LocalModel) {
+        if (JobManager.isRunning && s.engine == com.abdulrahman.hardsubocr.core.EngineKind.LOCAL) { say("أوقف الاستخراج أولاً"); return }
+        LlmNative.release()
+        store.delete(m)
+        save(models.filter { it.id != m.id })
+        say("حُذف «${m.name}» من الجوال")
+    }
+
+    // ------------------------------------------------------------------ from the phone
+
+    /** Files picked on the phone: their headers decide which is the model and which the vision file. */
+    fun importPicked(uris: List<Uri>) {
+        if (uris.isEmpty() || work != null) return
+        workJob = scope.launch {
+            work = "فحص الملفات…"; workFraction = 0f
+            try {
+                val picked = uris.take(3).map { store.inspect(it) }
+                val bad = picked.firstOrNull { it.header == null }
+                if (bad != null) { say("«${bad.name}»: ${bad.error ?: "ليس ملف GGUF"}"); return@launch }
+                val all = picked + listOfNotNull(pending)
+                val model = all.firstOrNull { !it.header!!.isVisionProjector }
+                val mmproj = all.firstOrNull { it.header!!.isVisionProjector }
+                when {
+                    model != null && mmproj != null -> {
+                        pending = null
+                        work = "نسخ «${model.name}»…"
+                        val m = store.importPair(model, mmproj) { workFraction = it }
+                        save(models.filter { it.id != m.id } + m)
+                        choose(m.id)
+                        say("✓ أُضيف «${m.name}» — جرّبه بزر «تجربة النموذج»")
+                    }
+                    model != null -> { pending = model; say("هذا ملف النموذج. اختر الآن ملف الرؤية الخاص به (mmproj)") }
+                    else -> { pending = mmproj; say("هذا ملف الرؤية (mmproj). اختر الآن ملف النموذج نفسه") }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                say("تعذّرت إضافة النموذج: ${e.message ?: e.javaClass.simpleName}")
+            } finally {
+                work = null
+            }
+        }
+    }
+
+    fun dropPending() { pending = null }
+
+    fun cancelWork() { workJob?.cancel() }
+
+    // ------------------------------------------------------------------ downloads
+
+    fun downloadPreset(p: LocalPresets.Preset) {
+        startDownload(p.id, p.name, p.id, listOf(p.model.url, p.mmproj.url), listOf(p.model.name, p.mmproj.name), listOf(p.model.sha256, p.mmproj.sha256), listOf(p.model.bytes, p.mmproj.bytes))
+    }
+
+    /** Two links: the model file and its vision file (Hugging Face page links are turned into the files' links). */
+    fun downloadLinks(modelUrl: String, mmprojUrl: String): String? {
+        val a = LocalModelStore.fileLink(modelUrl)
+        val b = LocalModelStore.fileLink(mmprojUrl)
+        if (!a.startsWith("https://") || !b.startsWith("https://")) return "الرابطان يبدآن بـ https://"
+        if (a == b) return "الرابطان متطابقان: يلزم ملف النموذج وملف الرؤية"
+        val fa = LocalModelStore.safeName(Uri.parse(a).lastPathSegment ?: "", "model.gguf")
+        var fb = LocalModelStore.safeName(Uri.parse(b).lastPathSegment ?: "", "mmproj.gguf")
+        if (fb == fa) fb = "mmproj-$fb"
+        val id = "u-" + LocalModelStore.hex(java.security.MessageDigest.getInstance("SHA-256").digest((a + "\n" + b).toByteArray())).take(12)
+        startDownload(id, fa.removeSuffix(".gguf"), null, listOf(a, b), listOf(fa, fb), listOf("", ""), listOf(0L, 0L))
+        return null
+    }
+
+    private fun startDownload(id: String, name: String, preset: String?, urls: List<String>, files: List<String>, sha: List<String>, sizes: List<Long>) {
+        if (download != null) { say("يوجد تنزيل جارٍ"); return }
+        try {
+            val d = store.startDownload(id, name, preset, urls, files, sha, sizes)
+            download = d; s.localDownload = d.ser()
+            downloadDone = 0; downloadTotal = sizes.sum()
+            watchDownload()
+        } catch (e: Exception) {
+            say("تعذّر بدء التنزيل: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    fun cancelDownload() {
+        val d = download ?: return
+        poll?.cancel()
+        store.cancel(d)
+        download = null; s.localDownload = null
+        say("أُلغي التنزيل")
+    }
+
+    private fun watchDownload() {
+        poll?.cancel()
+        poll = scope.launch {
+            while (isActive) {
+                val d = download ?: break
+                val st = withContext(Dispatchers.IO) { runCatching { store.state(d) }.getOrNull() }
+                if (st != null) {
+                    downloadDone = st.done
+                    if (st.total > 0) downloadTotal = st.total
+                    if (st.failed != null) {
+                        store.cancel(d)
+                        download = null; s.localDownload = null
+                        say("توقف التنزيل: ${st.failed}")
+                        break
+                    }
+                    if (st.finished) {
+                        work = "التحقق من الملفين…"; workFraction = 0f
+                        try {
+                            val m = store.finishDownload(d) { workFraction = it }
+                            save(models.filter { it.id != m.id } + m)
+                            choose(m.id)
+                            say("✓ اكتمل تنزيل «${m.name}» وتحقق من سلامته — جرّبه بزر «تجربة النموذج»")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            say("تعذّر تجهيز النموذج: ${e.message ?: e.javaClass.simpleName}")
+                        } finally {
+                            work = null
+                            download = null; s.localDownload = null
+                        }
+                        break
+                    }
+                }
+                delay(700)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the model test
+
+    /** Reads a line the app draws, the way a job reads, and says what it read and how long it took. */
+    fun runTest() {
+        if (testing) return
+        notReady()?.let { test = Test(false, it); return }
+        if (JobManager.isRunning) { test = Test(false, "أوقف الاستخراج أولاً"); return }
+        val m = effective ?: return
+        testing = true
+        test = null
+        scope.launch {
+            val t0 = System.currentTimeMillis()
+            try {
+                val engine = LocalJob.engine(context, Net.transport, m, runtime, serverUrl, serverModel, serverKey, 1, s.subLang, AiUsage())
+                val img = withContext(Dispatchers.Default) { LocalJob.sample() }
+                val text = withTimeout(300_000) { engine.recognize(img) }
+                val sec = (System.currentTimeMillis() - t0) / 1000.0
+                val a = engine.last
+                val readSec = a?.let { (it.encodeMs + it.genMs) / 1000.0 }?.takeIf { it > 0 }
+                val timing = if (readSec != null && runtime == LocalRuntime.DEVICE) {
+                    "قراءة الصورة ${fmt(readSec)} ث" + (if (sec - readSec >= 0.5) " (وتحميل النموذج ${fmt(sec - readSec)} ث، مرة واحدة في كل مهمة)" else "")
+                } else "${fmt(sec)} ث"
+                val same = AiConsensus.key(text) == AiConsensus.key(LocalJob.SAMPLE_TEXT)
+                test = when {
+                    text.isBlank() -> Test(false, "⚠️ النموذج يعمل لكنه لم يقرأ نصًا في صورة التجربة «${LocalJob.SAMPLE_TEXT}» — $timing")
+                    same -> Test(true, "✓ قرأ «$text» كما هي — $timing")
+                    else -> Test(false, "⚠️ قرأ «${text.replace('\n', ' ').take(80)}» والمكتوب «${LocalJob.SAMPLE_TEXT}» — $timing")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                test = Test(false, "✖ " + (e.message ?: e.javaClass.simpleName))
+            } finally {
+                testing = false
+                if (runtime == LocalRuntime.DEVICE && !JobManager.isRunning) withContext(Dispatchers.IO) { LlmNative.release() }
+            }
+        }
+    }
+
+    private fun fmt(v: Double) = "%.1f".format(java.util.Locale.US, v)
+
+    /** The app's screenshots on the JVM only: the panel's states without files, downloads or a model. */
+    internal fun preview(
+        models: List<LocalModel> = emptyList(), selected: String = "", runtime: LocalRuntime = LocalRuntime.DEVICE,
+        download: LocalModelStore.Download? = null, done: Long = 0, total: Long = 0, test: Test? = null
+    ) {
+        poll?.cancel()
+        this.models = models
+        this.selectedId = selected
+        this.runtime = runtime
+        this.download = download
+        this.downloadDone = done
+        this.downloadTotal = total
+        this.pending = null
+        this.work = null
+        this.test = test
+    }
+}

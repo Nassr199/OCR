@@ -5,6 +5,10 @@ import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.CleanMode
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
+import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalModel
+import com.abdulrahman.hardsubocr.core.LocalPromptMode
+import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.ScanParams
@@ -120,6 +124,60 @@ class Settings(context: Context) {
     var visionModel: String
         get() = str("vision_model", "")
         set(v) = put("vision_model", v.trim())
+
+    // 3.0.46: local models (core/LocalModels.kt) — the models brought in (their files are in the app's models
+    // folder, LocalModelStore), the one chosen, and where it runs
+    var localModels: List<LocalModel>
+        get() = LocalModel.listFromJson(sp.getString("local_models", null))
+        set(v) = put("local_models", LocalModel.listToJson(v))
+
+    var localModelId: String
+        get() = str("local_model", "")
+        set(v) = put("local_model", v)
+
+    /** The chosen model, if it is still there. */
+    val localModel: LocalModel?
+        get() = localModelId.let { id -> localModels.firstOrNull { it.id == id } }
+
+    var localRuntime: LocalRuntime
+        get() = enumOf("local_runtime", if (LlmNative.available) LocalRuntime.DEVICE else LocalRuntime.SERVER)
+        set(v) = put("local_runtime", v.name)
+
+    /** A server of the user's: its address (http://192.168.1.5:8080), the model's name there, an optional key. */
+    /** A model download handed to the system's download manager (LocalModelStore.Download), until it is in. */
+    var localDownload: String?
+        get() = sp.getString("local_download", null)
+        set(v) = put("local_download", v)
+
+    /** Local models: each image read from two pictures, as the AI engines' «التحقق المزدوج» (off by default, see LocalModels.kt). */
+    var localCrossCheck: Boolean
+        get() = sp.getBoolean("local_cross_check", false)
+        set(v) = putBool("local_cross_check", v)
+
+    var localServerUrl: String
+        get() = str("local_server_url", "")
+        set(v) = put("local_server_url", v.trim())
+
+    var localServerModel: String
+        get() = str("local_server_model", "")
+        set(v) = put("local_server_model", v.trim())
+
+    var localServerKey: String
+        get() = SecureStore.decrypt(sp.getString("local_server_key", null))
+        set(v) = put("local_server_key", SecureStore.encrypt(v.trim()))
+
+    /** On a server: which known model it is (its own instructions), or "" for another model (the AI engines' instruction). */
+    var localServerPreset: String
+        get() = str("local_server_preset", "")
+        set(v) = put("local_server_preset", v)
+
+    var localServerPrompt: LocalPromptMode
+        get() = enumOf("local_server_prompt", LocalPromptMode.AS_WRITTEN)
+        set(v) = put("local_server_prompt", v.name)
+
+    var localServerCustom: String
+        get() = str("local_server_custom", "")
+        set(v) = put("local_server_custom", v)
 
     var geminiModel: String
         get() = str("gemini_model", GeminiEngine.DEFAULT_MODEL).ifBlank { GeminiEngine.DEFAULT_MODEL }
@@ -435,7 +493,8 @@ class Settings(context: Context) {
      * text-form choice of 2.7.8–2.7.9 is gone; a value saved then ("ai_style") is no longer read.
      */
     fun profileFor(kind: EngineKind): AiProfile? = when (kind) {
-        EngineKind.GEMINI, EngineKind.OPENROUTER -> AiProfile.V26
+        // 3.0.46: a local model reads as the AI engines do (the original picture, their cleaning and merging)
+        EngineKind.GEMINI, EngineKind.OPENROUTER, EngineKind.LOCAL -> AiProfile.V26
         EngineKind.LENS, EngineKind.VISION -> null
     }
 
@@ -474,7 +533,12 @@ class Settings(context: Context) {
         (profileFor(kind)?.stabilize ?: false)
 
     /** Lens and Vision share the "classic OCR" setting. */
-    fun workersFor(kind: EngineKind): Int = if (kind.isClassicOcr) workersLens else workersAi
+    fun workersFor(kind: EngineKind): Int = when {
+        kind.isClassicOcr -> workersLens
+        // on the phone one model reads one picture at a time (more workers would only wait for it)
+        kind == EngineKind.LOCAL && localRuntime == LocalRuntime.DEVICE -> 1
+        else -> workersAi
+    }
 
     /** Detailed on-device diagnostic log (sent by the user when something goes wrong). */
     var diagnostics: Boolean

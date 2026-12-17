@@ -57,6 +57,17 @@ jobs:
           (cd native/rust && cargo test --release --quiet)
           bash native/rust/build_android.sh
 
+      # 3.0.46: the local models' runtime (llama.cpp at a pinned commit + the app's reading engine). Kept in the
+      # cache: built again only when its script, its sources or the NDK change
+      - name: Cache the local models runtime
+        uses: actions/cache@v4
+        with:
+          path: native/llm/out
+          key: llm-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h') }}
+
+      - name: Local models runtime (llama.cpp + the reading engine, arm64-v8a, 16 KB pages)
+        run: LLM_ABIS=arm64-v8a bash native/llm/build_android.sh
+
       - name: Build debug APK
         env:
           HSOCR_STORE_PASSWORD: ${{ secrets.HSOCR_STORE_PASSWORD }}
@@ -97,6 +108,7 @@ jobs:
             echo "SubScan marker (subscan worker) found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'subscan')"
             echo "English prompt marker found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'precise OCR engine for subtitles')"
             echo "Vulkan libraries: $(unzip -l "$f" | grep -c 'libhsocrvk.so')"
+            echo "Local models runtime: $(unzip -l "$f" | grep -cE 'lib/arm64-v8a/lib(hsocr_llm|llama|mtmd|ggml[^ ]*)\.so')"
             echo "Title font (scrambled weights): $(unzip -l "$f" | grep -c 'assets/type/t')  — plain font files: $(unzip -l "$f" | grep -ci '\.otf')"
             unzip -l "$f" | grep 'libhsocrvk.so' || true
           done
@@ -105,10 +117,30 @@ jobs:
         if: steps.release.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+        # 3.0.45: a release is named by the app's version (versionName in app/build.gradle.kts), tagged v<version>
+        # (v<version>-build<run> when that version was released before), and its notes are this version's section
+        # of README_AR.md («## الجديد في <version> …»), then how to install and what it was built from.
         run: |
           cp app/build/outputs/apk/release/*.apk HardSubOCR.apk
           cp app/build/outputs/apk/debug/*.apk HardSubOCR-debug.apk
-          gh release create "build-${{ github.run_number }}" HardSubOCR.apk HardSubOCR-debug.apk \
-            --title "HardSub OCR — build ${{ github.run_number }}" \
-            --notes "نسخة أندرويد تلقائية من الفرع ${{ github.ref_name }} (commit ${{ github.sha }}). حمّل HardSubOCR.apk وثبّته (HardSubOCR-debug.apk نسخة احتياطية)." \
+          VERSION=$(sed -n 's/^ *versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          CODE=$(sed -n 's/^ *versionCode *= *\([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          [ -n "$VERSION" ] || VERSION="build-${{ github.run_number }}"
+          TAG="v$VERSION"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then TAG="v$VERSION-build${{ github.run_number }}"; fi
+          awk -v v="$VERSION" '
+            index($0, "## الجديد في " v " ") == 1 { on = 1; print "## " substr($0, length("## الجديد في ") + 1); next }
+            on && /^## / { exit }
+            on { print }
+          ' README_AR.md > notes.md
+          {
+            echo
+            echo "---"
+            echo "**التثبيت:** حمّل HardSubOCR.apk وثبّته فوق النسخة السابقة (تبقى إعداداتك ومفاتيحك). HardSubOCR-debug.apk نسخة احتياطية للتشخيص."
+            echo
+            echo "الإصدار $VERSION (رمز $CODE) • بناء ${{ github.run_number }} • commit ${{ github.sha }}"
+          } >> notes.md
+          gh release create "$TAG" HardSubOCR.apk HardSubOCR-debug.apk \
+            --title "HardSub OCR $VERSION" \
+            --notes-file notes.md \
             --target "${{ github.sha }}" --latest
