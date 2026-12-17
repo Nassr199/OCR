@@ -62,7 +62,8 @@ substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT 
 
 3.0.47: llama.cpp's own GPU (OpenCL, for Adreno) and NPU (Hexagon) backends are built from the same MIT
 sources, in Qualcomm's public Snapdragon toolchain image (ghcr.io/snapdragon-toolchain/arm64-android), as
-llama.cpp's own releases build them; the NPU's code (`libggml-htp-v*.so`) runs on the phone's Hexagon DSP
+llama.cpp's own releases build them, with the app's three small patches to llama.cpp (`native/llm/patches`: the
+stop button inside the vision encoder, Qwen-VL pictures kept in proportion, a NEON path for BF16 dot products); the NPU's code (`libggml-htp-v*.so`) runs on the phone's Hexagon DSP
 through the phone's own FastRPC library (`libcdsprpc.so`), and the GPU's through the phone's own OpenCL
 driver (`libOpenCL.so`); neither of the phone's libraries is shipped in the APK. llama.cpp's chat templates
 (`common/`, MIT, with its own Jinja engine and the vendored nlohmann/json, MIT) render each model's own prompt format.
