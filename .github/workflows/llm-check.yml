@@ -25,9 +25,9 @@ jobs:
           sudo apt-get -qq update > /dev/null
           sudo apt-get -qq install -y ffmpeg fonts-noto-core ninja-build cmake g++ > /dev/null
 
-      - name: The engine for this ARM64 CPU
+      - name: The engine, with the phone's own CPU code (the APK's armv8.6 variant, KleidiAI)
         run: |
-          bash native/llm/build_host.sh
+          LLM_HOST_ARM_ARCH=armv8.6-a+dotprod+fp16+i8mm bash native/llm/build_host.sh
           grep -m3 -iE "ARM feature|KLEIDIAI|Adding CPU backend variant|GGML_CPU" native/llm/build/host.configure.log || true
 
       - name: Models (pinned revisions, checked by SHA-256)
@@ -96,12 +96,13 @@ jobs:
           open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
           PY
           lscpu | grep -iE "model name|flags" | head -2 > arm.txt
-          run() { echo "== $1" >> arm.txt; shift; (set +e; /usr/bin/time -v "$@" pics/*.jpg >> arm.txt 2> err.txt; echo "exit $?" >> arm.txt;
-                  grep -E "arch=|Maximum resident|Elapsed" err.txt >> arm.txt; grep -iE "error|abort|assert" err.txt | head -5 >> arm.txt); }
-          run "Nuqta 0.8B (Q4_K_M), its instruction, 400–1536 tokens" env THREADS=4 MAXTOK=1536 $T models/nuqta-ocr-0.8b-Q4_K_M.gguf models/nuqta-ocr-0.8b-mmproj-f16.gguf p_nuqta.txt 400
-          run "PaddleOCR-VL 1.8, OCR:, its own size" env THREADS=4 $T models/PaddleOCR-VL-1.8-GGUF.gguf models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf p_paddle.txt 0
-          run "Gemma 4 E4B (Q4_0, mmproj BF16), the AI section's instruction, its own size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0
-          run "Gemma 4 E4B, the same, 400–1536 tokens (the app's «متوازن»)" env THREADS=4 MAXTOK=1536 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 400
+          # all the pictures for Nuqta; a few for the slower two (the first run read them all on this CPU's own code)
+          few="pics/000.5.jpg pics/006.2.jpg pics/025.2.jpg pics/029.4.jpg"
+          runp() { echo "== $1" >> arm.txt; shift; (set +e; /usr/bin/time -v timeout 1500 "$@" >> arm.txt 2> err.txt; echo "exit $?" >> arm.txt;
+                   grep -E "arch=|Maximum resident|Elapsed" err.txt >> arm.txt; grep -iE "error|abort|assert" err.txt | head -5 >> arm.txt); }
+          runp "Nuqta 0.8B (Q4_K_M), its instruction, 400–1536 tokens" env THREADS=4 MAXTOK=1536 $T models/nuqta-ocr-0.8b-Q4_K_M.gguf models/nuqta-ocr-0.8b-mmproj-f16.gguf p_nuqta.txt 400 pics/*.jpg
+          runp "PaddleOCR-VL 1.8, OCR:, its own size" env THREADS=4 $T models/PaddleOCR-VL-1.8-GGUF.gguf models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf p_paddle.txt 0 $few
+          runp "Gemma 4 E4B (Q4_0, mmproj BF16), the AI section's instruction, its own size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0 $few
           cat arm.txt
 
       - uses: actions/upload-artifact@v4

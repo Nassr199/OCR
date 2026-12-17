@@ -126,12 +126,12 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
         when (l.promptMode) {
             LocalPromptMode.AS_WRITTEN -> when {
                 // a model with one published task prompt (PaddleOCR-VL: «OCR:»)
-                preset != null && preset.asWritten == preset.bare -> "تعليمة ${preset.name} المنشورة «${preset.asWritten}»: يكتب النص الذي يراه في الصورة."
+                preset != null && preset.asWritten == preset.bare -> "تعليمة ${preset.name} المنشورة «${preset.asWritten}\u200E»: يكتب النص الذي يراه في الصورة."
                 preset != null -> "تعليمات ${preset.name} نفسها: النص كما كُتب، مع التشكيل الظاهر في الصورة فقط."
                 else -> "تعليمات قسم الذكاء الاصطناعي نفسها التي يُعطاها Gemini وOpenRouter: النص كما هو حرفًا بحرف، مع تشكيله."
             }
             LocalPromptMode.BARE ->
-                if (preset != null && preset.asWritten == preset.bare) "لـ ${preset.name} تعليمة واحدة «${preset.asWritten}»، فلا يُطلب منه ترك التشكيل: يكتبه إن رآه."
+                if (preset != null && preset.asWritten == preset.bare) "لـ ${preset.name} تعليمة واحدة «${preset.asWritten}\u200E»، فلا يُطلب منه ترك التشكيل: يكتبه إن رآه."
                 else "يُطلب النص بلا تشكيل." + if (preset != null) " (تعليمات ${preset.name} لذلك)" else ""
             LocalPromptMode.CUSTOM -> "تعليماتك أنت، تُرسل كما تكتبها مع كل صورة. فارغة = «كما كُتبت»."
         },
