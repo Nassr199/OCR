@@ -160,10 +160,10 @@ class Settings(context: Context) {
         get() = sp.getString("local_download", null)
         set(v) = put("local_download", v)
 
-    /** Local models: each image read from two pictures, as the AI engines' «التحقق المزدوج» (off by default, see LocalModels.kt). */
+    /** Local models' «التحقق المزدوج»: withdrawn with the AI engines' in 3.0.47 (always off). */
     var localCrossCheck: Boolean
-        get() = sp.getBoolean("local_cross_check", false)
-        set(v) = putBool("local_cross_check", v)
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 
     var localServerUrl: String
         get() = str("local_server_url", "")
@@ -535,10 +535,14 @@ class Settings(context: Context) {
      */
     fun enhanceFor(kind: EngineKind): Boolean = !kind.isClassicOcr
 
-    /** Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus). */
+    /**
+     * Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus).
+     * 3.0.47: withdrawn — the user found it spoiled readings that one reading of the picture got right. Always off;
+     * a saved value is no longer read.
+     */
     var aiCrossCheck: Boolean
-        get() = sp.getBoolean("ai_cross_check", true)
-        set(v) = putBool("ai_cross_check", v)
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 
     fun stabilizeFor(kind: EngineKind): Boolean = !kind.isClassicOcr && subLang == SubLang.ARABIC && cleanModeFor(kind) != CleanMode.PRO &&
         (profileFor(kind)?.stabilize ?: false)

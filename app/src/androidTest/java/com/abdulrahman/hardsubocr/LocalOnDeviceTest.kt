@@ -154,7 +154,7 @@ class LocalOnDeviceTest {
 
             // 3) a reading stopped half way
             val big = drawn(listOf("كنا نظن أن الشتاء لن ينتهي", "لكن الربيع جاء في موعده"))
-            val other = LocalJob.engine(ctx, NoNetwork, m.copy(promptMode = com.abdulrahman.hardsubocr.core.LocalPromptMode.BARE), LocalRuntime.DEVICE, "", "", "", 1, SubLang.ARABIC, AiUsage())
+            val other = LocalJob.engine(ctx, NoNetwork, m.copy(promptMode = com.abdulrahman.hardsubocr.core.LocalPromptMode.CUSTOM, customPrompt = "Transcribe the Arabic text in this image without any diacritics."), LocalRuntime.DEVICE, "", "", "", 1, SubLang.ARABIC, AiUsage())
             val job = async(Dispatchers.Default) { runCatching { other.recognize(big) } }
             delay(3000) // inside the picture's encoding (the longest part)
             t0 = SystemClock.elapsedRealtime()

@@ -42,8 +42,11 @@ enum class LocalRuntime { DEVICE, SERVER }
  */
 enum class LocalAccel(val key: String) { AUTO("auto"), CPU("cpu"), GPU("gpu"), NPU("npu") }
 
-/** What the model is told: as the subtitle is written (the default), without tashkeel, or the user's own words. */
-enum class LocalPromptMode { AS_WRITTEN, BARE, CUSTOM }
+/**
+ * What the model is told: as the subtitle is written (the default), or the user's own words. 3.0.47: «بلا تشكيل»
+ * (BARE) is gone — the subtitle is read as written; a model saved with it reads «كما كُتبت» (an unknown name).
+ */
+enum class LocalPromptMode { AS_WRITTEN, CUSTOM }
 
 /**
  * The picture's size as the model sees it, in its image tokens (the model's own minimum is ignored: Nuqta's files
@@ -128,8 +131,9 @@ object LocalPresets {
         val model: File,
         val mmproj: File,
         val asWritten: String,
-        val bare: String,
         val english: String,
+        /** Its instruction is a task name, not words about the text (PaddleOCR-VL: «OCR:»). */
+        val taskPrompt: Boolean = false,
         /** The picture size measured best for it (the model file's own when not measured). */
         val detail: LocalDetail = LocalDetail.AUTO
     ) {
@@ -150,7 +154,6 @@ object LocalPresets {
         model = File("nuqta-ocr-0.8b-Q4_K_M.gguf", NUQTA_REPO + "nuqta-ocr-0.8b-Q4_K_M.gguf", 559_595_520L, "e68f6da1531330fa499e30f4b8d240936299ee6e1e2865dd01aa8ec482960f07"),
         mmproj = File("nuqta-ocr-0.8b-mmproj-f16.gguf", NUQTA_REPO + "nuqta-ocr-0.8b-mmproj-f16.gguf", 204_986_688L, "ca24aaf3a572147676411ba661f754eeadb66aa1daf8d133dc001e556370ed41"),
         asWritten = "Transcribe the Arabic text in this image exactly as written. Include only the diacritics (tashkeel) that are visible in the image.",
-        bare = "Transcribe the Arabic text in this image without any diacritics.",
         english = "Transcribe the text in this image exactly as written.",
         // measured on 24 subtitle pictures of real episodes (2026-12-17): the model's own 1 MP invented text on
         // pictures without any; about 400 tokens did not, and read as well
@@ -172,8 +175,8 @@ object LocalPresets {
         model = File("PaddleOCR-VL-1.8-GGUF.gguf", PADDLE_REPO + "PaddleOCR-VL-1.8-GGUF.gguf", 935_768_736L, "01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac"),
         mmproj = File("PaddleOCR-VL-1.8-GGUF-mmproj.gguf", PADDLE_REPO + "PaddleOCR-VL-1.8-GGUF-mmproj.gguf", 881_770_560L, "7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567"),
         asWritten = "OCR:",
-        bare = "OCR:",
         english = "OCR:",
+        taskPrompt = true,
         detail = LocalDetail.AUTO
     )
 
@@ -187,11 +190,6 @@ fun localPrompt(m: LocalModel, lang: SubLang): String {
     val preset = LocalPresets.find(m.preset)
     return when (m.promptMode) {
         LocalPromptMode.CUSTOM -> m.customPrompt.trim().ifEmpty { localPrompt(m.copy(promptMode = LocalPromptMode.AS_WRITTEN), lang) }
-        LocalPromptMode.BARE -> when {
-            lang == SubLang.ENGLISH -> preset?.english ?: Prompts.ENGLISH_PROMPT
-            preset != null -> preset.bare
-            else -> Prompts.SUBTITLE_PROMPT + "\n\nWrite the text without any diacritics (tashkeel)."
-        }
         LocalPromptMode.AS_WRITTEN -> when {
             lang == SubLang.ENGLISH -> preset?.english ?: Prompts.ENGLISH_PROMPT
             preset != null -> preset.asWritten

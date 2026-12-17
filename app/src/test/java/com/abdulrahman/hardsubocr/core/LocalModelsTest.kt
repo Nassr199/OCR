@@ -130,13 +130,11 @@ class LocalModelsTest {
             "Transcribe the Arabic text in this image exactly as written. Include only the diacritics (tashkeel) that are visible in the image.",
             localPrompt(nuqta, SubLang.ARABIC)
         )
-        assertEquals("Transcribe the Arabic text in this image without any diacritics.", localPrompt(nuqta.copy(promptMode = LocalPromptMode.BARE), SubLang.ARABIC))
     }
 
     @Test fun anotherModelGetsTheAiSectionsInstruction() {
         assertEquals(Prompts.SUBTITLE_PROMPT, localPrompt(other, SubLang.ARABIC))
         assertEquals(Prompts.ENGLISH_PROMPT, localPrompt(other, SubLang.ENGLISH))
-        assertTrue(localPrompt(other.copy(promptMode = LocalPromptMode.BARE), SubLang.ARABIC).startsWith(Prompts.SUBTITLE_PROMPT))
     }
 
     @Test fun anEmptyCustomInstructionFallsBack() {
@@ -231,7 +229,7 @@ class LocalModelsTest {
         val r = FakeRunner()
         val base = LocalEngine(r, nuqta, SubLang.ARABIC).cacheId
         assertTrue(base.startsWith("local:"))
-        assertNotEquals(base, LocalEngine(r, nuqta.copy(promptMode = LocalPromptMode.BARE), SubLang.ARABIC).cacheId)
+        assertNotEquals(base, LocalEngine(r, nuqta.copy(promptMode = LocalPromptMode.CUSTOM, customPrompt = "Read the text."), SubLang.ARABIC).cacheId)
         assertNotEquals(base, LocalEngine(r, nuqta.copy(detail = LocalDetail.FINE), SubLang.ARABIC).cacheId)
         assertNotEquals(base, LocalEngine(r, nuqta, SubLang.ENGLISH).cacheId)
         assertNotEquals(base, LocalEngine(r, other, SubLang.ARABIC).cacheId)
@@ -299,7 +297,7 @@ class LocalModelsTest {
     @Test fun paddleOcrIsToldItsTask() {
         val p = other.copy(preset = LocalPresets.PADDLE_18.id)
         assertEquals("OCR:", localPrompt(p, SubLang.ARABIC))
-        assertEquals("OCR:", localPrompt(p.copy(promptMode = LocalPromptMode.BARE), SubLang.ARABIC))
+        assertTrue(p.taskPrompt)
         // a known model gets its measured picture size, any other model its own
         assertEquals(LocalDetail.AUTO, LocalModel(id = "x", name = "x", modelFile = "a", mmprojFile = "b", modelBytes = 1, mmprojBytes = 1).detail)
         assertEquals(LocalDetail.BALANCED, nuqta.detail)

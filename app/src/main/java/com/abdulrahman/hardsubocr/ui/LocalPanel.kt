@@ -110,7 +110,7 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     }
 }
 
-/** What the model is told, the cross-check, and the model test: for the model on the phone or on the server. */
+/** What the model is told and the model test: for the model on the phone or on the server. */
 @Composable
 private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     val l = vm.local
@@ -119,20 +119,17 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     SectionLabel("التعليمات")
     val preset = LocalPresets.find(m.preset)
     Segmented(
-        listOf(LocalPromptMode.AS_WRITTEN to "كما كُتبت", LocalPromptMode.BARE to "بلا تشكيل", LocalPromptMode.CUSTOM to "مخصّصة"),
+        listOf(LocalPromptMode.AS_WRITTEN to "كما كُتبت", LocalPromptMode.CUSTOM to "مخصّصة"),
         l.promptMode, enabled
     ) { l.choosePrompt(it) }
     Hint(
         when (l.promptMode) {
             LocalPromptMode.AS_WRITTEN -> when {
                 // a model with one published task prompt (PaddleOCR-VL: «OCR:»)
-                preset != null && preset.asWritten == preset.bare -> "تعليمة ${preset.name} المنشورة «${preset.asWritten}\u200E»: يكتب النص الذي يراه في الصورة."
+                preset != null && preset.taskPrompt -> "تعليمة ${preset.name} المنشورة «${preset.asWritten}\u200E»: يكتب النص الذي يراه في الصورة."
                 preset != null -> "تعليمات ${preset.name} نفسها: النص كما كُتب، مع التشكيل الظاهر في الصورة فقط."
                 else -> "تعليمات قسم الذكاء الاصطناعي نفسها التي يُعطاها Gemini وOpenRouter: النص كما هو حرفًا بحرف، مع تشكيله."
             }
-            LocalPromptMode.BARE ->
-                if (preset != null && preset.asWritten == preset.bare) "لـ ${preset.name} تعليمة واحدة «${preset.asWritten}\u200E»، فلا يُطلب منه ترك التشكيل: يكتبه إن رآه."
-                else "يُطلب النص بلا تشكيل." + if (preset != null) " (تعليمات ${preset.name} لذلك)" else ""
             LocalPromptMode.CUSTOM -> "تعليماتك أنت، تُرسل كما تكتبها مع كل صورة. فارغة = «كما كُتبت»."
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
@@ -154,13 +151,6 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     }
 
     Spacer(Modifier.height(8.dp))
-    SwitchRow(
-        "التحقق المزدوج",
-        "كما في Gemini وOpenRouter: تُقرأ كل صورة من نظرتين، وتحسم ثالثة إن اختلفتا. النموذج المحلي يعطي القراءة نفسها كلما قرأ الصورة نفسها، فالفائدة تأتي من النظرة المحسّنة وحدها، والوقت قرابة الضعف.",
-        l.crossCheck,
-        enabled
-    ) { l.chooseCrossCheck(it) }
-
     // ---------------------------------------------------------------- the test
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         TextButton(onClick = { l.runTest() }, enabled = enabled && !l.testing && !busy && l.ready) {

@@ -256,14 +256,6 @@ private fun AiPanel(vm: MainViewModel, enabled: Boolean, gemini: Boolean) {
     SectionLabel("مستوى التفكير")
     Segmented(thinkingOptions, vm.thinking, enabled) { vm.chooseThinking(it) }
     Hint(thinkingHint(vm.thinking), Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
-
-    Spacer(Modifier.height(8.dp))
-    SwitchRow(
-        "التحقق المزدوج",
-        "يقرأ النموذج كل صورة مرتين بنظرتين مختلفتين: الصورة الأصلية، ونسخة محسّنة منها. إن اتفقت القراءتان قُبلت، وإن اختلفتا حسمت قراءة ثالثة للترجمة وحدها. أدق، وتكلفته قرابة الضعف.",
-        vm.aiCrossCheck,
-        enabled
-    ) { vm.chooseAiCrossCheck(it) }
 }
 
 // ============================================================================ API key
