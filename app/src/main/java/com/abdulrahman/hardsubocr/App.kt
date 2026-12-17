@@ -19,7 +19,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        com.abdulrahman.hardsubocr.core.LlmNative.libraryDir = applicationInfo.nativeLibraryDir
+        com.abdulrahman.hardsubocr.core.LlmNative.libraryDir = applicationInfo.nativeLibraryDir.orEmpty()
         settings = Settings(this)
         // 3.0.47: the local models' own process (llm/LlmService) runs llama.cpp and nothing else: no log file shared
         // with the app's process, no clean-up of the job's temporary files (a job is running when it starts)
@@ -42,7 +42,7 @@ class App : Application() {
     }
 
     private fun processName(): String =
-        if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+        if (Build.VERSION.SDK_INT >= 28) Application.getProcessName().orEmpty()
         else runCatching { File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrDefault("")
 
     /** App, device and memory facts written at the top of every session of the diagnostic log. */
