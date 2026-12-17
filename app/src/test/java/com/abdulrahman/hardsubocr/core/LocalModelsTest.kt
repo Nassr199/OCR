@@ -297,7 +297,7 @@ class LocalModelsTest {
     @Test fun paddleOcrIsToldItsTask() {
         val p = other.copy(preset = LocalPresets.PADDLE_18.id)
         assertEquals("OCR:", localPrompt(p, SubLang.ARABIC))
-        assertTrue(p.taskPrompt)
+        assertTrue(LocalPresets.PADDLE_18.taskPrompt)
         // a known model gets its measured picture size, any other model its own
         assertEquals(LocalDetail.AUTO, LocalModel(id = "x", name = "x", modelFile = "a", mmprojFile = "b", modelBytes = 1, mmprojBytes = 1).detail)
         assertEquals(LocalDetail.BALANCED, nuqta.detail)
