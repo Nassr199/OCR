@@ -176,6 +176,62 @@ jobs:
           path: gemma.txt
           if-no-files-found: ignore
 
+  gemma12:
+    if: contains(github.event.head_commit.message, '[gemma12]')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get -qq update > /dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core ninja-build cmake g++ > /dev/null
+          df -h . | tail -1
+      - name: The engine, with the phone's own CPU code
+        run: LLM_HOST_ARM_ARCH=armv8.6-a+dotprod+fp16+i8mm bash native/llm/build_host.sh
+      - name: Subtitle pictures (a real clip, the project's own lines burnt in by libass)
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ffmpeg -v error -y -stream_loop 5 -i clip.mp4 -t 50.5 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          mkdir -p pics
+          for t in 0.5 2.6 25.2 29.4 34.0 42.2 47.2; do
+            ffmpeg -v error -y -ss "$t" -i clip_subs.mp4 -frames:v 1 -vf "crop=iw:ih*0.3:0:ih*0.7" -q:v 2 "pics/$(printf '%05.1f' "$t").jpg"
+          done
+          ls pics
+      - name: Read them
+        run: |
+          T=$(find native/llm/build/host -name llm_read -type f | head -1)
+          python3 - <<'PY'
+          import re
+          src = open('app/src/main/java/com/abdulrahman/hardsubocr/core/Prompts.kt', encoding='utf-8').read()
+          m = re.search(r'const val SUBTITLE_PROMPT: String =(.*?)\n\n', src, re.S)
+          parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+          open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
+          PY
+          printf '%s' "Transcribe the Arabic text in this image exactly as written." > p_short.txt
+          mkdir -p models
+          get() { curl -fsSL --retry 3 -o "models/$1" "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/501d13dba70e3c02b1b12c78fd9e6b08ad413960/$1"; echo "$2  models/$1" | sha256sum -c; }
+          runp() { echo "== $1" >> gemma.txt; shift; (set +e; /usr/bin/time -v timeout 1800 "$@" pics/*.jpg >> gemma.txt 2> err.txt; echo "exit $?" >> gemma.txt;
+                   grep -E "arch=|Maximum resident|Elapsed" err.txt >> gemma.txt; grep -iE "error|abort|assert" err.txt | head -5 >> gemma.txt); }
+          get mmproj-gemma-4-12B-it-BF16.gguf b9d4500e269ea3ad8a83b1fc55f553ed8c6b9ed35309b86c2fe9c4d8b47f9440
+          get gemma-4-12B-it-Q4_0.gguf 3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70
+          runp "Gemma 4 12B Q4_0, AI instruction, its default size" env THREADS=4 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_ai.txt 0
+          runp "Gemma 4 12B Q4_0, AI instruction, 1120 tokens" env THREADS=4 MAXTOK=1120 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_ai.txt 1120
+          runp "Gemma 4 12B Q4_0, short instruction, its default size" env THREADS=4 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_short.txt 0
+          cat gemma.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gemma12
+          path: gemma.txt
+          if-no-files-found: ignore
+
   accel:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[llm]')
     runs-on: ubuntu-latest
@@ -199,7 +255,7 @@ jobs:
           if-no-files-found: ignore
 
   publish:
-    needs: [ arm, accel, gemma ]
+    needs: [ arm, accel, gemma, gemma12 ]
     if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[llm]'))
     runs-on: ubuntu-latest
     steps:
