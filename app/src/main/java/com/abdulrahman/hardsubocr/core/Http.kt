@@ -40,7 +40,10 @@ sealed class OcrError(message: String) : Exception(message) {
     class Cut(message: String, val partial: String) : OcrError(message)
 }
 
-enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION }
+enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION, LOCAL }
+// 3.0.46: LOCAL — a vision model the user brought in (LocalModels.kt), on the phone or on a server of theirs. It is
+// not classic OCR: it follows the AI engines' rules (the original picture, the AI cleaning and merging, the
+// diacritics guard, the cross-check, an unfinished answer never written as the subtitle).
 
 /**
  * Classic OCR (Google Lens, Google Cloud Vision): no prompt, the text exactly as recognised. Both get

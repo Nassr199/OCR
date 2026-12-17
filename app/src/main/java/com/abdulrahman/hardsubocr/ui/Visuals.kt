@@ -249,6 +249,24 @@ object AppIcons {
         )
     )
 
+    /**
+     * 3.0.46: a chip — a model that reads on the phone itself (the «محلي» engine). Drawn for this app: its body
+     * with the core cut out, the pins in the softer tone.
+     */
+    val EngineLocal: ImageVector = duo(
+        "engineLocal",
+        solid = listOf(
+            "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2zM10,10v4h4v-4h-4z"
+        ),
+        soft = listOf(
+            "M8.75,2.5h1.5v3h-1.5zM13.75,2.5h1.5v3h-1.5z",
+            "M8.75,18.5h1.5v3h-1.5zM13.75,18.5h1.5v3h-1.5z",
+            "M2.5,8.75h3v1.5h-3zM2.5,13.75h3v1.5h-3z",
+            "M18.5,8.75h3v1.5h-3zM18.5,13.75h3v1.5h-3z"
+        ),
+        evenOdd = true
+    )
+
     /** A globe: OpenRouter's many models. */
     val Globe: ImageVector = icon(
         "globe",

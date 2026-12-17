@@ -1046,6 +1046,8 @@ fun LiquidTiles(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     columns: Int = 2,
+    /** 3.0.46: a last row with fewer tiles spreads them over the whole row (five engines in two columns). */
+    spanLast: Boolean = false,
     onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1063,7 +1065,8 @@ fun LiquidTiles(
         growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.chunked(columns).forEachIndexed { row, chunk ->
+            val rows = tiles.chunked(columns)
+            rows.forEachIndexed { row, chunk ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunk.forEachIndexed { col, t ->
                         val i = row * columns + col
@@ -1072,7 +1075,7 @@ fun LiquidTiles(
                             Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
                         ) { onSelect(i) }
                     }
-                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    if (!spanLast || row != rows.lastIndex) repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

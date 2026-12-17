@@ -57,6 +57,17 @@ jobs:
           (cd native/rust && cargo test --release --quiet)
           bash native/rust/build_android.sh
 
+      # 3.0.46: the local models' runtime (llama.cpp at a pinned commit + the app's reading engine). Kept in the
+      # cache: built again only when its script, its sources or the NDK change
+      - name: Cache the local models runtime
+        uses: actions/cache@v4
+        with:
+          path: native/llm/out
+          key: llm-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}
+
+      - name: Local models runtime (llama.cpp + the reading engine, arm64-v8a, 16 KB pages)
+        run: LLM_ABIS=arm64-v8a bash native/llm/build_android.sh
+
       - name: Build debug APK
         env:
           HSOCR_STORE_PASSWORD: ${{ secrets.HSOCR_STORE_PASSWORD }}
@@ -97,6 +108,7 @@ jobs:
             echo "SubScan marker (subscan worker) found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'subscan')"
             echo "English prompt marker found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'precise OCR engine for subtitles')"
             echo "Vulkan libraries: $(unzip -l "$f" | grep -c 'libhsocrvk.so')"
+            echo "Local models runtime: $(unzip -l "$f" | grep -cE 'lib/arm64-v8a/lib(hsocr_llm|llama|mtmd|ggml[^ ]*)\.so')"
             echo "Title font (scrambled weights): $(unzip -l "$f" | grep -c 'assets/type/t')  — plain font files: $(unzip -l "$f" | grep -ci '\.otf')"
             unzip -l "$f" | grep 'libhsocrvk.so' || true
           done

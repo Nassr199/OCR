@@ -211,6 +211,7 @@ fun ExtractTab(
                 engineName(vm.engine) + when (vm.engine) {
                     EngineKind.GEMINI -> " • " + vm.geminiModel
                     EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
+                    EngineKind.LOCAL -> vm.local.effective?.let { " • " + it.name } ?: ""
                     else -> ""
                 },
                 sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
@@ -347,7 +348,8 @@ private fun readiness(vm: MainViewModel): List<Boolean> {
     // 3.0.30: a key counts once saved (a key half typed in the field flipped the card at each letter).
     // Each engine has its own key: Gemini's saved key says nothing of Vision's; Lens needs none.
     val keyOk = imagesOnly || vm.engine == EngineKind.LENS ||
-        (vm.keyVersion >= 0 && vm.savedKey(vm.engine).isNotBlank())
+        // 3.0.46: a local model needs no key: a model chosen, and where it runs set up
+        (if (vm.engine == EngineKind.LOCAL) vm.local.ready else vm.keyVersion >= 0 && vm.savedKey(vm.engine).isNotBlank())
     val sourceOk = when (vm.sourceMode) {
         SourceMode.IMAGE -> vm.image != null
         SourceMode.FOLDER -> vm.folder != null
@@ -391,7 +393,13 @@ private class Step(
 )
 
 private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (todo) {
-    0 -> Step(
+    0 -> if (vm.engine == EngineKind.LOCAL) Step(
+        AppIcons.EngineLocal,
+        if (vm.local.runtime == com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) "أدخل عنوان الخادم" else "أضِف نموذجًا محليًا",
+        if (vm.local.runtime == com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) "يقرأ النموذج على جهاز آخر في شبكتك أو في Termux. اكتب عنوان خادمه في قسم «محلي»."
+        else "النماذج المحلية تقرأ على جوالك بلا إنترنت ولا مفتاح. نزّل نموذجًا جاهزًا أو أضِف ملفات GGUF من جوالك.",
+        "فتح «محلي»", { acts.openCard(0) }
+    ) else Step(
         AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
         "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens يقرأ بلا مفتاح.",
         "إدخال المفتاح", acts.enterKey, "طريقة الحصول عليه", { acts.openCard(0) }

@@ -76,6 +76,7 @@ fun engineName(e: EngineKind) = when (e) {
     EngineKind.VISION -> "Google Vision"
     EngineKind.GEMINI -> "Gemini"
     EngineKind.OPENROUTER -> "OpenRouter"
+    EngineKind.LOCAL -> "النموذج المحلي"
 }
 
 // ============================================================================ engine card
@@ -83,17 +84,20 @@ fun engineName(e: EngineKind) = when (e) {
 @Composable
 fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifier) {
     SectionCard("محرك القراءة", "🔎", modifier) {
-        val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER)
+        val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER, EngineKind.LOCAL)
         LiquidTiles(
             listOf(
                 // 3.0.29: each engine on a tile of its own colours (the app's marks, not the services' logos)
                 TileSpec("⚡", "Google Lens", "بلا مفتاح", icon = AppIcons.EngineLens, mark = Color(0xFFFFB547) to Color(0xFFF2663B)),
                 TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.EngineVision, mark = Color(0xFF4CC3F7) to Color(0xFF3F51D9)),
                 TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4", icon = AppIcons.EngineAi, mark = Color(0xFFB18CFF) to Color(0xFFE0458F)),
-                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658))
+                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658)),
+                // 3.0.46: a model the user brings in, read on the phone (or a server of theirs)
+                TileSpec("🧠", "محلي", "نموذج تختاره، على جوالك", icon = AppIcons.EngineLocal, mark = Color(0xFF4FD1A5) to Color(0xFF13806A))
             ),
             selected = engines.indexOf(vm.engine),
-            enabled = enabled
+            enabled = enabled,
+            spanLast = true
         ) { vm.chooseEngine(engines[it]) }
         Spacer(Modifier.height(14.dp))
         AnimatedContent(
@@ -128,6 +132,7 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)
                     EngineKind.OPENROUTER -> AiPanel(vm, enabled, gemini = false)
+                    EngineKind.LOCAL -> LocalPanel(vm, enabled)
                 }
             }
         }

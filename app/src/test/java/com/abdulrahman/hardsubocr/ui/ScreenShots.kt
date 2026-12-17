@@ -892,4 +892,103 @@ class ScreenShots {
 
     /** The settings list with the guided setup's row at the head of «المعالجة». */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_88_settings_setup_row() = shot("phone_88_settings_setup_row", Tab.SETTINGS)
+
+    // ------------------------------------------------------------------ 3.0.46: the «محلي» engine (local models)
+
+    private val nuqtaModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, name = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.name,
+        modelFile = "nuqta-ocr-0.8b-Q4_K_M.gguf", mmprojFile = "nuqta-ocr-0.8b-mmproj-f16.gguf",
+        modelBytes = 559_595_520L, mmprojBytes = 204_986_688L, arch = "qwen35", quant = "Q4_K_M",
+        sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, thinks = true
+    )
+    private val otherModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = "m-3f9a0c11d2e4", name = "Qwen3-VL-2B-Instruct-Q4_K_M", modelFile = "Qwen3-VL-2B-Instruct-Q4_K_M.gguf", mmprojFile = "mmproj-F16.gguf",
+        modelBytes = 1_107_000_000L, mmprojBytes = 819_000_000L, arch = "qwen3vl", quant = "Q4_K_M", sha256 = "3f9a0c11d2e4aa"
+    )
+
+    /** The local engine chosen, on a phone that runs models, with [state] set on its panel; the engine card open. */
+    private fun localShot(
+        name: String, state: (LocalModelsUi) -> Unit, scrollTo: String? = null, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        openCard: Boolean = true, check: (() -> Unit)? = null
+    ) {
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = true
+        try {
+            shot(name, Tab.EXTRACT, look = look, setup = { vm ->
+                vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
+                state(vm.local)
+            }) {
+                // the engine card opens by itself while the engine is not ready (no model yet): only a closed one is tapped
+                if (openCard && rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
+                    rule.onNodeWithText("محرك القراءة").performClick()
+                    rule.mainClock.advanceTimeBy(1_500)
+                }
+                scrollTo?.let { rule.onAllNodesWithText(it).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
+                check?.invoke()
+            }
+        } finally {
+            com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = null
+        }
+    }
+
+    /** No model yet: the next-step card asks for one (no key: a local model needs none). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_90_local_next_step() =
+        localShot("phone_90_local_next_step", { it.preview() }, openCard = false) {
+            rule.onNodeWithText("أضِف نموذجًا محليًا").assertExists()
+        }
+
+    /** The five engines: «محلي» across the last row. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_91_local_tiles() =
+        localShot("phone_91_local_tiles", { it.preview() }, scrollTo = "مكان التشغيل")
+
+    /** No model yet: the known model to download, and the two ways to add one. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_92_local_add() =
+        localShot("phone_92_local_add", { it.preview() }, scrollTo = "📂 من الجوال") {
+            rule.onNodeWithText("⬇ تنزيل (765 م.ب)").assertExists()
+        }
+
+    /** A download under way (the system's download manager; its progress here). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93_local_download() =
+        localShot("phone_93_local_download", {
+            val p = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B
+            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), listOf(1L, 2L), listOf(p.model.sha256, p.mmproj.sha256)),
+                done = 318_000_000L, total = p.totalBytes)
+        }, scrollTo = "إلغاء التنزيل")
+
+    /** Two models in, Nuqta chosen: its picture size and instructions. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_94_local_model() =
+        localShot("phone_94_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** Further down: the instructions, the cross-check and the model test's result (its text as the CI emulator gave it). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_95_local_test() =
+        localShot("phone_95_local_test", {
+            it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id, test = LocalModelsUi.Test(true, "✓ قرأ «مرحبا بكم»: الحروف صحيحة، والتشكيل يختلف عن «مرحبًا بكم» — قراءة الصورة 49.7 ث (وتحميل النموذج 2.4 ث، مرة واحدة في كل مهمة)"))
+        }, scrollTo = "▶ تجربة النموذج")
+
+    /** On a server: its address, the model's name there and what kind of model it is. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_96_local_server() =
+        localShot("phone_96_local_server", { it.preview(runtime = com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) }, scrollTo = "نوع النموذج")
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_97_local_model_light() =
+        localShot("phone_97_local_model_light", { it.preview(listOf(nuqtaModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج",
+            look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_32_local_model() =
+        localShot("land_32_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** A phone without 64-bit ARM: the panel says so and reads through a server. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = false
+        shot("phone_98_local_no_arm64", Tab.EXTRACT, setup = { vm ->
+            vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
+            vm.local.preview(runtime = com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER)
+        }) {
+            if (rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onAllNodesWithText("مكان التشغيل").onFirst().performScrollTo()
+            rule.mainClock.advanceTimeBy(800)
+        }
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = null
+    }
 }

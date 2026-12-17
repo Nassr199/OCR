@@ -19,7 +19,7 @@ jobs:
   mpv:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mpv]')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +44,30 @@ jobs:
       - name: Rust letters engine (NDK, all ABIs)
         run: bash native/rust/build_android.sh
 
+      # 3.0.46: the local models' runtime for the emulator (x86_64), and Nuqta-Arabic-OCR 0.8B (Apache-2.0) at the
+      # app's preset revision, checked against the preset's SHA-256 — for LocalOnDeviceTest; never committed
+      - name: Cache the local models runtime and the test model
+        uses: actions/cache@v4
+        with:
+          path: |
+            native/llm/out
+            nuqta
+          key: llm-x86-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}-nuqta-65f1372
+
+      - name: Local models runtime (llama.cpp + the reading engine, x86_64)
+        run: LLM_ABIS=x86_64 bash native/llm/build_android.sh
+
+      - name: Nuqta-Arabic-OCR 0.8B for the local model test
+        run: |
+          mkdir -p nuqta
+          base=https://huggingface.co/SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF/resolve/65f1372ac46f891145b453606af0659fd87e5913
+          for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do
+            [ -s "nuqta/$f" ] || curl -fsSL --retry 3 -o "nuqta/$f" "$base/$f"
+          done
+          printf '%s  %s\n' e68f6da1531330fa499e30f4b8d240936299ee6e1e2865dd01aa8ec482960f07 nuqta/nuqta-ocr-0.8b-Q4_K_M.gguf \
+            ca24aaf3a572147676411ba661f754eeadb66aa1daf8d133dc001e556370ed41 nuqta/nuqta-ocr-0.8b-mmproj-f16.gguf > nuqta.sha256
+          sha256sum -c nuqta.sha256
+
       - name: Build the app and its device test
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
 
@@ -67,12 +91,16 @@ jobs:
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # "[local-only]" in the commit message: only the local model test (the others take 15 minutes)
+          LOCAL_ONLY: ${{ contains(github.event.head_commit.message, '[local-only]') && '1' || '0' }}
         with:
           api-level: 34
           arch: x86_64
           target: google_apis
           profile: pixel_6
           disable-animations: true
+          disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
             adb shell settings put global hide_error_dialogs 1
@@ -101,8 +129,13 @@ jobs:
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
-            timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY" = 1 ] || timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            # 3.0.46 (each line of this script runs alone): the model's two files into the app's files, then the local model test
+            adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
+            for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
+            adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
+            timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
             ls -l shots
@@ -114,7 +147,7 @@ jobs:
           mkdir -p out
           cp -f instrument.txt install_released.txt out/ 2>/dev/null || true
           cp -f shots/* out/ 2>/dev/null || true
-          grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
+          grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|hsocr_llm|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
           echo "${GITHUB_SHA}" > out/commit.txt
           cd out
           git init -q

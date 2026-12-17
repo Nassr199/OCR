@@ -19,3 +19,8 @@ native/letters.spv.inc
 
 # the Rust letters engine's build output (native/rust/build_android.sh puts the libraries in jniLibs)
 native/rust/target/
+
+# 3.0.46: the local models runtime (native/llm/build_android.sh): llama.cpp fetched at a pinned commit, and its build
+native/llm/vendor/
+native/llm/build/
+native/llm/out/

@@ -79,6 +79,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ engine
     var engine by mutableStateOf(s.engine)
         private set
+
+    /** 3.0.46: the «محلي» engine — local models (LocalModelsUi). */
+    val local = LocalModelsUi(app, s, viewModelScope) { message = it }
     var geminiKey by mutableStateOf(s.geminiKey)
     var openRouterKey by mutableStateOf(s.openRouterKey)
     var visionKey by mutableStateOf(s.visionKey)
@@ -265,7 +268,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         EngineKind.GEMINI -> geminiKey
         EngineKind.OPENROUTER -> openRouterKey
         EngineKind.VISION -> visionKey
-        EngineKind.LENS -> ""
+        EngineKind.LENS, EngineKind.LOCAL -> ""
     }
 
     fun setKey(e: EngineKind, v: String) {
@@ -273,7 +276,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             EngineKind.GEMINI -> geminiKey = v
             EngineKind.OPENROUTER -> openRouterKey = v
             EngineKind.VISION -> visionKey = v
-            EngineKind.LENS -> Unit
+            EngineKind.LENS, EngineKind.LOCAL -> Unit
         }
         if (keyTest?.engine == e) keyTest = null
     }
@@ -282,7 +285,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         EngineKind.GEMINI -> s.geminiKey
         EngineKind.OPENROUTER -> s.openRouterKey
         EngineKind.VISION -> s.visionKey
-        EngineKind.LENS -> ""
+        EngineKind.LENS, EngineKind.LOCAL -> ""
     }
 
     fun deleteKey(e: EngineKind) {
@@ -291,7 +294,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             EngineKind.GEMINI -> { s.geminiKey = ""; fetchedGemini = emptyList() }
             EngineKind.OPENROUTER -> s.openRouterKey = ""
             EngineKind.VISION -> s.visionKey = ""
-            EngineKind.LENS -> Unit
+            EngineKind.LENS, EngineKind.LOCAL -> Unit
         }
         keyTest = null
         keyVersion++
@@ -393,7 +396,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun modelSuggestions(): List<String> = when (engine) {
         EngineKind.GEMINI -> (GeminiEngine.SUGGESTED_MODELS + fetchedGemini).distinct()
         EngineKind.OPENROUTER -> (OpenRouterEngine.SUGGESTED_MODELS + fetchedOpenRouter).distinct()
-        EngineKind.LENS, EngineKind.VISION -> emptyList()
+        EngineKind.LENS, EngineKind.VISION, EngineKind.LOCAL -> emptyList()
     }
 
     fun dismissErrorReport() {
@@ -417,7 +420,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         fetchedOpenRouter = OpenRouterEngine.listModels(Net.transport)
                         message = "✓ تم جلب ${fetchedOpenRouter.size} موديل يدعم الصور"
                     }
-                    EngineKind.LENS, EngineKind.VISION -> Unit
+                    EngineKind.LENS, EngineKind.VISION, EngineKind.LOCAL -> Unit
                 }
             } catch (e: Exception) {
                 message = "تعذر جلب الموديلات: ${e.message}"
@@ -708,6 +711,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             EngineKind.GEMINI -> if (geminiKey.isBlank()) return "أدخل Gemini API Key أولاً"
             EngineKind.OPENROUTER -> if (openRouterKey.isBlank()) return "أدخل OpenRouter API Key أولاً"
             EngineKind.VISION -> if (visionKey.isBlank()) return "أدخل مفتاح Google Cloud Vision أولاً"
+            EngineKind.LOCAL -> local.notReady()?.let { return it }
             EngineKind.LENS -> Unit
         }
         return when (sourceMode) {
@@ -776,7 +780,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             enhance = s.enhanceFor(e),
             mediaHigh = true,
             stabilize = s.stabilizeFor(e),
-            aiCrossCheck = aiCrossCheck
+            // a local model has its own cross-check switch (off by default: LocalModels.kt)
+            aiCrossCheck = if (e == EngineKind.LOCAL) local.crossCheck else aiCrossCheck,
+            localModel = if (e == EngineKind.LOCAL) local.effective else null,
+            localRuntime = local.runtime,
+            localServerUrl = local.serverUrl.trim(),
+            localServerModel = local.serverModel.trim(),
+            localServerKey = if (e == EngineKind.LOCAL) local.serverKey.trim() else ""
         )
         JobManager.start(ctx, req)
     }

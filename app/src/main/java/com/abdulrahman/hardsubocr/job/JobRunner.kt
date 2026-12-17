@@ -4,6 +4,8 @@ import android.content.Context
 import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.AiUsage
 import com.abdulrahman.hardsubocr.core.EngineKind
+import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.ItemOutcome
 import com.abdulrahman.hardsubocr.core.LensEngine
@@ -114,6 +116,11 @@ class JobRunner(
             EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView).append(" • الحروف وحدها ").append(req.lensLetters)
             EngineKind.VISION -> append(if (req.visionDocument) " • DOCUMENT_TEXT_DETECTION" else " • TEXT_DETECTION")
                 .append(" • نموذج ").append(req.visionModel.ifEmpty { "builtin/stable" })
+            EngineKind.LOCAL -> req.localModel.let { m ->
+                append(" • ").append(m?.name ?: "—").append(" (").append(m?.arch).append(' ').append(m?.quant).append(')')
+                    .append(" • ").append(if (req.localRuntime == LocalRuntime.DEVICE) "على الجوال" else "خادم ${req.localServerUrl}")
+                    .append(" • صورة ").append(m?.detail).append(" • تعليمات ").append(m?.promptMode)
+            }
         }
         append(" • لغة ").append(req.lang).append(" • النص الناتج ").append(req.profile?.title ?: "—").append('\n')
         append("المصدر: ").append(
@@ -158,6 +165,16 @@ class JobRunner(
             cropper = AndroidImageCropper,
             trace = { visionTraces.add(it) }
         ).also { visionEngine = it }
+        // 3.0.46: a model the user brought in, on the phone or on their server (LocalJob)
+        EngineKind.LOCAL -> LocalJob.engine(
+            context, Net.transport, req.localModel, req.localRuntime, req.localServerUrl, req.localServerModel, req.localServerKey,
+            req.workers, req.lang, aiUsage
+        )
+    }
+
+    /** The phone's model goes back to the phone's memory when the job no longer reads with it. */
+    private fun releaseLocal() {
+        if (req.engine == EngineKind.LOCAL && req.localRuntime == LocalRuntime.DEVICE) LlmNative.release()
     }
 
     @Volatile private var visionEngine: VisionEngine? = null
@@ -303,7 +320,7 @@ class JobRunner(
         unitCount = units.size
         val outputs = ArrayList<JobOutput>()
 
-        coroutineScope {
+        try { coroutineScope {
             val ticker = launch {
                 var lastHealth = System.currentTimeMillis()
                 while (isActive) {
@@ -386,11 +403,15 @@ class JobRunner(
                 endLog("توقفت بخطأ", outputs)
                 publish(JobState.Error(e.message ?: "خطأ", outputs))
             }
+        } } finally {
+            releaseLocal()
         }
     }
 
     private fun endLog(how: String, outputs: List<JobOutput>) {
-        aiUsage.summary()?.let { addLog("🧮 ${if (req.engine == EngineKind.OPENROUTER) "OpenRouter" else "Gemini"}: $it") }
+        aiUsage.summary()?.let {
+            addLog("🧮 ${when (req.engine) { EngineKind.OPENROUTER -> "OpenRouter"; EngineKind.LOCAL -> "محلي"; else -> "Gemini" }}: $it")
+        }
         if (crossAgreed.get() + crossDecided.get() > 0) {
             addLog("⚖ التحقق المزدوج: اتفقت القراءتان في ${crossAgreed.get()} صورة، وحسمت قراءة ثالثة ${crossDecided.get()} صورة")
         }
@@ -530,6 +551,7 @@ class JobRunner(
         EngineKind.VISION -> "Google Vision"
         EngineKind.GEMINI -> "Gemini (${req.geminiModel})"
         EngineKind.OPENROUTER -> "OpenRouter (${req.openRouterModel.ifBlank { OpenRouterEngine.DEFAULT_MODEL }})"
+        EngineKind.LOCAL -> "محلي (${req.localModel?.name ?: "—"})"
     }
 
     /**
@@ -543,10 +565,12 @@ class JobRunner(
         phase = "التحقق من $name قبل البدء"
         addLog("🔌 التحقق من $name قبل استخراج الصور…")
         val img = withContext(Dispatchers.Default) { sampleLine() }
+        // a model on the phone loads its files at its first reading: it gets longer than a service's answer
+        val waitSec = if (req.engine == EngineKind.LOCAL) 180 else 60
         var why: String? = null
         for (attempt in 1..3) {
             why = try {
-                if (withTimeoutOrNull(60_000) { engine.recognize(img) } != null) null else "لا رد خلال 60 ثانية"
+                if (withTimeoutOrNull(waitSec * 1000L) { engine.recognize(img) } != null) null else "لا رد خلال $waitSec ثانية"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: OcrError.Fatal) {
@@ -564,6 +588,8 @@ class JobRunner(
             if (attempt < 3) delay(2000L * attempt)
         }
         why?.let { throw OcrError.Fatal(cannotRead(name, it)) }
+        // the phone's model is not kept in memory while the images are extracted: it loads again for stage 2
+        releaseLocal()
         addLog("✓ $name جاهز — المرحلة 1: استخراج صور الترجمة كلها، ثم المرحلة 2: قراءتها تلقائيًا")
     }
 

@@ -26,6 +26,8 @@ licence is GPL-3.0-or-later.
 | lua 5.2 | MIT |
 | libunibreak | Zlib |
 | liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1) | MIT |
+| llama.cpp / ggml (The ggml authors; commit 5aeac37), the local models' runtime (`native/llm`, built in CI) | MIT |
+| KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
 
 The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the knob
 of every switch — is a port of Bilal Abdullah Gürşen's liquid-glass kit
@@ -47,6 +49,21 @@ DEALINGS IN THE SOFTWARE.
 The right-to-left tools, the multiple replace, the find & replace, the Advanced Sub Station Alpha and
 WebVTT formats, the synchronization tools and the text encodings (detection, manually chosen encoding,
 saving in an encoding) are ports of Subtitle Edit (Nikolaj Olsson): its 4.x line is GPL-3.0, its 5.x line MIT.
+
+3.0.46: the «محلي» engine runs local models with llama.cpp (github.com/ggml-org/llama.cpp; MIT License,
+© 2023-2026 The ggml authors), built from source at a pinned commit by `native/llm/build_android.sh`; the
+app's reading engine around it (`native/llm/llm_engine.cpp`, `llm_jni.cpp`) is the app's own. llama.cpp's
+MIT notice: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+conditions: The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+No model is shipped in the APK. The known model offered for download, Nuqta-Arabic-OCR 0.8B (Salah
+AlHaismawi, Mohamed Saleh Tulib, Ahmed ElSayed Mohamed Ibrahim; huggingface.co/SalahALHaismawi), is
+licensed Apache-2.0 by its authors and is downloaded by the user from its own page; its instructions (two
+sentences) are used as its authors publish them. Any other model a user brings in keeps its own licence.
 
 ## Not covered by the GPL / خارج ترخيص GPL
 
