@@ -35,7 +35,8 @@ static jbyteArray bytes(JNIEnv * env, const std::string & s) {
 extern "C" {
 
 JNIEXPORT jstring JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeLoad(
-        JNIEnv * env, jclass, jstring model, jstring mmproj, jstring backendDir, jint threads, jint nCtx, jint minTokens, jint maxTokens) {
+        JNIEnv * env, jclass, jstring model, jstring mmproj, jstring backendDir, jint threads, jint nCtx, jint minTokens, jint maxTokens,
+        jstring device, jstring cacheDir, jstring crashNote) {
     hsocr_llm::LoadOptions o;
     o.model_path = str(env, model);
     o.mmproj_path = str(env, mmproj);
@@ -44,8 +45,18 @@ JNIEXPORT jstring JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeL
     o.n_ctx = nCtx > 0 ? nCtx : 4096;
     o.image_min_tokens = minTokens;
     o.image_max_tokens = maxTokens;
+    o.device = str(env, device);
+    if (o.device.empty()) o.device = "cpu";
+    o.cache_dir = str(env, cacheDir);
+    o.crash_note = str(env, crashNote);
     std::string err;
-    if (hsocr_llm::load(o, err)) return nullptr;
+    try {
+        if (hsocr_llm::load(o, err)) return nullptr;
+    } catch (const std::exception & e) {
+        err = std::string("llama.cpp: ") + e.what();
+    } catch (...) {
+        err = "llama.cpp: unknown error";
+    }
     return env->NewStringUTF(err.c_str());
 }
 
@@ -61,14 +72,16 @@ JNIEXPORT void JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeCanc
     hsocr_llm::cancel();
 }
 
-// [architecture, chat template, CPU backend and its features] as UTF-8
+// [architecture, chat template, CPU backend and its features, the device used, every device] as UTF-8
 JNIEXPORT jobjectArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeInfo(JNIEnv * env, jclass) {
     const hsocr_llm::ModelInfo i = hsocr_llm::info();
     jclass bytesClass = env->FindClass("[B");
-    jobjectArray a = env->NewObjectArray(3, bytesClass, nullptr);
+    jobjectArray a = env->NewObjectArray(5, bytesClass, nullptr);
     env->SetObjectArrayElement(a, 0, bytes(env, i.arch));
     env->SetObjectArrayElement(a, 1, bytes(env, i.chat_template));
     env->SetObjectArrayElement(a, 2, bytes(env, i.cpu));
+    env->SetObjectArrayElement(a, 3, bytes(env, i.device));
+    env->SetObjectArrayElement(a, 4, bytes(env, i.devices));
     return a;
 }
 
@@ -82,7 +95,15 @@ JNIEXPORT jbyteArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nati
     env->GetByteArrayRegion(image, 0, n, reinterpret_cast<jbyte *>(img.data()));
     std::string out;
     hsocr_llm::ReadStats st;
-    if (!hsocr_llm::read(img.data(), img.size(), utf8(env, prompt), maxTokens, thinkOff == JNI_TRUE, out, st, t_err)) return nullptr;
+    bool ok = false;
+    try {
+        ok = hsocr_llm::read(img.data(), img.size(), utf8(env, prompt), maxTokens, thinkOff == JNI_TRUE, out, st, t_err);
+    } catch (const std::exception & e) {
+        t_err = std::string("llama.cpp: ") + e.what();
+    } catch (...) {
+        t_err = "llama.cpp: unknown error";
+    }
+    if (!ok) return nullptr;
     if (stats && env->GetArrayLength(stats) >= 6) {
         const jint v[6] = {st.image_tokens, st.prompt_tokens, st.out_tokens, (jint) st.encode_ms, (jint) st.gen_ms, st.finish};
         env->SetIntArrayRegion(stats, 0, 6, v);

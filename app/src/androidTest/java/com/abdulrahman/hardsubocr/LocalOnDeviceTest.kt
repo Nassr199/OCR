@@ -67,6 +67,8 @@ import java.io.File
  *     own lines) read one by one, each with its time — the job's own path: picture → preparer → engine → cleaning;
  *  5. the panel on the screen with the model in it, and «تجربة النموذج» pressed.
  * Everything goes to files/local_result.txt (and dev_L*.png).
+ *
+ * 3.0.47: the model runs in its own process (":llm"); the engine is reached through LlmClient, as in a job.
  */
 @RunWith(AndroidJUnit4::class)
 class LocalOnDeviceTest {
@@ -138,7 +140,7 @@ class LocalOnDeviceTest {
             var t0 = SystemClock.elapsedRealtime()
             val sample = engine.recognize(LocalJob.sample())
             note("«${LocalJob.SAMPLE_TEXT}» → «$sample» in ${SystemClock.elapsedRealtime() - t0} ms (load included) · ${engine.last?.let { "picture ${it.imageTokens} tokens, ${it.encodeMs} + ${it.genMs} ms" }}")
-            note("cpu backend: ${LlmNative.cpu}")
+            note("the model ran on: ${engine.device} (its own process, llm/LlmService)")
             assertEquals(AiConsensus.key(LocalJob.SAMPLE_TEXT), AiConsensus.key(sample))
             for (lines in listOf(listOf("هل رأيت إلى أين ذهب؟"), listOf("- هل أنت بخير؟", "- نعم، أنا بخير."))) {
                 t0 = SystemClock.elapsedRealtime()
@@ -161,6 +163,22 @@ class LocalOnDeviceTest {
             val stopMs = SystemClock.elapsedRealtime() - t0
             note("a reading stopped half way: stopped in $stopMs ms")
             assertTrue("the reading did not stop ($stopMs ms)", stopMs < 8_000)
+
+            // 3b) 3.0.47: the model's process killed during a reading (as the system kills it for memory): that
+            // reading fails with the reason, the app goes on, and the next reading starts the process again
+            val victim = async(Dispatchers.Default) { runCatching { other.recognize(drawn(listOf("سأعود قبل أن تغيب الشمس"))) } }
+            delay(3000)
+            val am = ctx.getSystemService(android.app.ActivityManager::class.java)
+            val pid = am.runningAppProcesses?.firstOrNull { it.processName.endsWith(":llm") }?.pid
+            note("the model's process: pid $pid (the app's: ${android.os.Process.myPid()})")
+            assertNotNull("no model process", pid)
+            android.os.Process.killProcess(pid!!)
+            val killed = victim.await()
+            note("the reading when its process was killed: ${killed.exceptionOrNull()?.message?.replace('\n', ' ')}")
+            assertTrue("not a Fatal with the reason", killed.exceptionOrNull() is com.abdulrahman.hardsubocr.core.OcrError.Fatal)
+            t0 = SystemClock.elapsedRealtime()
+            val again = engine.recognize(drawn(listOf("هل رأيت إلى أين ذهب؟", "نعم")))
+            note("the next reading, its process started again: «${again.replace("\n", " ⏎ ")}» in ${SystemClock.elapsedRealtime() - t0} ms")
 
             // 4) the clip's subtitles, the job's own path
             val clip = File(ctx.filesDir, "clip_subs.mp4")
@@ -195,8 +213,8 @@ class LocalOnDeviceTest {
             } else note("no clip_subs.mp4: the clip part skipped")
             note(usage.summary() ?: "")
         }
-        LlmNative.release()
-        note("released")
+        com.abdulrahman.hardsubocr.llm.LlmClient.releaseAll(ctx)
+        note("released (the model's process ends)")
 
         // 5) the panel with the model in it, and the test pressed
         val s = (ctx.applicationContext as App).settings

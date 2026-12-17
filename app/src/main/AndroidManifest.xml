@@ -32,6 +32,16 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.HardSubOCR">
 
+        <!-- 3.0.47: the GPU's OpenCL driver and the NPU's FastRPC library, for local models (optional: other phones run models on the CPU) -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
+
+        <!-- 3.0.47: local models run in their own process: a model that crashes or runs out of memory ends it, not the app -->
+        <service
+            android:name=".llm.LlmService"
+            android:exported="false"
+            android:process=":llm" />
+
         <activity
             android:name=".ui.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode"

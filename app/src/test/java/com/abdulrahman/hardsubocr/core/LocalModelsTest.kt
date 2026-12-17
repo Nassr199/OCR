@@ -1,6 +1,7 @@
 package com.abdulrahman.hardsubocr.core
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -244,6 +245,65 @@ class LocalModelsTest {
 
     @Test fun localModelsFollowTheAiRules() {
         assertFalse(EngineKind.LOCAL.isClassicOcr)
+    }
+
+    // ------------------------------------------------------------------ the phone's model, in its own process
+
+    private class FakeHost(private val loadResult: Result<String>, private val answer: Result<LlmNative.Answer>, private val slow: Long = 0) : LocalModelHost {
+        var loads = 0
+        var cancels = 0
+        override suspend fun load(config: LlmNative.Config): Result<String> { loads++; return loadResult }
+        override suspend fun read(image: ByteArray, prompt: String, maxTokens: Int, thinkOff: Boolean): Result<LlmNative.Answer> {
+            if (slow > 0) kotlinx.coroutines.delay(slow)
+            return answer
+        }
+        override fun cancel() { cancels++ }
+    }
+
+    private val cfg = LlmNative.Config("m.gguf", "p.gguf", 4, 4096, 0, 0, "auto")
+
+    @Test fun thePhonesModelReadsThroughItsProcess() = runBlocking {
+        val host = FakeHost(Result.success("HTP0"), Result.success(LlmNative.Answer("مرحبا", 150, 160, 3, 900, 40, LlmNative.FINISH_STOP)))
+        val runner = LocalDeviceRunner(cfg, host)
+        val e = LocalEngine(runner, nuqta, SubLang.ARABIC)
+        assertEquals("مرحبا", e.recognize(img()))
+        assertEquals("HTP0", e.device)
+        assertEquals(150, e.last?.imageTokens)
+    }
+
+    @Test fun aProcessThatDiedStopsTheJobWithItsReason() = runBlocking {
+        val why = OcrError.Fatal("توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ")
+        val host = FakeHost(Result.success("CPU"), Result.failure(why))
+        try {
+            LocalEngine(LocalDeviceRunner(cfg, host), nuqta, SubLang.ARABIC).recognize(img())
+            fail()
+        } catch (e: OcrError.Fatal) {
+            assertTrue(e.message!!.contains("الذاكرة"))
+        }
+        val noLoad = FakeHost(Result.failure(OcrError.Fatal("تعذّر تحميل النموذج المحلي: x")), Result.success(LlmNative.Answer("", 0, 0, 0, 0, 0, 0)))
+        try {
+            LocalEngine(LocalDeviceRunner(cfg, noLoad), nuqta, SubLang.ARABIC).recognize(img())
+            fail()
+        } catch (e: OcrError.Fatal) { }
+    }
+
+    @Test fun aStoppedJobStopsTheReadingInTheModelsProcess() = runBlocking {
+        val host = FakeHost(Result.success("CPU"), Result.success(LlmNative.Answer("x", 0, 0, 0, 0, 0, LlmNative.FINISH_STOP)), slow = 5_000)
+        val job = launch { runCatching { LocalEngine(LocalDeviceRunner(cfg, host), nuqta, SubLang.ARABIC).recognize(img()) } }
+        kotlinx.coroutines.delay(200)
+        job.cancel()
+        job.join()
+        assertEquals(1, host.cancels)
+    }
+
+    @Test fun paddleOcrIsToldItsTask() {
+        val p = other.copy(preset = LocalPresets.PADDLE_18.id)
+        assertEquals("OCR:", localPrompt(p, SubLang.ARABIC))
+        assertEquals("OCR:", localPrompt(p.copy(promptMode = LocalPromptMode.BARE), SubLang.ARABIC))
+        // a known model gets its measured picture size, any other model its own
+        assertEquals(LocalDetail.AUTO, LocalModel(id = "x", name = "x", modelFile = "a", mmprojFile = "b", modelBytes = 1, mmprojBytes = 1).detail)
+        assertEquals(LocalDetail.BALANCED, nuqta.detail)
+        assertEquals(LocalDetail.AUTO, p.detail.let { LocalModel(id = "p", name = "p", modelFile = "a", mmprojFile = "b", modelBytes = 1, mmprojBytes = 1, preset = LocalPresets.PADDLE_18.id).detail })
     }
 
     // ------------------------------------------------------------------ the server

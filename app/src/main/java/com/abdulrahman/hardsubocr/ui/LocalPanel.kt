@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalDetail
 import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPresets
@@ -257,15 +258,31 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     if (mem > 0 && m.totalBytes * 2 > mem) {
         Hint("⚠️ ذاكرة هذا الجوال (${LocalModelStore.gb(mem)}) قليلة على «${m.name}»: قد يغلق النظام التطبيق أثناء القراءة. جرّبه أولًا.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
     }
+    SectionLabel("يعمل على")
+    Segmented(
+        listOf(LocalAccel.AUTO to "تلقائي", LocalAccel.CPU to "المعالج", LocalAccel.GPU to "الرسومي", LocalAccel.NPU to "وحدة الذكاء"),
+        l.accel, enabled && !l.testing
+    ) { l.chooseAccel(it) }
+    Hint(
+        when (l.accel) {
+            LocalAccel.AUTO -> "وحدة الذكاء (NPU) إن كانت في الجوال، وإلا المعالج الرسومي، وإلا المعالج المركزي. إن تعذّر تحميل النموذج على إحداها انتقل إلى التالية."
+            LocalAccel.CPU -> "المعالج المركزي بأنويته السريعة: الطريقة التي قِسناها وتحققنا من قراءاتها."
+            LocalAccel.GPU -> "معالج Adreno الرسومي (OpenCL) في جوالات Snapdragon. لم يُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
+            LocalAccel.NPU -> "وحدة Hexagon في Snapdragon 8 Gen 2 فأحدث، عبر محرك كوالكوم في llama.cpp (تجريبي فيه). لم تُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
+        } + if (l.accelFailed && l.accel == LocalAccel.AUTO) "\n⚠️ توقفت عملية النموذج على المعالج الرسومي أو وحدة الذكاء في آخر مرة، فيعمل «تلقائي» الآن على المعالج المركزي. اختر الوحدة نفسها لتجربتها مرة أخرى." else "",
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+    )
+    Spacer(Modifier.height(12.dp))
     SectionLabel("حجم الصورة للنموذج")
     Segmented(
-        listOf(LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
+        listOf(LocalDetail.AUTO to "حجم النموذج", LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
         m.detail, enabled && !l.testing
     ) { l.chooseDetail(it) }
     Hint(
         when (m.detail) {
+            LocalDetail.AUTO -> "الحجم الذي صُمّم النموذج عليه (لكل نموذج حجمه). المقترح لأي نموذج لم نقسه."
             LocalDetail.FAST -> "صورة أصغر: نحو نصف وقت «متوازن»، لكنه أخطأ في حروف أكثر حين قِسناه بنموذج نقطة على 24 صورة من حلقات حقيقية."
-            LocalDetail.BALANCED -> "المقترح: في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
+            LocalDetail.BALANCED -> "في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
             LocalDetail.FINE -> "صورة أكبر للخط الصغير جدًا: نحو ثلاثة أضعاف وقت «متوازن». في قياسنا صحّح كلمة، لكنه كتب جملة في صورة بلا ترجمة."
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)

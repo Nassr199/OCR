@@ -14,6 +14,7 @@ import com.abdulrahman.hardsubocr.core.OcrError
 import com.abdulrahman.hardsubocr.core.PreparedImage
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.LocalModelStore
+import com.abdulrahman.hardsubocr.llm.LlmClient
 import java.io.ByteArrayOutputStream
 
 /**
@@ -43,8 +44,11 @@ object LocalJob {
                 val files = LocalModelStore(context).filesOf(m)
                     ?: throw OcrError.Fatal("ملفات النموذج «${m.name}» غير موجودة أو ناقصة — احذفه وأضِفه من جديد")
                 LocalDeviceRunner(
-                    LlmNative.Config(files.first.path, files.second.path, LocalModelStore.threads(), N_CTX, m.detail.minTokens, m.detail.maxTokens),
-                    context.applicationInfo.nativeLibraryDir
+                    LlmNative.Config(
+                        files.first.path, files.second.path, LocalModelStore.threads(), N_CTX, m.detail.minTokens, m.detail.maxTokens,
+                        device = accelKey(context)
+                    ),
+                    LlmClient(context)
                 )
             }
             LocalRuntime.SERVER -> {
@@ -55,6 +59,13 @@ object LocalJob {
             }
         }
         return LocalEngine(runner, m, lang, usage)
+    }
+
+    /** Where the model computes, as the settings say (AUTO after a device failed: the CPU). */
+    fun accelKey(context: Context): String {
+        val s = (context.applicationContext as com.abdulrahman.hardsubocr.App).settings
+        val a = s.localAccel
+        return if (a == com.abdulrahman.hardsubocr.core.LocalAccel.AUTO && s.localAccelFailed) "cpu" else a.key
     }
 
     /** What the model test reads: a subtitle line, white Arabic letters on black. */

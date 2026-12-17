@@ -901,6 +901,12 @@ class ScreenShots {
         modelBytes = 559_595_520L, mmprojBytes = 204_986_688L, arch = "qwen35", quant = "Q4_K_M",
         sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, thinks = true
     )
+    private val paddleModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id, name = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.name,
+        modelFile = "PaddleOCR-VL-1.8-GGUF.gguf", mmprojFile = "PaddleOCR-VL-1.8-GGUF-mmproj.gguf",
+        modelBytes = 935_768_736L, mmprojBytes = 881_770_560L, arch = "paddleocr", quant = "Q8_0",
+        sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id
+    )
     private val otherModel = com.abdulrahman.hardsubocr.core.LocalModel(
         id = "m-3f9a0c11d2e4", name = "Qwen3-VL-2B-Instruct-Q4_K_M", modelFile = "Qwen3-VL-2B-Instruct-Q4_K_M.gguf", mmprojFile = "mmproj-F16.gguf",
         modelBytes = 1_107_000_000L, mmprojBytes = 819_000_000L, arch = "qwen3vl", quant = "Q4_K_M", sha256 = "3f9a0c11d2e4aa"
@@ -974,6 +980,13 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_32_local_model() =
         localShot("land_32_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** 3.0.47: where the model computes, after the NPU or GPU ended the model's process once («تلقائي» on the CPU). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99_local_device() =
+        localShot("phone_99_local_device", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true,
+                test = LocalModelsUi.Test(false, "✖ توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ (ذاكرة الجوال 16.0 غ.ب). جرّب نموذجًا أصغر أو حجم صورة أصغر.\nالتطبيق نفسه لم يتوقف."))
+        }, scrollTo = "يعمل على")
 
     /** A phone without 64-bit ARM: the panel says so and reads through a server. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {

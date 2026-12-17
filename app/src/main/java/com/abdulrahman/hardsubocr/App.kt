@@ -19,7 +19,13 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        com.abdulrahman.hardsubocr.core.LlmNative.libraryDir = applicationInfo.nativeLibraryDir
         settings = Settings(this)
+        // 3.0.47: the local models' own process (llm/LlmService) runs llama.cpp and nothing else: no log file shared
+        // with the app's process, no clean-up of the job's temporary files (a job is running when it starts)
+        if (processName().endsWith(":llm")) return
+        // a GPU or NPU that ended the model's process: «تلقائي» keeps to the CPU until the user picks a device again
+        com.abdulrahman.hardsubocr.llm.LlmClient.onAcceleratorDied = { settings.localAccelFailed = true }
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = settings.themeMode
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = settings.design
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = settings.themeBlack
@@ -34,6 +40,10 @@ class App : Application() {
         // frames of a job the system killed: nothing is running yet in a fresh process
         Thread({ runCatching { FileOcrCache.cleanTemp(this) } }, "temp-cleanup").apply { isDaemon = true }.start()
     }
+
+    private fun processName(): String =
+        if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+        else runCatching { File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrDefault("")
 
     /** App, device and memory facts written at the top of every session of the diagnostic log. */
     fun deviceInfo(): String {
