@@ -162,7 +162,10 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     ResultLine(l.test?.text, l.test?.ok == true)
 }
 
-/** On the phone: the models brought in, the known models to download, and the ways to add one. */
+/**
+ * On the phone: the models brought in, then the ways to add one (a known model in one tap, from the phone, from a
+ * link) and what is coming in, then the chosen model's own settings.
+ */
 @Composable
 private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onPick: () -> Unit, onLink: () -> Unit, onDelete: (LocalModel) -> Unit) {
     val l = vm.local
@@ -173,33 +176,7 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
             l.selectedId,
             enabled && !busy && !l.testing
         ) { l.choose(it) }
-        val m = l.selected
-        if (m != null) {
-            val mem = l.store.totalMemory()
-            if (mem > 0 && m.totalBytes * 2 > mem) {
-                Hint("⚠️ ذاكرة هذا الجوال (${LocalModelStore.gb(mem)}) قليلة على هذا النموذج: قد يغلق النظام التطبيق أثناء القراءة. جرّبه أولًا.", Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            SectionLabel("حجم الصورة للنموذج")
-            Segmented(
-                listOf(LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
-                m.detail, enabled && !l.testing
-            ) { l.chooseDetail(it) }
-            Hint(
-                when (m.detail) {
-                    LocalDetail.FAST -> "صورة أصغر: نحو نصف وقت «متوازن»، لكنه أخطأ في حروف أكثر حين قِسناه بنموذج نقطة على 24 صورة من حلقات حقيقية."
-                    LocalDetail.BALANCED -> "المقترح: في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
-                    LocalDetail.FINE -> "صورة أكبر للخط الصغير جدًا: نحو ثلاثة أضعاف وقت «متوازن». في قياسنا صحّح كلمة، لكنه كتب جملة في صورة بلا ترجمة."
-                },
-                Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
-            )
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { onDelete(m) }, enabled = enabled && !busy && !l.testing) {
-                    Text("حذف النموذج من الجوال", color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
+        Spacer(Modifier.height(4.dp))
     }
 
     // known models not here yet
@@ -269,6 +246,33 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
         "النموذج ملفان بصيغة GGUF: النموذج نفسه، وملف الرؤية (mmproj) الذي يقرأ به الصور. تُقرأ ترويسة كل ملف قبل نسخه، فلا يُقبل ملف آخر، ويُحفظان داخل التطبيق ويُحذفان معه.",
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
     )
+
+    // the chosen model's own settings
+    val m = l.selected ?: return
+    Spacer(Modifier.height(14.dp))
+    val mem = l.store.totalMemory()
+    if (mem > 0 && m.totalBytes * 2 > mem) {
+        Hint("⚠️ ذاكرة هذا الجوال (${LocalModelStore.gb(mem)}) قليلة على «${m.name}»: قد يغلق النظام التطبيق أثناء القراءة. جرّبه أولًا.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp))
+    }
+    SectionLabel("حجم الصورة للنموذج")
+    Segmented(
+        listOf(LocalDetail.FAST to "سريع", LocalDetail.BALANCED to "متوازن", LocalDetail.FINE to "دقيق"),
+        m.detail, enabled && !l.testing
+    ) { l.chooseDetail(it) }
+    Hint(
+        when (m.detail) {
+            LocalDetail.FAST -> "صورة أصغر: نحو نصف وقت «متوازن»، لكنه أخطأ في حروف أكثر حين قِسناه بنموذج نقطة على 24 صورة من حلقات حقيقية."
+            LocalDetail.BALANCED -> "المقترح: في قياسنا بنموذج نقطة على 24 صورة من حلقات حقيقية كان الأدق نسبة إلى وقته، ولم يكتب نصًا في صورة بلا ترجمة."
+            LocalDetail.FINE -> "صورة أكبر للخط الصغير جدًا: نحو ثلاثة أضعاف وقت «متوازن». في قياسنا صحّح كلمة، لكنه كتب جملة في صورة بلا ترجمة."
+        },
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+    )
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { onDelete(m) }, enabled = enabled && !busy && !l.testing) {
+            Text("حذف النموذج من الجوال", color = MaterialTheme.colorScheme.error)
+        }
+    }
 }
 
 /** A known model to download in one tap: its name, what it is, size and licence. */
@@ -380,7 +384,10 @@ private fun LinkDialog(onDismiss: () -> Unit, onSubmit: (String, String) -> Stri
     }
 }
 
-/** One line under a model's name: what its header says and its size. */
+/**
+ * One line under a model's name: what its header says and its size. Right to left, each part in its own direction
+ * («765 م.ب» stays whole beside «qwen35 · Q4_K_M»).
+ */
 private fun modelLine(m: LocalModel): String =
-    listOf(m.arch.ifEmpty { null }, m.quant.ifEmpty { null }, LocalModelStore.gb(m.totalBytes), LocalPresets.find(m.preset)?.licence)
-        .filterNotNull().joinToString(" · ")
+    "\u200F" + listOf(LocalModelStore.gb(m.totalBytes), m.arch.ifEmpty { null }, m.quant.ifEmpty { null }, LocalPresets.find(m.preset)?.licence)
+        .filterNotNull().joinToString(" · ") { "\u2068$it\u2069" }

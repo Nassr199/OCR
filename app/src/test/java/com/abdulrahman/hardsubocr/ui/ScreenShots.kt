@@ -917,7 +917,8 @@ class ScreenShots {
                 vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
                 state(vm.local)
             }) {
-                if (openCard) {
+                // the engine card opens by itself while the engine is not ready (no model yet): only a closed one is tapped
+                if (openCard && rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
                     rule.onNodeWithText("محرك القراءة").performClick()
                     rule.mainClock.advanceTimeBy(1_500)
                 }
@@ -981,8 +982,10 @@ class ScreenShots {
             vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
             vm.local.preview(runtime = com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER)
         }) {
-            rule.onNodeWithText("محرك القراءة").performClick()
-            rule.mainClock.advanceTimeBy(1_500)
+            if (rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
             rule.onAllNodesWithText("مكان التشغيل").onFirst().performScrollTo()
             rule.mainClock.advanceTimeBy(800)
         }
