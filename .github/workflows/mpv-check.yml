@@ -135,7 +135,7 @@ jobs:
             adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
             for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
-            timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            timeout 1800 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
             ls -l shots

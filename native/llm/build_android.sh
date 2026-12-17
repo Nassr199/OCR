@@ -102,12 +102,16 @@ for abi in ${LLM_ABIS:-arm64-v8a x86_64}; do
       echo "$abi: $l $(stat -c%s "$STAGE/$l") bytes · needs: $needs"
     done
     if [ "$accel" = 1 ]; then
-      # the NPU's kernels are Hexagon code, loaded by the NPU itself: copied as built (no ARM strip, no page check)
+      # the NPU's kernels are Hexagon code, loaded by the NPU itself: no ARM page check; only their debug information
+      # is removed, by the Hexagon tools' own strip (their symbols, which the NPU's loader uses, stay)
+      hstrip=$(ls "${HEXAGON_TOOLS_ROOT:-/nonexistent}"/Tools/bin/hexagon-llvm-strip "${HEXAGON_TOOLS_ROOT:-/nonexistent}"/Tools/bin/llvm-strip 2>/dev/null | head -1 || true)
       for v in $htp; do
         f=$(find "$B" -name "libggml-htp-$v.so" -type f | head -1)
         [ -n "$f" ] || { echo "$abi: libggml-htp-$v.so not built"; exit 1; }
         cp "$f" "$STAGE/libggml-htp-$v.so"
-        echo "$abi: libggml-htp-$v.so $(stat -c%s "$STAGE/libggml-htp-$v.so") bytes (Hexagon $v)"
+        built=$(stat -c%s "$STAGE/libggml-htp-$v.so")
+        [ -n "$hstrip" ] && "$hstrip" --strip-debug "$STAGE/libggml-htp-$v.so"
+        echo "$abi: libggml-htp-$v.so $(stat -c%s "$STAGE/libggml-htp-$v.so") bytes (Hexagon $v; built $built${hstrip:+, debug information removed by $(basename "$hstrip")})"
       done
     fi
     exports=$("$TC/llvm-nm" -D --defined-only "$STAGE/libhsocr_llm.so" | grep -c ' T Java_com_abdulrahman_hardsubocr_core_LlmNative_' || true)

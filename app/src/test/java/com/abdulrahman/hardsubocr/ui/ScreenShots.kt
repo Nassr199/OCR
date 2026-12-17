@@ -915,7 +915,7 @@ class ScreenShots {
     /** The local engine chosen, on a phone that runs models, with [state] set on its panel; the engine card open. */
     private fun localShot(
         name: String, state: (LocalModelsUi) -> Unit, scrollTo: String? = null, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
-        openCard: Boolean = true, check: (() -> Unit)? = null
+        openCard: Boolean = true, scrollToPart: Boolean = false, check: (() -> Unit)? = null
     ) {
         com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = true
         try {
@@ -928,7 +928,7 @@ class ScreenShots {
                     rule.onNodeWithText("محرك القراءة").performClick()
                     rule.mainClock.advanceTimeBy(1_500)
                 }
-                scrollTo?.let { rule.onAllNodesWithText(it).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
+                scrollTo?.let { rule.onAllNodesWithText(it, substring = scrollToPart).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
                 check?.invoke()
             }
         } finally {
@@ -994,7 +994,7 @@ class ScreenShots {
         localShot("phone_99b_local_process_ended", {
             it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true,
                 test = LocalModelsUi.Test(false, "✖ توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ (ذاكرة الجوال 16.0 غ.ب). جرّب نموذجًا أصغر أو حجم صورة أصغر.\nالتطبيق نفسه لم يتوقف."))
-        }, scrollTo = "▶ تجربة النموذج")
+        }, scrollTo = "التطبيق نفسه لم يتوقف", scrollToPart = true)
 
     /** A phone without 64-bit ARM: the panel says so and reads through a server. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {
