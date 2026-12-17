@@ -96,13 +96,12 @@ jobs:
           open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
           PY
           lscpu | grep -iE "model name|flags" | head -2 > arm.txt
-          # all the pictures for Nuqta; a few for the slower two (the first run read them all on this CPU's own code)
-          few="pics/000.5.jpg pics/006.2.jpg pics/025.2.jpg pics/029.4.jpg"
+          # every model reads every picture; a model slower than 25 minutes for them all is stopped there
           runp() { echo "== $1" >> arm.txt; shift; (set +e; /usr/bin/time -v timeout 1500 "$@" >> arm.txt 2> err.txt; echo "exit $?" >> arm.txt;
                    grep -E "arch=|Maximum resident|Elapsed" err.txt >> arm.txt; grep -iE "error|abort|assert" err.txt | head -5 >> arm.txt); }
           runp "Nuqta 0.8B (Q4_K_M), its instruction, 400–1536 tokens" env THREADS=4 MAXTOK=1536 $T models/nuqta-ocr-0.8b-Q4_K_M.gguf models/nuqta-ocr-0.8b-mmproj-f16.gguf p_nuqta.txt 400 pics/*.jpg
-          runp "PaddleOCR-VL 1.8, OCR:, its own size" env THREADS=4 $T models/PaddleOCR-VL-1.8-GGUF.gguf models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf p_paddle.txt 0 $few
-          runp "Gemma 4 E4B (Q4_0, mmproj BF16), the AI section's instruction, its own size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0 $few
+          runp "PaddleOCR-VL 1.8, OCR:, its own size" env THREADS=4 $T models/PaddleOCR-VL-1.8-GGUF.gguf models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf p_paddle.txt 0 pics/*.jpg
+          runp "Gemma 4 E4B (Q4_0, mmproj BF16), the AI section's instruction, its own size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0 pics/*.jpg
           cat arm.txt
 
       - uses: actions/upload-artifact@v4
