@@ -986,7 +986,22 @@ class ScreenShots {
         localShot("phone_99_local_device", {
             it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true)
         }, scrollTo = "حذف النموذج من الجوال") {
-            rule.onNodeWithText("وحدة الذكاء").assertExists()
+            rule.onNodeWithText("العصبي").assertExists()
+        }
+
+    /** 3.0.48: the model test on the phone: the warm reading timed stage by stage, and the copyable technical report. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99c_local_test_report() =
+        localShot("phone_99c_local_test_report", {
+            it.preview(
+                listOf(nuqtaModel), nuqtaModel.id, accel = com.abdulrahman.hardsubocr.core.LocalAccel.GPU,
+                test = LocalModelsUi.Test(
+                    true,
+                    "✓ قرأ «مرحبًا بكم» كما كُتبت\nزمن القراءة 0.9 ث على المعالج الرسومي\nترميز الصورة 0.5 ث · قراءة رموزها 0.2 ث · الكتابة 0.2 ث (6 رمز)\nأول قراءة مع تحميل النموذج وتهيئته 6.3 ث، وتحدث مرة واحدة في كل مهمة",
+                    "HardSub OCR 3.0.48 · nubia NX809J · Android 17\nmodel: Nuqta OCR · accelerator: gpu · device: GPUOpenCL · threads: 8\n— llama.cpp —\nggml_opencl: perf hint high (cl_qcom_perf_hint)\nload_tensors: offloaded 25/25 layers to GPU"
+                )
+            )
+        }, scrollTo = "▼ عرض التفاصيل التقنية") {
+            rule.onNodeWithText("▼ عرض التفاصيل التقنية").assertExists()
         }
 
     /** 3.0.47: the model's process ended during the test (the words the app gives, from Android's record). */

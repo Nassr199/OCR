@@ -639,6 +639,19 @@ object ClassicViews {
     }
 
     /**
+     * 3.0.48: the letters' view is trusted only when it read the whole subtitle the picture read: at least
+     * 90 % of its Arabic letters, and nothing where the picture read nothing. Measured on the user's
+     * episodes: on a decorated fansub font (Lucky Star, 200 pictures) the isolated letters were a part of
+     * the line («تد / الوقت؟» for «ماذا عن تناولها وتدويرها كهذا في نفس الوقت؟») and the translator's logo
+     * («ترجمة»): 107 lines right against 142 with one look; on an outlined font (A-Channel) they help.
+     */
+    fun lettersComplete(letters: String, picture: String): Boolean {
+        val l = arabicLetters(key(letters)); val p = arabicLetters(key(picture))
+        if (p == 0) return false
+        return l * 10 >= p * 9
+    }
+
+    /**
      * 3.0.15: one reading of the subtitle from the two views Lens read in one request — [picture] (the
      * picture as it is: Lens reads its punctuation, «..» «!» «؟», and sees the whole line) and [letters]
      * (the letters alone: no stroke of the scene becomes a letter, «ارون» → «رون»). The two are aligned

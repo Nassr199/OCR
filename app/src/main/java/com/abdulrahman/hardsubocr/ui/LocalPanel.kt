@@ -158,8 +158,9 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
         }
         if (l.testing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
     }
-    if (l.test == null && !l.testing) Hint("يقرأ سطرًا يرسمه التطبيق «مرحبًا بكم» بالطريقة التي تقرأ بها المهمة، ويذكر ما قرأه والوقت.", Modifier.padding(start = 4.dp, end = 4.dp))
+    if (l.test == null && !l.testing) Hint("يقرأ النموذج سطرًا تجريبيًا «مرحبًا بكم» بطريقة المهمة نفسها، ثم يعرض النتيجة وزمن كل مرحلة.", Modifier.padding(start = 4.dp, end = 4.dp))
     ResultLine(l.test?.text, l.test?.ok == true)
+    l.test?.details?.takeIf { it.isNotBlank() }?.let { ErrorDetails(it) }
 }
 
 /**
@@ -256,16 +257,16 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     }
     SectionLabel("يعمل على")
     Segmented(
-        listOf(LocalAccel.AUTO to "تلقائي", LocalAccel.CPU to "المعالج", LocalAccel.GPU to "الرسومي", LocalAccel.NPU to "وحدة الذكاء"),
+        listOf(LocalAccel.AUTO to "تلقائي", LocalAccel.CPU to "المركزي", LocalAccel.GPU to "الرسومي", LocalAccel.NPU to "العصبي"),
         l.accel, enabled && !l.testing
     ) { l.chooseAccel(it) }
     Hint(
         when (l.accel) {
-            LocalAccel.AUTO -> "وحدة الذكاء (NPU) إن كانت في الجوال، وإلا المعالج الرسومي، وإلا المعالج المركزي. إن تعذّر تحميل النموذج على إحداها انتقل إلى التالية."
-            LocalAccel.CPU -> "المعالج المركزي بأنويته السريعة: الطريقة التي قِسناها وتحققنا من قراءاتها."
-            LocalAccel.GPU -> "معالج Adreno الرسومي (OpenCL) في جوالات Snapdragon. لم يُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
-            LocalAccel.NPU -> "وحدة Hexagon في Snapdragon 8 Gen 2 فأحدث، عبر محرك كوالكوم في llama.cpp (تجريبي فيه). لم تُقس بعد على جوال حقيقي: «تجربة النموذج» تذكر أين عمل النموذج ووقت الصورة."
-        } + if (l.accelFailed && l.accel == LocalAccel.AUTO) "\n⚠️ توقفت عملية النموذج على المعالج الرسومي أو وحدة الذكاء في آخر مرة، فيعمل «تلقائي» الآن على المعالج المركزي. اختر الوحدة نفسها لتجربتها مرة أخرى." else "",
+            LocalAccel.AUTO -> "المعالج العصبي (NPU) إن توفر، ثم الرسومي (GPU)، ثم المركزي (CPU). إذا تعذّر تحميل النموذج على أحدها انتقل إلى التالي."
+            LocalAccel.CPU -> "المعالج المركزي (CPU) بأنويته السريعة."
+            LocalAccel.GPU -> "معالج Adreno الرسومي (GPU) عبر OpenCL في معالجات Snapdragon. أوزان Q4_0 هي الأكثر تحسينًا في هذا المحرك."
+            LocalAccel.NPU -> "المعالج العصبي Hexagon (NPU) في Snapdragon 8 Gen 2 وما بعده، عبر محرك كوالكوم في llama.cpp."
+        } + if (l.accelFailed && l.accel == LocalAccel.AUTO) "\n⚠️ توقف النموذج على المعالج الرسومي أو العصبي في المرة السابقة، لذا يعمل الوضع التلقائي الآن على المعالج المركزي. اختر الوحدة نفسها لتجربتها من جديد." else "",
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
     )
     Spacer(Modifier.height(12.dp))

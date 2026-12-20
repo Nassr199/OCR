@@ -51,9 +51,43 @@ static double now_ms() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// llama.cpp's own messages: warnings and errors only (to logcat on Android)
+// 3.0.48: what llama.cpp says while loading about where the work goes (the device of each part, the layers on the
+// GPU, the hops between devices, the operations a device lacks, the CPU's matrix units): kept for the model test
+static std::mutex g_notes_mu;
+static bool g_collect = false;
+static std::string g_notes;
+// and, while reading, how long the picture took in the vision encoder and in the language model
+static std::atomic<long> g_vision_ms{0};
+static std::atomic<long> g_imgdec_ms{0};
+
+static const char * const NOTE_KEYS[] = {
+    "offloaded", "graph splits", "using ", "unsupported", "flash attention", "ggml_opencl: device", "ggml_opencl: OpenCL driver",
+    "ggml_opencl: perf", "ggml_opencl: priority", "kleidiai", "Hexagon Arch", "SME", "fallback", "falling back",
+};
+
+static long ms_after(const char * text, const char * key) {
+    const char * k = strstr(text, key);
+    return k ? strtol(k + strlen(key), nullptr, 10) : 0;
+}
+
+// llama.cpp's own messages: warnings and errors to logcat (on Android); the facts above kept
 static void on_log(ggml_log_level level, const char * text, void *) {
     if (level == GGML_LOG_LEVEL_ERROR || level == GGML_LOG_LEVEL_WARN) LLM_LOG(LLM_WARN, "%s", text);
+    if (!text) return;
+    if (strstr(text, "slice encoded in ")) g_vision_ms += ms_after(text, "slice encoded in ");
+    else if (strstr(text, "decoded (batch ")) g_imgdec_ms += ms_after(text, ") in ");
+    std::lock_guard<std::mutex> lk(g_notes_mu);
+    if (!g_collect || g_notes.size() > 6000) return;
+    for (const char * k : NOTE_KEYS) {
+        if (!strstr(text, k)) continue;
+        std::string line(text);
+        while (!line.empty() && (line.back() == '\n' || line.back() == ' ')) line.pop_back();
+        size_t a = line.find_first_not_of(" \n");
+        if (a == std::string::npos) return;
+        g_notes += line.substr(a);
+        g_notes += '\n';
+        return;
+    }
 }
 
 // a running decode stops when a stop was asked (llama.cpp checks it between graph nodes)
@@ -189,6 +223,9 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
 bool load(const LoadOptions & o, std::string & err) {
     std::lock_guard<std::mutex> lk(g_mu);
     snprintf(g_crash_note, sizeof(g_crash_note), "%s", o.crash_note.c_str());
+    // the backends report their devices once, when they are first loaded: in the service's process that is now
+    { std::lock_guard<std::mutex> nl(g_notes_mu); g_notes.clear(); g_collect = true; }
+    struct StopCollect { ~StopCollect() { std::lock_guard<std::mutex> nl(g_notes_mu); g_collect = false; } } stop_collect;
     static bool backends = false;
     if (!backends) {
         llama_log_set(on_log, nullptr);
@@ -252,6 +289,7 @@ bool load(const LoadOptions & o, std::string & err) {
     }
     g_info.vision = true;
     g_info.cpu = cpu_description();
+    { std::lock_guard<std::mutex> nl(g_notes_mu); g_info.notes = g_notes; }
     g_opt = o;
     LLM_LOG(LLM_INFO, "loaded %s (%s), ctx %d, threads %d", o.model_path.c_str(), g_info.arch.c_str(), o.n_ctx, o.n_threads);
     return true;
@@ -364,12 +402,16 @@ bool read(const uint8_t * image, size_t len, const std::string & prompt, int max
 
     llama_memory_clear(llama_get_memory(g_ctx), true);
     llama_pos n_past = 0;
+    g_vision_ms = 0;
+    g_imgdec_ms = 0;
     if (mtmd_helper_eval_chunks(g_mtmd, g_ctx, chunks.ptr.get(), 0, 0, g_batch, true, &n_past) != 0) {
         if (g_cancel.load()) { st.finish = FINISH_CANCEL; st.encode_ms = now_ms() - t0; return true; }
         err = "the picture could not be read";
         return false;
     }
     st.encode_ms = now_ms() - t0;
+    st.vision_ms = (double) g_vision_ms.load();
+    st.image_decode_ms = (double) g_imgdec_ms.load();
 
     const double t1 = now_ms();
     const llama_vocab * vocab = llama_model_get_vocab(g_model);

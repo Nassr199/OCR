@@ -39,7 +39,14 @@ object LlmNative {
         val device: String = "cpu"
     )
 
-    class Answer(val text: String, val imageTokens: Int, val promptTokens: Int, val outTokens: Int, val encodeMs: Int, val genMs: Int, val finish: Int)
+    /**
+     * One reading. [encodeMs] is the picture and the instruction before the first word; 3.0.48: of it, [visionMs] in the
+     * vision encoder (the picture into tokens) and [imageDecodeMs] in the language model reading those tokens.
+     */
+    class Answer(
+        val text: String, val imageTokens: Int, val promptTokens: Int, val outTokens: Int, val encodeMs: Int, val genMs: Int, val finish: Int,
+        val visionMs: Int = 0, val imageDecodeMs: Int = 0
+    )
 
     @Volatile private var loadedConfig: Config? = null
     @Volatile var arch: String = ""
@@ -54,6 +61,9 @@ object LlmNative {
         private set
     /** Every compute device this phone offered. */
     @Volatile var devices: String = ""
+        private set
+    /** 3.0.48: llama.cpp's report while loading: each part's device, the layers on the GPU, hops, missing operations. */
+    @Volatile var notes: String = ""
         private set
 
     /** Loads [c] unless it is what is loaded; the error in words (English, from the engine) or null. */
@@ -74,6 +84,7 @@ object LlmNative {
         cpu = at(2)
         device = at(3)
         devices = at(4)
+        notes = at(5)
         return null
     }
 
@@ -87,10 +98,10 @@ object LlmNative {
      */
     fun read(image: ByteArray, prompt: String, maxTokens: Int, thinkOff: Boolean): Result<Answer> {
         if (!lib) return Result.failure(IllegalStateException("local models are not available on this device"))
-        val stats = IntArray(6)
+        val stats = IntArray(8)
         val bytes = nativeRead(image, prompt.toByteArray(Charsets.UTF_8), maxTokens, thinkOff, stats)
             ?: return Result.failure(IllegalStateException(nativeError()))
-        return Result.success(Answer(bytes.toString(Charsets.UTF_8), stats[0], stats[1], stats[2], stats[3], stats[4], stats[5]))
+        return Result.success(Answer(bytes.toString(Charsets.UTF_8), stats[0], stats[1], stats[2], stats[3], stats[4], stats[5], stats[6], stats[7]))
     }
 
     /** Stops a reading in progress at its next token. */

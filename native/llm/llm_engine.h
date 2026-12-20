@@ -26,6 +26,8 @@ struct ReadStats {
     int prompt_tokens = 0;        // everything before the answer, the picture included
     int out_tokens = 0;
     double encode_ms = 0;         // picture encoded + instruction read
+    double vision_ms = 0;         // 3.0.48: of which the vision encoder (the picture into tokens)
+    double image_decode_ms = 0;   // 3.0.48: and the language model reading the picture's tokens
     double gen_ms = 0;            // answer written
     int finish = 0;               // see Finish
 };
@@ -43,6 +45,9 @@ struct ModelInfo {
     std::string device;
     // every compute device this phone offered ("CPU; GPUOpenCL (Adreno …); HTP0 (Hexagon)")
     std::string devices;
+    // 3.0.48: llama.cpp's own report while loading: the device of each part, the layers on the GPU, the hops between
+    // devices, operations a device lacks, the CPU's matrix units (one fact per line)
+    std::string notes;
 };
 
 bool load(const LoadOptions & o, std::string & err);

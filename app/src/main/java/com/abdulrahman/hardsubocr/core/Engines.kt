@@ -87,7 +87,7 @@ class LensEngine(
                 val seen = two.picturePart
                 val fused = two.fused
                 val line = "الحروف «${lettersText.replace("\n", " ⏎ ").take(80)}» | الصورة «${pictureText.replace("\n", " ⏎ ").take(80)}»"
-                if (ClassicViews.lettersEnough(lettersText)) {
+                if (ClassicViews.lettersEnough(lettersText) && ClassicViews.lettersComplete(lettersText, pictureText)) {
                     DiagLog.i("lens", "${image.name} two views: $line → «${fused.replace("\n", " ⏎ ").take(120)}»")
                     looks?.invoke("$line → «${fused.replace("\n", " ⏎ ").take(80)}»")
                     return fused

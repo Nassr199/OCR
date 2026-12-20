@@ -3,6 +3,7 @@
 // answer with a character outside the BMP would not survive.
 #include <jni.h>
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -72,21 +73,23 @@ JNIEXPORT void JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeCanc
     hsocr_llm::cancel();
 }
 
-// [architecture, chat template, CPU backend and its features, the device used, every device] as UTF-8
+// [architecture, chat template, CPU backend and its features, the device used, every device, llama.cpp's load report] as UTF-8
 JNIEXPORT jobjectArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeInfo(JNIEnv * env, jclass) {
     const hsocr_llm::ModelInfo i = hsocr_llm::info();
     jclass bytesClass = env->FindClass("[B");
-    jobjectArray a = env->NewObjectArray(5, bytesClass, nullptr);
+    jobjectArray a = env->NewObjectArray(6, bytesClass, nullptr);
     env->SetObjectArrayElement(a, 0, bytes(env, i.arch));
     env->SetObjectArrayElement(a, 1, bytes(env, i.chat_template));
     env->SetObjectArrayElement(a, 2, bytes(env, i.cpu));
     env->SetObjectArrayElement(a, 3, bytes(env, i.device));
     env->SetObjectArrayElement(a, 4, bytes(env, i.devices));
+    env->SetObjectArrayElement(a, 5, bytes(env, i.notes));
     return a;
 }
 
 // The answer as UTF-8 (null on an error: nativeError). stats: image tokens, prompt tokens, answer tokens,
-// encode ms, answer ms, finish (0 stop, 1 length, 2 repetition, 3 stopped).
+// encode ms, answer ms, finish (0 stop, 1 length, 2 repetition, 3 stopped), and (3.0.48, when the array holds them)
+// the vision encoder's ms and the language model's ms on the picture's tokens.
 JNIEXPORT jbyteArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nativeRead(
         JNIEnv * env, jclass, jbyteArray image, jbyteArray prompt, jint maxTokens, jboolean thinkOff, jintArray stats) {
     const jsize n = image ? env->GetArrayLength(image) : 0;
@@ -105,8 +108,9 @@ JNIEXPORT jbyteArray JNICALL Java_com_abdulrahman_hardsubocr_core_LlmNative_nati
     }
     if (!ok) return nullptr;
     if (stats && env->GetArrayLength(stats) >= 6) {
-        const jint v[6] = {st.image_tokens, st.prompt_tokens, st.out_tokens, (jint) st.encode_ms, (jint) st.gen_ms, st.finish};
-        env->SetIntArrayRegion(stats, 0, 6, v);
+        const jint v[8] = {st.image_tokens, st.prompt_tokens, st.out_tokens, (jint) st.encode_ms, (jint) st.gen_ms, st.finish,
+                           (jint) st.vision_ms, (jint) st.image_decode_ms};
+        env->SetIntArrayRegion(stats, 0, std::min<jsize>(8, env->GetArrayLength(stats)), v);
     }
     return bytes(env, out);
 }

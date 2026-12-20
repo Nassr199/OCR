@@ -36,7 +36,8 @@ object ClassicText {
     }
 
     fun cleanLine(line: String): String {
-        val src = ordinary(line).replace('\t', ' ').replace('\u00A0', ' ')
+        // 3.0.48: Persian forms Lens writes for Arabic letters («ازدیاد», «کا») back to the Arabic ones
+        val src = ClassicViews.arabicForms(ordinary(line)).replace('\t', ' ').replace('\u00A0', ' ')
         val sb = StringBuilder(src.length)
         for (c in src) if (keep(c)) sb.append(c) else if (c.isWhitespace()) sb.append(' ')
         // one space between words, none before closing punctuation
