@@ -1,5 +1,9 @@
 package com.abdulrahman.hardsubocr.core
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -54,7 +58,7 @@ class RangeDownloaderTest {
 
     private fun tmp(): File = Files.createTempDirectory("dl").toFile().let { File(it, "model.gguf") }
 
-    private fun downloader(s: RangeSource) = RangeDownloader(s, connections = 4, chunkBytes = 300_000, retryPauseMs = 1)
+    private fun downloader(s: RangeSource) = RangeDownloader(s, connections = 4, chunkBytes = 300_000, retryPauseMs = 1, probeMs = 5)
 
     @Test
     fun rangesGiveTheWholeFile() {
@@ -113,6 +117,48 @@ class RangeDownloaderTest {
         } catch (e: RangeDownloader.Failed) {
             assertTrue(e.message!!.contains("404"))
         }
+    }
+
+    /** 3.0.49: a slow server; the connections grow while the speed grows, and the file is still exact. */
+    @Test
+    fun connectionsGrowWhileTheyHelp() {
+        val f = tmp()
+        val slow = object : RangeSource {
+            val inner = Server()
+            override fun open(url: String, from: Long, to: Long): RangeBody {
+                val b = inner.open(url, from, to)
+                return object : RangeBody by b {
+                    override fun read(buf: ByteArray): Int {
+                        Thread.sleep(2)   // each connection about 10 MB/s, so more connections bring more speed
+                        val small = ByteArray(minOf(buf.size, 20_000))
+                        val n = b.read(small)
+                        if (n > 0) System.arraycopy(small, 0, buf, 0, n)
+                        return n
+                    }
+                }
+            }
+        }
+        val p = RangeDownloader.Progress()
+        var most = 0
+        val d = RangeDownloader(slow, connections = 2, chunkBytes = 100_000, retryPauseMs = 1, maxConnections = 8, probeMs = 20)
+        runBlocking {
+            val watch = launch(Dispatchers.Default) {
+                while (isActive) { most = maxOf(most, p.connections.get()); delay(2) }
+            }
+            d.download("u", f, p)
+            watch.cancel()
+        }
+        assertEquals(0, p.connections.get())
+        assertTrue("connections reached $most", most > 2)
+    }
+
+    /** 3.0.49: a paused download's progress, read back from its parts file. */
+    @Test
+    fun progressIsReadFromThePartsFile() {
+        val f = tmp()
+        java.io.File(f.path + ".parts").writeText("v1\n1000 300\n0,3\n")
+        assertEquals(300L + 100L, RangeDownloader.doneOnDisk(f))
+        assertEquals(null, RangeDownloader.doneOnDisk(tmp()))
     }
 
     @Test

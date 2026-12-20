@@ -19,6 +19,8 @@ object Notifications {
     const val ID_DONE = 1002
     /** 3.0.48: a local model's download (ModelDownloadService). */
     const val ID_DOWNLOAD = 1003
+    /** 3.0.49: a paused download, with «متابعة» and «إلغاء». */
+    const val ID_DOWNLOAD_PAUSED = 1004
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

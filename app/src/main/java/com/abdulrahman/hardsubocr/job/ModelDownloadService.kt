@@ -10,6 +10,7 @@ import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.abdulrahman.hardsubocr.R
+import com.abdulrahman.hardsubocr.data.LocalModelStore
 import com.abdulrahman.hardsubocr.data.ModelDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,22 @@ class ModelDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // every start is answered with startForeground (Android requires it after startForegroundService)
         goForeground(notification("تنزيل النموذج", "جارٍ الاتصال…", 0, true))
+        // 3.0.49: the notification's buttons (the saved download is the one record the app's screen reads too)
+        val store = LocalModelStore(this)
+        when (intent?.action) {
+            ACTION_PAUSE -> store.saved()?.let { d ->
+                store.pause(d)
+                Notifications.notify(this, Notifications.ID_DOWNLOAD_PAUSED, pausedNotification(d.name, store.doneOnDisk(d), d.sizes.sum()))
+            }
+            ACTION_RESUME -> {
+                androidx.core.app.NotificationManagerCompat.from(this).cancel(Notifications.ID_DOWNLOAD_PAUSED)
+                store.saved()?.let { store.resume(it) }
+            }
+            ACTION_CANCEL -> {
+                androidx.core.app.NotificationManagerCompat.from(this).cancel(Notifications.ID_DOWNLOAD_PAUSED)
+                store.cancelSaved()
+            }
+        }
         if (wakeLock?.isHeld != true) runCatching {
             val pm = getSystemService(POWER_SERVICE) as PowerManager
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HardSubOCR:download").apply {
@@ -70,6 +87,26 @@ class ModelDownloadService : Service() {
         return START_NOT_STICKY
     }
 
+    private fun action(what: String): android.app.PendingIntent = android.app.PendingIntent.getForegroundService(
+        this, what.hashCode(), Intent(this, ModelDownloadService::class.java).setAction(what),
+        android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
+    /** A paused download stays in the notifications with «متابعة» and «إلغاء» after the service has gone. */
+    private fun pausedNotification(name: String, done: Long, total: Long) =
+        NotificationCompat.Builder(this, Notifications.CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_stat_ocr)
+            .setContentTitle("التنزيل متوقف مؤقتًا: $name")
+            .setContentText(if (total > 0) "%.0f / %.0f م.ب".format(java.util.Locale.US, done / 1048576.0, total / 1048576.0) else "يكمل من حيث توقف")
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setProgress(100, if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else 0, false)
+            .setContentIntent(Notifications.openAppIntent(this))
+            .addAction(0, "متابعة", action(ACTION_RESUME))
+            .addAction(0, "إلغاء", action(ACTION_CANCEL))
+            .build()
+
     private fun notification(title: String, text: String, percent: Int, indeterminate: Boolean) =
         NotificationCompat.Builder(this, Notifications.CH_PROGRESS)
             .setSmallIcon(R.drawable.ic_stat_ocr)
@@ -81,6 +118,8 @@ class ModelDownloadService : Service() {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setProgress(100, percent.coerceIn(0, 100), indeterminate)
             .setContentIntent(Notifications.openAppIntent(this))
+            .addAction(0, "إيقاف مؤقت", action(ACTION_PAUSE))
+            .addAction(0, "إلغاء", action(ACTION_CANCEL))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
 
@@ -102,6 +141,10 @@ class ModelDownloadService : Service() {
     }
 
     companion object {
+        const val ACTION_PAUSE = "com.abdulrahman.hardsubocr.download.PAUSE"
+        const val ACTION_RESUME = "com.abdulrahman.hardsubocr.download.RESUME"
+        const val ACTION_CANCEL = "com.abdulrahman.hardsubocr.download.CANCEL"
+
         /** Called with the app in front (the download was asked for there); a refusal leaves the download running. */
         fun start(context: Context) {
             runCatching { ContextCompat.startForegroundService(context, Intent(context, ModelDownloadService::class.java)) }

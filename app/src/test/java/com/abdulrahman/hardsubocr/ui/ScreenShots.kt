@@ -952,13 +952,65 @@ class ScreenShots {
             rule.onNodeWithText("⬇ تنزيل (765 م.ب)").assertExists()
         }
 
-    /** A download under way (the system's download manager; its progress here). */
+    /** A download under way (3.0.49: the app's own, its speed and connections, pause and cancel). */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93_local_download() =
         localShot("phone_93_local_download", {
             val p = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B
-            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), listOf(1L, 2L), listOf(p.model.sha256, p.mmproj.sha256)),
-                done = 318_000_000L, total = p.totalBytes)
-        }, scrollTo = "إلغاء التنزيل")
+            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), emptyList(), listOf(p.model.sha256, p.mmproj.sha256)),
+                done = 318_000_000L, total = p.totalBytes, speed = 54.3, connections = 12)
+        }, scrollTo = "إيقاف مؤقت") {
+            rule.onNodeWithText("إيقاف مؤقت").assertExists()
+        }
+
+    /** 3.0.49: the same download paused: «متابعة» continues from its complete pieces. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93b_local_download_paused() =
+        localShot("phone_93b_local_download_paused", {
+            val p = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B
+            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), emptyList(), listOf(p.model.sha256, p.mmproj.sha256)),
+                done = 318_000_000L, total = p.totalBytes, paused = true)
+        }, scrollTo = "متابعة") {
+            rule.onNodeWithText("متابعة").assertExists()
+        }
+
+    /** 3.0.49: a model from a Hugging Face repository: its model files (Q4_0 chosen) and the F16 vision file. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93c_local_hf_dialog() =
+        localShot("phone_93c_local_hf_dialog", {
+            val e = { path: String, size: Long -> com.abdulrahman.hardsubocr.core.HfRepo.Entry(path, size, "00") }
+            it.preview(hf = com.abdulrahman.hardsubocr.core.HfRepo.listing("unsloth/Qwen3-VL-8B-Instruct-GGUF", "main", listOf(
+                e("Qwen3-VL-8B-Instruct-Q2_K.gguf", 3281734496), e("Qwen3-VL-8B-Instruct-Q4_0.gguf", 4787333984),
+                e("Qwen3-VL-8B-Instruct-Q4_K_M.gguf", 5027785568), e("Qwen3-VL-8B-Instruct-Q8_0.gguf", 8709520224),
+                e("mmproj-F16.gguf", 1159030336), e("mmproj-BF16.gguf", 1162569280))))
+        }, scrollTo = "🔗 من Hugging Face") {
+            rule.onNodeWithText("🔗 من Hugging Face").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.waitForIdle()
+            rule.onNodeWithText("ملف النموذج").assertExists()
+            windowsShot("phone_93d_local_hf_dialog_window")
+        }
+
+    /**
+     * 3.0.49: every window on the screen, the dialogs above the app (a Compose Dialog is a window of its own, which
+     * the activity's capture leaves out): each window's view drawn where the window manager placed it.
+     */
+    private fun windowsShot(name: String) {
+        val wmg = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
+        @Suppress("UNCHECKED_CAST")
+        val views = (wmg.javaClass.getDeclaredField("mViews").apply { isAccessible = true }.get(wmg) as List<android.view.View>).toList()
+        val main = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(main.width, main.height, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        for (v in views) {
+            if (v.width == 0 || v.height == 0) continue
+            val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            c.save()
+            c.translate(at[0].toFloat(), at[1].toFloat())
+            if (v !== main) c.drawColor(0x99000000.toInt())   // the dim behind a dialog
+            v.draw(c)
+            c.restore()
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     /** Two models in, Nuqta chosen: its picture size and instructions. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_94_local_model() =

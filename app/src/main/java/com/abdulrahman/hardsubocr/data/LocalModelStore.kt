@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.StatFs
 import android.provider.OpenableColumns
+import com.abdulrahman.hardsubocr.core.RangeDownloader
 import com.abdulrahman.hardsubocr.core.Gguf
 import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPresets
@@ -153,12 +154,15 @@ class LocalModelStore(private val context: Context) {
      * download 3.0.47 started (still followed there); 3.0.48's own downloads have none ([inApp]).
      */
     class Download(val id: String, val name: String, val preset: String?, val files: List<String>, val urls: List<String>, val ids: List<Long>, val sha: List<String>) {
-        fun ser(): String = listOf(id, name, preset.orEmpty(), files.joinToString("\u001E"), urls.joinToString("\u001E"), ids.joinToString("\u001E"), sha.joinToString("\u001E"), sizes.joinToString("\u001E")).joinToString("\u001F")
+        fun ser(): String = listOf(id, name, preset.orEmpty(), files.joinToString("\u001E"), urls.joinToString("\u001E"), ids.joinToString("\u001E"), sha.joinToString("\u001E"), sizes.joinToString("\u001E"), if (paused) "1" else "").joinToString("\u001F")
 
         val inApp: Boolean get() = ids.isEmpty()
 
         /** The files' sizes known beforehand (a model from the list), 0 when unknown. */
         var sizes: List<Long> = emptyList()
+
+        /** 3.0.49: paused by the user; it continues from its complete pieces when resumed. */
+        var paused: Boolean = false
 
         companion object {
             fun parse(s: String?): Download? = runCatching {
@@ -166,12 +170,18 @@ class LocalModelStore(private val context: Context) {
                 fun list(i: Int) = p[i].split('\u001E').filter { it.isNotEmpty() }
                 Download(p[0], p[1], p[2].ifEmpty { null }, list(3), list(4), list(5).map { it.toLong() }, p[6].split('\u001E')).also { d ->
                     d.sizes = p.getOrNull(7)?.split('\u001E')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+                    d.paused = p.getOrNull(8) == "1"
                 }
             }.getOrNull()
         }
     }
 
-    class DownloadState(val done: Long, val total: Long, val finished: Boolean, val failed: String?)
+    /**
+     * [connections]: open now (3.0.49, the app's own downloads); [paused] / [cancelled]: as the saved download says now,
+     * which the notification's buttons change too (the saved download is the one record both sides read).
+     */
+    class DownloadState(val done: Long, val total: Long, val finished: Boolean, val failed: String?, val connections: Int = 0,
+                        val paused: Boolean = false, val cancelled: Boolean = false)
 
     private val dm: DownloadManager get() = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
@@ -196,9 +206,12 @@ class LocalModelStore(private val context: Context) {
 
     fun state(d: Download): DownloadState {
         if (d.inApp) {
+            val saved = Download.parse(Settings(context).localDownload)
+            if (saved == null || saved.id != d.id) return DownloadState(0, 0, false, null, cancelled = true)
+            if (saved.paused) return DownloadState(doneOnDisk(saved), saved.sizes.sum(), false, null, paused = true)
             // a download the process lost (the app was closed) continues from its last complete piece
             val a = ModelDownloads.get(d.id) ?: ModelDownloads.start(context, d.id, d.name, d.urls, d.files.map { File(dlFolder(d.id), it) }, d.sizes)
-            return DownloadState(a.done, a.total, a.finished, a.error)
+            return DownloadState(a.done, a.total, a.finished, a.error, a.progress.sumOf { it.connections.get() })
         }
         var done = 0L
         var total = 0L
@@ -226,7 +239,43 @@ class LocalModelStore(private val context: Context) {
         return DownloadState(done, total, allOk, failed)
     }
 
+    /**
+     * 3.0.49: stops the download and keeps its complete pieces ([resume] continues from them). The saved download
+     * records it, so the app's screen and the notification agree whichever of them paused it.
+     */
+    fun pause(d: Download) {
+        ModelDownloads.cancel(d.id)
+        d.paused = true
+        val st = Settings(context)
+        if (Download.parse(st.localDownload)?.id == d.id) st.localDownload = d.ser()
+    }
+
+    fun resume(d: Download) {
+        androidx.core.app.NotificationManagerCompat.from(context).cancel(com.abdulrahman.hardsubocr.job.Notifications.ID_DOWNLOAD_PAUSED)
+        d.paused = false
+        val st = Settings(context)
+        if (Download.parse(st.localDownload)?.id == d.id) st.localDownload = d.ser()
+        ModelDownloads.start(context, d.id, d.name, d.urls, d.files.map { File(dlFolder(d.id), it) }, d.sizes)
+    }
+
+    /** The saved download (the one in progress or paused), as both the app's screen and the notification read it. */
+    fun saved(): Download? = Download.parse(Settings(context).localDownload)
+
+    /** Cancels the saved download from outside the app's screen (the notification): its files go, the record too. */
+    fun cancelSaved() {
+        val d = saved() ?: return
+        cancel(d)
+        Settings(context).localDownload = null
+    }
+
+    /** The bytes a stopped download already has on disk: each file's complete pieces, or the whole file once it is done. */
+    fun doneOnDisk(d: Download): Long = d.files.sumOf { name ->
+        val f = File(dlFolder(d.id), name)
+        RangeDownloader.doneOnDisk(f) ?: if (f.isFile) f.length() else 0L
+    }
+
     fun cancel(d: Download) {
+        androidx.core.app.NotificationManagerCompat.from(context).cancel(com.abdulrahman.hardsubocr.job.Notifications.ID_DOWNLOAD_PAUSED)
         ModelDownloads.cancel(d.id)
         if (!d.inApp) runCatching { dm.remove(*d.ids.toLongArray()) }
         dlFolder(d.id).let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
