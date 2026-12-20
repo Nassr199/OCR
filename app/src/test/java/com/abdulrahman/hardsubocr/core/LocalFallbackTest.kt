@@ -53,6 +53,9 @@ class LocalFallbackTest {
     fun aModelErrorIsNotADeviceError() {
         assertTrue(LocalDeviceRunner.isDeviceError("ggml-hex: fastrpc_mmap failed"))
         assertTrue(LocalDeviceRunner.isDeviceError("ggml_opencl: clEnqueueNDRangeKernel error"))
+        // a load that failed on the device names it first (llm_engine.cpp)
+        assertTrue(LocalDeviceRunner.isDeviceError("تعذّر تحميل النموذج المحلي: HTP0: the context could not be made"))
+        assertTrue(LocalDeviceRunner.isDeviceError("تعذّر تحميل النموذج المحلي: GPUOpenCL: the context could not be made"))
         assertTrue(!LocalDeviceRunner.isDeviceError("the picture could not be read"))
     }
 }

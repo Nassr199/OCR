@@ -299,7 +299,8 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
         why += failed;
     }
     free_all();
-    err = why.empty() ? "the model could not run on this device" : why;
+    // the device's name first ("HTP0: …", "GPUOpenCL: …"): the app reads the model on the CPU after a device error
+    err = std::string(dev ? ggml_backend_dev_name(dev) : "CPU") + ": " + (why.empty() ? "the model could not run on this device" : why);
     return false;
 }
 
