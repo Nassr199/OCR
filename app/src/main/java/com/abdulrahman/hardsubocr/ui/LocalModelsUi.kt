@@ -179,13 +179,8 @@ class LocalModelsUi(
         // models whose files are gone (cleared storage) leave the list
         val present = models.filter { store.filesOf(it) != null }
         if (present.size != models.size) save(present)
-        download?.let { d ->
-            if (d.paused) {
-                // a paused download stays paused across app restarts: its progress is read from its pieces on disk
-                downloadDone = runCatching { store.doneOnDisk(d) }.getOrDefault(0L)
-                downloadTotal = d.sizes.sum()
-            } else watchDownload()
-        }
+        // a paused download stays paused across app restarts (its progress read from its pieces on disk)
+        if (download != null) watchDownload()
     }
 
     val selected: LocalModel? get() = models.firstOrNull { it.id == selectedId }
@@ -376,23 +371,19 @@ class LocalModelsUi(
     /** 3.0.49: stops the download and keeps what it has; [resumeDownload] continues from there. */
     fun pauseDownload() {
         val d = download ?: return
-        if (!d.inApp || d.paused) return
-        poll?.cancel()
+        if (!d.inApp || downloadPaused) return
         store.pause(d)
-        d.paused = true
-        s.localDownload = d.ser()
         downloadPaused = true
         downloadSpeed = 0.0; downloadConnections = 0
         downloadDone = runCatching { store.doneOnDisk(d) }.getOrDefault(downloadDone)
+        watchDownload()
     }
 
     fun resumeDownload() {
         val d = download ?: return
-        if (!d.paused) return
-        d.paused = false
-        s.localDownload = d.ser()
-        downloadPaused = false
+        if (!downloadPaused) return
         store.resume(d)
+        downloadPaused = false
         watchDownload()
     }
 
@@ -404,6 +395,23 @@ class LocalModelsUi(
             while (isActive) {
                 val d = download ?: break
                 val st = withContext(Dispatchers.IO) { runCatching { store.state(d) }.getOrNull() }
+                if (st != null && st.cancelled) {
+                    // cancelled from the notification
+                    download = null
+                    downloadPaused = false
+                    say("أُلغي التنزيل")
+                    break
+                }
+                if (st != null && st.paused) {
+                    lastDone = -1L
+                    downloadPaused = true
+                    downloadSpeed = 0.0; downloadConnections = 0
+                    downloadDone = st.done
+                    if (st.total > 0) downloadTotal = st.total
+                    delay(1500)
+                    continue
+                }
+                if (st != null && downloadPaused) downloadPaused = false   // resumed from the notification
                 if (st != null) {
                     val now = System.currentTimeMillis()
                     if (lastDone >= 0 && now > lastAt && st.done >= lastDone) {

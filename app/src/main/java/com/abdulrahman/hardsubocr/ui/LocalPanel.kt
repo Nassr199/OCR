@@ -331,7 +331,7 @@ private fun PresetRow(p: LocalPresets.Preset, enabled: Boolean, onDownload: () -
             LiquidButton(onClick = onDownload, enabled = enabled, material = GlassMaterial.Tinted, minHeight = 40.dp, modifier = Modifier.weight(1f)) {
                 Text("⬇ تنزيل (${LocalModelStore.gb(p.totalBytes)})")
             }
-            TextButton(onClick = { runCatching { uri.openUri(p.model.url.substringBefore("/resolve/")) } }) { Text("↗ صفحته") }
+            TextButton(onClick = { runCatching { uri.openUri(p.model.url.substringBefore("/resolve/")) } }) { Text("↗ صفحة النموذج") }
         }
     }
 }
@@ -445,7 +445,7 @@ private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Un
                     ) { path -> l.hfVision = listing.vision.firstOrNull { it.path == path } }
                 }
             }
-            TextButton(onClick = onDirect, modifier = Modifier.padding(top = 4.dp)) { Text("ملف من موقع آخر: رابطان مباشران") }
+            TextButton(onClick = onDirect, modifier = Modifier.padding(top = 4.dp)) { Text("من موقع آخر: رابط مباشر") }
         }
     }
 }

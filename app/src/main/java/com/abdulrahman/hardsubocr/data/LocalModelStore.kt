@@ -176,8 +176,12 @@ class LocalModelStore(private val context: Context) {
         }
     }
 
-    /** [connections]: open now (3.0.49, the app's own downloads). */
-    class DownloadState(val done: Long, val total: Long, val finished: Boolean, val failed: String?, val connections: Int = 0)
+    /**
+     * [connections]: open now (3.0.49, the app's own downloads); [paused] / [cancelled]: as the saved download says now,
+     * which the notification's buttons change too (the saved download is the one record both sides read).
+     */
+    class DownloadState(val done: Long, val total: Long, val finished: Boolean, val failed: String?, val connections: Int = 0,
+                        val paused: Boolean = false, val cancelled: Boolean = false)
 
     private val dm: DownloadManager get() = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
@@ -202,7 +206,9 @@ class LocalModelStore(private val context: Context) {
 
     fun state(d: Download): DownloadState {
         if (d.inApp) {
-            if (d.paused) return DownloadState(doneOnDisk(d), d.sizes.sum(), false, null)
+            val saved = Download.parse(Settings(context).localDownload)
+            if (saved == null || saved.id != d.id) return DownloadState(0, 0, false, null, cancelled = true)
+            if (saved.paused) return DownloadState(doneOnDisk(saved), saved.sizes.sum(), false, null, paused = true)
             // a download the process lost (the app was closed) continues from its last complete piece
             val a = ModelDownloads.get(d.id) ?: ModelDownloads.start(context, d.id, d.name, d.urls, d.files.map { File(dlFolder(d.id), it) }, d.sizes)
             return DownloadState(a.done, a.total, a.finished, a.error, a.progress.sumOf { it.connections.get() })
@@ -233,13 +239,33 @@ class LocalModelStore(private val context: Context) {
         return DownloadState(done, total, allOk, failed)
     }
 
-    /** 3.0.49: stops the download and keeps its complete pieces ([resume] continues from them). */
+    /**
+     * 3.0.49: stops the download and keeps its complete pieces ([resume] continues from them). The saved download
+     * records it, so the app's screen and the notification agree whichever of them paused it.
+     */
     fun pause(d: Download) {
         ModelDownloads.cancel(d.id)
+        d.paused = true
+        val st = Settings(context)
+        if (Download.parse(st.localDownload)?.id == d.id) st.localDownload = d.ser()
     }
 
     fun resume(d: Download) {
+        androidx.core.app.NotificationManagerCompat.from(context).cancel(com.abdulrahman.hardsubocr.job.Notifications.ID_DOWNLOAD_PAUSED)
+        d.paused = false
+        val st = Settings(context)
+        if (Download.parse(st.localDownload)?.id == d.id) st.localDownload = d.ser()
         ModelDownloads.start(context, d.id, d.name, d.urls, d.files.map { File(dlFolder(d.id), it) }, d.sizes)
+    }
+
+    /** The saved download (the one in progress or paused), as both the app's screen and the notification read it. */
+    fun saved(): Download? = Download.parse(Settings(context).localDownload)
+
+    /** Cancels the saved download from outside the app's screen (the notification): its files go, the record too. */
+    fun cancelSaved() {
+        val d = saved() ?: return
+        cancel(d)
+        Settings(context).localDownload = null
     }
 
     /** The bytes a stopped download already has on disk: each file's complete pieces, or the whole file once it is done. */
@@ -249,6 +275,7 @@ class LocalModelStore(private val context: Context) {
     }
 
     fun cancel(d: Download) {
+        androidx.core.app.NotificationManagerCompat.from(context).cancel(com.abdulrahman.hardsubocr.job.Notifications.ID_DOWNLOAD_PAUSED)
         ModelDownloads.cancel(d.id)
         if (!d.inApp) runCatching { dm.remove(*d.ids.toLongArray()) }
         dlFolder(d.id).let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
