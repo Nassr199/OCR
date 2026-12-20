@@ -68,5 +68,11 @@
             android:name=".job.ExtractionService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 3.0.48: local models download in the app (several connections at once); this keeps them going in the background -->
+        <service
+            android:name=".job.ModelDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
