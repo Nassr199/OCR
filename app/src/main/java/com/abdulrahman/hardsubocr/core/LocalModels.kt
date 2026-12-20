@@ -250,21 +250,41 @@ class LocalDeviceRunner(
     @Volatile var device: String = ""
         private set
 
+    /**
+     * 3.0.50: why the NPU or the GPU gave up and the model went on on the CPU, or null. A device that loads the model
+     * but cannot read with it (3.0.49 on Hexagon v85: "ggml-hex: fastrpc_mmap failed" at every picture) no longer
+     * fails the whole job: the picture is read again on the CPU, and the rest of the job stays there.
+     */
+    @Volatile var fellBack: String? = null
+        private set
+    @Volatile private var active: LlmNative.Config = config
+
     override suspend fun read(image: PreparedImage, prompt: String, maxTokens: Int): LocalAnswer = GATE.withLock {
         // the wait for the model is a coroutine's (a stopped job stops waiting at once); the reading itself is
         // stopped through the engine's own flag, and the gate is held until the engine has let go of the model
         coroutineScope {
-            val work = async(Dispatchers.IO) {
-                device = host.load(config).getOrElse { throw it as? OcrError ?: OcrError.Fatal("تعذّر تحميل النموذج المحلي: ${it.message}") }
-                ensureActive()
-                // a thinking block is closed before the answer when the model's template has one (the engine checks)
-                host.read(image.bytes, prompt, maxTokens, thinkOff = true)
+            suspend fun once(cfg: LlmNative.Config): Result<LlmNative.Answer> {
+                val work = async(Dispatchers.IO) {
+                    device = host.load(cfg).getOrElse { throw it as? OcrError ?: OcrError.Fatal("تعذّر تحميل النموذج المحلي: ${it.message}") }
+                    ensureActive()
+                    // a thinking block is closed before the answer when the model's template has one (the engine checks)
+                    host.read(image.bytes, prompt, maxTokens, thinkOff = true)
+                }
+                return try {
+                    work.await()
+                } catch (e: CancellationException) {
+                    host.cancel()
+                    throw e
+                }
             }
-            val r = try {
-                work.await()
-            } catch (e: CancellationException) {
-                host.cancel()
-                throw e
+            var r = once(active)
+            val err = r.exceptionOrNull()
+            if (err != null && err !is CancellationException && active.device != "cpu" && !device.startsWith("CPU") && isDeviceError(err.message)) {
+                val was = if (device.startsWith("HTP")) "المعالج العصبي" else "المعالج الرسومي"
+                fellBack = "$was: ${err.message?.take(160)}"
+                DiagLog.w("ai", "${image.name}: $was could not read (${err.message}); the model goes on on the CPU for the rest of the job")
+                active = active.copy(device = "cpu")
+                r = once(active)
             }
             val a = r.getOrElse { throw it as? OcrError ?: OcrError.Failed("النموذج المحلي لم يقرأ الصورة: ${it.message}") }
             val finish = when (a.finish) {
@@ -280,6 +300,12 @@ class LocalDeviceRunner(
     companion object {
         /** One reading of the phone's model at a time, across jobs and the model test. */
         private val GATE = Mutex()
+
+        /** An error that comes from the NPU's or the GPU's backend (not from the model or the picture). */
+        fun isDeviceError(message: String?): Boolean {
+            val m = message?.lowercase() ?: return false
+            return listOf("ggml-hex", "fastrpc", "htp", "hexagon", "opencl", "ggml_opencl", "vulkan", "cl_out_of", "dsp").any { it in m }
+        }
     }
 }
 
@@ -397,6 +423,9 @@ class LocalEngine(
 
     /** Where the phone's model ran ("HTP0", "GPUOpenCL", "CPU"…), once loaded; "" on a server. */
     val device: String get() = (runner as? LocalDeviceRunner)?.device.orEmpty()
+
+    /** 3.0.50: the NPU or GPU gave up and the model went on on the CPU: which and why, else null. */
+    val fellBack: String? get() = (runner as? LocalDeviceRunner)?.fellBack
 
     /** The last answer (its token counts and times): «تجربة النموذج» shows how long the picture took. */
     @Volatile var last: LocalAnswer? = null

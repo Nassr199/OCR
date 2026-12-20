@@ -477,7 +477,7 @@ class LocalModelsUi(
                 val again = PreparedImage(img.bytes.copyOf(), img.mime, img.width, img.height, img.name)
                 val text = if (onPhone) withTimeout(300_000) { engine.recognize(again) } else first
                 val a = engine.last
-                val timing: String
+                var timing: String
                 val details: String
                 if (onPhone && a != null && a.encodeMs + a.genMs > 0) {
                     val readSec = (a.encodeMs + a.genMs) / 1000.0
@@ -485,7 +485,8 @@ class LocalModelsUi(
                     timing = "زمن القراءة ${fmt(readSec)} ث$where" +
                         "\nترميز الصورة ${fmt(a.visionMs / 1000.0)} ث · قراءة رموزها ${fmt(a.imageDecodeMs / 1000.0)} ث · الكتابة ${fmt(a.genMs / 1000.0)} ث (${a.outTokens} رمز)" +
                         "\nأول قراءة مع تحميل النموذج وتهيئته ${fmt(firstSec)} ث، وتحدث مرة واحدة في كل مهمة"
-                    details = testReport(engine.device, a, warm, firstSec)
+                    engine.fellBack?.let { timing += "\n⚠️ تعذّرت القراءة على ${it.substringBefore(':')}، فعمل النموذج على المعالج المركزي" }
+                    details = testReport(engine.device, a, warm, firstSec) + (engine.fellBack?.let { "\nfallback to CPU — $it" } ?: "")
                 } else {
                     timing = "${fmt(firstSec)} ث"
                     details = ""
