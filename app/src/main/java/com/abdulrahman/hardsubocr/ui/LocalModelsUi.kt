@@ -9,6 +9,7 @@ import com.abdulrahman.hardsubocr.core.AiConsensus
 import com.abdulrahman.hardsubocr.core.AiUsage
 import com.abdulrahman.hardsubocr.core.LlmNative
 import com.abdulrahman.hardsubocr.core.LocalAnswer
+import com.abdulrahman.hardsubocr.core.PreparedImage
 import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalDetail
 import com.abdulrahman.hardsubocr.core.LocalModel
@@ -345,7 +346,10 @@ class LocalModelsUi(
                 val first = withTimeout(300_000) { engine.recognize(img) }
                 val firstSec = (System.currentTimeMillis() - t0) / 1000.0
                 val warm = engine.last
-                val text = if (onPhone) withTimeout(300_000) { engine.recognize(img) } else first
+                // a copy of the picture: the engine answers the same picture object from its memory without reading
+                // it (3.0.48 showed the first reading twice), and the second reading must really run
+                val again = PreparedImage(img.bytes.copyOf(), img.mime, img.width, img.height, img.name)
+                val text = if (onPhone) withTimeout(300_000) { engine.recognize(again) } else first
                 val a = engine.last
                 val timing: String
                 val details: String

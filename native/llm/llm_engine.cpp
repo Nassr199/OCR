@@ -149,7 +149,11 @@ static void on_ggml_abort(const char * message) {
 static bool starts_with(const char * s, const char * prefix) { return s && strncmp(s, prefix, strlen(prefix)) == 0; }
 
 // The compute devices other than the CPU: the Hexagon NPU ("HTP…") and the GPU (OpenCL…, Vulkan…)
+static ggml_backend_dev_t find_named(const char * want);
+
 static ggml_backend_dev_t find_device(const std::string & kind) {
+    // the language model on the first NPU session (HTP1, when there is one, is the vision encoder's)
+    if (kind == "npu") if (auto h0 = find_named("HTP0")) return h0;
     for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
         ggml_backend_dev_t d = ggml_backend_dev_get(i);
         const char * name = ggml_backend_dev_name(d);
@@ -172,16 +176,39 @@ static std::string device_list() {
     return out;
 }
 
-// One attempt on one device (nullptr = the CPU): the model, its vision file, its context
+static ggml_backend_dev_t find_named(const char * want) {
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t d = ggml_backend_dev_get(i);
+        if (strcmp(ggml_backend_dev_name(d), want) == 0) return d;
+    }
+    return nullptr;
+}
+
+static void note(const std::string & line) {
+    std::lock_guard<std::mutex> nl(g_notes_mu);
+    g_notes += line;
+    g_notes += '\n';
+}
+
+// One attempt on one device (nullptr = the CPU): the model, its vision file, its context.
+// 3.0.49: the settings Qualcomm's GenieX uses for llama.cpp on Android (sdk/plugins/llama_cpp/src/params.cpp,
+// plugin.cpp): the vision encoder on its own NPU session (HTP1) beside the language model's (HTP0); on the NPU a
+// 1024-token step and flash attention; on the Adreno GPU no flash attention; on the CPU no other device touched.
 static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string & err) {
     free_all();
     static ggml_backend_dev_t devs[2] = {nullptr, nullptr};
+    static ggml_backend_dev_t none[1] = {nullptr};
+    const bool npu = dev && starts_with(ggml_backend_dev_name(dev), "HTP");
+    const bool gpu = dev && !npu;
     llama_model_params mp = llama_model_default_params();
     if (dev) {
         devs[0] = dev;
         mp.devices = devs;
         mp.n_gpu_layers = 999;   // every layer on the device; what it cannot do stays on the CPU
     } else {
+        // an empty list: left unset, llama.cpp opens every GPU-type device (the GPU, each NPU session) though
+        // nothing goes there
+        mp.devices = none;
         mp.n_gpu_layers = 0;     // the phone's CPU (its fast cores)
     }
     mp.load_mode = LLAMA_LOAD_MODE_MMAP;   // the file is mapped, not copied into memory
@@ -190,22 +217,41 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
 
     mtmd_context_params cp = mtmd_context_params_default();
     cp.use_gpu = dev != nullptr;
-    cp.device = dev;
+    // the vision encoder on the second NPU session when there is one: sharing the language model's session
+    // aborts on some inputs (GenieX: Gemma 4 E4B); the GPU and the CPU share as before
+    ggml_backend_dev_t vdev = dev;
+    if (npu) if (auto h1 = find_named("HTP1")) vdev = h1;
+    cp.device = vdev;
     cp.n_threads = o.n_threads;
     cp.print_timings = false;
     cp.warmup = false;     // the first reading is the warm-up
-    // on the CPU flash attention was measured and kept; on a device, llama.cpp decides per device
-    cp.flash_attn_type = dev ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    // flash attention: measured and kept on the CPU; on the NPU as GenieX; off on the GPU as GenieX
+    const llama_flash_attn_type fa = gpu ? LLAMA_FLASH_ATTN_TYPE_DISABLED : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cp.flash_attn_type = fa;
     if (o.image_min_tokens > 0) cp.image_min_tokens = o.image_min_tokens;
     if (o.image_max_tokens > 0) cp.image_max_tokens = o.image_max_tokens;
-    g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
+    try {
+        g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
+    } catch (const std::exception & x) {
+        // a second NPU session that cannot be opened throws (ggml-hexagon's session constructor)
+        if (vdev == dev) throw;
+        g_mtmd = nullptr;
+        note(std::string("hsocr: ") + x.what());
+    }
+    if (!g_mtmd && vdev != dev) {
+        // no second NPU session on this phone: the vision encoder shares the language model's
+        note("hsocr: the vision encoder could not open " + std::string(ggml_backend_dev_name(vdev)) + ", it shares " + ggml_backend_dev_name(dev));
+        vdev = dev;
+        cp.device = dev;
+        g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
+    }
     if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
     if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
 
     // models whose picture tokens attend to each other (Gemma 4 12B, 26B, 31B) read a whole picture in one step:
     // the step must hold the largest picture (1120 tokens unless a size was chosen); the others keep 512
-    g_ubatch = 512;
-    if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(512, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
+    g_ubatch = npu ? 1024 : 512;   // the NPU: GenieX's step on Android
+    if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(g_ubatch, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
     g_batch = std::max(N_BATCH, g_ubatch);
     llama_context_params cx = llama_context_default_params();
     cx.n_ctx = (uint32_t) o.n_ctx;
@@ -214,9 +260,12 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
     cx.n_threads = o.n_threads;
     cx.n_threads_batch = o.n_threads;
     cx.no_perf = true;
-    cx.flash_attn_type = dev ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
+    cx.flash_attn_type = fa;
     g_ctx = llama_init_from_model(g_model, cx);
     if (!g_ctx) { free_all(); err = "not enough memory for the model's context"; return false; }
+    note(std::string("hsocr: model on ") + (dev ? ggml_backend_dev_name(dev) : "CPU") + " · vision on " + (vdev ? ggml_backend_dev_name(vdev) : "CPU") +
+         " · step " + std::to_string(g_ubatch) + " · flash attention " + (fa == LLAMA_FLASH_ATTN_TYPE_ENABLED ? "on" : "off") +
+         " · threads " + std::to_string(o.n_threads));
     return true;
 }
 
@@ -234,6 +283,10 @@ bool load(const LoadOptions & o, std::string & err) {
         // the Hexagon NPU's kernels (libggml-htp-v*.so) are in the app's library folder: llama.cpp gives the DSP that
         // path itself (an absolute path first, its own fallbacks after), the system's DSP search paths untouched
         if (!o.backend_dir.empty()) setenv("GGML_HEXAGON_LIBHTP_DIR", o.backend_dir.c_str(), 1);
+#if defined(__ANDROID__)
+        // two NPU sessions, as GenieX opens on Android: HTP0 for the language model, HTP1 for the vision encoder
+        if (!getenv("GGML_HEXAGON_DEVICES") && !getenv("GGML_HEXAGON_NDEV")) setenv("GGML_HEXAGON_DEVICES", "2", 0);
+#endif
         // the GPU keeps its compiled OpenCL programs here between runs
         if (!o.cache_dir.empty()) setenv("GGML_OPENCL_KERNEL_CACHE_DIR", o.cache_dir.c_str(), 1);
         // the CPU backend in its variants (baseline ARMv8, dot product + fp16, int8 matrix multiply…): the best
