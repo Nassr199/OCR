@@ -83,7 +83,6 @@ enum class SettingsPage(val title: String, val emoji: String) {
     READING("القراءة والأداء", "⚡"),
     VIDEO("الفيديو", "🎬"),
     BACKGROUND("العمل في الخلفية", "🔋"),
-    CLEAN("الأسطر والتشكيل", "🧹"),
     MERGE("دمج المقاطع", "🔗"),
     SRT("ملف الترجمة", "📄"),
     LENS("Google Lens", "🔎"),
@@ -173,7 +172,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             // 3.0.45: the guided setup again (SetupFlow.kt): video processing, merging, images, one step at a time
             SettingsRow("🧭", "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
             Entry(SettingsPage.READING, onOpen, selected,
-                "Lens وVision ${u.workersLens} • الذكاء الاصطناعي ${u.workersAi} • إعادة ${u.retries}")
+                "Lens وVision: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
                 "كل إطار", "السطر يُعرف بحروفه", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
             ).filterNotNull().joinToString(" • "))
@@ -182,7 +181,6 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
                 if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج ضبطًا ليكمل والشاشة مطفأة", last = true)
         }
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
-            Entry(SettingsPage.CLEAN, onOpen, selected, (if (u.classicOneLine) "Lens وVision: سطر واحد" else "Lens وVision: كما في الصورة") + (if (u.strip) " • التشكيل محذوف" else ""))
             Entry(SettingsPage.MERGE, onOpen, selected, vm.mergeLabel(u.merge))
             Entry(SettingsPage.SRT, onOpen, selected, listOf(
                 if (u.bom) "UTF-8 مع BOM" else "UTF-8",
@@ -274,19 +272,19 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
     when (p) {
         SettingsPage.APPEARANCE -> AppearancePage(s)
         SettingsPage.READING -> {
-            SettingsCard("العمليات المتوازية") {
+            SettingsCard("الطلبات المتزامنة") {
                 SliderRow("Google Lens / Vision", "${u.workersLens}", u.workersLens.toFloat(), 1f..8f, 6,
                     onChange = { u.workersLens = it.roundToInt() }, onDone = { s.workersLens = u.workersLens })
-                Hint("يشترك فيه Google Lens وGoogle Vision. الأكثر من 6 قد يجعل Google توقف الطلبات مؤقتًا.")
+                Hint("الحد الأعلى للصور المرسلة في الوقت نفسه إلى Google Lens وGoogle Vision.")
                 Spacer(Modifier.height(8.dp))
                 SliderRow("Gemini / OpenRouter", "${u.workersAi}", u.workersAi.toFloat(), 1f..12f, 10,
                     onChange = { u.workersAi = it.roundToInt() }, onDone = { s.workersAi = u.workersAi })
-                Hint("إذا كانت الخدمة مزدحمة (429) يقلّ العدد تلقائيًا ثم يعود تدريجيًا.")
+                Hint("الحد الأعلى للصور المرسلة في الوقت نفسه إلى Gemini وOpenRouter. إذا ردّت أي خدمة بأنها مزدحمة يُخفَّض العدد تلقائيًا ثم يعود تدريجيًا.")
             }
-            SettingsCard("الأخطاء") {
-                SliderRow("عدد مرات إعادة المحاولة", "${u.retries}", u.retries.toFloat(), 0f..10f, 9,
+            SettingsCard("إعادة المحاولة") {
+                SliderRow("المحاولات لكل صورة", "${u.retries}", u.retries.toFloat(), 0f..10f, 9,
                     onChange = { u.retries = it.roundToInt() }, onDone = { s.retries = u.retries })
-                Hint("تُعاد الصورة إذا انقطعت الشبكة أو تعطلت الخدمة مؤقتًا. إذا كانت الخدمة مزدحمة (429) يطول الانتظار وتتضاعف المحاولات. المفتاح الخاطئ أو نفاد الرصيد يوقف المهمة فورًا.")
+                Hint("تُعاد الصورة إذا انقطعت الشبكة أو تعطلت الخدمة مؤقتًا، وتُقرأ الصور التي فشلت مرة أخرى في نهاية المهمة. المفتاح غير الصالح أو نفاد الرصيد يوقف المهمة فورًا.")
             }
         }
 
@@ -346,22 +344,6 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         }
 
         SettingsPage.BACKGROUND -> BackgroundPage(vm)
-
-        SettingsPage.CLEAN -> {
-            SettingsCard("Google Lens وGoogle Vision") {
-                ChoiceList(
-                    listOf(
-                        ChoiceItem(false, "كما في الصورة (موصى به)", "تبقى الأسطر وشرطات الحوار وعلامات الترقيم كما تظهر في الترجمة. تُحذف أسماء الطاقم اللاتينية والحروف الشاردة من الخلفية."),
-                        ChoiceItem(true, "سطر واحد بلا تشكيل", "تُجمع الأسطر في سطر واحد، وتُحذف شرطات الحوار والتشكيل.")
-                    ),
-                    u.classicOneLine
-                ) { u.classicOneLine = it; s.classicOneLine = it }
-            }
-            SettingsCard("كل المحركات") {
-                SwitchRow("حذف التشكيل", "يحذف كل الحركات من الترجمة.", u.strip) { u.strip = it; s.stripDiacritics = it }
-            }
-
-        }
 
         SettingsPage.MERGE -> SettingsCard("طريقة الدمج") {
             ChoiceList(

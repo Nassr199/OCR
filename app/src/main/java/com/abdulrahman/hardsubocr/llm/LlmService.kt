@@ -44,6 +44,7 @@ class LlmService : Service() {
                         writeString(LlmNative.devices)
                         writeString(LlmNative.cpu)
                         writeLong(LlmNative.loadMs)
+                        writeString(LlmNative.notes)
                     }
                     return true
                 }
@@ -62,7 +63,7 @@ class LlmService : Service() {
                         if (a != null) {
                             writeInt(1)
                             writeString(a.text)
-                            writeIntArray(intArrayOf(a.imageTokens, a.promptTokens, a.outTokens, a.encodeMs, a.genMs, a.finish))
+                            writeIntArray(intArrayOf(a.imageTokens, a.promptTokens, a.outTokens, a.encodeMs, a.genMs, a.finish, a.visionMs, a.imageDecodeMs))
                         } else {
                             writeInt(0)
                             writeString(r.exceptionOrNull()?.message ?: "error")

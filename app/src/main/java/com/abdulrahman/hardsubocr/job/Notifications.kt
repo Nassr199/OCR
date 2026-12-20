@@ -17,6 +17,8 @@ object Notifications {
     const val CH_DONE = "extraction_done"
     const val ID_PROGRESS = 1001
     const val ID_DONE = 1002
+    /** 3.0.48: a local model's download (ModelDownloadService). */
+    const val ID_DOWNLOAD = 1003
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -36,6 +38,9 @@ object Notifications {
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
+
+    /** Opens the app (the download notification). */
+    fun openAppIntent(context: Context): PendingIntent = openApp(context)
 
     private fun stopAction(context: Context): PendingIntent = PendingIntent.getService(
         context, 1,

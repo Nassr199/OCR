@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.abdulrahman.hardsubocr.core.AiConsensus
 import com.abdulrahman.hardsubocr.core.AiUsage
 import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAnswer
 import com.abdulrahman.hardsubocr.core.LocalAccel
 import com.abdulrahman.hardsubocr.core.LocalDetail
 import com.abdulrahman.hardsubocr.core.LocalModel
@@ -86,7 +87,8 @@ class LocalModelsUi(
         private set
     private var poll: Job? = null
 
-    class Test(val ok: Boolean, val text: String)
+    /** The model test's result; 3.0.48: [details] is the technical report (copyable) for the phone's model. */
+    class Test(val ok: Boolean, val text: String, val details: String = "")
 
     var test by mutableStateOf<Test?>(null)
         private set
@@ -169,13 +171,13 @@ class LocalModelsUi(
     fun deviceName(device: String): String {
         val base = device.substringBefore(" (")
         val name = when {
-            base.startsWith("HTP") -> "وحدة الذكاء (Hexagon)"
+            base.startsWith("HTP") -> "المعالج العصبي (Hexagon)"
             base.startsWith("GPU") || base.contains("OpenCL", true) || base.contains("Vulkan", true) -> "المعالج الرسومي"
             base == "CPU" -> "المعالج المركزي"
             else -> base
         }
         val why = device.substringAfter(" (", "").removeSuffix(")")
-        return if (why.isEmpty()) name else "$name — لم يُستعمل غيره: $why"
+        return if (why.isEmpty()) name else "$name (تعذّر المطلوب: $why)"
     }
 
     fun chooseDetail(d: LocalDetail) { selected?.let { update(it.copy(detail = d)) }; test = null }
@@ -337,21 +339,34 @@ class LocalModelsUi(
             try {
                 val engine = LocalJob.engine(context, Net.transport, m, runtime, serverUrl, serverModel, serverKey, 1, s.subLang, AiUsage())
                 val img = withContext(Dispatchers.Default) { LocalJob.sample() }
-                val text = withTimeout(300_000) { engine.recognize(img) }
-                val sec = (System.currentTimeMillis() - t0) / 1000.0
+                val onPhone = runtime == LocalRuntime.DEVICE
+                // 3.0.48: on the phone the first reading also loads the model and prepares the device (the GPU builds its
+                // programs the first time): the speed is the second reading's, timed stage by stage
+                val first = withTimeout(300_000) { engine.recognize(img) }
+                val firstSec = (System.currentTimeMillis() - t0) / 1000.0
+                val warm = engine.last
+                val text = if (onPhone) withTimeout(300_000) { engine.recognize(img) } else first
                 val a = engine.last
-                val readSec = a?.let { (it.encodeMs + it.genMs) / 1000.0 }?.takeIf { it > 0 }
-                val timing = if (readSec != null && runtime == LocalRuntime.DEVICE) {
-                    "قراءة الصورة ${fmt(readSec)} ث" + (if (sec - readSec >= 0.5) " (وتحميل النموذج ${fmt(sec - readSec)} ث، مرة واحدة في كل مهمة)" else "") +
-                        engine.device.takeIf { it.isNotEmpty() }?.let { " — على ${deviceName(it)}" }.orEmpty()
-                } else "${fmt(sec)} ث"
+                val timing: String
+                val details: String
+                if (onPhone && a != null && a.encodeMs + a.genMs > 0) {
+                    val readSec = (a.encodeMs + a.genMs) / 1000.0
+                    val where = engine.device.takeIf { it.isNotEmpty() }?.let { " على ${deviceName(it)}" }.orEmpty()
+                    timing = "زمن القراءة ${fmt(readSec)} ث$where" +
+                        "\nترميز الصورة ${fmt(a.visionMs / 1000.0)} ث · قراءة رموزها ${fmt(a.imageDecodeMs / 1000.0)} ث · الكتابة ${fmt(a.genMs / 1000.0)} ث (${a.outTokens} رمز)" +
+                        "\nأول قراءة مع تحميل النموذج وتهيئته ${fmt(firstSec)} ث، وتحدث مرة واحدة في كل مهمة"
+                    details = testReport(engine.device, a, warm, firstSec)
+                } else {
+                    timing = "${fmt(firstSec)} ث"
+                    details = ""
+                }
                 val same = AiConsensus.key(text) == AiConsensus.key(LocalJob.SAMPLE_TEXT)
                 test = when {
-                    text.isBlank() -> Test(false, "⚠️ النموذج يعمل لكنه لم يقرأ نصًا في صورة التجربة «${LocalJob.SAMPLE_TEXT}» — $timing")
-                    text.trim() == LocalJob.SAMPLE_TEXT -> Test(true, "✓ قرأ «$text» كما كُتبت — $timing")
+                    text.isBlank() -> Test(false, "⚠️ يعمل النموذج لكنه لم يقرأ نصًا في صورة التجربة «${LocalJob.SAMPLE_TEXT}»\n$timing", details)
+                    text.trim() == LocalJob.SAMPLE_TEXT -> Test(true, "✓ قرأ «$text» كما كُتبت\n$timing", details)
                     // the same letters; the tashkeel or the spacing differ (as the cross-check compares readings)
-                    same -> Test(true, "✓ قرأ «$text»: الحروف صحيحة، والتشكيل يختلف عن «${LocalJob.SAMPLE_TEXT}» — $timing")
-                    else -> Test(false, "⚠️ قرأ «${text.replace('\n', ' ').take(80)}» والمكتوب «${LocalJob.SAMPLE_TEXT}» — $timing")
+                    same -> Test(true, "✓ قرأ «$text»: الحروف صحيحة والتشكيل مختلف عن «${LocalJob.SAMPLE_TEXT}»\n$timing", details)
+                    else -> Test(false, "⚠️ قرأ «${text.replace('\n', ' ').take(80)}» والمكتوب «${LocalJob.SAMPLE_TEXT}»\n$timing", details)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -366,6 +381,17 @@ class LocalModelsUi(
     }
 
     private fun fmt(v: Double) = "%.1f".format(java.util.Locale.US, v)
+
+    /** 3.0.48: the model test's technical report: the device, the threads, each stage's time, and llama.cpp's load report. */
+    private fun testReport(device: String, a: LocalAnswer, warm: LocalAnswer?, firstSec: Double): String = buildString {
+        appendLine("HardSub OCR ${com.abdulrahman.hardsubocr.BuildConfig.VERSION_NAME} · ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}")
+        appendLine("SoC: ${if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else android.os.Build.HARDWARE}")
+        appendLine("model: ${effective?.name.orEmpty()} · accelerator: ${accel.key} · device: $device · threads: ${LocalModelStore.threads()}")
+        appendLine("reading 2: encode ${a.encodeMs} ms (vision ${a.visionMs} · picture tokens ${a.imageDecodeMs}) · write ${a.genMs} ms · tokens: picture ${a.imageTokens}, prompt ${a.promptTokens}, answer ${a.outTokens}")
+        if (warm != null) appendLine("reading 1: encode ${warm.encodeMs} ms (vision ${warm.visionMs} · picture tokens ${warm.imageDecodeMs}) · write ${warm.genMs} ms · with load ${"%.2f".format(java.util.Locale.US, firstSec)} s")
+        val notes = com.abdulrahman.hardsubocr.llm.LlmClient.loadNotes.trim()
+        if (notes.isNotEmpty()) { appendLine("— llama.cpp —"); append(notes) }
+    }
 
     /** The app's screenshots on the JVM only: the panel's states without files, downloads or a model. */
     internal fun preview(

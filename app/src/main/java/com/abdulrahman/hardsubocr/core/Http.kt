@@ -51,13 +51,16 @@ enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION, LOCAL }
  */
 val EngineKind.isClassicOcr: Boolean get() = this == EngineKind.LENS || this == EngineKind.VISION
 
+/** 3.0.48: engines whose answer to the same picture can change (Gemini, OpenRouter): an empty one is read again. */
+val EngineKind.rereadsEmpty: Boolean get() = this == EngineKind.GEMINI || this == EngineKind.OPENROUTER
+
 /**
  * Version of the classic-OCR reading (Lens/Vision request, text assembly, cleaning). Part of their
  * resume-memory identity: bump it whenever any of that changes, so a re-run never replays a reading
  * made by an older version (before 2.7.6 Lens's identity never changed, and every re-run of the same
  * video got its first reading back instantly).
  */
-const val CLASSIC_OCR_VERSION = 8
+const val CLASSIC_OCR_VERSION = 9  // 9 = 3.0.48: tatweel kept, Persian forms mapped, letters trusted only when complete
 
 class PreparedImage(
     val bytes: ByteArray,

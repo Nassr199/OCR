@@ -111,10 +111,14 @@ private fun breaksWord(r: TextLayoutResult, text: String): Boolean {
 
 /**
  * A short label in a narrow place (a segment, a tab) that never breaks inside a word — 3.0.13: «منخف/ض»
- * on phones with a larger display or font size. Measured once per place: with Thmanyah's swash when it
- * fits; when a word does not fit its line, without the swash (its tail widens the word), then smaller
- * in steps down to [minScale] of [fontSize]. Lines break only between words. The line height follows
- * the size, so large system text does not push the label out of a short place.
+ * on phones with a larger display or font size. Measured once per place, smaller in steps down to
+ * [minScale] of [fontSize] when a word does not fit its line. Lines break only between words. The line
+ * height follows the size, so large system text does not push the label out of a short place.
+ *
+ * 3.0.48: no swash by default. A label took the swash when its tail fitted and dropped it when it did not,
+ * so the same segment looked different from phone to phone (the display size and font size decide the
+ * width: «منخفض» with its tail on one phone, without it on another), and neighbouring labels each took one,
+ * which Thmanyah's guide rules out (never on two neighbouring words). [swash] keeps the old behaviour.
  */
 @Composable
 fun FitLabel(
@@ -125,9 +129,10 @@ fun FitLabel(
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
     textAlign: TextAlign? = null,
-    minScale: Float = 0.7f
+    minScale: Float = 0.7f,
+    swash: Boolean = false
 ) {
-    val swashed = swashTitle(text)
+    val swashed = if (swash) swashTitle(text) else remember(text) { AnnotatedString(text) }
     val plain = remember(text) { AnnotatedString(text) }
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val base = LocalTextStyle.current

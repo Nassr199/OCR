@@ -130,7 +130,7 @@ class JobRunner(
                 is Source.Video -> "فيديو ${s.name} • منطقة ${s.roi.normalized()}"
             }
         ).append('\n')
-        append("العمليات المتوازية ").append(req.workers).append(" • إعادة ").append(req.retries)
+        append("الطلبات المتزامنة ").append(req.workers).append(" • المحاولات ").append(req.retries)
             .append(" • تنظيف ").append(req.cleanMode).append(" • دمج ").append(req.mergeMode)
             .append(" • تحسين الصور ").append(req.enhance).append(" • استئناف ").append(req.resume)
         if (req.source is Source.Video) {
@@ -254,6 +254,14 @@ class JobRunner(
                     if (limit < workers) "⇣ الخدمة مزدحمة: تُرسل الآن $limit صورة في الوقت نفسه بدل $workers، ويعود العدد تدريجيًا"
                     else "⇡ عادت الطلبات المتزامنة إلى $workers"
                 )
+            }
+
+            override fun onReread(item: OcrItem) {
+                addLog("↻ ${item.name}: لم يُعِد النموذج نصًا، تُقرأ الصورة مرة أخرى")
+            }
+
+            override fun onSecondPass(count: Int) {
+                addLog("↻ إعادة قراءة $count صورة لم تُقرأ في المرور الأول")
             }
         }
     )
@@ -415,6 +423,12 @@ class JobRunner(
             addLog("⚖ التحقق المزدوج: اتفقت القراءتان في ${crossAgreed.get()} صورة، وحسمت قراءة ثالثة ${crossDecided.get()} صورة")
         }
         val st = pipeline?.stats
+        if (st != null && st.reread.get() > 0) {
+            addLog("↻ ${st.reread.get()} صورة أعاد لها النموذج إجابة فارغة فقُرئت مرة أخرى، وظهرت ترجمة في ${st.rereadFound.get()} منها")
+        }
+        if (st != null && st.secondPass.get() > 0) {
+            addLog("↻ المرور الثاني: قُرئت ${st.secondPassOk.get()} من ${st.secondPass.get()} صورة فشلت في المرور الأول")
+        }
         DiagLog.i(
             "Job",
             "$how بعد ${Timestamps.human((System.currentTimeMillis() - startedAt) / 1000.0)} • " +

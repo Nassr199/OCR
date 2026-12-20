@@ -207,7 +207,10 @@ class LocalAnswer(
     val outTokens: Int = 0,
     val imageTokens: Int = 0,
     val encodeMs: Int = 0,
-    val genMs: Int = 0
+    val genMs: Int = 0,
+    /** 3.0.48, the phone's model: of [encodeMs], the vision encoder and the language model on the picture's tokens. */
+    val visionMs: Int = 0,
+    val imageDecodeMs: Int = 0
 )
 
 /** Reads one picture with one instruction: on the phone or on a server. */
@@ -270,7 +273,7 @@ class LocalDeviceRunner(
                 LlmNative.FINISH_LOOP -> "repetition"
                 else -> "cancelled"
             }
-            LocalAnswer(a.text, finish, a.promptTokens, a.outTokens, a.imageTokens, a.encodeMs, a.genMs)
+            LocalAnswer(a.text, finish, a.promptTokens, a.outTokens, a.imageTokens, a.encodeMs, a.genMs, a.visionMs, a.imageDecodeMs)
         }
     }
 

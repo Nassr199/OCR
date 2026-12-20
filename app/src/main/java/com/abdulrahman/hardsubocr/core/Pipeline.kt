@@ -65,6 +65,12 @@ object Cleaner {
 }
 
 /** tenacity wait_random_exponential(multiplier=1, min=2, max=20) + a retry ceiling. */
+/** 3.0.48: the pause before the failed pictures' second pass, so a crowded service has calmed down. */
+const val SECOND_PASS_PAUSE_MS = 5_000L
+
+/** 3.0.48: the second pass stops after this many pictures in a row fail again. */
+const val SECOND_PASS_GIVE_UP = 3
+
 class RetryPolicy(val maxRetries: Int = 6, val minDelayMs: Long = 2_000, val maxDelayMs: Long = 20_000) {
     fun delayFor(attempt: Int, hintMs: Long?): Long {
         if (hintMs != null) return if (hintMs <= 0) 0 else hintMs + Random.nextLong(0, 750)
@@ -155,6 +161,12 @@ interface PipelineListener {
 
     /** The number of requests sent at once changed ([AdaptiveLimit]): [limit] of [workers]. */
     fun onLimit(limit: Int, workers: Int) {}
+
+    /** 3.0.48: an AI engine answered nothing for [item] and it is read once more. */
+    fun onReread(item: OcrItem) {}
+
+    /** 3.0.48: after every picture had its turn, [count] that failed are read once more. */
+    fun onSecondPass(count: Int) {}
 }
 
 interface OcrCache {
@@ -172,6 +184,12 @@ class PipelineStats {
     /** AI cross-check: images whose two readings agreed, and images a third reading decided. */
     val crossAgreed = AtomicInteger()
     val crossDecided = AtomicInteger()
+    /** 3.0.48: empty AI answers read again, and how many of them had a subtitle after all. */
+    val reread = AtomicInteger()
+    val rereadFound = AtomicInteger()
+    /** 3.0.48: failed pictures read again at the end, and how many of them were read then. */
+    val secondPass = AtomicInteger()
+    val secondPassOk = AtomicInteger()
 }
 
 class OcrPipeline(
@@ -189,7 +207,9 @@ class OcrPipeline(
     /** Extra part of the resume-memory key (settings that change the reading but not the engine id). */
     private val keySuffix: String = "",
     /** Gemini/OpenRouter: read each image from two pictures, a third deciding when they differ ([AiConsensus]). */
-    private val crossCheck: Boolean = false
+    private val crossCheck: Boolean = false,
+    /** 3.0.48: pause before the failed pictures' second pass ([run]); tests pass 0. */
+    private val secondPassPauseMs: Long = SECOND_PASS_PAUSE_MS
 ) {
     private val workers = concurrency.coerceIn(1, 16)
 
@@ -219,16 +239,46 @@ class OcrPipeline(
     /** Every resume-memory key of this engine and its settings starts with this. */
     val cachePrefix: String get() = "${engine.cacheId}|"
 
-    /** Consumes [items] with N parallel workers until the channel is closed. */
-    suspend fun run(items: ReceiveChannel<OcrItem>) = coroutineScope {
-        repeat(workers) {
-            launch(dispatcher) {
-                for (item in items) process(item)
+    /** 3.0.48: pictures that failed in the first pass, read once more at the end ([run]). */
+    private val failedItems = ConcurrentLinkedQueue<OcrItem>()
+
+    /**
+     * Consumes [items] with N parallel workers until the channel is closed. 3.0.48: then every picture
+     * that failed (a crowded service, a cut answer, the network) is read once more, after a pause, so a
+     * passing problem does not leave a subtitle out of the file.
+     */
+    suspend fun run(items: ReceiveChannel<OcrItem>) {
+        coroutineScope {
+            repeat(workers) {
+                launch(dispatcher) {
+                    for (item in items) process(item)
+                }
+            }
+        }
+        val again = generateSequence { failedItems.poll() }.toList()
+        if (again.isEmpty()) return
+        listener.onSecondPass(again.size)
+        delay(secondPassPauseMs)
+        stats.secondPass.addAndGet(again.size)
+        secondPassStreak.set(0)
+        val queue = ConcurrentLinkedQueue(again)
+        coroutineScope {
+            repeat(minOf(workers, again.size)) {
+                launch(dispatcher) {
+                    // The service still refusing after [SECOND_PASS_GIVE_UP] pictures in a row: the rest stay failed
+                    // rather than each waiting through its retries again.
+                    while (secondPassStreak.get() < SECOND_PASS_GIVE_UP) {
+                        val item = queue.poll() ?: break
+                        process(item, secondPass = true)
+                    }
+                }
             }
         }
     }
 
-    private suspend fun process(item: OcrItem) {
+    private val secondPassStreak = AtomicInteger(0)
+
+    private suspend fun process(item: OcrItem, secondPass: Boolean = false) {
         val ck = cacheKey(item)
         cache?.get(ck)?.let { cachedText ->
             stats.processed.incrementAndGet(); stats.cached.incrementAndGet()
@@ -269,7 +319,22 @@ class OcrPipeline(
                 val prepared = preparer.prepare(bytes, item.name, engine.kind)
                     .let { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name) }
                 val raw = recognizeWithRetry(item, prepared)
-                Cleaner.clean(raw, cleanMode, stripDiacritics).also { logDropped(item, raw, it) }
+                val first = Cleaner.clean(raw, cleanMode, stripDiacritics).also { logDropped(item, raw, it) }
+                // 3.0.48: an AI model sometimes answers nothing for a picture with a subtitle (measured: Gemini 4
+                // Hydrogen, the same picture empty in two readings of three). An empty answer is read once more;
+                // the classic OCR engines and local models give the same answer every time, so they are not.
+                if (first.isEmpty() && engine.kind.rereadsEmpty) {
+                    stats.reread.incrementAndGet()
+                    listener.onReread(item)
+                    val raw2 = recognizeWithRetry(item, prepared)
+                    Cleaner.clean(raw2, cleanMode, stripDiacritics).also {
+                        logDropped(item, raw2, it)
+                        if (it.isNotEmpty()) {
+                            stats.rereadFound.incrementAndGet()
+                            DiagLog.i("ocr", "${item.name}: empty answer, read again → «${oneLine(it)}»")
+                        }
+                    }
+                } else first
             }
             cache?.put(ck, text)
             consecutiveFailures.set(0)
@@ -286,7 +351,19 @@ class OcrPipeline(
             ItemOutcome.Failed(describeError(e))
         }
 
-        stats.processed.incrementAndGet()
+        if (secondPass) {
+            // The picture was counted (done, failed) in the first pass: only a success changes the counts.
+            failures.removeAll { it.first == item.name }
+            if (outcome is ItemOutcome.Failed) {
+                failures.add(item.name to outcome.message)
+                secondPassStreak.incrementAndGet()
+                listener.onItem(item, outcome)
+                return
+            }
+            secondPassStreak.set(0)
+            stats.failed.decrementAndGet()
+            stats.secondPassOk.incrementAndGet()
+        } else stats.processed.incrementAndGet()
         when (outcome) {
             is ItemOutcome.Text -> {
                 stats.ok.incrementAndGet()
@@ -303,6 +380,7 @@ class OcrPipeline(
             is ItemOutcome.Failed -> {
                 stats.failed.incrementAndGet()
                 failures.add(item.name to outcome.message)
+                failedItems.add(item)
                 if (consecutiveFailures.incrementAndGet() >= breakerThreshold) {
                     listener.onItem(item, outcome)
                     throw OcrError.Fatal("فشلت $breakerThreshold صور متتالية — آخر خطأ: ${outcome.message}")

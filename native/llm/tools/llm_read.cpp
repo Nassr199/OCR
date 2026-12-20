@@ -37,6 +37,7 @@ int main(int argc, char ** argv) {
     if (getenv("DUMP_PROMPT")) fprintf(stderr, "PROMPT<<%s>>\n", hsocr_llm::debug_prompt(prompt, true).c_str());
     const auto inf = hsocr_llm::info();
     fprintf(stderr, "arch=%s · device=%s · devices=%s · %s\n", inf.arch.c_str(), inf.device.c_str(), inf.devices.c_str(), inf.cpu.c_str());
+    if (!inf.notes.empty()) fprintf(stderr, "load report:\n%s", inf.notes.c_str());
     for (int i = 5; i < argc; i++) {
         std::ifstream f(argv[i], std::ios::binary);
         const std::vector<uint8_t> b((std::istreambuf_iterator<char>(f)), {});
@@ -46,8 +47,8 @@ int main(int argc, char ** argv) {
         std::string line;
         for (char ch : out) { if (ch == '\n') line += " \xE2\x8F\x8E "; else line += ch; }
         const std::string path = argv[i];
-        printf("%s\t%s\timg=%d prompt=%d out=%d enc=%.0fms gen=%.0fms fin=%d\t%s\n", path.substr(path.rfind('/') + 1).c_str(), ok ? "ok" : err.c_str(),
-               st.image_tokens, st.prompt_tokens, st.out_tokens, st.encode_ms, st.gen_ms, st.finish, line.c_str());
+        printf("%s\t%s\timg=%d prompt=%d out=%d enc=%.0fms (vision %.0f, picture tokens %.0f) gen=%.0fms fin=%d\t%s\n", path.substr(path.rfind('/') + 1).c_str(), ok ? "ok" : err.c_str(),
+               st.image_tokens, st.prompt_tokens, st.out_tokens, st.encode_ms, st.vision_ms, st.image_decode_ms, st.gen_ms, st.finish, line.c_str());
         fflush(stdout);
     }
     hsocr_llm::unload();

@@ -104,12 +104,12 @@ class Settings(context: Context) {
         set(v) = putBool("vision_document", v)
 
     /**
-     * Google Lens / Vision text shape: false (default) = as on screen (lines, dialogue dashes,
-     * punctuation); true = one line without tashkeel (the PRO program's cleaning).
+     * Google Lens / Vision text shape: as on screen (lines, dialogue dashes, punctuation, tashkeel). 3.0.48: the
+     * one-line choice without tashkeel (the PRO program's cleaning) is gone — the text is kept as it is drawn.
      */
     var classicOneLine: Boolean
-        get() = sp.getBoolean("classic_one_line", false)
-        set(v) = putBool("classic_one_line", v)
+        get() = false
+        @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
     /** Google Lens: extra looks at a picture whose first reading is suspicious (ClassicViews). */
     var lensMultiView: Boolean
@@ -241,9 +241,10 @@ class Settings(context: Context) {
         get() = sp.getString("last_error_report", null)
         set(v) = put("last_error_report", v)
 
+    /** 3.0.48: removing every mark from the subtitle is gone — the text is kept as it is drawn. */
     var stripDiacritics: Boolean
-        get() = sp.getBoolean("strip_diacritics", false)
-        set(v) = putBool("strip_diacritics", v)
+        get() = false
+        @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
     var bom: Boolean
         get() = sp.getBoolean("bom", true)

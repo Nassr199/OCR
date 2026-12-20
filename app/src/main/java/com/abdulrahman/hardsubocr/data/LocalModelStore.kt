@@ -24,10 +24,11 @@ import kotlin.coroutines.coroutineContext
  * models folder — app-specific storage, gone with the app, no permission needed — holding its two GGUF files.
  *
  * They come in two ways: copied from the phone (the system's file picker; each file's header is read first, so a
- * file that is not a GGUF model or vision file is refused before anything is copied), or downloaded by the system's
- * download manager (it keeps going with the app in the background, resumes after a dropped connection, and shows
- * its progress in the notifications). Every file is hashed (SHA-256) as it comes in; a known model's download must
- * match its hash or it is thrown away.
+ * file that is not a GGUF model or vision file is refused before anything is copied), or downloaded. 3.0.48: the
+ * app downloads them itself over several connections at once ([ModelDownloads]: it keeps going in the background,
+ * continues after a dropped connection or a stopped app, and shows its progress in the notifications); Android's
+ * download manager read a file over one connection, whose speed the CDN caps and each phone's own download manager
+ * decides. Every file is hashed (SHA-256); a known model's download must match its hash or it is thrown away.
  */
 class LocalModelStore(private val context: Context) {
 
@@ -147,15 +148,25 @@ class LocalModelStore(private val context: Context) {
 
     // ------------------------------------------------------------------ downloads
 
-    /** A download in progress: the model it becomes and the download manager's ids of its two files. */
+    /**
+     * A download in progress: the model it becomes and its files. [ids]: the system download manager's ids of a
+     * download 3.0.47 started (still followed there); 3.0.48's own downloads have none ([inApp]).
+     */
     class Download(val id: String, val name: String, val preset: String?, val files: List<String>, val urls: List<String>, val ids: List<Long>, val sha: List<String>) {
-        fun ser(): String = listOf(id, name, preset.orEmpty(), files.joinToString("\u001E"), urls.joinToString("\u001E"), ids.joinToString("\u001E"), sha.joinToString("\u001E")).joinToString("\u001F")
+        fun ser(): String = listOf(id, name, preset.orEmpty(), files.joinToString("\u001E"), urls.joinToString("\u001E"), ids.joinToString("\u001E"), sha.joinToString("\u001E"), sizes.joinToString("\u001E")).joinToString("\u001F")
+
+        val inApp: Boolean get() = ids.isEmpty()
+
+        /** The files' sizes known beforehand (a model from the list), 0 when unknown. */
+        var sizes: List<Long> = emptyList()
 
         companion object {
             fun parse(s: String?): Download? = runCatching {
                 val p = s!!.split('\u001F')
                 fun list(i: Int) = p[i].split('\u001E').filter { it.isNotEmpty() }
-                Download(p[0], p[1], p[2].ifEmpty { null }, list(3), list(4), list(5).map { it.toLong() }, p[6].split('\u001E'))
+                Download(p[0], p[1], p[2].ifEmpty { null }, list(3), list(4), list(5).map { it.toLong() }, p[6].split('\u001E')).also { d ->
+                    d.sizes = p.getOrNull(7)?.split('\u001E')?.mapNotNull { it.toLongOrNull() }.orEmpty()
+                }
             }.getOrNull()
         }
     }
@@ -167,29 +178,28 @@ class LocalModelStore(private val context: Context) {
     private fun dlFolder(id: String) = File(root, ".dl/$id")
 
     /**
-     * Hands the files to the system's download manager. [sha]: the files' known hashes ("" when unknown). The
-     * download goes on in the background; [state] tells how far it is.
+     * Starts the files' download in the app ([ModelDownloads]). [sha]: the files' known hashes ("" when unknown).
+     * The download goes on in the background; [state] tells how far it is.
      */
     fun startDownload(id: String, name: String, preset: String?, urls: List<String>, files: List<String>, sha: List<String>, sizes: List<Long>): Download {
         if (context.getExternalFilesDir("models") == null) throw IOException("تخزين الجوال غير متاح الآن")
         val need = sizes.sum()
         if (need > 0 && freeBytes() < need + 256L * 1024 * 1024) throw IOException("المساحة الفارغة لا تكفي: يحتاج ${gb(need)} وفي الجوال ${gb(freeBytes())}")
         val dir = dlFolder(id)
+        ModelDownloads.cancel(id)
         dir.listFiles()?.forEach { it.delete() }
         dir.mkdirs()
-        val ids = urls.mapIndexed { i, u ->
-            val req = DownloadManager.Request(Uri.parse(u))
-                .setTitle("HardSub OCR · ${files[i]}")
-                .setDescription(name)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setAllowedOverMetered(true)
-                .setDestinationInExternalFilesDir(context, "models", ".dl/$id/${files[i]}")
-            dm.enqueue(req)
-        }
-        return Download(id, name, preset, files, urls, ids, sha)
+        val d = Download(id, name, preset, files, urls, emptyList(), sha).also { it.sizes = sizes }
+        ModelDownloads.start(context, id, name, urls, files.map { File(dir, it) }, sizes)
+        return d
     }
 
     fun state(d: Download): DownloadState {
+        if (d.inApp) {
+            // a download the process lost (the app was closed) continues from its last complete piece
+            val a = ModelDownloads.get(d.id) ?: ModelDownloads.start(context, d.id, d.name, d.urls, d.files.map { File(dlFolder(d.id), it) }, d.sizes)
+            return DownloadState(a.done, a.total, a.finished, a.error)
+        }
         var done = 0L
         var total = 0L
         var allOk = true
@@ -217,7 +227,8 @@ class LocalModelStore(private val context: Context) {
     }
 
     fun cancel(d: Download) {
-        runCatching { dm.remove(*d.ids.toLongArray()) }
+        ModelDownloads.cancel(d.id)
+        if (!d.inApp) runCatching { dm.remove(*d.ids.toLongArray()) }
         dlFolder(d.id).let { dir -> dir.listFiles()?.forEach { it.delete() }; dir.delete() }
     }
 
@@ -270,7 +281,8 @@ class LocalModelStore(private val context: Context) {
                 preset = preset?.id, thinks = mh.thinks
             )
         } finally {
-            runCatching { dm.remove(*d.ids.toLongArray()) }
+            ModelDownloads.forget(d.id)
+            if (!d.inApp) runCatching { dm.remove(*d.ids.toLongArray()) }
             dir.listFiles()?.forEach { it.delete() }
             dir.delete()
         }

@@ -61,11 +61,14 @@ class LlmClient(context: Context) : LocalModelHost {
                     val devices = reply.readString().orEmpty()
                     val cpu = reply.readString().orEmpty()
                     val ms = reply.readLong()
+                    val notes = reply.readString().orEmpty()
                     if (err != null) throw OcrError.Fatal("تعذّر تحميل النموذج المحلي: $err")
                     onDevice = device
+                    loadNotes = notes
                     if (lastLoaded != config) {
                         lastLoaded = config
                         DiagLog.i("ai", "local model loaded in $ms ms: $arch · on $device · ${config.threads} threads · picture ${config.minImageTokens}–${config.maxImageTokens} tokens · devices: $devices · $cpu")
+                        if (notes.isNotBlank()) DiagLog.i("ai", "llama.cpp load report:\n" + notes.trim())
                     }
                     device
                 } finally {
@@ -96,7 +99,7 @@ class LlmClient(context: Context) : LocalModelHost {
                         if (reply.readInt() == 1) {
                             val text = reply.readString().orEmpty()
                             val s = reply.createIntArray() ?: IntArray(6)
-                            LlmNative.Answer(text, s[0], s[1], s[2], s[3], s[4], s[5])
+                            LlmNative.Answer(text, s[0], s[1], s[2], s[3], s[4], s[5], s.getOrElse(6) { 0 }, s.getOrElse(7) { 0 })
                         } else {
                             throw OcrError.Failed("النموذج المحلي لم يقرأ الصورة: ${reply.readString()}")
                         }
@@ -220,6 +223,10 @@ class LlmClient(context: Context) : LocalModelHost {
         @Volatile private var attempt: LlmNative.Config? = null
         /** Where the model was loaded (llama.cpp's device name, "CPU…" for the processor); null while loading. */
         @Volatile private var onDevice: String? = null
+
+        /** 3.0.48: llama.cpp's report of the last load (each part's device, layers on the GPU, hops, missing operations). */
+        @Volatile var loadNotes: String = ""
+            private set
 
         /** Told when the model's process died while a GPU or NPU was asked for (the app remembers it). */
         @Volatile var onAcceleratorDied: ((LlmNative.Config) -> Unit)? = null
