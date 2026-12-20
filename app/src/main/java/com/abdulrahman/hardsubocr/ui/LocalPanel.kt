@@ -3,6 +3,8 @@ package com.abdulrahman.hardsubocr.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +62,7 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     val busy = l.work != null
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l.importPicked(it) }
     var linkDialog by remember { mutableStateOf(false) }
+    var directDialog by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<LocalModel?>(null) }
 
     if (l.models.isEmpty() && l.download == null) {
@@ -92,9 +95,10 @@ internal fun LocalPanel(vm: MainViewModel, enabled: Boolean) {
     // ---------------------------------------------------------------- how it reads
     if (l.effective != null) ReadingOptions(vm, enabled, busy)
 
-    if (linkDialog) LinkDialog(onDismiss = { linkDialog = false }) { a, b ->
+    if (linkDialog) HfDialog(l, onDismiss = { linkDialog = false; l.hfReset() }, onDirect = { linkDialog = false; l.hfReset(); directDialog = true })
+    if (directDialog) LinkDialog(onDismiss = { directDialog = false }) { a, b ->
         val err = l.downloadLinks(a, b)
-        if (err == null) linkDialog = false
+        if (err == null) directDialog = false
         err
     }
     confirmDelete?.let { victim ->
@@ -190,14 +194,25 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
         Spacer(Modifier.height(8.dp))
         val total = l.downloadTotal
         ProgressLine(
-            "تنزيل ${d.name}",
+            (if (l.downloadPaused) "متوقف مؤقتًا: " else "تنزيل ") + d.name,
             if (total > 0) "${LocalModelStore.gb(l.downloadDone)} من ${LocalModelStore.gb(total)}" else LocalModelStore.gb(l.downloadDone),
             if (total > 0) l.downloadDone.toFloat() / total else 0f,
             MaterialTheme.colorScheme.primary
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Hint("يكمل في الخلفية ويظهر في الإشعارات، ويُستأنف إن انقطع الاتصال.", Modifier.weight(1f).padding(start = 4.dp))
-            TextButton(onClick = { l.cancelDownload() }) { Text("إلغاء التنزيل") }
+            Hint(
+                when {
+                    l.downloadPaused -> "يكمل من حيث توقف عند المتابعة."
+                    l.downloadSpeed > 0.05 -> "\u200F${"%.1f".format(java.util.Locale.US, l.downloadSpeed)} م.ب/ث عبر ${connections(l.downloadConnections)}. يكمل في الخلفية ويظهر في الإشعارات."
+                    else -> "يكمل في الخلفية ويظهر في الإشعارات، ويكمل من حيث توقف إن انقطع الاتصال."
+                },
+                Modifier.weight(1f).padding(start = 4.dp)
+            )
+            if (d.inApp) {
+                if (l.downloadPaused) TextButton(onClick = { l.resumeDownload() }) { Text("متابعة") }
+                else TextButton(onClick = { l.pauseDownload() }) { Text("إيقاف مؤقت") }
+            }
+            TextButton(onClick = { l.cancelDownload() }) { Text("إلغاء") }
         }
     }
 
@@ -240,7 +255,7 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
             Text("📂 من الجوال")
         }
         LiquidButton(onClick = onLink, enabled = enabled && !busy && l.download == null, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-            Text("🔗 من رابط")
+            Text("🔗 من Hugging Face")
         }
     }
     Hint(
@@ -372,6 +387,74 @@ private fun ServerSetup(vm: MainViewModel, enabled: Boolean) {
         l.serverPreset,
         enabled
     ) { l.chooseServerPreset(it) }
+}
+
+/**
+ * 3.0.49: a model from a Hugging Face repository. The repository's name or any link inside it; its file list gives
+ * the model files (Q4_0 chosen first: the type Qualcomm's NPU and GPU kernels favour) and the vision file, each
+ * downloaded with the SHA-256 Hugging Face lists; a repository that cannot give a model that reads pictures is
+ * explained before anything downloads. Direct links stay one tap away for files hosted elsewhere.
+ */
+@Composable
+private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Unit) {
+    var q by remember { mutableStateOf("") }
+    val listing = l.hfListing
+    val ready = listing != null && l.hfError == null && l.hfModel != null && l.hfVision != null
+    val total = (l.hfModel?.size ?: 0L) + (l.hfVision?.size ?: 0L)
+    LiquidDialog(
+        onDismissRequest = onDismiss,
+        title = swashTitle("نموذج من Hugging Face"),
+        description = "اكتب اسم المستودع أو الصق رابطه. يختار التطبيق ملف النموذج وملف الرؤية (mmproj)، ويتحقق من بصمة كل ملف بعد التنزيل.",
+        actions = if (ready) listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { onDismiss() },
+            LiquidDialogAction("تنزيل (${LocalModelStore.gb(total)})", DialogActionStyle.Solid) { if (l.hfDownload() == null) onDismiss() }
+        ) else listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { onDismiss() },
+            LiquidDialogAction(if (l.hfLoading) "جارٍ البحث…" else "بحث", DialogActionStyle.Solid) { if (!l.hfLoading) l.hfLookup(q) }
+        )
+    ) {
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OutlinedTextField(
+                    value = q, onValueChange = { q = it; if (listing != null || l.hfError != null) l.hfReset() }, singleLine = true,
+                    placeholder = { Text("unsloth/Qwen3-VL-8B-Instruct-GGUF") }, shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            l.hfError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+            if (listing != null && l.hfError == null) {
+                Spacer(Modifier.height(10.dp))
+                Text("ملف النموذج", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Hint("Q4_0 هو الأنسب للمعالج العصبي والرسومي في Snapdragon. الأكبر حجمًا أدق وأبطأ.")
+                ChoiceList(
+                    listing.models.map { ChoiceItem(it.path, it.quant.ifEmpty { it.name }, "\u200F${LocalModelStore.gb(it.size)} · \u2068${it.name}\u2069") },
+                    l.hfModel?.path ?: "",
+                    true
+                ) { path -> l.hfModel = listing.models.firstOrNull { it.path == path } }
+                Spacer(Modifier.height(8.dp))
+                Text("ملف الرؤية", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                if (listing.vision.size == 1) {
+                    Hint("\u200F\u2068${listing.vision[0].name}\u2069 · ${LocalModelStore.gb(listing.vision[0].size)}")
+                } else {
+                    ChoiceList(
+                        listing.vision.map { ChoiceItem(it.path, it.quant.ifEmpty { it.name }, "\u200F${LocalModelStore.gb(it.size)} · \u2068${it.name}\u2069") },
+                        l.hfVision?.path ?: "",
+                        true
+                    ) { path -> l.hfVision = listing.vision.firstOrNull { it.path == path } }
+                }
+            }
+            TextButton(onClick = onDirect, modifier = Modifier.padding(top = 4.dp)) { Text("ملف من موقع آخر: رابطان مباشران") }
+        }
+    }
+}
+
+/** "اتصال واحد", "اتصالين", "5 اتصالات", "12 اتصالًا". */
+private fun connections(n: Int): String = when {
+    n <= 1 -> "اتصال واحد"
+    n == 2 -> "اتصالين"
+    n in 3..10 -> "$n اتصالات"
+    else -> "$n اتصالًا"
 }
 
 /** Two links, the model and its vision file. [onSubmit] returns an error in words, or null when started. */

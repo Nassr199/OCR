@@ -22,8 +22,12 @@ import java.util.concurrent.ConcurrentHashMap
  * process lost (the system ended the app) continues from its last complete piece the next time it is asked about.
  */
 object ModelDownloads {
-    /** Connections per file: enough for a 500 Mb/s line (measured: 4 → 83 MB/s, 8 → 128 MB/s from the workspace). */
-    const val CONNECTIONS = 6
+    /**
+     * Connections per file at the start; 3.0.49: more are added while they bring speed, up to [MAX_CONNECTIONS]
+     * (measured from the workspace on Nuqta's 560 MB file: 6 fixed 56 MB/s, 12 fixed 76 MB/s, 6 growing to 10: 58–72 MB/s).
+     */
+    const val CONNECTIONS = 8
+    const val MAX_CONNECTIONS = 16
 
     class Active(val id: String, val name: String, val downloaders: List<RangeDownloader>, val progress: List<RangeDownloader.Progress>, val sizes: List<Long>) {
         lateinit var job: Job
@@ -49,7 +53,7 @@ object ModelDownloads {
     fun start(context: Context, id: String, name: String, urls: List<String>, dests: List<File>, sizes: List<Long>): Active {
         active[id]?.let { if (it.running || it.finished) return it }
         val app = context.applicationContext
-        val a = Active(id, name, urls.map { RangeDownloader(OkRangeSource(), connections = CONNECTIONS) }, urls.map { RangeDownloader.Progress() }, sizes)
+        val a = Active(id, name, urls.map { RangeDownloader(OkRangeSource(), connections = CONNECTIONS, maxConnections = MAX_CONNECTIONS) }, urls.map { RangeDownloader.Progress() }, sizes)
         a.job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 for (i in urls.indices) a.downloaders[i].download(urls[i], dests[i], a.progress[i])

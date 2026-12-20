@@ -40,22 +40,27 @@ fun interface RangeSource {
  * four at once 83 MB/s, eight about 128 MB/s. How fast the system's one connection goes also depends on the phone's
  * own download manager, so two phones on the same Wi-Fi got very different speeds.
  *
- * The file is cut into [chunkBytes] pieces that [connections] workers take in turn (a slow connection holds one piece,
- * not a quarter of the file). Each piece is written at its place in the file. Which pieces are complete is kept next
+ * The file is cut into [chunkBytes] pieces that the workers take in turn (a slow connection holds one piece, not a
+ * quarter of the file). Each piece is written at its place in the file. 3.0.49: it starts with [connections] workers
+ * and, every [probeMs], adds two more while the speed still grows by a tenth, up to [maxConnections]: as many
+ * connections as the line and the server give speed for, and no more. Which pieces are complete is kept next
  * to the file ([partsFile]), so a download stopped by the network, by the system or by the app going away continues
  * where it stopped. A server that does not answer ranges gets one ordinary download.
  */
 class RangeDownloader(
     private val source: RangeSource,
     private val connections: Int = 6,
-    private val chunkBytes: Long = 16L shl 20,
+    private val chunkBytes: Long = 8L shl 20,
     private val retries: Int = 8,
-    private val retryPauseMs: Long = 1_500
+    private val retryPauseMs: Long = 1_500,
+    private val maxConnections: Int = 16,
+    private val probeMs: Long = 2_000
 ) {
-    /** Bytes written so far and the file's size (-1 until known), read by the progress display. */
+    /** Bytes written so far, the file's size (-1 until known), and the connections open now, read by the display. */
     class Progress {
         val done = AtomicLong(0)
         @Volatile var total: Long = -1
+        val connections = java.util.concurrent.atomic.AtomicInteger(0)
     }
 
     class Failed(message: String) : IOException(message)
@@ -118,15 +123,40 @@ class RangeDownloader(
         RandomAccessFile(dest, "rw").use { raf ->
             val channel = raf.channel
             coroutineScope {
-                repeat(minOf(connections, queue.size)) {
+                val workers = java.util.concurrent.atomic.AtomicInteger(0)
+                fun spawn() {
+                    workers.incrementAndGet()
+                    progress.connections.incrementAndGet()
                     launch {
-                        val buf = ByteArray(256 shl 10)
-                        while (true) {
-                            val i = queue.poll() ?: break
-                            fetch(url, i, total, channel, buf, progress)
-                            complete.add(i)
-                            synchronized(complete) { writeParts(parts, total, HashSet(complete)) }
+                        try {
+                            val buf = ByteArray(256 shl 10)
+                            while (true) {
+                                val i = queue.poll() ?: break
+                                fetch(url, i, total, channel, buf, progress)
+                                complete.add(i)
+                                synchronized(complete) { writeParts(parts, total, HashSet(complete)) }
+                            }
+                        } finally {
+                            workers.decrementAndGet()
+                            progress.connections.decrementAndGet()
                         }
+                    }
+                }
+                repeat(minOf(connections, queue.size)) { spawn() }
+                // more connections while they still bring speed
+                launch {
+                    var best = 0.0
+                    var lastDone = progress.done.get()
+                    var lastAt = System.nanoTime()
+                    while (queue.isNotEmpty() && workers.get() in 1 until maxConnections) {
+                        delay(probeMs)
+                        val now = System.nanoTime()
+                        val done = progress.done.get()
+                        val rate = (done - lastDone) / ((now - lastAt) / 1e9).coerceAtLeast(1e-3)
+                        lastDone = done; lastAt = now
+                        if (rate <= best * 1.10) break
+                        best = rate
+                        repeat(minOf(2, maxConnections - workers.get(), queue.size)) { spawn() }
                     }
                 }
             }
@@ -237,6 +267,16 @@ class RangeDownloader(
     }
 
     companion object {
+        /** The bytes of [dest] already complete, read from its parts file (a paused download); null without one. */
+        fun doneOnDisk(dest: File): Long? {
+            val parts = File(dest.path + ".parts")
+            val lines = runCatching { parts.readLines() }.getOrNull() ?: return null
+            if (lines.size < 3 || lines[0] != "v1") return null
+            val (total, chunk) = lines[1].split(' ').mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return null
+            return lines[2].split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
+                .sumOf { i -> (minOf(total, (i + 1) * chunk) - i * chunk).coerceAtLeast(0) }
+        }
+
         /** "bytes 0-0/935768736" → 935768736. */
         fun rangeTotal(contentRange: String?): Long? = contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull()
 

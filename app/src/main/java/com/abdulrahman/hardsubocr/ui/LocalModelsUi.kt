@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.abdulrahman.hardsubocr.core.AiConsensus
 import com.abdulrahman.hardsubocr.core.AiUsage
+import com.abdulrahman.hardsubocr.core.HfRepo
 import com.abdulrahman.hardsubocr.core.LlmNative
 import com.abdulrahman.hardsubocr.core.LocalAnswer
 import com.abdulrahman.hardsubocr.core.PreparedImage
@@ -86,7 +87,85 @@ class LocalModelsUi(
         private set
     var downloadTotal by mutableStateOf(0L)
         private set
+    /** 3.0.49: paused by the user; the speed (MB/s) and connections open while it runs. */
+    var downloadPaused by mutableStateOf(download?.paused == true)
+        private set
+    var downloadSpeed by mutableStateOf(0.0)
+        private set
+    var downloadConnections by mutableStateOf(0)
+        private set
     private var poll: Job? = null
+
+    // ------------------------------------------------------------------ 3.0.49: a model from a Hugging Face repository
+
+    var hfLoading by mutableStateOf(false)
+        private set
+    var hfListing by mutableStateOf<HfRepo.Listing?>(null)
+        private set
+    var hfError by mutableStateOf<String?>(null)
+        private set
+    var hfModel by mutableStateOf<HfRepo.Entry?>(null)
+    var hfVision by mutableStateOf<HfRepo.Entry?>(null)
+    private var hfJob: Job? = null
+
+    /** Reads the repository's file list ([HfRepo]): the model files to choose from and the vision file, or why not. */
+    fun hfLookup(input: String) {
+        val parsed = HfRepo.parse(input)
+        hfListing = null; hfModel = null; hfVision = null
+        if (parsed == null) { hfError = "اكتب اسم المستودع مثل unsloth/Qwen3-VL-8B-Instruct-GGUF أو الصق رابطه من Hugging Face"; return }
+        val (repo, rev) = parsed
+        hfError = null
+        hfLoading = true
+        hfJob?.cancel()
+        hfJob = scope.launch {
+            try {
+                val json = withContext(Dispatchers.IO) {
+                    val req = okhttp3.Request.Builder().url(HfRepo.treeUrl(repo, rev)).header("Accept", "application/json").build()
+                    Net.client.newCall(req).execute().use { r ->
+                        when (r.code) {
+                            200 -> r.body?.string().orEmpty()
+                            401, 403, 404 -> throw IllegalStateException("لم يُعثر على المستودع «$repo»، أو أنه خاص أو مقيّد بإذن على Hugging Face")
+                            else -> throw IllegalStateException("ردّ Hugging Face بالرمز ${r.code}")
+                        }
+                    }
+                }
+                val l = HfRepo.listing(repo, rev, HfRepo.entries(json))
+                val problem = HfRepo.problem(l)
+                hfListing = l
+                hfError = problem
+                if (problem == null) {
+                    hfModel = HfRepo.defaultModel(l, HfRepo.pastedFile(input))
+                    hfVision = l.vision.firstOrNull()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalStateException) {
+                hfError = e.message
+            } catch (e: Exception) {
+                hfError = "تعذّر الاتصال بـ Hugging Face: ${e.message ?: e.javaClass.simpleName}"
+            } finally {
+                hfLoading = false
+            }
+        }
+    }
+
+    fun hfReset() { hfJob?.cancel(); hfLoading = false; hfListing = null; hfError = null; hfModel = null; hfVision = null }
+
+    /** Downloads the chosen model file and vision file, each checked against the SHA-256 Hugging Face lists. */
+    fun hfDownload(): String? {
+        val l = hfListing ?: return "ابحث عن المستودع أولاً"
+        val m = hfModel ?: return "اختر ملف النموذج"
+        val v = hfVision ?: return "لا يوجد ملف رؤية"
+        val fa = LocalModelStore.safeName(m.name, "model.gguf")
+        var fb = LocalModelStore.safeName(v.name, "mmproj.gguf")
+        if (fb == fa) fb = "mmproj-$fb"
+        val id = "h-" + LocalModelStore.hex(java.security.MessageDigest.getInstance("SHA-256").digest("${l.repo}@${l.revision}:${m.path}+${v.path}".toByteArray())).take(12)
+        val name = l.repo.substringAfter('/').removeSuffix("-GGUF").removeSuffix("-gguf") + (m.quant.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: "")
+        startDownload(id, name, null, listOf(HfRepo.fileUrl(l.repo, l.revision, m.path), HfRepo.fileUrl(l.repo, l.revision, v.path)),
+            listOf(fa, fb), listOf(m.sha256, v.sha256), listOf(m.size, v.size))
+        hfReset()
+        return null
+    }
 
     /** The model test's result; 3.0.48: [details] is the technical report (copyable) for the phone's model. */
     class Test(val ok: Boolean, val text: String, val details: String = "")
@@ -100,7 +179,13 @@ class LocalModelsUi(
         // models whose files are gone (cleared storage) leave the list
         val present = models.filter { store.filesOf(it) != null }
         if (present.size != models.size) save(present)
-        if (download != null) watchDownload()
+        download?.let { d ->
+            if (d.paused) {
+                // a paused download stays paused across app restarts: its progress is read from its pieces on disk
+                downloadDone = runCatching { store.doneOnDisk(d) }.getOrDefault(0L)
+                downloadTotal = d.sizes.sum()
+            } else watchDownload()
+        }
     }
 
     val selected: LocalModel? get() = models.firstOrNull { it.id == selectedId }
@@ -272,7 +357,7 @@ class LocalModelsUi(
         try {
             val d = store.startDownload(id, name, preset, urls, files, sha, sizes)
             download = d; s.localDownload = d.ser()
-            downloadDone = 0; downloadTotal = sizes.sum()
+            downloadDone = 0; downloadTotal = sizes.sum(); downloadPaused = false; downloadSpeed = 0.0; downloadConnections = 0
             watchDownload()
         } catch (e: Exception) {
             say("تعذّر بدء التنزيل: ${e.message ?: e.javaClass.simpleName}")
@@ -284,16 +369,49 @@ class LocalModelsUi(
         poll?.cancel()
         store.cancel(d)
         download = null; s.localDownload = null
+        downloadPaused = false
         say("أُلغي التنزيل")
+    }
+
+    /** 3.0.49: stops the download and keeps what it has; [resumeDownload] continues from there. */
+    fun pauseDownload() {
+        val d = download ?: return
+        if (!d.inApp || d.paused) return
+        poll?.cancel()
+        store.pause(d)
+        d.paused = true
+        s.localDownload = d.ser()
+        downloadPaused = true
+        downloadSpeed = 0.0; downloadConnections = 0
+        downloadDone = runCatching { store.doneOnDisk(d) }.getOrDefault(downloadDone)
+    }
+
+    fun resumeDownload() {
+        val d = download ?: return
+        if (!d.paused) return
+        d.paused = false
+        s.localDownload = d.ser()
+        downloadPaused = false
+        store.resume(d)
+        watchDownload()
     }
 
     private fun watchDownload() {
         poll?.cancel()
         poll = scope.launch {
+            var lastDone = -1L
+            var lastAt = 0L
             while (isActive) {
                 val d = download ?: break
                 val st = withContext(Dispatchers.IO) { runCatching { store.state(d) }.getOrNull() }
                 if (st != null) {
+                    val now = System.currentTimeMillis()
+                    if (lastDone >= 0 && now > lastAt && st.done >= lastDone) {
+                        val inst = (st.done - lastDone) / 1048576.0 / ((now - lastAt) / 1000.0)
+                        downloadSpeed = if (downloadSpeed <= 0.0) inst else downloadSpeed * 0.7 + inst * 0.3
+                    }
+                    lastDone = st.done; lastAt = now
+                    downloadConnections = st.connections
                     downloadDone = st.done
                     if (st.total > 0) downloadTotal = st.total
                     if (st.failed != null) {
@@ -401,9 +519,17 @@ class LocalModelsUi(
     internal fun preview(
         models: List<LocalModel> = emptyList(), selected: String = "", runtime: LocalRuntime = LocalRuntime.DEVICE,
         download: LocalModelStore.Download? = null, done: Long = 0, total: Long = 0, test: Test? = null,
-        accel: LocalAccel = LocalAccel.AUTO, accelFailed: Boolean = false
+        accel: LocalAccel = LocalAccel.AUTO, accelFailed: Boolean = false,
+        paused: Boolean = false, speed: Double = 0.0, connections: Int = 0, hf: HfRepo.Listing? = null
     ) {
         poll?.cancel()
+        this.downloadPaused = paused
+        this.downloadSpeed = speed
+        this.downloadConnections = connections
+        this.hfListing = hf
+        this.hfError = hf?.let { HfRepo.problem(it) }
+        this.hfModel = hf?.let { HfRepo.defaultModel(it, null) }
+        this.hfVision = hf?.vision?.firstOrNull()
         this.accel = accel
         this.accelFailed = accelFailed
         this.models = models
