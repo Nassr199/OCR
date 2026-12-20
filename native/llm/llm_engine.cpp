@@ -191,11 +191,11 @@ static void note(const std::string & line) {
 }
 
 // One attempt on one device (nullptr = the CPU): the model, its vision file, its context.
-// 3.0.50: the NPU and the GPU as in 3.0.48, measured working on a phone (Snapdragon 8 Elite Extreme Gen 6, Hexagon
-// v85: Qwen3-VL-8B Q4_0 and Nuqta 4B Q8_0 read on HTP0). 3.0.49 took GenieX's Android settings (a second NPU session
-// for the vision encoder, a 1024-token step, flash attention) without a phone to try them, and on that phone every
-// reading failed with "ggml-hex: fastrpc_mmap failed": the NPU buffers did not map. On the CPU, no other device is
-// opened (3.0.49, kept: it reads as before).
+// 3.0.49 took GenieX's Android numbers (a second NPU session for the vision encoder, a 1024-token step, flash
+// attention) without the mechanism GenieX runs them with, and without a phone to try them: on Snapdragon 8 Elite
+// Extreme Gen 6 (Hexagon v85) every reading then failed with "ggml-hex: fastrpc_mmap failed" (the NPU buffers did
+// not map, at the first picture, where nothing else could be tried). 3.0.50: the mechanism with them (below). On the
+// CPU, no other device is opened (3.0.49, kept: it reads as before).
 static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string & err) {
     free_all();
     static ggml_backend_dev_t devs[2] = {nullptr, nullptr};
@@ -215,40 +215,92 @@ static bool load_on(const LoadOptions & o, ggml_backend_dev_t dev, std::string &
     g_model = llama_model_load_from_file(o.model_path.c_str(), mp);
     if (!g_model) { err = "the model file could not be loaded (not a model this version reads, or damaged)"; return false; }
 
-    mtmd_context_params cp = mtmd_context_params_default();
-    cp.use_gpu = dev != nullptr;
-    cp.device = dev;
-    cp.n_threads = o.n_threads;
-    cp.print_timings = false;
-    cp.warmup = false;     // the first reading is the warm-up
-    // on the CPU flash attention was measured and kept; on a device, llama.cpp decides per device
-    const llama_flash_attn_type fa = dev ? LLAMA_FLASH_ATTN_TYPE_AUTO : LLAMA_FLASH_ATTN_TYPE_ENABLED;
-    cp.flash_attn_type = fa;
-    if (o.image_min_tokens > 0) cp.image_min_tokens = o.image_min_tokens;
-    if (o.image_max_tokens > 0) cp.image_max_tokens = o.image_max_tokens;
-    g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
-    if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
-    if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
-
-    // models whose picture tokens attend to each other (Gemma 4 12B, 26B, 31B) read a whole picture in one step:
-    // the step must hold the largest picture (1120 tokens unless a size was chosen); the others keep 512
-    g_ubatch = 512;
-    if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(512, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
-    g_batch = std::max(N_BATCH, g_ubatch);
-    llama_context_params cx = llama_context_default_params();
-    cx.n_ctx = (uint32_t) o.n_ctx;
-    cx.n_batch = (uint32_t) g_batch;
-    cx.n_ubatch = (uint32_t) g_ubatch;
-    cx.n_threads = o.n_threads;
-    cx.n_threads_batch = o.n_threads;
-    cx.no_perf = true;
-    cx.flash_attn_type = fa;
-    g_ctx = llama_init_from_model(g_model, cx);
-    if (!g_ctx) { free_all(); err = "not enough memory for the model's context"; return false; }
-    note(std::string("hsocr: model and vision on ") + (dev ? ggml_backend_dev_name(dev) : "CPU") +
-         " · step " + std::to_string(g_ubatch) + " · flash attention " + (fa == LLAMA_FLASH_ATTN_TYPE_ENABLED ? "on" : "auto") +
-         " · threads " + std::to_string(o.n_threads));
-    return true;
+    // The ways to run the vision encoder and the context on this device, tried in order. On the NPU (3.0.50, as
+    // GenieX's warmup_with_ubatch_fallback): a 1024-token step with flash attention first, its buffers mapped at
+    // once by a warm-up (the NPU maps a buffer at its first use, so a map that fails comes out here, while another
+    // way can still be tried, not at the first picture), then 512 with flash attention, then exactly 3.0.48's
+    // settings (512, flash attention as llama.cpp decides, buffers mapped at the first picture), measured working on
+    // Hexagon v85; a reading that still fails there is read on the CPU (LocalDeviceRunner). One NPU session for both
+    // (no second session: one that cannot be released could hold the NPU's memory from the next way). The GPU and
+    // the CPU: one way each, as 3.0.48 (the CPU: flash attention measured and kept).
+    const bool npu = dev && starts_with(ggml_backend_dev_name(dev), "HTP");
+    struct Way { int ubatch; llama_flash_attn_type fa; bool warm; };
+    std::vector<Way> ways;
+    if (npu) ways = {{1024, LLAMA_FLASH_ATTN_TYPE_ENABLED, true}, {512, LLAMA_FLASH_ATTN_TYPE_ENABLED, true}, {512, LLAMA_FLASH_ATTN_TYPE_AUTO, false}};
+    else if (dev) ways = {{512, LLAMA_FLASH_ATTN_TYPE_AUTO, false}};
+    else ways = {{512, LLAMA_FLASH_ATTN_TYPE_ENABLED, false}};
+    auto drop = [] {
+        if (g_ctx) { llama_free(g_ctx); g_ctx = nullptr; }
+        if (g_mtmd) { mtmd_free(g_mtmd); g_mtmd = nullptr; }
+    };
+    std::string why;
+    for (size_t w = 0; w < ways.size(); w++) {
+        const Way & way = ways[w];
+        drop();
+        mtmd_context_params cp = mtmd_context_params_default();
+        cp.use_gpu = dev != nullptr;
+        cp.device = dev;
+        cp.n_threads = o.n_threads;
+        cp.print_timings = false;
+        // on the NPU the vision encoder's buffers are mapped now (its warm-up graph is the largest picture); elsewhere
+        // the first reading is the warm-up (on the GPU the warm-up graph's attention buffer can be too large: GenieX)
+        cp.warmup = way.warm;
+        cp.flash_attn_type = way.fa;
+        if (o.image_min_tokens > 0) cp.image_min_tokens = o.image_min_tokens;
+        if (o.image_max_tokens > 0) cp.image_max_tokens = o.image_max_tokens;
+        std::string failed;
+        try {
+            g_mtmd = mtmd_init_from_file(o.mmproj_path.c_str(), g_model, cp);
+            if (!g_mtmd) { free_all(); err = "the vision file could not be loaded (or it does not belong to this model)"; return false; }
+            if (!mtmd_support_vision(g_mtmd)) { free_all(); err = "the vision file does not read pictures"; return false; }
+            // models whose picture tokens attend to each other (Gemma 4 12B, 26B, 31B) read a whole picture in one
+            // step: the step must hold the largest picture (1120 tokens unless a size was chosen)
+            g_ubatch = way.ubatch;
+            if (mtmd_decode_use_non_causal(g_mtmd, nullptr)) g_ubatch = std::max(g_ubatch, o.image_max_tokens > 0 ? o.image_max_tokens : 1120);
+            g_batch = std::max(N_BATCH, g_ubatch);
+            llama_context_params cx = llama_context_default_params();
+            cx.n_ctx = (uint32_t) o.n_ctx;
+            cx.n_batch = (uint32_t) g_batch;
+            cx.n_ubatch = (uint32_t) g_ubatch;
+            cx.n_threads = o.n_threads;
+            cx.n_threads_batch = o.n_threads;
+            cx.no_perf = true;
+            cx.flash_attn_type = way.fa;
+            g_ctx = llama_init_from_model(g_model, cx);
+            if (!g_ctx) failed = "the context could not be made";
+            else if (way.warm) {
+                // a full step of tokens through the model: every buffer the step needs is mapped now
+                const int n = std::min<int>(g_ubatch, (int) llama_n_ctx(g_ctx));
+                llama_token tok = llama_vocab_bos(llama_model_get_vocab(g_model));
+                if (tok == LLAMA_TOKEN_NULL) tok = 0;
+                llama_batch b = llama_batch_init(n, 0, 1);
+                for (int i = 0; i < n; i++) {
+                    b.token[i] = tok; b.pos[i] = i; b.n_seq_id[i] = 1; b.seq_id[i][0] = 0; b.logits[i] = i == n - 1;
+                }
+                b.n_tokens = n;
+                int rc = 0;
+                try { rc = llama_decode(g_ctx, b); } catch (...) { llama_batch_free(b); throw; }
+                llama_batch_free(b);
+                llama_memory_clear(llama_get_memory(g_ctx), true);
+                if (rc != 0) failed = "the warm-up step failed (" + std::to_string(rc) + ")";
+            }
+        } catch (const std::exception & x) {
+            failed = x.what();
+        }
+        if (failed.empty()) {
+            note(std::string("hsocr: model and vision on ") + (dev ? ggml_backend_dev_name(dev) : "CPU") +
+                 " · step " + std::to_string(g_ubatch) + " · flash attention " + (way.fa == LLAMA_FLASH_ATTN_TYPE_ENABLED ? "on" : "auto") +
+                 " · threads " + std::to_string(o.n_threads) + (w > 0 ? " · way " + std::to_string(w + 1) + " of " + std::to_string(ways.size()) : ""));
+            return true;
+        }
+        note("hsocr: step " + std::to_string(way.ubatch) + ", flash attention " + (way.fa == LLAMA_FLASH_ATTN_TYPE_ENABLED ? "on" : "auto") +
+             " did not work on " + (dev ? ggml_backend_dev_name(dev) : "CPU") + ": " + failed);
+        if (!why.empty()) why += "; ";
+        why += failed;
+    }
+    free_all();
+    err = why.empty() ? "the model could not run on this device" : why;
+    return false;
 }
 
 bool load(const LoadOptions & o, std::string & err) {
