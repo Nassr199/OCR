@@ -199,15 +199,16 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
             if (total > 0) l.downloadDone.toFloat() / total else 0f,
             MaterialTheme.colorScheme.primary
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Hint(
-                when {
-                    l.downloadPaused -> "يكمل من حيث توقف عند المتابعة."
-                    l.downloadSpeed > 0.05 -> "\u200F${"%.1f".format(java.util.Locale.US, l.downloadSpeed)} م.ب/ث عبر ${connections(l.downloadConnections)}. يكمل في الخلفية ويظهر في الإشعارات."
-                    else -> "يكمل في الخلفية ويظهر في الإشعارات، ويكمل من حيث توقف إن انقطع الاتصال."
-                },
-                Modifier.weight(1f).padding(start = 4.dp)
-            )
+        Hint(
+            when {
+                l.downloadPaused -> "يكمل من حيث توقف عند المتابعة."
+                l.downloadSpeed > 0.05 -> "\u200F${"%.1f".format(java.util.Locale.US, l.downloadSpeed)} م.ب/ث عبر ${connections(l.downloadConnections)}. يكمل في الخلفية ويظهر في الإشعارات."
+                else -> "يكمل في الخلفية ويظهر في الإشعارات، ويكمل من حيث توقف إن انقطع الاتصال."
+            },
+            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp)
+        )
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.weight(1f))
             if (d.inApp) {
                 if (l.downloadPaused) TextButton(onClick = { l.resumeDownload() }) { Text("متابعة") }
                 else TextButton(onClick = { l.pauseDownload() }) { Text("إيقاف مؤقت") }

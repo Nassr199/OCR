@@ -983,8 +983,34 @@ class ScreenShots {
         }, scrollTo = "🔗 من Hugging Face") {
             rule.onNodeWithText("🔗 من Hugging Face").performClick()
             rule.mainClock.advanceTimeBy(1_200)
+            rule.waitForIdle()
             rule.onNodeWithText("ملف النموذج").assertExists()
+            windowsShot("phone_93d_local_hf_dialog_window")
         }
+
+    /**
+     * 3.0.49: every window on the screen, the dialogs above the app (a Compose Dialog is a window of its own, which
+     * the activity's capture leaves out): each window's view drawn where the window manager placed it.
+     */
+    private fun windowsShot(name: String) {
+        val wmg = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
+        @Suppress("UNCHECKED_CAST")
+        val views = (wmg.javaClass.getDeclaredField("mViews").apply { isAccessible = true }.get(wmg) as List<android.view.View>).toList()
+        val main = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(main.width, main.height, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        for (v in views) {
+            if (v.width == 0 || v.height == 0) continue
+            val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            c.save()
+            c.translate(at[0].toFloat(), at[1].toFloat())
+            if (v !== main) c.drawColor(0x99000000.toInt())   // the dim behind a dialog
+            v.draw(c)
+            c.restore()
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     /** Two models in, Nuqta chosen: its picture size and instructions. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_94_local_model() =
