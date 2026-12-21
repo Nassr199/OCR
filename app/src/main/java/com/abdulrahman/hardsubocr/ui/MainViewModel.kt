@@ -20,6 +20,7 @@ import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.data.VideoMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Srt
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
@@ -161,7 +162,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var output by mutableStateOf(FolderRef.parse(s.outputFolder))
         private set
-    var roi by mutableStateOf(s.roi)
+    /** The regions read, in their order: the subtitles' own and (3.0.51) any beside it, such as a second speaker's at the top. */
+    var regions by mutableStateOf(listOf(s.roi) + s.moreRois)
+        private set
+    /** The one being set on the region screen. */
+    var regionAt by mutableStateOf(0)
+        private set
+    val roi: RoiRect get() = regions[regionAt.coerceIn(regions.indices)]
+    var topAtTop by mutableStateOf(s.topAtTop)
         private set
 
     // multi-folder picker dialog
@@ -614,10 +622,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setRoi(r: RoiRect, persist: Boolean) {
-        roi = r
-        if (persist) {
-            s.roi = r.normalized(); recomputeMask()
-        }
+        regions = regions.toMutableList().also { it[regionAt.coerceIn(it.indices)] = r }
+        if (persist) keepRegions()
+    }
+
+    private fun keepRegions() {
+        s.roi = regions[0].normalized()
+        s.moreRois = regions.drop(1).map { it.normalized() }
+        recomputeMask()
+    }
+
+    fun selectRegion(n: Int) {
+        if (n !in regions.indices || n == regionAt) return
+        regionAt = n
+        recomputeMask()
+    }
+
+    /** 3.0.51: one more region, where the picture is still free (the top first), and it is the one being set. */
+    fun addRegion() {
+        if (regions.size >= Regions.MAX) return
+        val at = Regions.place(regions.map { it.normalized().span() })
+        regions = regions + RoiRect(RoiRect.DEFAULT.left, at.top, RoiRect.DEFAULT.right, at.bottom)
+        regionAt = regions.lastIndex
+        keepRegions()
+    }
+
+    fun removeRegion(n: Int) {
+        if (regions.size < 2 || n !in regions.indices) return
+        regions = regions.filterIndexed { k, _ -> k != n }
+        regionAt = regionAt.coerceIn(regions.indices)
+        keepRegions()
+    }
+
+    fun chooseTopAtTop(on: Boolean) {
+        topAtTop = on; s.topAtTop = on
     }
 
     fun chooseLang(l: SubLang) {
@@ -738,7 +776,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             SourceMode.IMAGE -> image!!.let { Source.Image(it.uri, it.name) }
             SourceMode.FOLDER -> Source.Folder(folder!!)
             SourceMode.MULTI -> Source.Multi(multi.map { it.folder })
-            SourceMode.VIDEO -> video!!.let { Source.Video(it.uri, it.name, roi.normalized()) }
+            SourceMode.VIDEO -> video!!.let { Source.Video(it.uri, it.name, regions[0].normalized(), regions.drop(1).map { m -> m.normalized() }) }
         }
         val e = engine
         val req = JobRequest(
@@ -771,6 +809,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             analyzeEvery = s.analyzeEvery,
             videoMode = s.videoMode,
             videoEngine = s.videoEngine,
+            topAtTop = topAtTop,
             gpu = s.gpu,
             rust = s.rust,
             saveClean = s.saveClean,

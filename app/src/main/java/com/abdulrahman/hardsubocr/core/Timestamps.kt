@@ -26,6 +26,17 @@ object Timestamps {
         }
     }
 
+    // after the times: line, xmin, ymin, w, h, W, H (FrameComposite.vsfFileName)
+    private val VSF_PLACE = Regex("""_\d{2}_\d{2}_\d{3}_\d\d{4}(\d{4})\d{4}(\d{4})\d{4}(\d{4})(?!\d)""")
+
+    /** 3.0.51: where the picture was cut from the video, by its VideoSubFinder name: its top and bottom, as shares of the height. */
+    fun parseVsfPlace(name: String): Regions.Span? {
+        val (y, h, all) = (VSF_PLACE.find(name) ?: return null).destructured
+        val full = all.toInt()
+        if (full <= 0 || h.toInt() <= 0) return null
+        return Regions.Span(y.toFloat() / full, ((y.toInt() + h.toInt()).toFloat() / full).coerceAtMost(1f))
+    }
+
     private fun toMs(h: String, m: String, s: String, ms: String): Long =
         h.toLong() * 3_600_000L + m.toLong() * 60_000L + s.toLong() * 1_000L + ms.toLong()
 

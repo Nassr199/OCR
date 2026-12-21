@@ -72,7 +72,12 @@ class VideoScanner(
     private val readText: Boolean,
     private val onLog: (String) -> Unit,
     private val onProgress: (fraction: Float, analysedFrames: Int, subtitles: Int) -> Unit,
-    private val onSegment: (startUs: Long, endUs: Long, image: SubImage, tag: String?) -> Unit
+    private val onSegment: (startUs: Long, endUs: Long, image: SubImage, tag: String?) -> Unit,
+    /**
+     * 3.0.51: more areas of the picture, each followed on its own (the letters engine only): their lines are handed out
+     * with the tag "r:<n>", n = 1 for the first of them.
+     */
+    private val more: List<RoiRect> = emptyList()
 ) {
     class Result(
         val frames: Int,
@@ -99,6 +104,20 @@ class VideoScanner(
         val prep: LetterTrack.Prep? = null
     )
 
+    /**
+     * 3.0.51: an area the letters engine follows on its own: its lines, their times and how they are drawn are its own, so
+     * the text of one (a second character's, at the top) never cuts a line of another.
+     */
+    private class Area(val n: Int, val rect: Rect) {
+        val step = stepOf(rect.width())
+        val w = maxOf(1, rect.width() / step)
+        val h = maxOf(1, rect.height() / step)
+        var track: LetterTrack? = null
+        var lines = 0
+        val names = HashSet<Long>()
+        val free = java.util.concurrent.ConcurrentLinkedDeque<RoiFrame>()
+    }
+
     private class Store {
         var best: IntArray? = null
         val pool = ArrayList<IntArray>(6)
@@ -106,6 +125,10 @@ class VideoScanner(
 
     /** A finished evidence subtitle in ensemble mode (image parked on disk as JPEG until the end). */
     private class Parked(val startUs: Long, val endUs: Long, val file: File?, val meta: SubImage)
+
+    private val noGrid = com.abdulrahman.hardsubocr.core.LumaGrid(1, 1, ByteArray(1))
+    private fun wOf(fr: RoiFrame) = maxOf(1, fr.w / stepOf(fr.w))
+    private fun hOf(fr: RoiFrame) = maxOf(1, fr.h / stepOf(fr.w))
 
     /** Evidence: 0 = 2.2, 1 = 2.0, 2 = 2.1's single best frame of each of its subtitles. */
     private val parked = Array(3) { ArrayList<Parked>() }
@@ -121,9 +144,8 @@ class VideoScanner(
         var glyphLines = 0
         // 3.0.21: the subtitle followed by its own letters (LetterTrack): one picture per line
         val useLetters = engine == VideoEngine.LETTERS
-        var letterTrack: com.abdulrahman.hardsubocr.core.LetterTrack? = null
+        var areas: List<Area> = emptyList()
         var letterLines = 0
-        val letterNames = HashSet<Long>()
         // 3.0.35: a fingerprint of the lines found (their times), to tell at a glance whether two scans of a video
         // gave the same; and the time spent handing each picture over (saving it, while the lines wait)
         val linePrint = java.util.zip.CRC32()
@@ -195,7 +217,8 @@ class VideoScanner(
         }
         // 3.0.22: the letters engine's per-frame stage on the GPU (colour + letter shapes), checked against the
         // CPU's own letters on the first 30 frames and then one in 256: any difference turns it off
-        val lettersGpuOn = java.util.concurrent.atomic.AtomicBoolean(gpu != null && useLetters)
+        // (3.0.51: one area only: its buffers are made for one size of picture)
+        val lettersGpuOn = java.util.concurrent.atomic.AtomicBoolean(gpu != null && useLetters && more.isEmpty())
         val lettersVerified = java.util.concurrent.atomic.AtomicInteger(0)
         val lettersCalls = java.util.concurrent.atomic.AtomicInteger(0)
         val lettersGpuNanos = java.util.concurrent.atomic.AtomicLong(0)
@@ -211,8 +234,8 @@ class VideoScanner(
         /** The 3.0.25 code, unchanged: the reference every other way of computing a frame is checked against. */
         fun lettersKotlin(fr: RoiFrame): Analysed {
             val t0 = System.nanoTime()
-            val a = fr.toArgb(capStep)
-            val m = ClassicViews.engineLetters(a, capW, capH)
+            val a = fr.toArgb(stepOf(fr.w))
+            val m = ClassicViews.engineLetters(a, wOf(fr), hOf(fr))
             lettersCpuNanos.addAndGet(System.nanoTime() - t0); lettersCpuFrames.incrementAndGet()
             return Analysed(null, a, null, m)
         }
@@ -248,9 +271,9 @@ class VideoScanner(
         fun lettersCpu(fr: RoiFrame): Analysed {
             if (rustOn.get()) {
                 val t0 = System.nanoTime()
-                val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, capStep)
+                val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, stepOf(fr.w))
                 val ns = System.nanoTime() - t0
-                if (r != null && r.argb.size == capW * capH) {
+                if (r != null && r.argb.size == wOf(fr) * hOf(fr)) {
                     // 3.0.35: one in 32 after the first 30 (was 256): Kotlin's few milliseconds on one worker now and then
                     if (rustVerified.get() < 30 || rustCalls.incrementAndGet() % 32 == 0) {
                         val k0 = System.nanoTime()
@@ -280,11 +303,11 @@ class VideoScanner(
         }
         fun lettersOf(fr: RoiFrame): Analysed {
             val g = gpu
-            if (lettersGpuOn.get() && g != null && capStep == 1) {
+            if (lettersGpuOn.get() && g != null && stepOf(fr.w) == 1) {
                 val res = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()
                 if (res != null) {
                     val b0 = System.nanoTime()
-                    val mask = ClassicViews.lettersFromRoots(res.roots, capW, capH)
+                    val mask = ClassicViews.lettersFromRoots(res.roots, fr.w, fr.h)
                     val afterNs = System.nanoTime() - b0
                     val gpuNs = res.nanos
                     lettersGpuNanos.addAndGet(gpuNs + afterNs); lettersGpuFrames.incrementAndGet()
@@ -296,7 +319,7 @@ class VideoScanner(
                         var cpuNs = System.nanoTime() - c0
                         if (rustOn.get()) {
                             val r0 = System.nanoTime()
-                            val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, capStep)
+                            val r = RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, stepOf(fr.w))
                             val rNs = System.nanoTime() - r0
                             if (r == null) rustOff("🦀 خطأ في Rust — المتابعة بـ Kotlin")
                             else if (same(cpu, r.argb, r.letters)) cpuNs = rNs
@@ -328,7 +351,7 @@ class VideoScanner(
             return lettersCpu(fr)
         }
         val pool = Executors.newFixedThreadPool(workers) { r -> Thread(r, "subscan").apply { isDaemon = true } }
-        val inflight = ArrayDeque<Pair<RoiFrame, Future<Analysed>>>()
+        val inflight = ArrayDeque<Triple<RoiFrame, Future<Analysed>, Area?>>()
         val free = java.util.concurrent.ConcurrentLinkedDeque<RoiFrame>()
 
         fun image(st: Store, mask: TextMask?): SubImage? {
@@ -392,19 +415,25 @@ class VideoScanner(
             }
         }
 
-        /** A line [LetterTrack] found: one subtitle, from the frame its letters appeared to the first without them. */
-        fun letterLine(l: com.abdulrahman.hardsubocr.core.LetterTrack.Line) {
-            val r = rect ?: return
+        /**
+         * A line [LetterTrack] found: one subtitle, from the frame its letters appeared to the first without them.
+         * 3.0.51: its times are half-way between those frames and the ones beside them, as Aegisub writes them: on a frame's
+         * own time a rounded clock may already be past it or not there yet, and the line showed a frame late in some players.
+         */
+        fun letterLine(a: Area, l: LetterTrack.Line) {
+            val r = a.rect
             if (l.endUs - l.startUs < params.minDurationMs * 1000) return
             letterLines++
+            a.lines++
             segments++
+            val startUs = if (l.beforeUs < l.startUs) (l.beforeUs + l.startUs + 1) / 2 else l.startUs
             // 3.0.23: two places on the screen can hold lines of the same time (a sign and a subtitle): each its
             // own picture, so each its own name (the name is the time) — the second a millisecond longer
-            var endUs = l.endUs
-            while (!letterNames.add((l.startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
-            for (v in longArrayOf(l.startUs, endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
+            var endUs = (l.lastUs + l.endUs + 1) / 2
+            while (!a.names.add((startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
+            for (v in longArrayOf(l.startUs, l.endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
             val s0 = System.nanoTime()
-            onSegment(l.startUs, endUs, SubImage(l.argb, capW, capH, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), null)
+            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), if (a.n == 0) null else "r:${a.n}")
             saveNanos += System.nanoTime() - s0
         }
 
@@ -430,11 +459,11 @@ class VideoScanner(
             )
         }
 
-        fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid) {
-            analysed++
-            if (useLetters) {
-                val t = letterTrack ?: com.abdulrahman.hardsubocr.core.LetterTrack(capW, capH, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { letterTrack = it }
-                for (l in t.push(fr.ptsUs, an.argb!!, an.letters, an.prep)) letterLine(l)
+        fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid, area: Area? = null) {
+            if (area == null || area.n == 0) analysed++
+            if (area != null) {
+                val t = area.track ?: LetterTrack(area.w, area.h, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { area.track = it }
+                for (l in t.push(fr.ptsUs, an.argb!!, an.letters, an.prep)) letterLine(area, l)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt > 250) {
                     lastProgressAt = now
@@ -486,19 +515,19 @@ class VideoScanner(
         var waitNanos = 0L
         var trackNanos = 0L
         fun drainOne() {
-            val (fr, fut) = inflight.removeFirst()
+            val (fr, fut, area) = inflight.removeFirst()
             val w0 = System.nanoTime()
             val an = fut.get()
             val p0 = System.nanoTime()
-            process(fr, an, grids.removeFirst())
+            process(fr, an, grids.removeFirst(), area)
             trackNanos += System.nanoTime() - p0
             waitNanos += p0 - w0
-            free.addLast(fr)
+            (area?.free ?: free).addLast(fr)
         }
         // 3.0.34, the fast engine: the line tracker on a thread of its own, taking the frames in their order while
         // this thread decodes and copies the next ones; at most workers + 2 frames on their way
         val tracker = if (fast) Executors.newSingleThreadExecutor { r -> Thread(r, "tracker").apply { isDaemon = true } } else null
-        val slots = java.util.concurrent.Semaphore(workers + 2)
+        val slots = java.util.concurrent.Semaphore(workers + 2 + more.size)
         val trackFail = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         var slotNanos = 0L
 
@@ -533,60 +562,66 @@ class VideoScanner(
                         rect = it
                         frameW = img.cropRect.width()
                         frameH = img.cropRect.height()
-                        capStep = maxOf(1, (it.width() + 1919) / 1920) // composites <= 1920 px wide
+                        capStep = stepOf(it.width())
                         capW = maxOf(1, it.width() / capStep)
                         capH = maxOf(1, it.height() / capStep)
                         gridStep = Yuv.gridStep(it.width())
                         gridW = maxOf(1, it.width() / gridStep)
                         gridH = maxOf(1, it.height() / gridStep)
+                        if (useLetters) areas = (listOf(it) + more.map { m -> Yuv.roiPixels(img, m) }).mapIndexed { n, q -> Area(n, q) }
                     }
-                    if (tracker != null) {
-                        val s0 = System.nanoTime()
-                        slots.acquire()
-                        slotNanos += System.nanoTime() - s0
-                        trackFail.get()?.let { throw it }
-                    }
-                    val c0 = System.nanoTime()
-                    val fr = free.pollFirst() ?: RoiFrame(r.width(), r.height())
-                    fr.fill(img, r)
-                    fr.ptsUs = t
-                    val grid = fr.grid(gridStep)
-                    copyNanos += System.nanoTime() - c0
-                    val fut = pool.submit<Analysed> {
-                        if (useLetters) {
-                            // the area's pixels and their letters (every light shape in a dark outline, any colour:
-                            // the tracker keeps the line's own), on the GPU or the workers; followed in order in process()
-                            val a = lettersOf(fr)
-                            if (fast) Analysed(null, a.argb, null, a.letters, LetterTrack.prepare(a.argb!!, a.letters, capW, capH)) else a
-                        } else if (useGlyphs) {
-                            // the area's pixels and their patches, on the workers; followed in order in process()
-                            val a = fr.toArgb(capStep)
-                            Analysed(null, a, com.abdulrahman.hardsubocr.core.GlyphTrack.extract(a, capW, capH))
-                        } else Analysed(mask(grid))
-                    }
-                    if (tracker != null) {
-                        tracker.execute {
-                            try {
-                                // waited for even when the scan stops: the frame's buffers are the worker's until then
-                                val w0 = System.nanoTime()
-                                val an = fut.get()
-                                val p0 = System.nanoTime()
-                                if (trackFail.get() == null && isActive()) {
-                                    process(fr, an, grid)
-                                    trackNanos += System.nanoTime() - p0
-                                    waitNanos += p0 - w0
-                                }
-                            } catch (e: Throwable) {
-                                trackFail.compareAndSet(null, e)
-                            } finally {
-                                free.addLast(fr)
-                                slots.release()
-                            }
+                    // (3.0.51: the letters engine: each area of the frame, in their order; the other engines: the one area)
+                    for (area in areas.ifEmpty { listOf(null) }) {
+                        if (tracker != null) {
+                            val s0 = System.nanoTime()
+                            slots.acquire()
+                            slotNanos += System.nanoTime() - s0
+                            trackFail.get()?.let { throw it }
                         }
-                    } else {
-                        grids.addLast(grid)
-                        inflight.addLast(fr to fut)
-                        while (inflight.size > workers + 1) drainOne()
+                        val c0 = System.nanoTime()
+                        val q = area?.rect ?: r
+                        val pool2 = area?.free ?: free
+                        val fr = pool2.pollFirst() ?: RoiFrame(q.width(), q.height())
+                        fr.fill(img, q)
+                        fr.ptsUs = t
+                        val grid = if (area != null) noGrid else fr.grid(gridStep)
+                        copyNanos += System.nanoTime() - c0
+                        val fut = pool.submit<Analysed> {
+                            if (area != null) {
+                                // the area's pixels and their letters (every light shape in a dark outline, any colour:
+                                // the tracker keeps the line's own), on the GPU or the workers; followed in order in process()
+                                val a = lettersOf(fr)
+                                if (fast) Analysed(null, a.argb, null, a.letters, LetterTrack.prepare(a.argb!!, a.letters, area.w, area.h)) else a
+                            } else if (useGlyphs) {
+                                // the area's pixels and their patches, on the workers; followed in order in process()
+                                val a = fr.toArgb(capStep)
+                                Analysed(null, a, com.abdulrahman.hardsubocr.core.GlyphTrack.extract(a, capW, capH))
+                            } else Analysed(mask(grid))
+                        }
+                        if (tracker != null) {
+                            tracker.execute {
+                                try {
+                                    // waited for even when the scan stops: the frame's buffers are the worker's until then
+                                    val w0 = System.nanoTime()
+                                    val an = fut.get()
+                                    val p0 = System.nanoTime()
+                                    if (trackFail.get() == null && isActive()) {
+                                        process(fr, an, grid, area)
+                                        trackNanos += System.nanoTime() - p0
+                                        waitNanos += p0 - w0
+                                    }
+                                } catch (e: Throwable) {
+                                    trackFail.compareAndSet(null, e)
+                                } finally {
+                                    pool2.addLast(fr)
+                                    slots.release()
+                                }
+                            }
+                        } else {
+                            grids.addLast(grid)
+                            inflight.addLast(Triple(fr, fut, area))
+                            while (inflight.size > workers + 1) drainOne()
+                        }
                     }
                     isActive()
                 }
@@ -601,7 +636,7 @@ class VideoScanner(
                 t22?.let { t -> closeScan(0, t.finish(endUs).closed) }
                 t21?.let { t -> closeScan(1, t.finish(endUs).closed) }
                 glyphs?.let { g -> for (l in g.finish()) glyphLine(l) }
-                letterTrack?.let { t -> for (l in t.finish(endUs)) letterLine(l) }
+                for (a in areas) a.track?.let { t -> for (l in t.finish(endUs)) letterLine(a, l) }
                 classic?.let { sg ->
                     for (c in sg.finish(endUs).closed) {
                         val st = stores[2].remove(c.id) ?: continue
@@ -620,7 +655,8 @@ class VideoScanner(
                 if (useLetters) {
                     val secs = (System.nanoTime() - scanStart) / 1e9
                     onLog("⏱ حُلّل %d إطارًا في %.0f ثانية — %.0f إطار/ث (فك الترميز والتحليل معًا)".format(analysed, secs, analysed / secs.coerceAtLeast(0.001)))
-                    onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه")
+                    onLog("🔤 المحرك: $letterLines سطر — صورة واحدة لكل سطر، من أول إطار ظهرت فيه حروفه إلى أول إطار غابت عنه" +
+                        (if (areas.size > 1) " (${areas.joinToString("، ") { "المنطقة ${it.n + 1}: ${it.lines}" }})" else ""))
                     onLog("🔏 بصمة الأسطر: %08X — %d سطرًا (فحصان للفيديو نفسه أعطيا الأسطر نفسها إذا تساوت البصمتان)".format(linePrint.value, letterLines))
                     val gf = lettersGpuFrames.get(); val cf = lettersCpuFrames.get(); val rf = rustFrames.get()
                     val gms = if (gf > 0) lettersGpuNanos.get() / 1e6 / gf else 0.0
@@ -758,5 +794,10 @@ class VideoScanner(
             if (out(p, p.startUs, p.endUs, "a:$e:$i")) n++
         }
         return "== قراءة الشهود: $n صورة (حيث يختلف 2.2 أو 2.0 عن 2.1، أو حيث لم يُقرأ من صورة 2.1 شيء)\n"
+    }
+
+    private companion object {
+        /** An area [w] pixels wide is read every so many pixels: pictures up to 1920 wide. */
+        fun stepOf(w: Int): Int = maxOf(1, (w + 1919) / 1920)
     }
 }

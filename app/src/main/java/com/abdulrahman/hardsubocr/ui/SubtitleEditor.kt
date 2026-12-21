@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Rtl
 import com.abdulrahman.hardsubocr.core.SeEncoding
 import com.abdulrahman.hardsubocr.core.SubDoc
@@ -31,8 +32,8 @@ import kotlinx.coroutines.withContext
 /** One cue of the editor; [id] stays with it through edits, so the list animates what moved. */
 data class Cue(val id: Long, val e: SubEntry)
 
-/** One subtitle picture of the linked folder: its times (from its name) and where it is. */
-data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String)
+/** One subtitle picture of the linked folder: its times (from its name) and where it is; [top]: of a region at the top of the video. */
+data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String, val top: Boolean = false)
 
 /** Right-to-left text direction tools applied on one line, selected lines, or the whole file ([Rtl]). */
 enum class RtlTool(val title: String, val note: String, val what: String) {
@@ -262,14 +263,19 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         picsJob = scope.launch {
             val list = withContext(Dispatchers.IO) {
                 runCatching {
-                    Saf.listImages(ctx, folder).mapNotNull { d ->
+                    val images = Saf.listImages(ctx, folder)
+                    // 3.0.51: pictures of several regions of the video: which are the top one's
+                    val places = images.mapNotNull { Timestamps.parseVsfPlace(it.name) }.distinct()
+                    val tops = if (places.size in 2..Regions.MAX) places.filterIndexed { n, _ -> Regions.atTop(places, n) } else emptyList()
+                    images.mapNotNull { d ->
                         val t = Timestamps.parseVsfName(d.name) ?: return@mapNotNull null
-                        EditorPic(t.first, t.second, d.uri, d.name)
+                        EditorPic(t.first, t.second, d.uri, d.name, tops.isNotEmpty() && Timestamps.parseVsfPlace(d.name) in tops)
                     }.sortedBy { it.startMs }
                 }.getOrDefault(emptyList())
             }
             pics = list
             spans = list.map { it.startMs to it.endMs }
+            twoPlaces = list.any { it.top } && list.any { !it.top }
             picsLoading = false
         }
     }
@@ -285,9 +291,18 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
 
     private var spans: List<Pair<Long, Long>> = emptyList()
+    private var twoPlaces = false
 
     /** The picture of a cue: the one that shares the most time with it. */
     fun picFor(e: SubEntry): EditorPic? {
+        // 3.0.51: with a region at the top, two pictures may share a line's time: its own has its times, and its place
+        if (twoPlaces) {
+            val top = Regions.isTop(e.text)
+            pics.filter { it.startMs < e.endMs && it.endMs > e.startMs }.maxByOrNull { p ->
+                val both = minOf(p.endMs, e.endMs) - maxOf(p.startMs, e.startMs)
+                both.toFloat() / (maxOf(p.endMs, e.endMs) - minOf(p.startMs, e.startMs)) + if (p.top == top) 0.25f else 0f
+            }?.let { return it }
+        }
         val i = SubEdit.bestOverlap(e.startMs, e.endMs, spans)
         return pics.getOrNull(i)
     }
@@ -475,6 +490,12 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         if (found == null) for (k in 0 until n) { val e = cues[k].e; if (ms >= e.startMs && ms < e.endMs) { found = k; break } }
         if (found != null) playHint = found
         found
+    }
+
+    /** 3.0.51: every line on the video now, in the file's order: two characters talking at once ([playing] is one of them). */
+    val showing: List<Int> by androidx.compose.runtime.derivedStateOf {
+        val ms = playheadMs ?: return@derivedStateOf emptyList()
+        cues.indices.filter { val e = cues[it].e; ms >= e.startMs && ms < e.endMs }
     }
 
     /** 3.0.29: the line before or after the video's place (to go there): the next one that starts after it, or the one before. */

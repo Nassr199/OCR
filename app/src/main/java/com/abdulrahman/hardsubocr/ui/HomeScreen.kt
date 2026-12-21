@@ -725,12 +725,19 @@ private fun SourceCard(
                     LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
                     LiquidButton(onClick = onOpenRoi, enabled = enabled && v != null, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
                 }
-                val r = vm.roi.normalized()
+                val rs = vm.regions.map { it.normalized() }
+                val r = rs[0]
                 Hint(
-                    String.format(
+                    if (rs.size == 1) String.format(
                         Locale.US, "المنطقة: %d%%–%d%% أفقيًا، %d%%–%d%% عموديًا",
                         (r.left * 100).toInt(), (r.right * 100).toInt(), (r.top * 100).toInt(), (r.bottom * 100).toInt()
-                    ),
+                    ) else {
+                        // 3.0.51: several regions, each by its place
+                        val spans = rs.map { it.span() }
+                        (if (rs.size == 2) "منطقتان: " else "${rs.size} مناطق: ") + rs.indices.joinToString("، ") { n ->
+                            regionName(spans, n) + String.format(Locale.US, " %d%%–%d%%", (rs[n].top * 100).toInt(), (rs[n].bottom * 100).toInt())
+                        }
+                    },
                     Modifier.padding(top = 4.dp)
                 )
                 Spacer(Modifier.height(10.dp))

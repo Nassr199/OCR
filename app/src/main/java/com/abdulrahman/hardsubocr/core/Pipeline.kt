@@ -228,6 +228,11 @@ class OcrPipeline(
         if (results.isNotEmpty()) return
         for ((tag, e) in taggedEntries) if (tag.startsWith(prefix)) results.add(e)
     }
+
+    /** 3.0.51: what was read of the tagged items whose tag starts with [prefix] (a further region of the video), in time order. */
+    fun entriesTagged(prefix: String): List<SubEntry> =
+        taggedEntries.entries.filter { it.key.startsWith(prefix) && it.value.text.isNotEmpty() }.map { it.value }.sortedBy { it.startMs }
+
     val failures = ConcurrentLinkedQueue<Pair<String, String>>()
     val stats = PipelineStats()
 
@@ -456,8 +461,11 @@ class OcrPipeline(
      * Final subtitles. With [stabilize] the v2.6 cross-frame diacritics consensus runs first, so the
      * merge then sees identical texts for repeated frames of the same line.
      */
-    fun mergedResult(mode: MergeMode, stabilize: Boolean = false): List<SubEntry> {
-        var items = results.toList().sortedBy { it.startMs }
+    fun mergedResult(mode: MergeMode, stabilize: Boolean = false): List<SubEntry> = merged(results.toList(), mode, stabilize)
+
+    /** [mergedResult] of [entries] (3.0.51: those of one region of the video, merged among themselves only). */
+    fun merged(entries: List<SubEntry>, mode: MergeMode, stabilize: Boolean = false): List<SubEntry> {
+        var items = entries.sortedBy { it.startMs }
         if (stabilize && cleanMode != CleanMode.PRO) items = ArabicV26.stabilizeConsecutiveDiacritics(items)
         return when (mode) {
             MergeMode.PRO -> Merge.mergePro(items, 350, normalize = cleanMode == CleanMode.PRO)

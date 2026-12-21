@@ -251,4 +251,150 @@ class LetterTrackTest {
         assertEquals(t0, last.startUs)
         assertEquals(t0 + 30 * f, last.endUs)
     }
+
+    // ------------------------------------------------------------------ 3.0.51: how the subtitles are drawn
+
+    private val fill = 0xFFE8D8D8.toInt()
+
+    /** [n] letters, tall and short, centred on the picture with their foot at [y0]. */
+    private fun say(px: IntArray, n: Int, y0: Int = 90, colour: Int = fill, letters: List<Int> = List(n) { k -> intArrayOf(30, 14, 22)[k % 3] }) =
+        write(px, 320 - (n * 12 - 8) / 2, y0, letters, colour)
+    private fun line(n: Int): IntArray = scene(0).also { say(it, n) }
+    private fun empty(n: Int) = List(n) { scene(0) }
+
+    /** Four centred lines of different lengths: how the subtitles are drawn is known after them. */
+    private val spoken = listOf(10, 7, 12, 8).flatMap { n -> List(16) { line(n) } + empty(4) }
+
+    /** The lines after those of [spoken], their times counted from its end, in frames. */
+    private fun after(frames: List<IntArray>): List<Pair<Long, Long>> {
+        val t0 = spoken.size * f
+        return run(spoken + frames).filter { it.startUs >= t0 }.map { (it.startUs - t0) / f to (it.endUs - t0) / f }
+    }
+
+    /**
+     * 3.0.51: a light shape of the scene that comes and goes while a line is on screen — in another colour, or in the
+     * subtitles' own but shaded, or as thick as no letter of theirs — leaves it one line, with its own times (a collar, a
+     * sock, a desk: 68 lines of a Lucky Star episode came out in pieces, some of them starting late).
+     */
+    @Test
+    fun a_shape_of_the_scene_does_not_cut_a_line() {
+        fun with(shape: (IntArray) -> Unit) = after(empty(2) + List(30) { n -> line(9).also { if (n in 10 until 20) shape(it) } } + empty(4))
+        assertEquals(listOf(2L to 32L), with { say(it, 5, 45, 0xFFD0A060.toInt()) })
+        assertEquals(listOf(2L to 32L), with { px ->
+            // the subtitles' colour, light above and darker below
+            say(px, 5, 45)
+            for (i in px.indices) if (px[i] == fill && i / w < 50) { val g = 232 - (i / w - 15) * 3; px[i] = (0xFF shl 24) or (g shl 16) or ((g - 16) shl 8) or (g - 16) }
+        })
+        assertEquals(listOf(2L to 32L), with { px ->
+            for (y in 18 until 46) for (x in 290 until 350) px[y * w + x] = 0xFF101010.toInt()
+            for (y in 20 until 44) for (x in 292 until 348) px[y * w + x] = fill
+        })
+    }
+
+    /** 3.0.51: the first line of a video is judged once the subtitles' look is known: a shape does not cut it either. */
+    @Test
+    fun the_first_line_waits_to_be_judged() {
+        val first = List(30) { n -> line(9).also { if (n in 10 until 20) say(it, 5, 45, 0xFFD0A060.toInt()) } }
+        val lines = run(first + empty(4) + spoken + empty(4))
+        assertEquals(5, lines.size)
+        assertEquals(0L, lines[0].startUs)
+        assertEquals(30 * f, lines[0].endUs)
+    }
+
+    /** 3.0.51: a word of low letters only («نجت») is a line, and so is one letter tall as the subtitles' («لا»). */
+    @Test
+    fun a_short_word_is_a_line() {
+        val low = List(12) { scene(0).also { say(it, 3, letters = listOf(13, 14, 13)) } }
+        assertEquals(listOf(3L to 15L), after(empty(3) + low + empty(4)))
+        val la = List(12) { scene(0).also { say(it, 2, letters = listOf(30, 28)) } }
+        assertEquals(listOf(3L to 15L), after(empty(3) + la + empty(4)))
+    }
+
+    /** 3.0.51: a line of another speaker, in a colour not seen before, is a line. */
+    @Test
+    fun a_line_in_a_new_colour_is_a_line() {
+        val other = List(14) { scene(0).also { say(it, 7, colour = 0xFFF0E040.toInt()) } }
+        assertEquals(listOf(3L to 17L), after(empty(3) + other + empty(4)))
+    }
+
+    /** A second line over the first: the picture with both begins where it comes, and the first goes on after it. */
+    @Test
+    fun a_second_line_above_makes_a_picture_of_its_own() {
+        val frames = List(40) { n -> line(9).also { if (n in 15 until 30) say(it, 7, 50) } }
+        assertEquals(listOf(0L to 15L, 15L to 30L, 30L to 40L), after(frames + empty(4)))
+    }
+
+    /** 3.0.51: two lines on screen together for two frames only: the second begins where it comes. */
+    @Test
+    fun a_line_that_comes_as_another_leaves_begins_on_its_own_frame() {
+        val frames = List(40) { n -> scene(0).also { if (n < 20) say(it, 9); if (n >= 18) say(it, 7, 50) } }
+        assertEquals(listOf(0L to 18L, 18L to 40L), after(frames + empty(4)))
+    }
+
+    /** 3.0.51: the first frame of a line, blurred by the video's compression as after a scene cut, is its start all the same. */
+    @Test
+    fun a_blurred_first_frame_is_the_lines_start() {
+        fun blur(px: IntArray): IntArray = IntArray(w * h) { i ->
+            var g = 0; var n = 0
+            for (dy in -2..2) for (dx in -2..2) { val x = i % w + dx; val y = i / w + dy; if (x in 0 until w && y in 0 until h) { g += (px[y * w + x] shr 16) and 255; n++ } }
+            g /= n; (0xFF shl 24) or (g shl 16) or (g shl 8) or g
+        }
+        val soft = blur(line(9))
+        assertEquals(listOf(3L to 24L), after(empty(3) + listOf(soft) + List(20) { line(9) } + empty(4)))
+    }
+
+    /** [n] letters at [alpha] of their strength over the scene: a line fading in or out. */
+    private fun faded(n: Int, alpha: Float): IntArray {
+        val a = scene(0); val b = line(n)
+        fun mix(s: Int, i: Int) = (((a[i] shr s) and 255) * (1 - alpha) + ((b[i] shr s) and 255) * alpha).toInt() shl s
+        return IntArray(w * h) { i -> (0xFF shl 24) or mix(16, i) or mix(8, i) or mix(0, i) }
+    }
+
+    /**
+     * 3.0.51: subtitles that fade in and out, each after the other with no gap (a fansub's \fad): each its own line, from
+     * when it shows to when it no longer does — they came out joined, cut or not at all.
+     */
+    @Test
+    fun lines_that_fade_in_and_out_are_lines() {
+        val sizes = listOf(10, 7, 12, 8, 11, 9)
+        val frames = empty(4) + sizes.flatMap { n -> List(26) { k -> faded(n, minOf(1f, (k + 0.5f) / 6, (26 - k - 0.5f) / 5)) } } + empty(6)
+        val lines = run(frames)
+        assertEquals(sizes.size, lines.size)
+        for ((k, l) in lines.withIndex()) {
+            val from = 4 + 26L * k
+            assertTrue("start of ${k + 1}: ${l.startUs / f - from}", l.startUs / f - from in 0..2)
+            assertTrue("end of ${k + 1}: ${l.endUs / f - from - 26}", l.endUs / f - from - 26 in -2..0)
+        }
+    }
+
+    /** 3.0.51: credits drawn as the subtitles are, but fading in, on their rows or beside them, never cut one. */
+    @Test
+    fun credits_in_the_subtitles_colour_do_not_cut_a_line() {
+        val frames = List(60) { n ->
+            line(9).also { px ->
+                val g = if (n in 5 until 50) minOf(1f, (n - 4) / 10f) else 0f
+                if (g > 0f) for (y0 in listOf(45, 90)) {
+                    val was = px.copyOf()
+                    write(px, 40, y0, centredLetters(8))
+                    for (i in px.indices) if (px[i] != was[i]) {
+                        fun mix(s: Int) = (((was[i] shr s) and 255) * (1 - g) + ((px[i] shr s) and 255) * g).toInt() shl s
+                        px[i] = (0xFF shl 24) or mix(16) or mix(8) or mix(0)
+                    }
+                }
+            }
+        }
+        assertEquals(listOf(2L to 62L), after(empty(2) + frames + empty(4)))
+    }
+    private fun centredLetters(n: Int) = List(n) { k -> intArrayOf(30, 14, 22)[k % 3] }
+
+    /** 3.0.51: each line knows the frame before its first and its last, for times that hold in any player. */
+    @Test
+    fun a_line_knows_the_frames_around_it() {
+        val l = run(empty(3) + List(12) { line(9) } + empty(6)).single()
+        assertEquals(3 * f, l.startUs); assertEquals(2 * f, l.beforeUs)
+        assertEquals(15 * f, l.endUs); assertEquals(14 * f, l.lastUs)
+        assertTrue(l.shotUs in l.startUs..l.lastUs)
+        // from the very first frame there is none before
+        assertEquals(0L, run(List(12) { line(9) } + empty(6)).single().beforeUs)
+    }
 }

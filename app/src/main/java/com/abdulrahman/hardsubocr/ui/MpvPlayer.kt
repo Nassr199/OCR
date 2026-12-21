@@ -29,6 +29,12 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     var aspect by mutableStateOf(0f); private set
 
     private val main = Handler(Looper.getMainLooper())
+    /**
+     * 3.0.51: told of every change of [position] in the same turn of the main thread as it: the subtitle over the video
+     * changes with the picture, not a turn or two after it.
+     */
+    var onPosition: ((Double) -> Unit)? = null
+
     /** Stop at this time (playing one line, Subtitle Edit's «play selected lines»). */
     private var stopAt: Double? = null
     private var dw = 0L
@@ -59,6 +65,7 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
                 when (property) {
                     "time-pos" -> {
                         position = value
+                        onPosition?.invoke(value)
                         stopAt?.let { if (value >= it) { stopAt = null; mpv.setPropertyBoolean("pause", true) } }
                     }
                     "duration" -> duration = value
@@ -196,6 +203,7 @@ class MpvPlayer private constructor(private val ctx: Context, private val mpv: M
     fun seek(seconds: Double, exact: Boolean = true) {
         if (released) return
         position = seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE)
+        onPosition?.invoke(position)
         mpv.command(arrayOf("seek", position.toString(), if (exact) "absolute+exact" else "absolute+keyframes"))
     }
 

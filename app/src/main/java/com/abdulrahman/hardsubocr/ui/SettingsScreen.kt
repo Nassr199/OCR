@@ -72,9 +72,11 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
@@ -174,7 +176,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.READING, onOpen, selected,
                 "Lens وVision: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "السطر يُعرف بحروفه", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
+                "كل إطار", "من أول ظهور للحروف", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
             ).filterNotNull().joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
@@ -266,6 +268,19 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
 
 // ============================================================================ pages
 
+/** A point about the engine: its name, and what it does in a sentence. */
+@Composable
+private fun EnginePoint(title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Box(Modifier.padding(top = 8.dp).size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(swashTitle(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Hint(text)
+        }
+    }
+}
+
 @Composable
 private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
     val s = vm.s
@@ -296,18 +311,23 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             // «حساس لكل تغيير» alone gave the results the reports showed (both still run inside it, as evidence).
             val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
             SettingsCard("المحرك") {
-                Text(
-                    "يتبع كل سطر في مكانه بحروفه إطارًا إطارًا: يبدأ حين تظهر حروفه وتثبت، ويستمر ما دامت في مكانها وبلونها مهما تحرك المشهد خلفها، وينتهي حين تغيب. لكل فترة تبقى فيها الأسطر نفسها على الشاشة صورة واحدة هي منطقة الترجمة كاملة كما حددتها. الكتابة التي تدخل بالتلاشي (أسماء الشارة) لا تقطع الترجمة، والكتابة المتحركة (شريط إعلان) لا تُعد سطرًا. ويتعلم المحرك من الحلقة نفسها موضع ترجماتها (في الوسط عادةً) وحجم حروفها، فما يظهر من المشهد بعيدًا عنها لا يقطعها ولا يصير صورة.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                // 3.0.51: what the engine does, a point at a time (it was one long paragraph)
+                Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها فقط.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(6.dp))
+                EnginePoint("البداية", "أول إطار تظهر فيه حروف السطر. وإن دخل السطر بالتلاشي فمن الإطار الذي بدأت فيه حروفه بالظهور.")
+                EnginePoint("النهاية", "أول إطار تغيب عنه حروف السطر.")
+                EnginePoint("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
+                EnginePoint("ما يُعد ترجمة", "يتعلم المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها. أسماء الشارة والشعارات وكتابة المشهد لا تقطع السطر.")
+                EnginePoint("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
+                EnginePoint("أكثر من منطقة", "إن كانت شخصية ثانوية تتكلم في أعلى الفيديو فأضف لسطورها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     // the shortest line it catches: the time the same letters must stay to begin one
-                    StatTile("أقصر ترجمة يلتقطها", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StatTile("أطول فجوة داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أقصر سطر", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أطول انقطاع داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا خيارات هنا عمدًا: تخطّي الإطارات يُضيّع الأسطر القصيرة. الحروف الداكنة على شريط فاتح (من شاشة المنطقة) تُكشف بالطريقة السابقة.")
+                Hint("لا يحتاج المحرك إلى ضبط. الحروف الداكنة على خلفية فاتحة، وخيارها في شاشة المنطقة، تُكشف بطريقة أخرى وللمنطقة الأولى وحدها.")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(
