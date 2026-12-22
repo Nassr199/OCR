@@ -14,6 +14,7 @@ CLIP, FOLDER = 'clip_regions.mp4', '/sdcard/Documents/HS'
 W, H = 540, 1200
 os.makedirs('shots', exist_ok=True)
 log = open('shots/release.txt', 'w', encoding='utf-8')
+stuck = {}
 count = 0
 
 
@@ -61,8 +62,11 @@ def nodes(tries=10):
         if now:
             wait = at(['Wait'], now)
             if wait and any("isn't responding" in n[0] for n in now):
-                note('the device calls an app unresponsive: waited')
+                who = next(n[0] for n in now if "isn't responding" in n[0])
+                stuck[who] = stuck.get(who, 0) + 1
+                note('%s: waited (%d)' % (who, stuck[who]))
                 adb('shell', 'input', 'tap', str(wait[0]), str(wait[1]))
+                time.sleep(6)
                 now = None
             elif now == before:
                 return now
@@ -170,13 +174,20 @@ if not at(['اختيار فيديو'], nodes()):
     tap('مصدر آخر')
     tap('فيديو')
     shot('source')
-tap('اختيار فيديو', wait=4)
-if picker():
-    if not at([CLIP], nodes()):
-        tap('Show roots', scroll=False, tries=3)
-        tap('Downloads', 'Download', scroll=False, tries=3, wait=4, bottom=H)
-    shot('picker')
-    tap(CLIP, 'clip_regions', scroll=False, tries=4, wait=8, bottom=H)
+# the system's own file screens are slow here too: opened once before, so that they are warm
+for _ in range(3):
+    tap('اختيار فيديو', wait=8)
+    if picker():
+        if not at([CLIP], nodes()):
+            tap('Show roots', scroll=False, tries=3)
+            tap('Downloads', 'Download', scroll=False, tries=3, wait=4, bottom=H)
+        shot('picker')
+        tap(CLIP, 'clip_regions', scroll=False, tries=4, wait=8, bottom=H)
+    if not picker():
+        break
+    note('the file screen is still there: closed')
+    adb('shell', 'am', 'force-stop', 'com.google.android.documentsui')
+    time.sleep(4)
 shot('video')
 # a second region
 if tap('▭ منطقة الترجمة', 'منطقة الترجمة', wait=6):
