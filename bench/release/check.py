@@ -14,7 +14,12 @@ CLIP, FOLDER = 'clip_regions.mp4', '/sdcard/Documents/HS'
 W, H = 540, 1200
 os.makedirs('shots', exist_ok=True)
 log = open('shots/release.txt', 'w', encoding='utf-8')
-stuck = {}
+DEAD = time.time() + 24 * 60
+# apps of the device's own that keep an emulator without a GPU busy: the walk needs none of them
+IDLE = '''com.google.android.apps.nexuslauncher com.google.android.googlequicksearchbox com.google.android.apps.messaging
+com.google.android.youtube com.google.android.apps.youtube.music com.google.android.apps.photos com.google.android.gm
+com.google.android.gms com.android.vending com.android.chrome com.google.android.apps.maps com.google.android.calendar
+com.google.android.apps.docs com.google.android.apps.wellbeing com.google.android.as com.google.android.dialer'''.split()
 count = 0
 
 
@@ -55,21 +60,20 @@ def look():
 
 
 def nodes(tries=10):
-    """The screen once it stands still: two looks that agree."""
+    """The screen once it stands still: two looks that agree. The app is opened again if the device has closed it."""
     before = None
     for _ in range(tries):
+        if time.time() > DEAD:
+            note('out of time')
+            shot('out_of_time')
+            raise SystemExit
         now = look()
-        if now:
-            wait = at(['Wait'], now)
-            if wait and any("isn't responding" in n[0] for n in now):
-                who = next(n[0] for n in now if "isn't responding" in n[0])
-                stuck[who] = stuck.get(who, 0) + 1
-                note('%s: waited (%d)' % (who, stuck[who]))
-                adb('shell', 'input', 'tap', str(wait[0]), str(wait[1]))
-                time.sleep(6)
-                now = None
-            elif now == before:
-                return now
+        if now and now == before:
+            return now
+        if not now and not adb('shell', 'pidof', PKG).strip():
+            note('the device closed the app: opened again')
+            adb('shell', 'am', 'start', '-W', '-n', PKG + '/.ui.MainActivity', t=120)
+            time.sleep(6)
         before = now
         time.sleep(0.7)
     return before or []
@@ -147,6 +151,9 @@ def start(label, most=150):
     shot('start')
 
 
+# an app that does not answer in time is closed by the device, without a dialog over everything else
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+note('put to rest: %d of %d' % (sum(b'disabled' in adb('shell', 'pm', 'disable-user', '--user', '0', p) for p in IDLE), len(IDLE)))
 adb('shell', 'wm', 'size', '%dx%d' % (W, H))
 adb('shell', 'wm', 'density', '210')
 adb('shell', 'mkdir', '-p', FOLDER)
