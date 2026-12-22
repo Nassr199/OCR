@@ -680,6 +680,19 @@ fun CheckLine(text: String, color: Color = Good) {
     }
 }
 
+/** 3.0.51: a point about how something works: its name, and what it does in a sentence. */
+@Composable
+fun PointLine(title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Box(Modifier.padding(top = 8.dp).size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(swashTitle(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Hint(text)
+        }
+    }
+}
+
 /** Counter tile; a changed value slides in. */
 @Composable
 fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {

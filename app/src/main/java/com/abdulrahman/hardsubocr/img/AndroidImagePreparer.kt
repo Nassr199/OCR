@@ -207,6 +207,28 @@ object AndroidResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
         }
     }
 
+    /** 3.0.51: the pixels, and pixels as a JPEG, for the subtitle's page ([com.abdulrahman.hardsubocr.core.SubtitlePage]). */
+    override fun pixels(image: PreparedImage): com.abdulrahman.hardsubocr.core.Pixels? {
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val src = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, opts) ?: return null
+        try {
+            val px = IntArray(src.width * src.height)
+            src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
+            return com.abdulrahman.hardsubocr.core.Pixels(px, src.width, src.height)
+        } finally {
+            src.recycle()
+        }
+    }
+
+    override fun jpeg(p: com.abdulrahman.hardsubocr.core.Pixels, quality: Int, name: String): PreparedImage {
+        val b = Bitmap.createBitmap(p.argb, p.w, p.h, Bitmap.Config.ARGB_8888)
+        try {
+            return PreparedImage(AndroidImagePreparer.toJpeg(b, quality), "image/jpeg", p.w, p.h, name)
+        } finally {
+            b.recycle()
+        }
+    }
+
     /** 3.0.13: Lens's last look — the subtitle's letters alone, black on white (PNG: two colours). */
     override fun isolate(image: PreparedImage, scale: Float, withPicture: Boolean): com.abdulrahman.hardsubocr.core.Isolated? {
         val src = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size) ?: return null

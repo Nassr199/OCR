@@ -54,7 +54,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.abdulrahman.hardsubocr.core.Pixels
 import com.abdulrahman.hardsubocr.core.PreparedImage
+import com.abdulrahman.hardsubocr.core.SubtitlePage
 import com.abdulrahman.hardsubocr.core.Regions
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedDeque
@@ -113,7 +115,7 @@ class JobRunner(
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
             EngineKind.OPENROUTER -> append(" • ").append(req.openRouterModel).append(" • تفكير ").append(req.thinking)
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
-            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion).append(" • نظرات إضافية ").append(req.lensMultiView).append(" • الحروف وحدها ").append(req.lensLetters)
+            EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion)
             EngineKind.VISION -> append(if (req.visionDocument) " • DOCUMENT_TEXT_DETECTION" else " • TEXT_DETECTION")
                 .append(" • نموذج ").append(req.visionModel.ifEmpty { "builtin/stable" })
             EngineKind.LOCAL -> req.localModel.let { m ->
@@ -143,12 +145,7 @@ class JobRunner(
     }
 
     private fun buildEngine(): OcrEngine = when (req.engine) {
-        EngineKind.LENS -> LensEngine(
-            Net.transport, req.lang.code, req.lensRegion,
-            views = if (req.lensMultiView || req.lensLetters) AndroidResampler else null,
-            multiView = req.lensMultiView,
-            letters = req.lensLetters
-        )
+        EngineKind.LENS -> LensEngine(Net.transport, req.lang.code, req.lensRegion, views = AndroidResampler)
         // Gemini and OpenRouter: the same request recipe, style and thinking level (AiRecipe)
         EngineKind.GEMINI -> GeminiEngine(
             Net.transport, req.geminiKey, req.geminiModel, req.thinking, req.profile ?: AiProfile.V26, req.mediaHigh, req.lang,
@@ -163,7 +160,8 @@ class JobRunner(
             document = req.visionDocument,
             model = req.visionModel,
             cropper = AndroidImageCropper,
-            trace = { visionTraces.add(it) }
+            trace = { visionTraces.add(it) },
+            views = AndroidResampler
         ).also { visionEngine = it }
         // 3.0.46: a model the user brought in, on the phone or on their server (LocalJob)
         EngineKind.LOCAL -> LocalJob.engine(
@@ -760,6 +758,12 @@ class JobRunner(
         // time it gives a line to come back after a flash), longer when only every n-th frame is looked at
         val holeUs = req.scan.bridgeMs * 1000L * req.analyzeEvery.coerceAtLeast(1)
         val sent = AtomicInteger(0)
+        // 3.0.51: Google Lens and Vision read a line of Arabic from its frames laid over one another, enlarged before the
+        // JPEG (thin coloured letters keep their colour), made beside the scan by two threads; the picture that is saved
+        // stays the line's clearest frame, and so does what the AI engines read
+        val blended = !imagesOnly && req.engine.isClassicOcr && req.lang == SubLang.ARABIC && req.videoEngine == VideoEngine.LETTERS
+        val drawing = if (blended) java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "blend").apply { isDaemon = true } } else null
+        val drawRoom = java.util.concurrent.Semaphore(8)
         var scanner: VideoScanner? = null
         try {
             val p = newPipeline(engine, cache, videoPreparer)
@@ -851,8 +855,25 @@ class JobRunner(
                                     while (of.recent.size > 1 && segStartUs - of.recent.first().endUs > holeUs) of.recent.removeFirst()
                                 }
                                 if (!imagesOnly) {
-                                    // OCR input: Lens / Vision get <= 1500 px
-                                    val ocrBytes = if (img.width > maxCrop) {
+                                    val fileName = if (isAlt) "دليل_" + tag!!.substring(2).replace(':', '_') + "_" + name else name
+                                    val file = File(frameDir, fileName)
+                                    val key = if (isAlt || region > 0) "$tag|$startMs-$endMs" else "$startMs-$endMs"
+                                    var ready: java.util.concurrent.Future<*>? = null
+                                    var inks: List<IntArray> = emptyList()
+                                    if (drawing != null) {
+                                        val scale = SubtitlePage.scale(img.width, img.height)
+                                        inks = SubtitlePage.scaled(img.inks, scale)
+                                        val px = Pixels(img.blend ?: img.argb, img.width, img.height)
+                                        drawRoom.acquire()
+                                        ready = drawing.submit {
+                                            try {
+                                                file.writeBytes(AndroidResampler.jpeg(SubtitlePage.scaled(px, scale), 95, fileName).bytes)
+                                            } finally {
+                                                drawRoom.release()
+                                            }
+                                        }
+                                    } else file.writeBytes(if (img.width > maxCrop) {
+                                        // OCR input: Lens / Vision get <= 1500 px
                                         val b = Bitmap.createBitmap(img.argb, img.width, img.height, Bitmap.Config.ARGB_8888)
                                         val sc = AndroidImagePreparer.scaleToFit(b, maxCrop)
                                         try {
@@ -860,17 +881,17 @@ class JobRunner(
                                         } finally {
                                             if (sc !== b) sc.recycle(); b.recycle()
                                         }
-                                    } else jpeg
-                                    val fileName = if (isAlt) "دليل_" + tag!!.substring(2).replace(':', '_') + "_" + name else name
-                                    val file = File(frameDir, fileName)
-                                    file.writeBytes(ocrBytes)
-                                    val key = if (isAlt || region > 0) "$tag|$startMs-$endMs" else "$startMs-$endMs"
+                                    } else jpeg)
                                     sent.incrementAndGet()
-                                    ch.trySend(OcrItem(key, fileName, startMs, maxOf(startMs, endMs - 1), if (region > 0) key else tag) { file.readBytes() })
+                                    ch.trySend(OcrItem(key, fileName, startMs, maxOf(startMs, endMs - 1), if (region > 0) key else tag, inks) {
+                                        ready?.get()
+                                        file.readBytes()
+                                    })
                                 }
                                 if (!isAlt) addLog("🖼 ${Timestamps.srt(startMs)} → ${Timestamps.srt(endMs)}" + (if (region > 0) "  (المنطقة ${region + 1})" else ""))
                             },
-                            more = more
+                            more = more,
+                            blend = blended
                         )
                         scanner = sc
                         val r = sc.run(isActive = { isActive })
@@ -1056,6 +1077,7 @@ class JobRunner(
         } finally {
             cache?.close()
             scanner?.close()
+            drawing?.shutdownNow()
             frameDir.deleteRecursively()
         }
     }

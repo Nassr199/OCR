@@ -39,7 +39,11 @@ class SubImage(
     val roiH: Int,
     val frameW: Int,
     val frameH: Int,
-    val framesUsed: Int
+    val framesUsed: Int,
+    /** 3.0.51: the line's frames laid over one another, to be read ([LetterTrack.Line.blend]); null when there is none. */
+    val blend: IntArray? = null,
+    /** 3.0.51: how its lines are drawn ([LetterTrack.Line.inks]), in this picture's pixels. */
+    val inks: List<IntArray> = emptyList()
 )
 
 /** Which detector(s) run over the video. */
@@ -77,7 +81,9 @@ class VideoScanner(
      * 3.0.51: more areas of the picture, each followed on its own (the letters engine only): their lines are handed out
      * with the tag "r:<n>", n = 1 for the first of them.
      */
-    private val more: List<RoiRect> = emptyList()
+    private val more: List<RoiRect> = emptyList(),
+    /** 3.0.51: the letters engine's lines come with their frames laid over one another as well ([SubImage.blend]). */
+    private val blend: Boolean = false
 ) {
     class Result(
         val frames: Int,
@@ -433,7 +439,7 @@ class VideoScanner(
             while (!a.names.add((startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
             for (v in longArrayOf(l.startUs, l.endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
             val s0 = System.nanoTime()
-            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1), if (a.n == 0) null else "r:${a.n}")
+            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, l.blend, l.inks), if (a.n == 0) null else "r:${a.n}")
             saveNanos += System.nanoTime() - s0
         }
 
@@ -462,7 +468,7 @@ class VideoScanner(
         fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid, area: Area? = null) {
             if (area == null || area.n == 0) analysed++
             if (area != null) {
-                val t = area.track ?: LetterTrack(area.w, area.h, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { area.track = it }
+                val t = area.track ?: LetterTrack(area.w, area.h, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { it.blendOn = blend; area.track = it }
                 for (l in t.push(fr.ptsUs, an.argb!!, an.letters, an.prep)) letterLine(area, l)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt > 250) {

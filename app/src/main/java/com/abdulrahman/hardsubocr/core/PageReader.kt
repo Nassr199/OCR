@@ -1,6 +1,84 @@
 package com.abdulrahman.hardsubocr.core
 
 /**
+ * 3.0.51: reads the subtitle of a picture with a reader of text (Google Lens, Google Vision: [read], one request).
+ *
+ * One request shows it the subtitle's page — its letters alone, black on white ([SubtitlePage]) — above the picture they
+ * come from, both enlarged. The same letters in both: read. Otherwise the page is read once more, alone, and [PageReading]
+ * chooses.
+ *
+ * Measured with Google Lens on two whole episodes, letter for letter against texts checked by eye: of 498 lines of Lucky
+ * Star 339 were right as 3.0.50 read them and 477 so; of 290 of the other 288 and 289; in 1.15 requests a line.
+ */
+class PageReader(
+    private val views: ImageResampler,
+    /** What a request reads its pictures with: how to put the words it gives in order is the reader's own ([LensProtocol.Result.readingText]). */
+    private val read: suspend (PreparedImage) -> LensProtocol.Result,
+    /** The diagnostic file's tag, and who else is told what each view read. */
+    private val tag: String,
+    private val looks: ((String) -> Unit)? = null
+) {
+    /**
+     * [text]: the reading. [sure]: two views read these letters, or the page did; otherwise it is the picture's alone.
+     * [first], [again]: what the page read in the first request, and alone (null: no second one was needed).
+     * [picture]: what was read of the picture.
+     */
+    class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result)
+
+    /** The picture enlarged, when [recognize] could make no page of it. */
+    var enlarged: PreparedImage? = null
+        private set
+
+    /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
+    suspend fun recognize(image: PreparedImage): Reading? {
+        val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
+        val f = SubtitlePage.scale(own.w, own.h)
+        val big = SubtitlePage.scaled(own, f)
+        val inks = if (image.inks.isNotEmpty()) SubtitlePage.scaled(image.inks, f) else SubtitlePage.inksIn(big)
+        val page = runCatching { SubtitlePage.draw(big.argb, big.w, big.h, inks) }.getOrNull()
+        if (page == null) { enlarged = if (f == 1f) image else views.jpeg(big, 92, image.name); return null }
+
+        // both views in one request when they fit, each in its own otherwise
+        val stacked = page.h * 2 + SubtitlePage.GAP <= LensProtocol.MAX_DIMENSION
+        val up = if (stacked) SubtitlePage.GAP / 2 else 0     // each part of the request takes half of the band between them
+        val pagePart: LensProtocol.Result; val picturePart: LensProtocol.Result
+        if (stacked) {
+            val s = SubtitlePage.stack(page, big)
+            val got = read(views.jpeg(s, 93, image.name + " [النص والصورة]") ?: return null)
+            val mid = (page.h + up).toFloat() / s.h
+            pagePart = got.part(0f, mid); picturePart = got.part(mid, 1f)
+        } else {
+            pagePart = read(views.jpeg(Pixels(page.argb, page.w, page.h), 95, image.name + " [النص]") ?: return null)
+            picturePart = read(views.jpeg(big, 92, image.name) ?: return null)
+        }
+        val h = page.h + up
+        val a = text(pagePart, page, h)
+        val b = picturePart.readingText(big.w, h)
+        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b)) return Reading(whole(a, listOf(b)), true, a, null, picturePart)
+
+        // the page alone, without its tashkeel: a mark that is a stroke of the scene makes one letter of another
+        val again = views.jpeg(Pixels(page.bare, page.w, page.h), 95, image.name + " [النص وحده]")?.let { text(read(it), page, page.h) }
+        val words = picturePart.arabicWordBoxes(big.w, h).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }
+        val lost = PageReading.lost(words, page)
+        val all = listOfNotNull(a, again, b)
+        val kept = whole(PageReading.choose(a, b, again, lost), all)
+        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}»${if (lost) " (ناقص)" else ""} → «${short(kept)}»"
+        DiagLog.i(tag, "${image.name} views: $line")
+        looks?.invoke(line)
+        val sure = PageReading.letters(kept).isNotEmpty() && (PageReading.same(kept, a) || again != null && PageReading.same(kept, again))
+        return Reading(kept, sure, a, again, picturePart)
+    }
+
+    /** [text] with what another reading of it saw and it has not: a dialogue's dashes, tashkeel. */
+    private fun whole(text: String, others: List<String>): String = PageReading.withTashkeel(ClassicShape.restoreDashes(text, others), others)
+
+    private fun text(r: LensProtocol.Result, page: SubtitlePage.Page, h: Int): String =
+        ClassicViews.arabicForms(SubtitlePage.dashes(SubtitlePage.alefs(r, page, h), page, h).readingText(page.w, h))
+
+    private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
+}
+
+/**
  * 3.0.51: one reading of a subtitle from what was read of its page ([SubtitlePage]) and of its picture. The page is the
  * subtitle and nothing else, so its reading stands; the picture's is taken when the page lost a part of the line (letters
  * of another colour, or with no outline to close them in), or read nothing.

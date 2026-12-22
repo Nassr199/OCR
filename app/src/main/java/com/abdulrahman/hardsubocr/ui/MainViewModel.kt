@@ -96,20 +96,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var visionModel by mutableStateOf(s.visionModel)
         private set
 
-    var lensMultiView by mutableStateOf(s.lensMultiView)
-        private set
-
-    fun chooseLensMultiView(v: Boolean) {
-        lensMultiView = v; s.lensMultiView = v
-    }
-
-    var lensLetters by mutableStateOf(s.lensLetters)
-        private set
-
-    fun chooseLensLetters(v: Boolean) {
-        lensLetters = v; s.lensLetters = v
-    }
-
     fun chooseVisionModel(v: String) {
         visionModel = v; s.visionModel = v
     }
@@ -788,8 +774,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             visionKey = visionKey.trim(),
             visionDocument = visionDocument,
             visionModel = visionModel,
-            lensMultiView = lensMultiView,
-            lensLetters = lensLetters,
             geminiModel = geminiModel.trim(),
             openRouterModel = openRouterModel.trim(),
             thinking = thinking,

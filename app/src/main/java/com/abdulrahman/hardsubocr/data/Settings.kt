@@ -114,16 +114,6 @@ class Settings(context: Context) {
         get() = false
         @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
-    /** Google Lens: extra looks at a picture whose first reading is suspicious (ClassicViews). */
-    var lensMultiView: Boolean
-        get() = sp.getBoolean("lens_multiview", true)
-        set(v) = putBool("lens_multiview", v)
-
-    /** 3.0.14: Google Lens also reads each picture's subtitle letters alone (a second request). */
-    var lensLetters: Boolean
-        get() = sp.getBoolean("lens_letters", true)
-        set(v) = putBool("lens_letters", v)
-
     /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
     var visionModel: String
         get() = str("vision_model", "")

@@ -268,19 +268,6 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
 
 // ============================================================================ pages
 
-/** A point about the engine: its name, and what it does in a sentence. */
-@Composable
-private fun EnginePoint(title: String, text: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-        Box(Modifier.padding(top = 8.dp).size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(swashTitle(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Hint(text)
-        }
-    }
-}
-
 @Composable
 private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
     val s = vm.s
@@ -314,12 +301,12 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 // 3.0.51: what the engine does, a point at a time (it was one long paragraph)
                 Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها فقط.", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(6.dp))
-                EnginePoint("البداية", "أول إطار تظهر فيه حروف السطر. وإن دخل السطر بالتلاشي فمن الإطار الذي بدأت فيه حروفه بالظهور.")
-                EnginePoint("النهاية", "أول إطار تغيب عنه حروف السطر.")
-                EnginePoint("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
-                EnginePoint("ما يُعد ترجمة", "يتعلم المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها. أسماء الشارة والشعارات وكتابة المشهد لا تقطع السطر.")
-                EnginePoint("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
-                EnginePoint("أكثر من منطقة", "إن كانت شخصية ثانوية تتكلم في أعلى الفيديو فأضف لسطورها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
+                PointLine("البداية", "أول إطار تظهر فيه حروف السطر. وإن دخل السطر بالتلاشي فمن الإطار الذي بدأت فيه حروفه بالظهور.")
+                PointLine("النهاية", "أول إطار تغيب عنه حروف السطر.")
+                PointLine("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
+                PointLine("ما يُعد ترجمة", "يتعلم المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها. أسماء الشارة والشعارات وكتابة المشهد لا تقطع السطر.")
+                PointLine("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
+                PointLine("أكثر من منطقة", "إن كانت شخصية ثانوية تتكلم في أعلى الفيديو فأضف لسطورها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     // the shortest line it catches: the time the same letters must stay to begin one

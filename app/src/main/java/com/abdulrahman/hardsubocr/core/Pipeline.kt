@@ -142,6 +142,8 @@ class OcrItem(
     val endMs: Long,
     /** Set for video-engine evidence: the text goes to [OcrPipeline.tagged], not to the results. */
     val tag: String? = null,
+    /** 3.0.51: how the picture's subtitle is drawn ([PreparedImage.inks]), in the pixels of what [load] gives. */
+    val inks: List<IntArray> = emptyList(),
     val load: suspend () -> ByteArray
 )
 
@@ -322,7 +324,7 @@ class OcrPipeline(
                 outcome.text
             } else {
                 val prepared = preparer.prepare(bytes, item.name, engine.kind)
-                    .let { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name) }
+                    .let { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name, item.inks) }
                 val raw = recognizeWithRetry(item, prepared)
                 val first = Cleaner.clean(raw, cleanMode, stripDiacritics).also { logDropped(item, raw, it) }
                 // 3.0.48: an AI model sometimes answers nothing for a picture with a subtitle (measured: Gemini 4

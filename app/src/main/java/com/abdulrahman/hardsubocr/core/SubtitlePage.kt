@@ -433,6 +433,36 @@ object SubtitlePage {
         return if (changed) r.copy(paragraphs = ps) else r
     }
 
+    // ------------------------------------------------------------------ dialogue dashes
+
+    /**
+     * A dialogue in which only some of the lines were read with their dash: the others get theirs where the page has one
+     * drawn — at the right end of the line a short bar by itself, half-way up its letters. [r]: what was read of [p], as
+     * fractions of a view [viewH] high with the page at its top.
+     */
+    fun dashes(r: LensProtocol.Result, p: Page, viewH: Int = p.h): LensProtocol.Result {
+        val all = r.paragraphs.flatMap { it.lines }
+        if (!ClassicShape.dashMissing(all.joinToString("\n") { it.text })) return r
+        val dash = all.first { ClassicShape.startsWithDash(it.text) }.text.trim().first()
+        val t = p.tall
+        fun drawn(l: LensProtocol.Line): Boolean {
+            val b = l.box ?: return false
+            val right = (b.cx + b.w / 2) * p.w; val y0 = (b.cy - b.h / 2) * viewH; val y1 = (b.cy + b.h / 2) * viewH
+            val row = p.patches.filter { val c = (it[1] + it[3]) / 2f; c >= y0 && c <= y1 && it[4] >= 8 && it[0] <= right + 2 * t }
+            val d = row.maxByOrNull { it[2] } ?: return false
+            val next = row.filter { it !== d }.maxOfOrNull { it[2] } ?: return false
+            val dw = d[2] - d[0] + 1; val dh = d[3] - d[1] + 1; val c = (d[1] + d[3]) / 2f
+            return dw * 10 >= dh * 16 && dh * 100 <= t * 30 && dw * 100 >= t * 15 && dw * 100 <= t * 90 && (d[0] - next) * 100 >= t * 6 &&
+                d[2] >= right - 1.2f * t && d[0] <= right + 1.2f * t && c >= y0 + (y1 - y0) * 0.25f && c <= y0 + (y1 - y0) * 0.8f
+        }
+        return r.copy(paragraphs = r.paragraphs.map { pg ->
+            pg.copy(lines = pg.lines.map { l ->
+                if (ClassicViews.arabicLetters(l.text) < 2 || ClassicShape.startsWithDash(l.text) || !drawn(l)) l
+                else l.copy(text = "$dash ${l.text.trim()}", words = l.words.mapIndexed { i, w -> if (i == 0) w.copy(text = "$dash ${w.text}") else w })
+            })
+        })
+    }
+
     private const val MOST = 2f
     private const val LITTLE = 1.15f   // a picture nearly as large as it can be is left as it is: enlarging blurs it for nothing
     const val GAP = 40
