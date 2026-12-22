@@ -566,7 +566,7 @@ class VideoScanner(
                     }
                     onLog(if (sw) "🎞 فك الترميز برمجيًا: $name" else "🎞 فك الترميز بالعتاد: $name$vendor")
                 }
-                onLate = { us -> onLog("⏱ قارئ الفيديو في هذا الجوال يؤخّر أوقات هذا الملف ${Math.round(us / 1000.0)} مللي ثانية عمّا تعرضه المشغّلات، وصُحّحت") }
+                onLate = { us -> onLog("⏱ قارئ الفيديو في هذا الجوال ${if (us > 0) "يؤخّر" else "يقدّم"} أوقات هذا الملف ${Math.round(Math.abs(us) / 1000.0)} مللي ثانية عمّا تعرضه المشغّلات، وصُحّحت") }
             }.decode(
                 isActive = isActive,
                 want = { _ ->
