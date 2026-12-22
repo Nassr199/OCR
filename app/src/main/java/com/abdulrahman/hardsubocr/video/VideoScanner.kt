@@ -566,6 +566,7 @@ class VideoScanner(
                     }
                     onLog(if (sw) "🎞 فك الترميز برمجيًا: $name" else "🎞 فك الترميز بالعتاد: $name$vendor")
                 }
+                onLate = { us -> onLog("⏱ قارئ الفيديو في هذا الجوال يؤخّر أوقات هذا الملف ${Math.round(us / 1000.0)} مللي ثانية عمّا تعرضه المشغّلات، وصُحّحت") }
             }.decode(
                 isActive = isActive,
                 want = { _ ->
@@ -574,7 +575,8 @@ class VideoScanner(
                     take
                 },
                 onFrame = { pts, img ->
-                    if (offsetUs < 0) offsetUs = if (pts > 500_000) pts else 0L
+                    // a file that does not begin at 0 is counted from its beginning; a picture that begins after its sound is not
+                    if (offsetUs < 0) offsetUs = (if (pts > 500_000) VideoClock.beginsUs(context, uri, pts) else 0L).let { if (it > 500_000) it else 0L }
                     val t = (pts - offsetUs).coerceAtLeast(0)
                     lastNormPts = maxOf(lastNormPts, t)
                     val r = rect ?: Yuv.roiPixels(img, roi).also {

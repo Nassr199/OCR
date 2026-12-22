@@ -37,10 +37,11 @@ import java.io.File
 class RegionsOnDeviceTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
     private val report = StringBuilder()
+    private var reportName = "regions.txt"
 
     private fun note(s: String) {
         report.append(s).append('\n')
-        File(ctx.filesDir, "regions.txt").writeText(report.toString())
+        File(ctx.filesDir, reportName).writeText(report.toString())
     }
 
     private class Line(val startMs: Long, val endMs: Long, val top: Boolean, val text: String)
@@ -61,7 +62,7 @@ class RegionsOnDeviceTest {
         if (!clip.exists() || !ass.exists()) { note("no clip_regions.mp4: skipped"); return }
         val uri = Uri.fromFile(clip)
         val info = VideoProbe.probe(ctx, uri)
-        note("clip: ${info.label}")
+        note("clip: ${info.label}, Android ${android.os.Build.VERSION.RELEASE}")
         val real = lines(ass, info.durationUs / 1000 - 200)
         // the regions the app has with «إضافة منطقة» pressed once
         val bottom = RoiRect.DEFAULT
@@ -131,6 +132,28 @@ class RegionsOnDeviceTest {
             assertTrue("start of «${one(x.text)}»", Math.abs(x.startMs - r.startMs) <= near)
             assertTrue("the channel's name in «${one(x.text)}»", "قناتي" !in x.text)
         }
+        note("✓ done")
+    }
+
+    /** The same clip, its picture beginning 0.7 s after its sound (files/late.txt): players show the lines that much later, and so are they timed. */
+    @Test
+    fun a_picture_that_begins_after_its_sound() {
+        reportName = "late.txt"
+        val clip = File(ctx.filesDir, "clip_late.mp4"); val ass = File(ctx.filesDir, "regions.ass")
+        if (!clip.exists() || !ass.exists()) { note("no clip_late.mp4: skipped"); return }
+        val uri = Uri.fromFile(clip); val info = VideoProbe.probe(ctx, uri)
+        note("clip: ${info.label}, Android ${android.os.Build.VERSION.RELEASE}")
+        val real = lines(ass, info.durationUs / 1000 - 900).filter { !it.top }
+        val starts = ArrayList<LongArray>()
+        VideoScanner(
+            ctx, uri, info, RoiRect.DEFAULT, (ctx.applicationContext as App).settings.scanParams(), 1, false, VideoEngine.LETTERS, false, useRust = true, readText = true,
+            onLog = { note("  $it") }, onProgress = { _, _, _ -> }, onSegment = { a, b, _, _ -> synchronized(starts) { starts.add(longArrayOf(a / 1000, b / 1000)) } }
+        ).run { true }
+        starts.sortBy { it[0] }
+        val near = info.frameUs / 2000 + 2
+        for (g in starts) note("${g[0]}–${g[1]}  (start %+d ms)".format(g[0] - 700 - (real.minByOrNull { Math.abs(it.startMs + 700 - g[0]) }?.startMs ?: 0)))
+        assertTrue("${starts.size} lines of ${real.size}", starts.size >= real.size)
+        for (r in real) assertTrue("start of «${one(r.text)}»", starts.any { Math.abs(it[0] - 700 - r.startMs) <= near })
         note("✓ done")
     }
 }
