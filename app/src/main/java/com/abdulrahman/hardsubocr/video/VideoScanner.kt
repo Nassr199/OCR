@@ -23,6 +23,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import com.abdulrahman.hardsubocr.data.RoiRect
 import com.abdulrahman.hardsubocr.core.ClassicViews
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.RustLetters
 import com.abdulrahman.hardsubocr.core.LetterTrack
 
@@ -121,6 +122,8 @@ class VideoScanner(
         var track: LetterTrack? = null
         var lines = 0
         val names = HashSet<Long>()
+        /** The columns its lines are followed by ([Regions.middle]): all of them for the first area. */
+        var middle: IntRange? = null
         val free = java.util.concurrent.ConcurrentLinkedDeque<RoiFrame>()
     }
 
@@ -439,7 +442,8 @@ class VideoScanner(
             while (!a.names.add((startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
             for (v in longArrayOf(l.startUs, l.endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
             val s0 = System.nanoTime()
-            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, l.blend, l.inks), if (a.n == 0) null else "r:${a.n}")
+            val inks = a.middle?.let { Regions.whole(l.inks, it, a.w) } ?: l.inks
+            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, l.blend, inks), if (a.n == 0) null else "r:${a.n}")
             saveNanos += System.nanoTime() - s0
         }
 
@@ -574,7 +578,9 @@ class VideoScanner(
                         gridStep = Yuv.gridStep(it.width())
                         gridW = maxOf(1, it.width() / gridStep)
                         gridH = maxOf(1, it.height() / gridStep)
-                        if (useLetters) areas = (listOf(it) + more.map { m -> Yuv.roiPixels(img, m) }).mapIndexed { n, q -> Area(n, q) }
+                        if (useLetters) areas = (listOf(it) + more.map { m -> Yuv.roiPixels(img, m) }).mapIndexed { n, q ->
+                            Area(n, q).also { a -> if (n > 0) more[n - 1].normalized().let { m -> a.middle = Regions.middle(m.left, m.right, a.w) } }
+                        }
                     }
                     // (3.0.51: the letters engine: each area of the frame, in their order; the other engines: the one area)
                     for (area in areas.ifEmpty { listOf(null) }) {
@@ -596,7 +602,7 @@ class VideoScanner(
                             if (area != null) {
                                 // the area's pixels and their letters (every light shape in a dark outline, any colour:
                                 // the tracker keeps the line's own), on the GPU or the workers; followed in order in process()
-                                val a = lettersOf(fr)
+                                val a = lettersOf(fr).let { x -> if (area.middle == null) x else Analysed(null, x.argb, null, Regions.only(x.letters, area.w, area.middle)) }
                                 if (fast) Analysed(null, a.argb, null, a.letters, LetterTrack.prepare(a.argb!!, a.letters, area.w, area.h)) else a
                             } else if (useGlyphs) {
                                 // the area's pixels and their patches, on the workers; followed in order in process()

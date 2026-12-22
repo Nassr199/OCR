@@ -96,4 +96,33 @@ class RegionsTest {
         assertTrue(SubEdit.Flag.OVERLAP in SubEdit.flags(list, 2))
         assertFalse(SubEdit.Flag.OVERLAP in SubEdit.flags(list, 3))
     }
+
+    /**
+     * A further region across the picture is followed by its middle: a logo at a side is there when no one talks, and
+     * changes by itself. One drawn at a side is followed whole, as the first region always is.
+     */
+    @Test
+    fun a_further_region_is_followed_by_the_middle_of_the_picture() {
+        assertEquals(170 until 830, Regions.middle(0f, 1f, 1000))
+        // its own columns: the picture's 17 % is the region's 8.75 % when it begins at 10 % and is 80 % wide
+        assertEquals(88 until 913, Regions.middle(0.1f, 0.9f, 1000))
+        assertEquals("narrower than the sides", 0 until 1000, Regions.middle(0.2f, 0.8f, 1000))
+        assertEquals("at one side", null, Regions.middle(0f, 0.4f, 1000))
+        assertEquals(null, Regions.middle(0.5f, 1f, 1000))
+        val ink = 0xFF000000.toInt()
+        val mask = IntArray(20) { ink }
+        assertTrue(Regions.only(mask, 10, null) === mask)
+        assertEquals(null, Regions.only(null, 10, 2 until 8))
+        val kept = Regions.only(mask, 10, 2 until 8)!!
+        assertEquals((0 until 20).map { if (it % 10 in 2..7) ink else -1 }, kept.toList())
+    }
+
+    /** A line that reaches the end of those columns may go on past it; one that ends before it does not. */
+    @Test
+    fun a_line_cut_at_the_sides_is_drawn_to_the_regions_end() {
+        val long = intArrayOf(240, 240, 240, 30, 122, 10, 597, 40); val short = intArrayOf(240, 240, 240, 30, 240, 10, 400, 40)
+        val got = Regions.whole(listOf(long, short), 122 until 598, 720)
+        assertEquals(listOf(240, 240, 240, 30, 0, 10, 719, 40), got[0].toList())
+        assertEquals(short.toList(), got[1].toList())
+    }
 }

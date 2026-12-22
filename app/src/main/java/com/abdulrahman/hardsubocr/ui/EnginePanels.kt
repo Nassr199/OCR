@@ -136,7 +136,7 @@ private fun ReadingWay(vm: MainViewModel, vision: Boolean) {
     if (vm.subLang != SubLang.ARABIC) return
     Spacer(Modifier.height(10.dp))
     SectionLabel("طريقة القراءة")
-    PointLine("إطارات السطر", "في الفيديو تُدمج إطارات السطر كلها في صورة واحدة: يبقى النص ثابتًا وتخفت الخلفية المتحركة.")
+    PointLine("إطارات السطر", "في الفيديو تُدمج إطارات السطر في صورة واحدة: يبقى النص ثابتًا وتخفت الخلفية المتحركة.")
     PointLine("النص وحده", "تُفصل حروف الترجمة عن المشهد وتُرسل أسود على أبيض مع الصورة في طلب واحد.")
     PointLine(
         "المطابقة",

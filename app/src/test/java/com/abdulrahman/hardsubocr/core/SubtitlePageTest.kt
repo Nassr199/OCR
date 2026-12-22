@@ -102,6 +102,16 @@ class SubtitlePageTest {
         assertEquals(listOf(listOf(20, 49), listOf(70, 99)), SubtitlePage.rowsOf(p.patches).map { it.toList() })
     }
 
+    /** A line of which two ends are known and not the middle is one line: what lies between them is looked for. */
+    @Test
+    fun a_lines_two_ends_are_one_line() {
+        val px = ground(); line(px)
+        val left = ink().also { it[6] = 271 }; val right = ink().also { it[4] = 396 }
+        val p = page(px, left, right)!!
+        for (k in 0 until 8) assertTrue("letter $k", black(p, 242 + 26 * k, 85))
+        assertEquals(8, p.patches.size)
+    }
+
     /** With nothing learned of its video, a picture's own line of text gives its ink. */
     @Test
     fun a_picture_alone_gives_its_ink() {
@@ -209,6 +219,21 @@ class SubtitlePageTest {
         assertEquals("its own stays", "شكراً لكِ", PageReading.withTashkeel("شكراً لك", listOf("شكرًا لكِ")))
         assertEquals("another word gives none", "كان دافئا", PageReading.withTashkeel("كان دافئا", listOf("كان دائماً")))
         assertEquals("مرارا\nوتكراراً", PageReading.withTashkeel("مرارا\nوتكرارا", listOf("وتكراراً")))
+    }
+
+    /** Letters whose outline is faint may lose one, or a dot: the page's reading gets it from the picture's, and nothing else. */
+    @Test
+    fun a_faint_page_gets_its_lost_letters_from_the_picture() {
+        fun m(page: String, picture: String) = PageReading.mended(page, picture)
+        assertEquals("a letter", "الياكينيكا هو اللحم المشوي", m("الياكينيكا هو للحم المشوي", "الباكينيكا هو اللحم المشوي"))
+        assertEquals("a dot", "يتكون من فول الصويا", m("يتكون من مول الصويا", "يتكون من فول الصويا"))
+        assertEquals("letters between two words", "ياكيتوري هو الدجاج المشوي", m("ياكيتوري هوا جاج المشوي", "ياكيتوري هو الدجاج المشوي"))
+        // the page's own letters stay where the picture has others, or fewer
+        assertEquals("كيف تفوز", m("كيف تفوز", "كيف قرن"))
+        assertEquals("لقد أتيت", m("لقد أتيت", "لد أتيت"))
+        assertEquals("شينسيكي", m("شينسيكي", "شبنسبكي"))
+        assertEquals("another text altogether", "نعم", m("نعم", "ترجمة أخرى طويلة"))
+        assertEquals("", m("", "نعم"))
     }
 
     // ------------------------------------------------------------------ a whole reading

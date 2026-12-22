@@ -15,6 +15,9 @@ object Regions {
     /** SubRip's mark for a line at the top, as Subtitle Edit writes it and players read it. */
     const val TOP = "{\\an8}"
 
+    /** The share of the picture's width at each side where logos stand ([middle]). */
+    private const val SIDE = 0.17f
+
     /** A region's place on the picture: its top and bottom edges, as shares of the height. */
     data class Span(val top: Float, val bottom: Float) {
         val middle: Float get() = (top + bottom) / 2
@@ -33,6 +36,35 @@ object Regions {
     fun place(all: List<Span>): Span {
         val places = listOf(Span(0.02f, 0.28f), Span(0.70f, 0.98f), Span(0.36f, 0.62f))
         return places.firstOrNull { p -> all.none { minOf(it.bottom, p.bottom) - maxOf(it.top, p.top) > 0.02f } } ?: places[0]
+    }
+
+    /**
+     * The columns of a further region ([left] to [right], shares of the picture's width; [w] columns) whose letters begin
+     * and end a line: the middle of the picture, where a second character's lines are centred as every subtitle is. What
+     * stands at its sides is a channel's or a team's logo: there when no one talks, and changing by itself. The region's
+     * picture stays whole, a long line's ends with it. Null (all of them) for a region drawn at one side.
+     */
+    fun middle(left: Float, right: Float, w: Int): IntRange? {
+        if (left > 0.35f || right < 0.65f || right <= left) return null
+        fun at(x: Float) = Math.round((x - left) / (right - left) * w)
+        return maxOf(0, at(SIDE)) until minOf(w, at(1 - SIDE))
+    }
+
+    /** A letters mask ([w] columns) with the letters of the columns [keep] alone. */
+    fun only(mask: IntArray?, w: Int, keep: IntRange?): IntArray? {
+        if (mask == null || keep == null) return mask
+        return IntArray(mask.size) { if (it % w in keep) mask[it] else -1 }
+    }
+
+    /**
+     * How the lines of a region followed by its columns [keep] are drawn ([LetterTrack.Line.inks]): one that reaches their
+     * end may go on past it, to the end of the region ([w] columns).
+     */
+    fun whole(inks: List<IntArray>, keep: IntRange, w: Int): List<IntArray> = inks.map { q ->
+        q.copyOf().also { o ->
+            if (q[4] <= keep.first + q[3]) o[4] = 0
+            if (q[6] >= keep.last - q[3]) o[6] = w - 1
+        }
     }
 
     /** A line written for the top of the picture ({\\an7}, {\\an8}, {\\an9}, alone or among other marks). */

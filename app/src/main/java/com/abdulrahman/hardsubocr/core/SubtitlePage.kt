@@ -8,15 +8,15 @@ package com.abdulrahman.hardsubocr.core
  * fall away) by what the letters engine learned of the line: the colour it is drawn in, its height, its rows. Everything
  * else is left out, and a letter's edge keeps the share of its colour each pixel has, so it is as smooth as it was drawn.
  *
- * Measured with Google Lens on every line of two episodes, their text checked by eye: of 498 lines of Lucky Star 330 were
- * read letter for letter from the frame, 465 from the page; of 290 of the second, 281 and 288.
+ * What it is worth is measured in [PageReader].
  */
 object SubtitlePage {
     /**
      * A page: its pixels ([w]×[h]), the height of the line's tallest letter, and its patches' boxes (x0, y0, x1, y1 and
      * how many pixels), all in its own pixels. [bare]: the same without the tashkeel (as it is, when it has none).
+     * [faint]: the letters' outline is faint or broken in places, so a letter or a dot of them may be missing.
      */
-    class Page(val argb: IntArray, val w: Int, val h: Int, val tall: Int, val patches: List<IntArray>, val bare: IntArray = argb)
+    class Page(val argb: IntArray, val w: Int, val h: Int, val tall: Int, val patches: List<IntArray>, val bare: IntArray = argb, val faint: Boolean = false)
 
     /** How much a [w]×[h] picture is enlarged: to twice its size, or as far as a reader takes it. */
     fun scale(w: Int, h: Int, most: Int = LensProtocol.MAX_DIMENSION): Float =
@@ -124,7 +124,24 @@ object SubtitlePage {
      */
     fun draw(argb: IntArray, w: Int, h: Int, inks: List<IntArray>): Page? {
         if (inks.isEmpty()) return null
-        val mask = lettersOf(argb, w, h) ?: IntArray(w * h) { -1 }
+        return drawn(argb, w, h, joined(inks))
+    }
+
+    /** [inks] with those of one row (a line of which the engine saw two ends, and not its middle) made one. */
+    private fun joined(inks: List<IntArray>): List<IntArray> {
+        val out = ArrayList<IntArray>()
+        for (q in inks) {
+            val o = out.firstOrNull { o ->
+                (0..2).all { Math.abs(o[it] - q[it]) <= 24 } && minOf(o[3], q[3]) * 10 >= maxOf(o[3], q[3]) * 7 &&
+                    (minOf(o[7], q[7]) - maxOf(o[5], q[5])) * 10 >= (minOf(o[7] - o[5], q[7] - q[5])) * 6
+            }
+            if (o == null) out.add(q.copyOf())
+            else { o[3] = maxOf(o[3], q[3]); o[4] = minOf(o[4], q[4]); o[5] = minOf(o[5], q[5]); o[6] = maxOf(o[6], q[6]); o[7] = maxOf(o[7], q[7]) }
+        }
+        return out
+    }
+
+    private fun drawn(argb: IntArray, w: Int, h: Int, inks: List<IntArray>): Page? {
         class Piece(val p: IntArray, val t: IntArray, val k: Int, val found: Boolean = false)
         fun big(x: Piece) = x.p.size * 5 >= inks[x.k][3] * inks[x.k][3]
         /** The ink patch [p] is drawn in, or -1: its rows, its height and its colour say. */
@@ -141,16 +158,41 @@ object SubtitlePage {
             }
             return best
         }
-        val taken = ArrayList<Piece>()
-        val left = ArrayList<Piece>()
-        val small = ArrayList<Piece>()
-        for (p in LetterTrack.components(mask, w, h)) {
-            val t = LetterTrack.traitsOf(p, argb, w)
-            val k = inkOf(p, t)
-            if (k >= 0) { taken.add(Piece(p, t, k)); continue }
-            val o = inkOf(p, t, anyHeight = true)
-            if (o >= 0) left.add(Piece(p, t, o)) else small.add(Piece(p, t, -1))
+        fun letter(x: Piece) = x.k >= 0 && x.p.size * 20 >= inks[x.k][3] * inks[x.k][3]
+        /** What is seen of the lines across outlines [reach] times as wide: their letters, what stands too high for one, the rest. */
+        class Look(val reach: Int) {
+            val mask = lettersOf(argb, w, h, reach) ?: IntArray(w * h) { -1 }
+            val taken = ArrayList<Piece>()
+            val left = ArrayList<Piece>()
+            val small = ArrayList<Piece>()
+            init {
+                for (p in LetterTrack.components(mask, w, h)) {
+                    val t = LetterTrack.traitsOf(p, argb, w)
+                    val k = inkOf(p, t)
+                    if (k >= 0) { taken.add(Piece(p, t, k)); continue }
+                    val o = inkOf(p, t, anyHeight = true)
+                    if (o >= 0) left.add(Piece(p, t, o)) else small.add(Piece(p, t, -1))
+                }
+            }
+            val bare: Int = inks.indices.sumOf { k -> holesOf(taken.filter { it.k == k }.map { it.t }, inks[k]).sumOf { it[1] - it[0] + 1 } }
         }
+        // the enlarged picture as it is first; when it shows well less of the lines than a look across wider outlines (thin
+        // letters, their outline faint on one side), the narrowest that shows them
+        val wide = inks.sumOf { maxOf(0, it[6] - it[4] + 1) }
+        var look = Look(1)
+        if (look.bare * 100 > wide * 12) {
+            val all = listOf(look, Look(2), Look(3))
+            val least = all.minOf { it.bare }
+            look = all.first { (it.bare - least) * 100 <= wide * 8 }
+            // a letter's dots are thinner than a wide outline: they are seen across the narrow ones
+            for (narrow in all) if (narrow.reach < look.reach) {
+                val on = BooleanArray(w * h); for (x in look.taken) for (i in x.p) on[i] = true
+                fun new(x: Piece) = !letter(x) && x.p.none { on[it] }
+                look.taken.addAll(narrow.taken.filter { d -> new(d) && look.taken.any { it.k == d.k && letter(it) && it.t[8] >= d.t[6] && it.t[6] <= d.t[8] } })
+                look.small.addAll(narrow.small.filter { x -> x.p.none { on[it] } })
+            }
+        }
+        val mask = look.mask; val taken = look.taken; val left = look.left; val small = look.small
         // the scene's own white (a shirt, a wall) run into a letter: what is thicker than the line's pen is cut away
         for (k in inks.indices) {
             val pen = taken.filter { it.k == k && big(it) }.map { it.t[4] }.sorted().let { if (it.size < 3) 0 else it[it.size / 2] }
@@ -168,13 +210,13 @@ object SubtitlePage {
         val of = IntArray(w * h) { -1 }       // which piece a pixel is of, then whose ink; or -1
         for ((n, x) in taken.withIndex()) for (i in x.p) of[i] = n
         // a letter whose outline is too faint to close it here leaves a hole in its line: it is looked for again there
-        // across a wider outline, as the engine saw it at the picture's own size
-        val holes = inks.indices.map { k -> holesOf(taken.filter { it.k == k && it.p.size * 20 >= inks[k][3] * inks[k][3] }.map { it.t }, inks[k]) }
-        if (holes.any { it.isNotEmpty() }) {
-            val reach = Math.round(inks.maxOf { it[3] } / 28f).coerceIn(2, 3)
-            val wide = lettersOf(argb, w, h, reach)
+        // across a wider outline, as the engine saw it at the picture's own size, and wider still where that shows none
+        for (reach in look.reach + 1..3) {
+            val holes = inks.indices.map { k -> holesOf(taken.filter { it.k == k }.map { it.t }, inks[k]) }
+            if (holes.all { it.isEmpty() }) break
+            val further = lettersOf(argb, w, h, reach) ?: continue
             val more = ArrayList<Piece>()
-            if (wide != null) for (p in LetterTrack.components(wide, w, h)) {
+            for (p in LetterTrack.components(further, w, h)) {
                 if (p.any { of[it] >= 0 }) continue
                 val t = LetterTrack.traitsOf(p, argb, w)
                 val k = inkOf(p, t); if (k < 0) continue
@@ -183,7 +225,6 @@ object SubtitlePage {
                 more.add(Piece(p, t, k, found = true))
             }
             // the letters, and the dots that are over or under one of them
-            fun letter(x: Piece) = x.p.size * 20 >= inks[x.k][3] * inks[x.k][3]
             val seen = (taken + more).filter { letter(it) }
             for (x in more) if (letter(x) || seen.any { it.k == x.k && x.t[8] >= it.t[6] && x.t[6] <= it.t[8] }) {
                 for (i in x.p) of[i] = taken.size
@@ -195,17 +236,21 @@ object SubtitlePage {
         val patches = ArrayList<IntArray>()
         var ink = 0
         var mark: BooleanArray? = null       // the pixels of the tashkeel
+        var faint = false
         for (k in inks.indices) {
             val own = taken.indices.filter { taken[it].k == k }; val t2 = inks[k][3] * inks[k][3]
             val bigs = own.filter { big(taken[it]) }
             val dark = ringDark(argb, w, h, mask, of, bigs.map { taken[it].p })
             val along = HashMap<Int, IntArray>()
             if (dark != null) for (n in own) if (taken[n].p.size * 20 >= t2) along[n] = alongOutline(argb, w, h, of, taken[n].p, n, dark)
-            val usual = bigs.map { along[it]?.get(0) ?: 0 }.sorted().let { if (it.isEmpty()) 0 else it[it.size / 2] }
+            fun usually(s: Int) = bigs.filter { !taken[it].found }.map { along[it]?.get(s) ?: 0 }.sorted().let { if (it.isEmpty()) 0 else it[it.size / 2] }
+            val usual = usually(0); val usualNear = usually(1)
+            val thin = look.reach > 1 || bigs.isNotEmpty() && usual < 95
+            if (thin) faint = true
             for (n in own) {
                 val x = taken[n]
                 val a = along[n]
-                if (a != null && (usual >= 90 && a[0] < ALONG && a[1] < NEARLY || x.found && (a[0] < 88 || a[1] < 95))) { for (i in x.p) of[i] = -1; continue }
+                if (a != null && (usual >= 95 && a[0] < ALONG && a[1] < NEARLY || x.found && (a[0] < minOf(88, usual - 12) || a[1] < minOf(95, usualNear - 14)))) { for (i in x.p) of[i] = -1; continue }
                 patches.add(intArrayOf(x.t[6], x.t[7], x.t[8], x.t[9], x.p.size)); ink += x.p.size
             }
             // the tashkeel: strokes so thin that they are half the outline's colour, right over or under a letter; then the
@@ -216,8 +261,10 @@ object SubtitlePage {
                 val marks = ArrayList<IntArray>()
                 for (round in 0..1) for (x in small) {
                     if (of[x.p[0]] >= 0 || !isMark(x.t, inks[k], dark, if (round == 0) letters else marks, if (round == 0) 45 else 17, kept)) continue
-                    val m = mark ?: BooleanArray(w * h).also { mark = it }
-                    for (i in x.p) { of[i] = taken.size; m[i] = true }
+                    // a dot of a thin letter is as faint, and round: it is no tashkeel
+                    val dot = thin && x.p.size * 100 >= (x.t[8] - x.t[6] + 1) * (x.t[9] - x.t[7] + 1) * 58
+                    val m = if (dot) null else mark ?: BooleanArray(w * h).also { mark = it }
+                    for (i in x.p) { of[i] = taken.size; m?.set(i, true) }
                     taken.add(Piece(x.p, x.t, k)); marks.add(x.t)
                     patches.add(intArrayOf(x.t[6], x.t[7], x.t[8], x.t[9], x.p.size)); ink += x.p.size
                 }
@@ -257,17 +304,24 @@ object SubtitlePage {
             val v = Math.round(255 * (1 - share))
             out[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
         }
-        return Page(out, w, h, tall, patches, if (m == null) out else IntArray(w * h) { if (m[it]) -1 else out[it] })
+        return Page(out, w, h, tall, patches, if (m == null) out else IntArray(w * h) { if (m[it]) -1 else out[it] }, faint)
     }
 
-    /** The holes in a line ([ink]: its box): stretches of its width, wider than most spaces, with none of its letters ([t]) in them. */
-    private fun holesOf(t: List<IntArray>, ink: IntArray): List<IntArray> {
-        val x0 = ink[4]; val x1 = ink[6]; if (x1 <= x0) return emptyList()
+    /**
+     * The holes in a line ([ink]: its box): stretches of its width, wider than most spaces, with none of its letters among
+     * its patches ([ts]) in them, nor dots in a row at its foot («…»).
+     */
+    private fun holesOf(ts: List<IntArray>, ink: IntArray): List<IntArray> {
+        val x0 = ink[4]; val x1 = ink[6]; val tall = ink[3]; if (x1 <= x0) return emptyList()
         val on = BooleanArray(x1 - x0 + 1)
-        for (b in t) for (x in maxOf(x0, b[6])..minOf(x1, b[8])) on[x - x0] = true
+        fun cover(a: Int, b: Int) { for (x in maxOf(x0, a)..minOf(x1, b)) on[x - x0] = true }
+        val (letters, small) = ts.partition { it[5] * 20 >= tall * tall }
+        for (b in letters) cover(b[6], b[8])
+        val low = small.filter { (it[7] + it[9]) / 2 >= ink[5] + (ink[7] - ink[5]) * 55 / 100 }.sortedBy { it[6] }
+        for ((a, b) in low.zipWithNext()) if (Math.abs(a[7] + a[9] - b[7] - b[9]) <= tall / 4 && b[6] - a[8] <= tall / 2) cover(a[6], b[8])
         val out = ArrayList<IntArray>(); var from = -1
         for (x in 0..on.size) {
-            if (x < on.size && !on[x]) { if (from < 0) from = x } else if (from >= 0) { if ((x - from) * 10 >= ink[3] * 6) out.add(intArrayOf(x0 + from, x0 + x - 1)); from = -1 }
+            if (x < on.size && !on[x]) { if (from < 0) from = x } else if (from >= 0) { if ((x - from) * 10 >= tall * 6) out.add(intArrayOf(x0 + from, x0 + x - 1)); from = -1 }
         }
         return out
     }
@@ -469,8 +523,9 @@ object SubtitlePage {
     private const val LITTLE = 1.15f   // a picture nearly as large as it can be is left as it is: enlarging blurs it for nothing
     const val GAP = 40
     private const val FAR = 1 shl 20
-    // how much of a letter's edge has the line's outline beside it, in percent: 100 mostly, 71 at the least beside a colour
-    // that runs into it (4 217 letters of two episodes); a stripe of a dress 20 to 90
+    // how much of a letter's edge has the line's outline beside it, in percent, as it is and nearly so: of 10 028 patches of
+    // letter size and colour in two episodes 9 706 had it along 92 % or more; the 99 under both of these were nearly all
+    // strokes of the scene (a dress's stripes, 20 to 80)
     private const val ALONG = 80
     private const val NEARLY = 88
 }

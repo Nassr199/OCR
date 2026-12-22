@@ -61,8 +61,9 @@ class PageReader(
         val words = picturePart.arabicWordBoxes(big.w, h).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }
         val lost = PageReading.lost(words, page)
         val all = listOfNotNull(a, again, b)
-        val kept = whole(PageReading.choose(a, b, again, lost), all)
-        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}»${if (lost) " (ناقص)" else ""} → «${short(kept)}»"
+        val chosen = PageReading.choose(a, b, again, lost)
+        val kept = whole(if (page.faint) PageReading.mended(chosen, b) else chosen, all)
+        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}»${if (lost) " (ناقص)" else ""}${if (page.faint) " (إطار خافت)" else ""} → «${short(kept)}»"
         DiagLog.i(tag, "${image.name} views: $line")
         looks?.invoke(line)
         val sure = PageReading.letters(kept).isNotEmpty() && (PageReading.same(kept, a) || again != null && PageReading.same(kept, again))
@@ -130,6 +131,55 @@ object PageReading {
         val best = if (c.isEmpty() || c.length * 5 < a.length * 4) page else again!!
         val k = letters(best); val b = letters(picture)
         return if (k.isEmpty() || b.length > k.length && (lost || k.length <= 4 && k in b)) picture else best
+    }
+
+    /** The letters that differ by their dots or their hamza alone, fewest first (a bare «ف» is read as «م»). */
+    private val dotted = listOf("ىبتث", "ىبيث", "ىنت", "ىني", "حج", "حخ", "دذ", "رز", "سش", "صض", "طظ", "عغ", "مفق", "وفق", "اأ", "اإ", "اآ", "هة", "كگ")
+
+    /** [y] is [x] with a dot, dots or a hamza more. */
+    private fun more(x: Char, y: Char): Boolean = dotted.any { g -> val i = g.indexOf(x); val j = g.indexOf(y); i in 0 until j }
+
+    /**
+     * [page], read of letters whose outline is faint ([SubtitlePage.Page.faint]): such a page may have lost a letter or a
+     * dot, and never has one too many. Where the [picture]'s reading has the same words with letters more, or with dots
+     * more on them, those are taken from it; every letter the page has stays.
+     */
+    fun mended(page: String, picture: String): String {
+        val a = Regex("\\S+").findAll(page).toList(); val b = Regex("\\S+").findAll(picture).toList()
+        if (a.isEmpty() || b.isEmpty()) return page
+        fun bare(w: String) = w.filter { it.isLetter() }
+        val pairs = shared(a.map { bare(it.value) }, b.map { bare(it.value) }) + (a.size to b.size)
+        val out = StringBuilder(); var at = 0; var i = 0; var j = 0
+        for ((n, m) in pairs) {
+            if (n > i && m > j) {
+                val x = a.subList(i, n).joinToString("") { bare(it.value) }; val from = b[j].range.first; val until = b[m - 1].range.last + 1
+                val y = picture.substring(from, until)
+                filled(x, y)?.let { out.append(page, at, a[i].range.first).append(it); at = a[n - 1].range.last + 1 }
+            }
+            i = n + 1; j = m + 1
+        }
+        return out.append(page, at, page.length).toString()
+    }
+
+    /** [y] with the letters [x] where the two differ, when [x] has none that [y] has not, and is it but for a few or their dots; or null. */
+    private fun filled(x: String, y: String): String? {
+        val at = y.indices.filter { y[it].isLetter() }; val z = String(CharArray(at.size) { y[at[it]] })
+        if (x.length > z.length || (z.length - x.length) * 5 > z.length * 2) return null
+        // the cheapest way to lay x along z leaving letters of z out: the same letter 0, one with fewer dots 1, another 3
+        val far = 1_000_000
+        val c = Array(x.length + 1) { IntArray(z.length + 1) { far } }
+        for (k in 0..z.length) c[x.length][k] = 0
+        for (i in x.indices.reversed()) for (k in z.indices.reversed()) {
+            val s = if (x[i] == z[k]) 0 else if (more(x[i], z[k])) 1 else 3
+            c[i][k] = minOf(c[i + 1][k + 1] + s, c[i][k + 1])
+        }
+        if (c[0][0] > maxOf(3, x.length)) return null
+        val out = StringBuilder(y); var i = 0; var k = 0; var gained = z.length > x.length
+        while (i < x.length && k < z.length) {
+            val s = if (x[i] == z[k]) 0 else if (more(x[i], z[k])) 1 else 3
+            if (c[i][k] == c[i + 1][k + 1] + s) { if (s == 3) out.setCharAt(at[k], x[i]) else if (s == 1) gained = true; i++; k++ } else k++
+        }
+        return if (gained) out.toString() else null
     }
 
     private fun mark(c: Char) = c in '\u064B'..'\u0652'
