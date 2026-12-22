@@ -167,3 +167,70 @@ jobs:
           git add -A
           git commit -q -m "mpv check ${GITHUB_SHA}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
+
+  # "[released]": the published APK itself (releases/latest), used by touch — a first extraction from two regions with
+  # Google Lens, its SRT compared with the subtitles burnt in (bench/release/check.py)
+  released:
+    if: contains(github.event.head_commit.message, '[released]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: The clip and the released APK
+        run: |
+          sudo apt-get -qq update >/dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/regions.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_regions.mp4
+          curl -fsSL -o released.apk https://github.com/Nassr199/OCR/releases/latest/download/HardSubOCR.apk
+          ls -l clip_regions.mp4 released.apk
+
+      - name: Use it on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb shell settings put global hide_error_dialogs 1
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            python3 bench/release/check.py || true
+            adb logcat -d > logcat_all.txt || true
+
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out
+          cp -f instrument.txt install_released.txt out/ 2>/dev/null || true
+          cp -f shots/* out/ 2>/dev/null || true
+          grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|hsocr_llm|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "mpv check ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
