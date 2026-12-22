@@ -2,13 +2,16 @@
 
 Installs releases/latest on the emulator, walks through a first extraction — a clip with a second character's lines at the
 top (bench/rust/regions.ass), two regions, Google Lens — and compares the SRT it saves with the subtitles burnt in.
-Writes shots/release.txt and a picture of every step. Nothing here is released; run by mpv-check.yml on "[released]".
+Writes shots/release.txt and a picture of every step. Nothing here is released; run by mpv-check.yml on "[released]",
+and with "[starts]" the version before it is started on the same device first, for its times.
 """
-import os, re, subprocess, sys, time
+import os, re, subprocess, time
 import xml.etree.ElementTree as ET
 
 PKG = 'com.abdulrahman.hardsubocr'
 CLIP, FOLDER = 'clip_regions.mp4', '/sdcard/Documents/HS'
+# half the pixels each way at half the density: the same layout, a quarter of the work for an emulator without a GPU
+W, H = 540, 1200
 os.makedirs('shots', exist_ok=True)
 log = open('shots/release.txt', 'w', encoding='utf-8')
 count = 0
@@ -34,39 +37,58 @@ def shot(name):
         f.write(adb('exec-out', 'screencap', '-p'))
 
 
-def nodes():
-    """(text, description, x, y) of everything on the screen that has a name."""
-    for _ in range(5):
-        if b'dumped to' in adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'):
-            try:
-                root = ET.fromstring(adb('exec-out', 'cat', '/sdcard/u.xml').decode('utf-8', 'replace'))
-            except ET.ParseError:
-                time.sleep(1)
-                continue
-            out = []
-            for e in root.iter('node'):
-                b = [int(v) for v in re.findall(r'-?\d+', e.get('bounds') or '')]
-                if len(b) == 4 and (e.get('text') or e.get('content-desc')):
-                    out.append((e.get('text') or '', e.get('content-desc') or '', (b[0] + b[2]) // 2, (b[1] + b[3]) // 2))
-            return out
-        time.sleep(1.5)
-    return []
+def look():
+    """(text, description, x, y, package) of everything on the screen that has a name."""
+    if b'dumped to' not in adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'):
+        return None
+    try:
+        root = ET.fromstring(adb('exec-out', 'cat', '/sdcard/u.xml').decode('utf-8', 'replace'))
+    except ET.ParseError:
+        return None
+    out = []
+    for e in root.iter('node'):
+        b = [int(v) for v in re.findall(r'-?\d+', e.get('bounds') or '')]
+        if len(b) == 4 and (e.get('text') or e.get('content-desc')):
+            out.append((e.get('text') or '', e.get('content-desc') or '', (b[0] + b[2]) // 2, (b[1] + b[3]) // 2, e.get('package') or ''))
+    return out
 
 
-def at(names, all_nodes):
+def nodes(tries=10):
+    """The screen once it stands still: two looks that agree."""
+    before = None
+    for _ in range(tries):
+        now = look()
+        if now:
+            wait = at(['Wait'], now)
+            if wait and any("isn't responding" in n[0] for n in now):
+                note('the device calls an app unresponsive: waited')
+                adb('shell', 'input', 'tap', str(wait[0]), str(wait[1]))
+                now = None
+            elif now == before:
+                return now
+        before = now
+        time.sleep(0.7)
+    return before or []
+
+
+def at(names, seen):
     for whole in (True, False):
         for name in names:
-            for t, d, x, y in all_nodes:
+            for t, d, x, y, _ in seen:
                 if (t == name or d == name) if whole else (name in t or name in d):
                     return x, y, t or d
     return None
 
 
-def tap(*names, scroll=True, wait=3.0, tries=6, bottom=2060):
-    for k in range(tries):
+def picker():
+    return any('documentsui' in n[4] for n in nodes())
+
+
+def tap(*names, scroll=True, wait=2.5, tries=7, bottom=H - 200):
+    for _ in range(tries):
         seen = nodes()
         p = at(names, seen)
-        if p and 90 < p[1] < bottom:
+        if p and 45 < p[1] < bottom:
             adb('shell', 'input', 'tap', str(p[0]), str(p[1]))
             note('tapped «%s» at %d,%d' % (p[2].replace('\n', ' ')[:60], p[0], p[1]))
             time.sleep(wait)
@@ -74,16 +96,17 @@ def tap(*names, scroll=True, wait=3.0, tries=6, bottom=2060):
         if not scroll:
             time.sleep(1.5)
             continue
-        down = p is not None and p[1] <= 90
-        adb('shell', 'input', 'swipe', '540', '900' if down else '1500', '540', '1500' if down else '900', '400')
-        time.sleep(1.2)
-    note('NOT FOUND: %s; on the screen: %s' % (' / '.join(names), ' | '.join((t or d).replace('\n', ' ')[:30] for t, d, _, _ in nodes())[:900]))
+        # by the edge, where nothing is to be pressed
+        down = p is not None and p[1] <= 45
+        adb('shell', 'input', 'swipe', '8', str(400 if down else 800), '8', str(800 if down else 400), '700')
+        time.sleep(1.5)
+    note('NOT FOUND: %s; on the screen: %s' % (' / '.join(names), ' | '.join((n[0] or n[1]).replace('\n', ' ')[:30] for n in nodes())[:900]))
     shot('not_found')
     return False
 
 
 def files():
-    return [f for f in adb('shell', 'find', FOLDER, '-type', 'f').decode('utf-8', 'replace').split('\n') if f.strip()]
+    return [f.strip() for f in adb('shell', 'find', FOLDER, '-type', 'f').decode('utf-8', 'replace').split('\n') if f.strip()]
 
 
 def ms(s):
@@ -103,24 +126,25 @@ def start(label, most=150):
     """Starts the app from nothing; how long until its first window is drawn, and until its first screen can be read."""
     adb('shell', 'am', 'force-stop', PKG)
     time.sleep(2)
-    adb('shell', 'log', '-t', 'RELCHECK', 'start ' + label.replace(' ', '_'))
+    adb('shell', 'log', '-t', 'RELCHECK', 'start_' + label.replace(' ', '_'))
     began = time.time()
     said = adb('shell', 'am', 'start', '-W', '-n', PKG + '/.ui.MainActivity', t=180).decode()
     drawn = time.time() - began
-    shot('start')
-    names = []
+    seen = []
     while time.time() - began < most:
-        names = nodes()
-        if at(['لاحقًا', 'إعداد الاستخراج', 'اختيار مجلد', 'اختيار فيديو'], names):
+        seen = look() or []
+        if at(['لاحقًا', 'إعداد الاستخراج', 'اختيار مجلد', 'اختيار فيديو'], seen):
             break
-        time.sleep(1)
+        time.sleep(0.5)
     ready = time.time() - began
     alive = adb('shell', 'pidof', PKG).decode().strip()
-    note('%s [%s]: %s; window after %.1f s, screen after %.1f s, process %s' % (label, version(), ' '.join(re.findall(r'(?:Status|LaunchState|TotalTime): \S+', said)), drawn, ready, alive or 'GONE'))
-    note('  on the screen: ' + ' | '.join((t or d).replace('\n', ' ')[:36] for t, d, _, _ in names)[:500])
-    shot('screen')
+    note('%s [%s]: %s; window after %.1f s, screen after %.1f s, process %s' % (
+        label, version(), ' '.join(re.findall(r'(?:Status|LaunchState|TotalTime): \S+', said)), drawn, ready, alive or 'GONE'))
+    shot('start')
 
 
+adb('shell', 'wm', 'size', '%dx%d' % (W, H))
+adb('shell', 'wm', 'density', '210')
 adb('shell', 'mkdir', '-p', FOLDER)
 adb('push', CLIP, '/sdcard/Download/' + CLIP, t=300)
 adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + CLIP)
@@ -135,53 +159,57 @@ if os.path.exists('previous.apk'):
 note('released: ' + adb('install', 'released.apk', t=300).decode().strip().replace('\n', ' '))
 start('installed fresh')
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
+
+# the first screens
 tap('لاحقًا', scroll=False, tries=4)
-time.sleep(6)
-shot('home')
-note('home: ' + ' | '.join((t or d).replace('\n', ' ')[:40] for t, d, _, _ in nodes())[:700])
 if at(['ضبط الآن'], nodes()):
     tap('لاحقًا', scroll=False, tries=2)
+shot('home')
+# the video
 if not at(['اختيار فيديو'], nodes()):
     tap('مصدر آخر')
-    tap('فيديو', 'اكتشاف تلقائي للترجمة')
+    tap('فيديو')
     shot('source')
-    for _ in range(3):
-        adb('shell', 'input', 'swipe', '540', '700', '540', '1700', '300')
-    time.sleep(2)
-tap('اختيار فيديو')
-time.sleep(3)
-shot('picker')
-tap(CLIP, 'clip_regions', wait=8)
+tap('اختيار فيديو', wait=4)
+if picker():
+    if not at([CLIP], nodes()):
+        tap('Show roots', scroll=False, tries=3)
+        tap('Downloads', 'Download', scroll=False, tries=3, wait=4, bottom=H)
+    shot('picker')
+    tap(CLIP, 'clip_regions', scroll=False, tries=4, wait=8, bottom=H)
 shot('video')
+# a second region
 if tap('▭ منطقة الترجمة', 'منطقة الترجمة', wait=6):
     tap('إضافة منطقة', wait=4)
     shot('regions')
     tap('تم', scroll=False, wait=4)
-for _ in range(4):
-    adb('shell', 'input', 'swipe', '540', '700', '540', '1700', '300')
-time.sleep(2)
+# the folder
+for _ in range(3):
+    adb('shell', 'input', 'swipe', '8', '350', '8', '950', '500')
+    time.sleep(1)
 shot('before_folder')
 tap('اختيار مجلد', wait=5)
-shot('folder')
-if not at(['HS'], nodes()):
-    if not at(['Documents'], nodes()):
-        tap('Show roots', scroll=False, tries=2)
-        tap('sdk_gphone', 'Android SDK', 'Internal', scroll=False, tries=2)
-    tap('Documents', wait=4)
-tap('HS', wait=4)
-tap('USE THIS FOLDER', 'Use this folder', scroll=False, wait=4)
-tap('ALLOW', 'Allow', scroll=False, wait=5)
+if picker():
+    if not at(['HS'], nodes()):
+        tap('Show roots', scroll=False, tries=3)
+        tap('sdk_gphone', 'Android SDK', 'Internal', scroll=False, tries=3, bottom=H)
+        tap('Documents', scroll=False, tries=4, wait=4, bottom=H)
+    tap('HS', scroll=False, tries=4, wait=4, bottom=H)
+    shot('folder')
+    tap('USE THIS FOLDER', 'Use this folder', scroll=False, wait=4, bottom=H)
+    tap('ALLOW', 'Allow', scroll=False, wait=5, bottom=H)
 shot('ready')
-if not tap('استخراج', scroll=False, tries=3, bottom=2400):
-    adb('shell', 'input', 'tap', '149', '2220')
+note('ready: ' + ' | '.join((n[0] or n[1]).replace('\n', ' ')[:44] for n in nodes())[:900])
+if not tap('استخراج', scroll=False, tries=3, bottom=H):
+    adb('shell', 'input', 'tap', '75', '1110')
 began = time.time()
-time.sleep(12)
+time.sleep(15)
 shot('working')
 srt = ''
 while time.time() - began < 420 and not srt:
-    srt = next((f.strip() for f in files() if f.strip().endswith('.srt')), '')
-    time.sleep(5)
-time.sleep(6)
+    srt = next((f for f in files() if f.endswith('.srt')), '')
+    time.sleep(4)
+time.sleep(8)
 shot('done')
 note('%d files in the folder after %d s; %s' % (len(files()), time.time() - began, srt or 'NO SRT'))
 if srt:

@@ -191,6 +191,7 @@ jobs:
       - name: The clip and the released APK
         env:
           GH_TOKEN: ${{ github.token }}
+          STARTS: ${{ contains(github.event.head_commit.message, '[starts]') && '1' || '0' }}
         run: |
           sudo apt-get -qq update >/dev/null
           sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
@@ -203,7 +204,8 @@ jobs:
           done
           ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/regions.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_regions.mp4
           curl -fsSL -o released.apk https://github.com/Nassr199/OCR/releases/latest/download/HardSubOCR.apk
-          # the version before it, for its starting times on the same device
+          # "[starts]": the version before it too, for its starting times on the same device
+          [ "$STARTS" = 1 ] || exit 0
           PREVIOUS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=5" --jq '[.[] | select(.prerelease==false)][1].tag_name')
           curl -fsSL -o previous.apk "https://github.com/Nassr199/OCR/releases/download/$PREVIOUS/HardSubOCR.apk" || rm -f previous.apk
           ls -l clip_regions.mp4 *.apk
@@ -217,9 +219,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           disk-size: 8G
+          cores: 4
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: |
-            adb shell settings put global hide_error_dialogs 1
             adb shell settings put secure immersive_mode_confirmations confirmed
             python3 bench/release/check.py || true
             adb logcat -d > logcat_all.txt || true
