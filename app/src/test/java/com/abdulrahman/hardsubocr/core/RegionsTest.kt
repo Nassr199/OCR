@@ -117,12 +117,35 @@ class RegionsTest {
         assertEquals((0 until 20).map { if (it % 10 in 2..7) ink else -1 }, kept.toList())
     }
 
-    /** A line that reaches the end of those columns may go on past it; one that ends before it does not. */
+    /** Letters (30 high, their foot on row 79) from [from] to [to] of a picture 720×120, a word and a space in turn. */
+    private fun letters(px: IntArray, from: Int, to: Int) {
+        fun fill(x0: Int, y0: Int, x1: Int, y1: Int, c: Int) { for (y in y0..y1) for (x in x0..x1) px[y * 720 + x] = c }
+        var x = from; var n = 0
+        while (x + 5 <= to) {
+            fill(x - 2, 48, x + 7, 81, 0xFF202020.toInt()); fill(x, 50, x + 5, 79, 0xFFF0F0F0.toInt())
+            x += if (++n % 4 == 0) 30 else 14
+        }
+    }
+
+    /** A logo beside the line is not read with it, whether the line ends inside the columns it was followed by or goes on past them. */
     @Test
-    fun a_line_cut_at_the_sides_is_drawn_to_the_regions_end() {
-        val long = intArrayOf(240, 240, 240, 30, 122, 10, 597, 40); val short = intArrayOf(240, 240, 240, 30, 240, 10, 400, 40)
-        val got = Regions.whole(listOf(long, short), 122 until 598, 720)
-        assertEquals(listOf(240, 240, 240, 30, 0, 10, 719, 40), got[0].toList())
-        assertEquals(short.toList(), got[1].toList())
+    fun a_logo_is_not_read_with_the_line() {
+        val keep = Regions.middle(0f, 1f, 720)!!
+        fun read(from: Int, to: Int): Triple<IntArray, IntArray, IntArray> {
+            val alone = IntArray(720 * 120) { 0xFF5A78A0.toInt() }; letters(alone, from, to)
+            val px = alone.copyOf(); letters(px, 690, 710)
+            val box = intArrayOf(240, 240, 240, 30, maxOf(from, keep.first), 50, minOf(to, keep.last), 79)
+            return Triple(alone, px, Regions.cleared(px, 720, listOf(box), keep))
+        }
+        for ((from, to) in listOf(240 to 480, 84 to 636)) {
+            val (alone, _, got) = read(from, to)
+            for (y in 0 until 120) {
+                for (x in from - 2..to + 2) assertEquals("$x,$y of a line from $from to $to", alone[y * 720 + x], got[y * 720 + x])
+                for (x in 685 until 720) assertEquals("the logo at $x,$y", 0xFF808080.toInt(), got[y * 720 + x])
+            }
+        }
+        // a line seen further to one side than to the other: a part of it may not have been seen, and nothing is taken away
+        val (_, px, got) = read(84, 420)
+        assertTrue(px === got)
     }
 }

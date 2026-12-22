@@ -57,15 +57,30 @@ object Regions {
     }
 
     /**
-     * How the lines of a region followed by its columns [keep] are drawn ([LetterTrack.Line.inks]): one that reaches their
-     * end may go on past it, to the end of the region ([w] columns).
+     * The picture a further region's line is read from ([argb], [w] columns) with grey where a logo may stand, when it is
+     * sure that nothing of the line does. [inks]: how the line is drawn and its box ([LetterTrack.Line.inks]), among the
+     * columns [keep] it was followed by. A line is centred: one that ends well inside them does so at both sides, and
+     * nothing beyond them is of it. One that comes near their end may go on past it: as far as its letters do, no further
+     * apart than words are — believed when that is as far to the one side as to the other; if not, the picture stays whole.
      */
-    fun whole(inks: List<IntArray>, keep: IntRange, w: Int): List<IntArray> = inks.map { q ->
-        q.copyOf().also { o ->
-            if (q[4] <= keep.first + q[3]) o[4] = 0
-            if (q[6] >= keep.last - q[3]) o[6] = w - 1
+    fun cleared(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntArray {
+        if (inks.isEmpty()) return argb
+        var from = keep.first; var to = keep.last
+        if (inks.any { it[4] < from + 2 * it[3] || it[6] > to - 2 * it[3] }) {
+            val tall = inks.maxOf { it[3] }; val h = argb.size / w
+            val mask = ClassicViews.engineLetters(argb, w, h) ?: return argb
+            val lit = BooleanArray(w)
+            for (y in maxOf(0, inks.minOf { it[5] })..minOf(h - 1, inks.maxOf { it[7] })) for (x in 0 until w) if (mask[y * w + x] != -1) lit[x] = true
+            val space = tall * 3 / 2
+            var x0 = inks.minOf { it[4] }; var x1 = inks.maxOf { it[6] }
+            while (true) x1 = (x1 + 1..minOf(w - 1, x1 + space)).lastOrNull { lit[it] } ?: break
+            while (true) x0 = (maxOf(0, x0 - space) until x0).firstOrNull { lit[it] } ?: break
+            if (Math.abs(x0 + x1 - keep.first - keep.last) > tall) return argb
+            from = x0 - space; to = x1 + space
         }
+        return if (from <= 0 && to >= w - 1) argb else IntArray(argb.size) { if (it % w in from..to) argb[it] else GREY }
     }
+    private const val GREY = 0xFF808080.toInt()
 
     /** A line written for the top of the picture ({\\an7}, {\\an8}, {\\an9}, alone or among other marks). */
     fun isTop(text: String): Boolean {

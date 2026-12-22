@@ -863,7 +863,7 @@ class JobRunner(
                                     if (drawing != null) {
                                         val scale = SubtitlePage.scale(img.width, img.height)
                                         inks = SubtitlePage.scaled(img.inks, scale)
-                                        val px = Pixels(img.blend ?: img.argb, img.width, img.height)
+                                        val px = Pixels(img.read ?: img.argb, img.width, img.height)
                                         drawRoom.acquire()
                                         ready = drawing.submit {
                                             try {
@@ -872,9 +872,9 @@ class JobRunner(
                                                 drawRoom.release()
                                             }
                                         }
-                                    } else file.writeBytes(if (img.width > maxCrop) {
+                                    } else file.writeBytes(if (img.width > maxCrop || img.read != null) {
                                         // OCR input: Lens / Vision get <= 1500 px
-                                        val b = Bitmap.createBitmap(img.argb, img.width, img.height, Bitmap.Config.ARGB_8888)
+                                        val b = Bitmap.createBitmap(img.read ?: img.argb, img.width, img.height, Bitmap.Config.ARGB_8888)
                                         val sc = AndroidImagePreparer.scaleToFit(b, maxCrop)
                                         try {
                                             ByteArrayOutputStream().use { sc.compress(Bitmap.CompressFormat.JPEG, 95, it); it.toByteArray() }

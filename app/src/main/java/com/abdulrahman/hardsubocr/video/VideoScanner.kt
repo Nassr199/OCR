@@ -41,8 +41,11 @@ class SubImage(
     val frameW: Int,
     val frameH: Int,
     val framesUsed: Int,
-    /** 3.0.51: the line's frames laid over one another, to be read ([LetterTrack.Line.blend]); null when there is none. */
-    val blend: IntArray? = null,
+    /**
+     * 3.0.51: the picture to read the line from, when it is another than [argb]: its frames laid over one another
+     * ([LetterTrack.Line.blend]); a further region's without the logos at its sides ([Regions.cleared]).
+     */
+    val read: IntArray? = null,
     /** 3.0.51: how its lines are drawn ([LetterTrack.Line.inks]), in this picture's pixels. */
     val inks: List<IntArray> = emptyList()
 )
@@ -83,7 +86,7 @@ class VideoScanner(
      * with the tag "r:<n>", n = 1 for the first of them.
      */
     private val more: List<RoiRect> = emptyList(),
-    /** 3.0.51: the letters engine's lines come with their frames laid over one another as well ([SubImage.blend]). */
+    /** 3.0.51: the letters engine's lines come with their frames laid over one another as well ([SubImage.read]). */
     private val blend: Boolean = false
 ) {
     class Result(
@@ -442,8 +445,14 @@ class VideoScanner(
             while (!a.names.add((startUs / 1000) * 100_000_000L + endUs / 1000)) endUs += 1000
             for (v in longArrayOf(l.startUs, l.endUs)) for (b in 0 until 8) linePrint.update((v shr (8 * b)).toInt() and 255)
             val s0 = System.nanoTime()
-            val inks = a.middle?.let { Regions.whole(l.inks, it, a.w) } ?: l.inks
-            onSegment(startUs, endUs, SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, l.blend, inks), if (a.n == 0) null else "r:${a.n}")
+            // a further region's line is read without the logos at the picture's sides; its saved picture keeps them
+            var read = l.blend ?: l.argb
+            a.middle?.let { read = Regions.cleared(read, a.w, l.inks, it) }
+            onSegment(
+                startUs, endUs,
+                SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, read.takeIf { it !== l.argb }, l.inks),
+                if (a.n == 0) null else "r:${a.n}"
+            )
             saveNanos += System.nanoTime() - s0
         }
 
