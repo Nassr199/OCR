@@ -56,7 +56,7 @@ object SubtitlePage {
         val by = 3 * inks.maxOf { it[3] }
         val half = maxOf(
             inks.maxOf { maxOf(Math.abs(2 * it[4] - w), Math.abs(2 * it[6] - w)) } / 2 + by,
-            Math.round(LensProtocol.MAX_DIMENSION / s / 2)
+            (LensProtocol.MAX_DIMENSION / s / 2).toInt()
         )
         return Cut(maxOf(0, w / 2 - half), maxOf(0, inks.minOf { it[5] } - by), minOf(w, w / 2 + half), minOf(h, inks.maxOf { it[7] } + 1 + by), s)
     }
@@ -339,18 +339,29 @@ object SubtitlePage {
             val usual = usually(0); val usualNear = usually(1)
             val thin = look.reach > 1 || bigs.isNotEmpty() && usual < 95
             if (thin) faint = true
+            // dots of two or three pixels of the video come short of their line's colour: in a line of such dots a darker one,
+            // or a hamza close upon its letter, is no less a part of it
+            val on = own.map { taken[it] }.filter { big(it) || letter(it) && tallEnough(it.t, inks[k]) }.map { it.p }
+            fun dot(x: Piece) = dark != null && isDot(x.t, inks[k], dark, on, w)
+            val shades = (own.map { taken[it] }.filter { !big(it) } + small).filter { dot(it) }.map { shadeOf(it.t, inks[k], dark!!) }.sorted()
+            val pale = shades.size >= 2 && shades[shades.size / 2] < PALE
             for (n in own) {
                 val x = taken[n]
                 val a = along[n]
-                if (a != null && (usual >= 95 && a[0] < ALONG && a[1] < NEARLY || x.found && (a[0] < minOf(88, usual - 12) || a[1] < minOf(95, usualNear - 14)))) { for (i in x.p) of[i] = -1; continue }
+                val spared = pale && a != null && a[0] >= 50 && !big(x) && dot(x)
+                if (a != null && !spared && (usual >= 95 && a[0] < ALONG && a[1] < NEARLY || x.found && (a[0] < minOf(88, usual - 12) || a[1] < minOf(95, usualNear - 14)))) { for (i in x.p) of[i] = -1; continue }
                 patches.add(intArrayOf(x.t[6], x.t[7], x.t[8], x.t[9], x.p.size)); ink += x.p.size
             }
             // the tashkeel: strokes so thin that they are half the outline's colour, right over or under a letter; then the
             // second stroke of a tanween, over or under the first
             if (dark != null) {
                 val kept = own.filter { of[taken[it].p[0]] == it }.map { taken[it].t }
-                val letters = kept.filter { it[5] * 5 >= t2 || it[5] * 20 >= t2 && (it[9] - it[7] + 1) * 10 >= inks[k][3] * 4 }
+                val letters = kept.filter { it[5] * 5 >= t2 || it[5] * 20 >= t2 && tallEnough(it, inks[k]) }
                 val marks = ArrayList<IntArray>()
+                if (pale) for (x in small) if (of[x.p[0]] < 0 && dot(x)) {
+                    for (i in x.p) of[i] = taken.size
+                    taken.add(Piece(x.p, x.t, k)); patches.add(intArrayOf(x.t[6], x.t[7], x.t[8], x.t[9], x.p.size)); ink += x.p.size
+                }
                 for (round in 0..1) for (x in small) {
                     if (of[x.p[0]] >= 0 || !isMark(x.t, inks[k], dark, if (round == 0) letters else marks, if (round == 0) 45 else 17, kept)) continue
                     // a dot of a thin letter is as faint, and round: it is no tashkeel
@@ -455,10 +466,7 @@ object SubtitlePage {
     private fun isMark(t: IntArray, ink: IntArray, dark: IntArray, letters: List<IntArray>, near: Int, all: List<IntArray>): Boolean {
         val tall = ink[3]; val mw = t[8] - t[6] + 1; val mh = t[9] - t[7] + 1
         if (mh * 100 > tall * 35 || mw * 10 > tall * 6 || t[5] * 120 < tall * tall) return false
-        var num = 0; var den = 0
-        for (s in 0 until 3) { num += (t[s] - dark[s]) * (ink[s] - dark[s]); den += (ink[s] - dark[s]) * (ink[s] - dark[s]) }
-        if (den == 0 || num * 2 < den) return false
-        for (s in 0 until 3) if (Math.abs(t[s] - dark[s] - (ink[s] - dark[s]).toLong() * num / den) > 14) return false
+        if (shadeOf(t, ink, dark) < 50) return false
         val mid = (t[6] + t[8]) / 2
         val over = all.none { it[6] <= mid && it[8] >= mid && it[7] < t[7] }
         val under = all.none { it[6] <= mid && it[8] >= mid && it[9] > t[9] }
@@ -466,6 +474,32 @@ object SubtitlePage {
             mid >= b[6] - tall / 8 && mid <= b[8] + tall / 8 &&
                 (over && t[9] < b[7] + tall / 8 && (b[7] - t[9]) * 100 <= tall * near || under && t[7] > b[9] - tall / 8 && (t[7] - b[9]) * 100 <= tall * near)
         }
+    }
+
+    /** Whether a patch (its traits [t]) stands as high as a letter of the line [ink] does — an alef is thin, but tall. */
+    private fun tallEnough(t: IntArray, ink: IntArray) = (t[9] - t[7] + 1) * 10 >= ink[3] * 4
+
+    /**
+     * A dot, a pair of them run together or a hamza (its traits [t]) of a line drawn in [ink] with the outline [dark]: round —
+     * no stroke —, most of the way from the one colour to the other (the tashkeel and what the scene has there are mostly
+     * darker), and right over or under one of its [letters] (their pixels, [w] to a row).
+     */
+    private fun isDot(t: IntArray, ink: IntArray, dark: IntArray, letters: List<IntArray>, w: Int): Boolean {
+        val tall = ink[3]; val mw = t[8] - t[6] + 1; val mh = t[9] - t[7] + 1
+        if (mh * 100 > tall * 45 || mw * 10 > tall * 6 || t[5] * 200 < tall * tall || t[5] * 100 < mw * mh * 55 || shadeOf(t, ink, dark) < 70) return false
+        return letters.any { p ->
+            var up = Int.MAX_VALUE; var down = -1     // the letter's rows over and under it, in its own columns
+            for (i in p) { val x = i % w; if (x >= t[6] - 1 && x <= t[8] + 1) { val y = i / w; if (y < up) up = y; if (y > down) down = y } }
+            down >= 0 && (up > t[9] && (up - t[9]) * 100 <= tall * 45 || down < t[7] && (t[7] - down) * 100 <= tall * 45)
+        }
+    }
+
+    /** How far a patch's colour (its traits [t]) is on the way from the outline [dark] to the [ink], in percent; -1 off that way. */
+    private fun shadeOf(t: IntArray, ink: IntArray, dark: IntArray): Int {
+        var num = 0; var den = 0
+        for (s in 0 until 3) { num += (t[s] - dark[s]) * (ink[s] - dark[s]); den += (ink[s] - dark[s]) * (ink[s] - dark[s]) }
+        if (den == 0 || (0 until 3).any { Math.abs(t[it] - dark[it] - (ink[it] - dark[it]).toLong() * num / den) > 14 }) return -1
+        return Math.floorDiv(num * 100L, den.toLong()).toInt()
     }
 
     /** The outline of a line's big [letters]: the mean of the darker 30 % of what lies within three pixels of them. */
@@ -628,6 +662,7 @@ object SubtitlePage {
     // the brightness of letters this spread out (tenths) is that of thin strokes, mostly edge: 137 to 231 in a line of them,
     // 5 to 130 in others
     private const val SOFT = 135
+    private const val PALE = 88          // ...and the shade of its dots (percent of the way to the line's colour) that of tiny ones
     private const val LITTLE = 1.15f   // a picture nearly as large as it can be is left as it is: enlarging blurs it for nothing
     const val GAP = 40
     private const val FAR = 1 shl 20

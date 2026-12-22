@@ -188,6 +188,26 @@ class SubtitlePageTest {
         assertTrue("beside flat letters", blank(page(flat, ink())!!, 502, 85))
     }
 
+    /** Dots of two or three pixels of the video are darker than their line: among such dots a darker one is a dot too; beside bright ones it is no letter's. */
+    @Test
+    fun tiny_dots_are_as_dark_as_their_neighbours() {
+        val black = rgb(16, 16, 16)
+        fun read(others: Int, one: Int): SubtitlePage.Page {
+            val px = ground()
+            for (k in 0 until 8) stroke(px, 240 + 26 * k, 70, 245 + 26 * k, 99, white, black)
+            for (k in 1..3) (if (k == 2) one else others).let { stroke(px, 241 + 26 * k, 105, 244 + 26 * k, 108, rgb(it, it, it), black) }
+            return page(px, ink())!!
+        }
+        fun dot(p: SubtitlePage.Page, k: Int) = !blank(p, 242 + 26 * k, 106, p.bare)
+        val dim = read(others = 200, one = 176)
+        for (k in 1..3) assertTrue("dot $k", dot(dim, k))
+        val bright = read(others = 240, one = 176)
+        assertTrue("the bright ones", dot(bright, 1) && dot(bright, 3))
+        assertTrue("a dark one beside them", !dot(bright, 2))
+        // what is half as light as the line is no dot of any line
+        assertTrue("the scene's", !dot(read(others = 200, one = 140), 2))
+    }
+
     /** With nothing learned of its video, a picture's own line of text gives its ink. */
     @Test
     fun a_picture_alone_gives_its_ink() {

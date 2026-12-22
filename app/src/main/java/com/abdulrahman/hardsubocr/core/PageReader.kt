@@ -9,7 +9,7 @@ package com.abdulrahman.hardsubocr.core
  *
  * Measured with Google Lens on two whole episodes, letter for letter against texts checked by eye: of 498 lines of Lucky
  * Star 339 were right as 3.0.50 read them and 478 so; of 290 of the other 288 and 289; in 1.15 requests a line. Of 500
- * lines in five fonts at 720p and 1080p, their tallest letters 12 to 53 pixels high, 302 and 479 ([SubtitlePage.enough]).
+ * lines in five fonts at 720p and 1080p, their tallest letters 12 to 53 pixels high, 302 and 484 ([SubtitlePage.enough]).
  */
 class PageReader(
     private val views: ImageResampler,
