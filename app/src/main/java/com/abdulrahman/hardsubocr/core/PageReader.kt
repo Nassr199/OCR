@@ -8,7 +8,8 @@ package com.abdulrahman.hardsubocr.core
  * chooses.
  *
  * Measured with Google Lens on two whole episodes, letter for letter against texts checked by eye: of 498 lines of Lucky
- * Star 339 were right as 3.0.50 read them and 479 so; of 290 of the other 288 and 289; in 1.15 requests a line.
+ * Star 339 were right as 3.0.50 read them and 478 so; of 290 of the other 288 and 289; in 1.15 requests a line. Of 500
+ * lines in five fonts at 720p and 1080p, their tallest letters 12 to 53 pixels high, 302 and 479 ([SubtitlePage.enough]).
  */
 class PageReader(
     private val views: ImageResampler,
@@ -25,31 +26,42 @@ class PageReader(
      */
     class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result)
 
-    /** The picture enlarged, when [recognize] could make no page of it. */
+    /** The picture as it came, no larger than a reader takes it: for a closer look at parts of it. */
+    var original: PreparedImage? = null
+        private set
+
+    /** The picture enlarged, to be read alone, when [recognize] could make no page of it. */
     var enlarged: PreparedImage? = null
         private set
 
     /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
     suspend fun recognize(image: PreparedImage): Reading? {
         val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
-        val f = SubtitlePage.scale(own.w, own.h)
-        val big = SubtitlePage.scaled(own, f)
-        val inks = if (image.inks.isNotEmpty()) SubtitlePage.scaled(image.inks, f) else SubtitlePage.inksIn(big)
+        original = if (maxOf(own.w, own.h) <= LensProtocol.MAX_DIMENSION) image else views.jpeg(SubtitlePage.fitted(own), 92, image.name)
+        // a line of a video comes cut and enlarged ([SubtitlePage.shown]); a picture alone is enlarged here, and stays whole:
+        // what is found of its line, with nothing learned before it, may be another text
+        var plain = own; var big = own; var inks = image.inks
+        if (inks.isEmpty()) {
+            val f = SubtitlePage.scale(own.w, own.h)
+            plain = SubtitlePage.scaled(own, f); big = plain; inks = SubtitlePage.inksIn(plain)
+            val s = SubtitlePage.enough(own.w, own.h, SubtitlePage.scaled(inks, 1 / f))
+            if (s > f) { big = SubtitlePage.scaled(own, s); inks = SubtitlePage.scaled(inks, s / f) }
+        }
         val page = runCatching { SubtitlePage.draw(big.argb, big.w, big.h, inks) }.getOrNull()
-        if (page == null) { enlarged = if (f == 1f) image else views.jpeg(big, 92, image.name); return null }
+        if (page == null) { enlarged = if (plain === own) original else views.jpeg(SubtitlePage.fitted(plain), 92, image.name); return null }
 
         // both views in one request when they fit, each in its own otherwise
-        val stacked = page.h * 2 + SubtitlePage.GAP <= LensProtocol.MAX_DIMENSION
+        val stacked = page.h * 2 + SubtitlePage.GAP <= maxOf(LensProtocol.MAX_DIMENSION, page.w)
         val up = if (stacked) SubtitlePage.GAP / 2 else 0     // each part of the request takes half of the band between them
         val pagePart: LensProtocol.Result; val picturePart: LensProtocol.Result
         if (stacked) {
             val s = SubtitlePage.stack(page, big)
-            val got = read(views.jpeg(s, 93, image.name + " [النص والصورة]") ?: return null)
+            val got = read(views.jpeg(SubtitlePage.fitted(s), 93, image.name + " [النص والصورة]") ?: return null)
             val mid = (page.h + up).toFloat() / s.h
             pagePart = got.part(0f, mid); picturePart = got.part(mid, 1f)
         } else {
-            pagePart = read(views.jpeg(Pixels(page.argb, page.w, page.h), 95, image.name + " [النص]") ?: return null)
-            picturePart = read(views.jpeg(big, 92, image.name) ?: return null)
+            pagePart = read(views.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 95, image.name + " [النص]") ?: return null)
+            picturePart = read(views.jpeg(SubtitlePage.fitted(big), 92, image.name) ?: return null)
         }
         val h = page.h + up
         val a = text(pagePart, page, h)
@@ -59,7 +71,7 @@ class PageReader(
         if (PageReading.letters(a).isNotEmpty() && !rowLeft && PageReading.same(a, b)) return Reading(whole(a, listOf(b)), true, a, null, picturePart)
 
         // the page alone, without its tashkeel: a mark that is a stroke of the scene makes one letter of another
-        val alone = SubtitlePage.scaled(Pixels(page.bare, page.w, page.h), if (rowLeft) SMALLER else 1f)
+        val alone = SubtitlePage.scaled(SubtitlePage.fitted(Pixels(page.bare, page.w, page.h)), if (rowLeft) SMALLER else 1f)
         val again = views.jpeg(alone, 95, image.name + " [النص وحده]")?.let { text(read(it), page, page.h) }
         val words = picturePart.arabicWordBoxes(big.w, h).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }
         val lost = PageReading.lost(words, page)

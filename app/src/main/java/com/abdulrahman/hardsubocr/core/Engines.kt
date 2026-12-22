@@ -67,11 +67,11 @@ class LensEngine(
         if (page) {
             val reader = PageReader(vr, { read(it) }, "lens", looks)
             val got = reader.recognize(image)
-            if (got != null) return if (got.sure) got.text else checked(image, got.picture, got.text, vr)
-            reader.enlarged?.let { shown ->
-                val first = read(shown)
-                return checked(image, first, first.readingText(shown.width, shown.height), vr)
-            }
+            val own = reader.original ?: image
+            if (got != null) return if (got.sure) got.text else checked(own, got.picture, got.text, vr)
+            val shown = reader.enlarged ?: own
+            val first = read(shown)
+            return checked(own, first, first.readingText(shown.width, shown.height), vr)
         }
         val first = read(image)
         return checked(image, first, first.readingText(image.width, image.height), vr)
@@ -355,21 +355,24 @@ class VisionEngine(
      */
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
+        var picture = image
         if (vr != null && language == "ar") {
             val full = ArrayList<String>()
             var conf = 0.0
-            val got = PageReader(vr, { shown ->
+            val reader = PageReader(vr, { shown ->
                 val a = annotate(shown)
                 if (a.words.isNotEmpty()) DiagLog.i("vision", "${shown.name} words: " + VisionLayout.describe(a.words))
                 full.add(a.full); if (full.size == 1) conf = VisionLayout.confidence(a.words)
                 VisionLayout.asResult(a.words, shown.width, shown.height)
-            }, "vision").recognize(image)
+            }, "vision")
+            val got = reader.recognize(image)
             if (got != null) {
                 trace?.invoke(Trace(image.name, full.firstOrNull() ?: "", got.first, conf, got.again, got.again != null && PageReading.same(got.text, got.again), got.text.takeIf { it != (got.again ?: got.first) }))
                 return got.text
             }
+            picture = reader.original ?: image
         }
-        return byPicture(image)
+        return byPicture(picture)
     }
 
     private suspend fun byPicture(image: PreparedImage): String {

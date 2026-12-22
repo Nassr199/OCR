@@ -72,8 +72,10 @@ class JobRunner(
     private val startedAt = System.currentTimeMillis()
     private val log = ConcurrentLinkedDeque<LogLine>()
     private val logIds = java.util.concurrent.atomic.AtomicLong(0)
-    private val imagePreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = true)
-    private val videoPreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = false)
+    /** 3.0.51: Google Lens and Vision read Arabic by the subtitle's page ([PageReader]), which sizes its pictures itself. */
+    private val byPage = req.engine.isClassicOcr && req.lang == SubLang.ARABIC
+    private val imagePreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = true, own = byPage)
+    private val videoPreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = false, own = byPage)
 
     // live unit state for the progress ticker
     @Volatile private var pipeline: OcrPipeline? = null
@@ -761,7 +763,7 @@ class JobRunner(
         // 3.0.51: Google Lens and Vision read a line of Arabic from its frames laid over one another, enlarged before the
         // JPEG (thin coloured letters keep their colour), made beside the scan by two threads; the picture that is saved
         // stays the line's clearest frame, and so does what the AI engines read
-        val blended = !imagesOnly && req.engine.isClassicOcr && req.lang == SubLang.ARABIC && req.videoEngine == VideoEngine.LETTERS
+        val blended = !imagesOnly && byPage && req.videoEngine == VideoEngine.LETTERS
         val drawing = if (blended) java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "blend").apply { isDaemon = true } } else null
         val drawRoom = java.util.concurrent.Semaphore(8)
         var scanner: VideoScanner? = null
@@ -861,13 +863,13 @@ class JobRunner(
                                     var ready: java.util.concurrent.Future<*>? = null
                                     var inks: List<IntArray> = emptyList()
                                     if (drawing != null) {
-                                        val scale = SubtitlePage.scale(img.width, img.height)
-                                        inks = SubtitlePage.scaled(img.inks, scale)
+                                        val cut = SubtitlePage.shown(img.width, img.height, img.inks)
+                                        inks = SubtitlePage.cut(img.inks, cut)
                                         val px = Pixels(img.read ?: img.argb, img.width, img.height)
                                         drawRoom.acquire()
                                         ready = drawing.submit {
                                             try {
-                                                file.writeBytes(AndroidResampler.jpeg(SubtitlePage.scaled(px, scale), 95, fileName).bytes)
+                                                file.writeBytes(AndroidResampler.jpeg(SubtitlePage.cut(px, cut), 95, fileName).bytes)
                                             } finally {
                                                 drawRoom.release()
                                             }

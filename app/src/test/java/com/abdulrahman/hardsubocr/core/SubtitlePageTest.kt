@@ -112,6 +112,82 @@ class SubtitlePageTest {
         assertEquals(8, p.patches.size)
     }
 
+    // ------------------------------------------------------------------ small and thin letters
+
+    /** A line of letters fourteen pixels high (a film's at 720p): every second one has two dots over it, a pixel apart. */
+    private fun small(px: IntArray, wide: Int) {
+        fun s(x0: Int, y0: Int, x1: Int, y1: Int, c: Int) { for (y in y0..y1) for (x in x0..x1) px[y * wide + x] = c }
+        for (k in 0 until 10) { val x = wide / 2 - 80 + 16 * k
+            s(x - 4, 55, x + 6, 81, dark); s(x, 66, x + 2, 79, white)
+            if (k % 2 == 0) { s(x - 1, 59, x, 60, white); s(x + 2, 59, x + 3, 60, white) } }
+    }
+
+    @Test
+    fun small_letters_are_enlarged_until_their_dots_are_apart() {
+        // as large as usual where that is enough; larger for small letters; a whole frame no further than memory allows
+        assertEquals(2f, SubtitlePage.enough(720, 120, listOf(ink())), 0f)
+        val at720 = intArrayOf(240, 240, 240, 14, 540, 66, 692, 79)
+        assertEquals(40f / 14, SubtitlePage.enough(1228, 120, listOf(at720)), 0.001f)
+        assertEquals(0.8784f, SubtitlePage.enough(1920, 1080, listOf(at720)), 0.001f)
+        assertEquals("nothing known of a line", SubtitlePage.scale(1228, 120), SubtitlePage.enough(1228, 120, emptyList()), 0f)
+
+        val px = IntArray(1228 * 120) { rgb(150, 150, 200) }; small(px, 1228)
+        fun patches(s: Float): Int { val b = SubtitlePage.scaled(Pixels(px, 1228, 120), s); return SubtitlePage.draw(b.argb, b.w, b.h, SubtitlePage.scaled(listOf(at720), s))!!.patches.size }
+        assertEquals("ten letters and their ten dots", 20, patches(SubtitlePage.enough(1228, 120, listOf(at720))))
+        assertTrue("at the size a reader takes it", patches(SubtitlePage.scale(1228, 120)) < 20)
+    }
+
+    /** A line of a video is cut about its middle to what a reader takes, or to its own ends and room for the marks there. */
+    @Test
+    fun a_small_line_is_cut_about_its_middle() {
+        val line = intArrayOf(240, 240, 240, 30, 700, 200, 1140, 230)
+        val c = SubtitlePage.shown(1844, 302, listOf(line))
+        assertEquals(40f / 30, c.scale, 0.001f)
+        assertEquals(1844, c.x0 + c.x1)
+        assertEquals(1500f, (c.x1 - c.x0) * c.scale, 3f)
+        assertEquals(listOf(110, 302), listOf(c.y0, c.y1))
+        // longer than a reader takes it: its ends stay, and what comes after makes it smaller
+        val long = SubtitlePage.shown(1844, 302, listOf(line.copyOf().also { it[4] = 200; it[6] = 1650 }))
+        assertEquals(listOf(104, 1740), listOf(long.x0, long.x1))
+        val at = SubtitlePage.cut(listOf(line), c).single()
+        assertEquals(listOf(240, 240, 240, 40, Math.round((700 - c.x0) * c.scale), 120, Math.round((1140 - c.x0) * c.scale), 160), at.toList())
+        val px = IntArray(1844 * 302); px[215 * 1844 + 900] = white
+        assertEquals(white, SubtitlePage.cut(Pixels(px, 1844, 302), SubtitlePage.Cut(700, 200, 1140, 231, 1f)).let { it.argb[15 * it.w + 200] })
+        // letters large enough already: the picture whole
+        assertEquals(listOf(0, 0, 720, 120), SubtitlePage.shown(720, 120, listOf(ink())).let { listOf(it.x0, it.y0, it.x1, it.y1) })
+    }
+
+    /** Made smaller, a picture keeps its mean: a dot becomes a grey one, and is not lost between two pixels. */
+    @Test
+    fun a_picture_made_to_fit_keeps_its_dots() {
+        val p = Pixels(IntArray(2100 * 300) { -1 }, 2100, 300)
+        for (k in 0 until 50) for (y in 100..102) for (x in 0..2) p.argb[y * 2100 + 20 + 41 * k + x] = 0xFF000000.toInt()
+        val f = SubtitlePage.fitted(p)
+        assertEquals(listOf(1500, 214), listOf(f.w, f.h))
+        fun ink(q: Pixels) = q.argb.sumOf { (255 - (it and 255)).toLong() }.toDouble()
+        assertEquals(ink(p) * f.w * f.h / (p.w * p.h), ink(f), ink(f) * 0.02)
+        for (k in 0 until 50) { val x = (20 + 41 * k) * 1500 / 2100; assertTrue("dot $k", (70..74).any { y -> (x..x + 2).any { (f.argb[y * 1500 + it] and 255) < 90 } }) }
+        assertTrue(SubtitlePage.fitted(Pixels(ground(), w, h)).argb.size == w * h)
+    }
+
+    /** Strokes thinner than two pixels never come to their line's colour: in a line of them they are its letters, in another a shape of the scene. */
+    @Test
+    fun thin_letters_are_darker_than_their_line() {
+        val across = intArrayOf(150, 186, 226, 186, 150)
+        fun bar(px: IntArray, x: Int) { stroke(px, x, 70, x + 4, 99); for (y in 70..99) for (e in 0..4) px[y * w + x + e] = rgb(across[e], across[e], across[e]) }
+        // an alef, then two strokes joined at their foot, four times
+        val px = ground()
+        for (k in 0 until 4) {
+            val x = 240 + 52 * k
+            fill(px, x + 18, 93, x + 42, 101, dark); bar(px, x); bar(px, x + 20); bar(px, x + 36)
+            for (y in 95..99) for (i in x + 22..x + 38) { val v = maxOf(px[y * w + i] and 255, across[y - 95]); px[y * w + i] = rgb(v, v, v) }
+        }
+        val p = page(px, ink())!!
+        for (k in 0 until 4) for (at in intArrayOf(2, 22, 38)) assertTrue("stroke at ${240 + 52 * k + at}", (p.argb[80 * w + 240 + 52 * k + at] and 255) < 110)
+        val flat = ground(); line(flat); bar(flat, 500)
+        assertTrue("beside flat letters", blank(page(flat, ink())!!, 502, 85))
+    }
+
     /** With nothing learned of its video, a picture's own line of text gives its ink. */
     @Test
     fun a_picture_alone_gives_its_ink() {
@@ -315,7 +391,7 @@ class SubtitlePageTest {
         val got = r.read(listOf(ink(y0 = 21, y1 = 50), ink(y0 = 70, y1 = 99)))!!
         assertEquals("هل تسمعني\nهمم", got.text)
         assertEquals(listOf("النص والصورة", "النص وحده"), r.asked)
-        assertEquals(listOf(1440, 1080), r.widths)
+        assertEquals(listOf(w, w * 3 / 4), r.widths)
     }
 
     @Test

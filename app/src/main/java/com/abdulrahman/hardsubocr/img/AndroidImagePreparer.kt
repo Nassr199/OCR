@@ -26,7 +26,9 @@ import java.io.ByteArrayOutputStream
  */
 class AndroidImagePreparer(
     private val enhance: Boolean = false,
-    private val cropBand: Boolean = true
+    private val cropBand: Boolean = true,
+    /** 3.0.51: the reader (Lens, Vision) sizes what it sends by itself: it gets the picture as it is, up to [OWN_PIXELS]. */
+    private val own: Boolean = false
 ) : ImagePreparer {
 
     override fun prepare(bytes: ByteArray, nameHint: String, kind: EngineKind): PreparedImage {
@@ -43,6 +45,10 @@ class AndroidImagePreparer(
         // is the second view of the cross-check (views).
 
         return when {
+            own && kind.isClassicOcr -> {
+                val f = Math.sqrt(OWN_PIXELS / (w.toDouble() * h))
+                if (f >= 1) PreparedImage(bytes, mime, w, h) else encodeJpeg(bytes, w, h, (longest * f).toInt())
+            }
             // Google Lens: the JPEG as it came, or encoded once (see above)
             kind == EngineKind.LENS -> {
                 if (mime == "image/jpeg" && longest <= LensProtocol.MAX_DIMENSION) PreparedImage(bytes, "image/jpeg", w, h)
@@ -162,6 +168,8 @@ class AndroidImagePreparer(
             val nh = maxOf(1, Math.round(src.height * scale))
             return Bitmap.createScaledBitmap(src, nw, nh, true)
         }
+
+        private const val OWN_PIXELS = 3_000_000.0
 
         /** Google Lens upload quality (see the class comment): no loss of reading at 85 and above on the bench. */
         const val LENS_JPEG_QUALITY = 90
