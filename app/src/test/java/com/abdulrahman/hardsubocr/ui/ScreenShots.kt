@@ -3,7 +3,10 @@ package com.abdulrahman.hardsubocr.ui
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
@@ -434,6 +437,27 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_500)
     }
 
+    /** 3.0.51: how Google Lens and Google Vision read a subtitle, in their panels. */
+    private fun readingShot(name: String, engine: com.abdulrahman.hardsubocr.core.EngineKind, setup: (MainViewModel) -> Unit = {}) =
+        shot(name, Tab.EXTRACT, setup = { vm -> vm.chooseEngine(engine); setup(vm) }) {
+            if (rule.onAllNodesWithText("طريقة القراءة").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onNodeWithText("المطابقة").performScrollTo()
+            rule.mainClock.advanceTimeBy(800)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29b_lens_reading() =
+        readingShot("phone_29b_lens_reading", com.abdulrahman.hardsubocr.core.EngineKind.LENS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_29c_vision_reading_light() {
+        var model: MainViewModel? = null
+        readingShot("phone_29c_vision_reading_light", com.abdulrahman.hardsubocr.core.EngineKind.VISION) { vm ->
+            model = vm
+            vm.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, "AIza-test-only"); vm.saveKeys()
+        }
+        model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, ""); it.saveKeys() }
+    }
+
     // ------------------------------------------------------------------ 3.0.30: the key step, the key dialog, Thmanyah everywhere
 
     private val visionNoKey: (MainViewModel) -> Unit = { vm -> vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
@@ -597,8 +621,8 @@ class ScreenShots {
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_10_upright_home() = shot("tablet_10_upright_home", Tab.EXTRACT)
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_11_home_light() = shot("tablet_11_home_light", Tab.EXTRACT, setup = folderChosen)
 
-    /** A frame of a drama with a two-line subtitle, the upper line high in the picture. */
-    private fun sampleFrame(w: Int, h: Int, shade: Int = 0): Bitmap {
+    /** A frame of a drama with a two-line subtitle, the upper line high in the picture; [second]: a second character's line at the top. */
+    private fun sampleFrame(w: Int, h: Int, shade: Int = 0, second: Boolean = false): Bitmap {
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -612,7 +636,7 @@ class ScreenShots {
         c.drawCircle(w * 0.30f, h * 0.55f, h * 0.36f, p)
         p.textAlign = android.graphics.Paint.Align.CENTER
         p.textSize = h * 0.075f
-        for ((line, y) in listOf("- لم أنظر إلى أي امرأة غيرك قط" to h * 0.70f, "- أعرف ذلك" to h * 0.82f)) {
+        for ((line, y) in listOf("- لم أنظر إلى أي امرأة غيرك قط" to h * 0.70f, "- أعرف ذلك" to h * 0.82f) + (if (second) listOf("هل سمعتم ما قالاه؟" to h * 0.14f) else emptyList())) {
             p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = h * 0.012f; p.color = android.graphics.Color.BLACK
             c.drawText(line, w / 2f, y, p)
             p.style = android.graphics.Paint.Style.FILL; p.color = android.graphics.Color.WHITE
@@ -621,14 +645,18 @@ class ScreenShots {
         return b
     }
 
-    private fun roiShot(name: String) {
+    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, act: (MainViewModel) -> Unit = {}) {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
-                        vm.showPreviewForTest(sampleFrame(1280, 720), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        // (the settings of the test before it stay: its regions go)
+                        while (vm.regions.size > 1) vm.removeRegion(1)
+                        vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
+                        act(vm)
                     }
                     RoiScreen(vm, onBack = {})
                 }
@@ -637,6 +665,11 @@ class ScreenShots {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
+        if (scrollTo != null) {
+            rule.onNodeWithText(scrollTo, substring = true).performScrollTo()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+        }
         val view = rule.activity.window.decorView
         val bmp = runCatching { hardwareShot(view) }.getOrElse {
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
@@ -649,6 +682,43 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11_region() = roiShot("phone_11_region")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
+
+    /** 3.0.51: a second region for a second character's lines at the top; the one being set, and the other beside it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11b_regions() =
+        roiShot("phone_11b_regions", second = true) { it.addRegion() }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11c_regions_light() =
+        roiShot("phone_11c_regions_light", second = true) { it.addRegion(); it.selectRegion(0) }
+
+    /** Two regions that share a strip of the picture: said. */
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_11d_regions_crossed() =
+        roiShot("phone_11d_regions_crossed", second = true) {
+            it.addRegion(); it.addRegion()
+            it.setRoi(com.abdulrahman.hardsubocr.data.RoiRect(0.02f, 0.50f, 0.98f, 0.80f), persist = true)
+        }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6b_regions() =
+        roiShot("land_6b_regions", second = true) { it.addRegion() }
+
+    /** 3.0.51: two lines of one moment on the editor's video, each at its place. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11e_two_lines_on_video() {
+        rule.setContent {
+            AppTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val vm: MainViewModel = viewModel()
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color(0xFF37474F))) {
+                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟")
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bmp = runCatching { hardwareShot(view) }.getOrElse {
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+        }
+        FileOutputStream(File(File("build/shots").apply { mkdirs() }, "phone_11e_two_lines_on_video.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     /**
      * The window drawn by the GPU renderer (Robolectric's native HardwareRenderer), as on a phone: render

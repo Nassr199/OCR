@@ -420,6 +420,24 @@ object VisionLayout {
         return line.subList(a, b)
     }
 
+    /**
+     * 3.0.51: an answer in Google Lens's own form, for what reads either ([PageReader]): the lines of [rebuild], one to a
+     * paragraph, each word with its box as fractions of the [w]×[h] picture.
+     */
+    fun asResult(words: List<Word>, w: Int, h: Int): LensProtocol.Result {
+        val iw = w.coerceAtLeast(1).toFloat(); val ih = h.coerceAtLeast(1).toFloat()
+        fun box(x0: Int, y0: Int, x1: Int, y1: Int) =
+            LensProtocol.Box((x0 + x1) / 2f / iw, (y0 + y1) / 2f / ih, (x1 - x0) / iw, (y1 - y0) / ih, 0f)
+        val ls = lines(dedupe(words)).map { dropStrays(it) }.filter { it.isNotEmpty() }
+        return LensProtocol.Result(ls.map { l ->
+            val b = box(l.minOf { it.x0 }, l.minOf { it.y0 }, l.maxOf { it.x1 }, l.maxOf { it.y1 })
+            val ws = l.indices.map { i ->
+                LensProtocol.Word(l[i].text, if (i == l.lastIndex || join(l.subList(i, i + 2)) == l[i].text + l[i + 1].text) "" else " ", box(l[i].x0, l[i].y0, l[i].x1, l[i].y1))
+            }
+            LensProtocol.Paragraph(listOf(LensProtocol.Line(join(l), b, ws)), b)
+        }, "", null)
+    }
+
     /** Text from the word boxes; null when the answer has no usable boxes. */
     fun rebuild(words: List<Word>): String? {
         if (words.isEmpty()) return null

@@ -230,10 +230,11 @@ fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
  * FixRtlViaUnicodeChars, as Subtitle Edit's preview does in that mode),
  * where [look] puts it. With [editable]: a finger on the subtitle moves it, two fingers anywhere on the
  * video size it (and move it), without limit in steps; a tap elsewhere is [onTap]. While it is being
- * adjusted and nothing is shown at this time, [ghost] stands in for it.
+ * adjusted and nothing is shown at this time, [ghost] stands in for it. 3.0.51: [top], the lines of this moment written
+ * for the top of the picture ({\an8}), there in the same size, as far from its edge as the others are from the bottom's.
  */
 @Composable
-fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false) {
+fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false, top: String? = null) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val slop = LocalViewConfiguration.current.touchSlop
@@ -306,29 +307,40 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
                 drawRoundRect(Color.White.copy(alpha = 0.18f), Offset(m, size.height * 0.05f), Size(size.width - 2 * m, size.height * 0.9f), CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
             }
         }
-        if (shown != null) {
-            val fontPx = look.size * hPx
-            val fontSp = with(density) { fontPx.toSp() }
-            val display = remember(shown, rtl) { subtitleText(if (rtl && Rtl.hasRtlLetter(shown)) Rtl.embed(shown) else shown) }
-            // the subtitle in the phone's own font, as a player shows it (not the app's Thmanyah)
-            val base = TextStyle(
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
-                fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr, platformStyle = PlatformTextStyle(includeFontPadding = false)
+        val fontPx = look.size * hPx
+        val fontSp = with(density) { fontPx.toSp() }
+        // the subtitle in the phone's own font, as a player shows it (not the app's Thmanyah)
+        val base = TextStyle(
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
+            fontSize = fontSp, lineHeight = 1.18.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+            textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr, platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
+        val letters: @Composable (String) -> Unit = { t ->
+            val display = remember(t, rtl) { subtitleText(if (rtl && Rtl.hasRtlLetter(t)) Rtl.embed(t) else t) }
+            Text(
+                display,
+                style = base.copy(
+                    color = Color.Black,
+                    drawStyle = Stroke(width = fontPx * 0.13f, join = StrokeJoin.Round),
+                    shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(fontPx * 0.05f, fontPx * 0.06f), fontPx * 0.08f)
+                )
             )
+            Text(display, style = base.copy(color = Color.White))
+        }
+        if (!top.isNullOrBlank()) Layout(content = { Box { letters(top) } }, modifier = Modifier.matchParentSize()) { measurables, cons ->
+            val p = measurables.first().measure(Constraints(maxWidth = (wPx * 0.94f).roundToInt().coerceAtLeast(1)))
+            layout(cons.maxWidth, cons.maxHeight) {
+                val px = (wPx - p.width) / 2f
+                val py = ((1f - look.y).coerceIn(0.02f, 0.12f) * hPx).coerceAtMost((hPx - p.height).coerceAtLeast(0f))
+                p.place(px.roundToInt(), py.roundToInt())
+            }
+        }
+        if (shown != null) {
             val ghostly = text.isNullOrBlank()
             Layout(
                 content = {
                     Box {
-                        Text(
-                            display,
-                            style = base.copy(
-                                color = Color.Black,
-                                drawStyle = Stroke(width = fontPx * 0.13f, join = StrokeJoin.Round),
-                                shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(fontPx * 0.05f, fontPx * 0.06f), fontPx * 0.08f)
-                            )
-                        )
-                        Text(display, style = base.copy(color = Color.White))
+                        letters(shown)
                         if (look.adjusting) {
                             Box(
                                 Modifier

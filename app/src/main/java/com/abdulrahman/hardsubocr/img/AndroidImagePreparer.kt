@@ -26,7 +26,9 @@ import java.io.ByteArrayOutputStream
  */
 class AndroidImagePreparer(
     private val enhance: Boolean = false,
-    private val cropBand: Boolean = true
+    private val cropBand: Boolean = true,
+    /** 3.0.51: the reader (Lens, Vision) sizes what it sends by itself: it gets the picture as it is, up to [OWN_PIXELS]. */
+    private val own: Boolean = false
 ) : ImagePreparer {
 
     override fun prepare(bytes: ByteArray, nameHint: String, kind: EngineKind): PreparedImage {
@@ -43,6 +45,10 @@ class AndroidImagePreparer(
         // is the second view of the cross-check (views).
 
         return when {
+            own && kind.isClassicOcr -> {
+                val f = Math.sqrt(OWN_PIXELS / (w.toDouble() * h))
+                if (f >= 1) PreparedImage(bytes, mime, w, h) else encodeJpeg(bytes, w, h, (longest * f).toInt())
+            }
             // Google Lens: the JPEG as it came, or encoded once (see above)
             kind == EngineKind.LENS -> {
                 if (mime == "image/jpeg" && longest <= LensProtocol.MAX_DIMENSION) PreparedImage(bytes, "image/jpeg", w, h)
@@ -163,6 +169,8 @@ class AndroidImagePreparer(
             return Bitmap.createScaledBitmap(src, nw, nh, true)
         }
 
+        private const val OWN_PIXELS = 3_000_000.0
+
         /** Google Lens upload quality (see the class comment): no loss of reading at 85 and above on the bench. */
         const val LENS_JPEG_QUALITY = 90
 
@@ -204,6 +212,28 @@ object AndroidResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
             }
         } finally {
             src.recycle()
+        }
+    }
+
+    /** 3.0.51: the pixels, and pixels as a JPEG, for the subtitle's page ([com.abdulrahman.hardsubocr.core.SubtitlePage]). */
+    override fun pixels(image: PreparedImage): com.abdulrahman.hardsubocr.core.Pixels? {
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val src = BitmapFactory.decodeByteArray(image.bytes, 0, image.bytes.size, opts) ?: return null
+        try {
+            val px = IntArray(src.width * src.height)
+            src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
+            return com.abdulrahman.hardsubocr.core.Pixels(px, src.width, src.height)
+        } finally {
+            src.recycle()
+        }
+    }
+
+    override fun jpeg(p: com.abdulrahman.hardsubocr.core.Pixels, quality: Int, name: String): PreparedImage {
+        val b = Bitmap.createBitmap(p.argb, p.w, p.h, Bitmap.Config.ARGB_8888)
+        try {
+            return PreparedImage(AndroidImagePreparer.toJpeg(b, quality), "image/jpeg", p.w, p.h, name)
+        } finally {
+            b.recycle()
         }
     }
 

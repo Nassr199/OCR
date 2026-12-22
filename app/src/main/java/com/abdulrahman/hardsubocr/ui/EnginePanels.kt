@@ -68,6 +68,7 @@ import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.ModelInfo
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
@@ -112,22 +113,9 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
                 when (e) {
                     EngineKind.LENS -> {
                         CheckLine("بلا مفتاح API ولا حساب")
-                        CheckLine("اتصال مباشر بخدمة Google Lens")
-                        CheckLine("يقرأ عدة صور في الوقت نفسه")
-                        CheckLine("يقرأ الصورة كما هي ويحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم")
-                        Spacer(Modifier.height(6.dp))
-                        SwitchRow(
-                            "إعادة القراءة عند الشك",
-                            "إذا جاءت القراءة فارغة أو قصيرة أو فيها حروف من الخلفية، تُقرأ الصورة مرة أخرى مكبّرة ومقصوصة حول الترجمة، ويُعتمد ما تتفق عليه القراءات.",
-                            vm.lensMultiView,
-                            enabled
-                        ) { vm.chooseLensMultiView(it) }
-                        SwitchRow(
-                            "قراءة الحروف وحدها",
-                            "تُرسل حروف الترجمة معزولة عن المشهد مع الصورة الأصلية في طلب واحد. تُعتمد قراءة الحروف المعزولة فقط إذا شملت حروف الصورة كلها تقريبًا، وإلا تُعتمد قراءة الصورة الأصلية.",
-                            vm.lensLetters,
-                            enabled
-                        ) { vm.chooseLensLetters(it) }
+                        CheckLine("اتصال مباشر بخدمة Google Lens، وعدة صور في الوقت نفسه")
+                        CheckLine("يحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
+                        ReadingWay(vm, vision = false)
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)
@@ -137,6 +125,23 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
             }
         }
     }
+}
+
+/**
+ * 3.0.51: how Google Lens and Google Vision read an Arabic subtitle ([com.abdulrahman.hardsubocr.core.PageReader]). It took
+ * the place of two switches («إعادة القراءة عند الشك», «قراءة الحروف وحدها»): there is one way of reading, and nothing to set.
+ */
+@Composable
+private fun ReadingWay(vm: MainViewModel, vision: Boolean) {
+    if (vm.subLang != SubLang.ARABIC) return
+    Spacer(Modifier.height(10.dp))
+    SectionLabel("طريقة القراءة")
+    PointLine("إطارات السطر", "في الفيديو تُدمج إطارات السطر في صورة واحدة: يبقى النص ثابتًا وتخفت الخلفية المتحركة.")
+    PointLine("النص وحده", "تُفصل حروف الترجمة عن المشهد وتُرسل أسود على أبيض مع الصورة في طلب واحد.")
+    PointLine(
+        "المطابقة",
+        "إذا اختلفت قراءة النص عن قراءة الصورة يُقرأ النص وحده مرة ثانية قبل اعتماده" + (if (vision) "، وهذا طلب ثانٍ يُحتسب في التسعير." else ".")
+    )
 }
 
 // ============================================================================ Google Vision
@@ -184,8 +189,10 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(10.dp))
-    CheckLine("يقرأ الصورة كما هي ويحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم")
+    CheckLine("يحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
     CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قرأه من كل صورة")
+    ReadingWay(vm, vision = true)
+    Spacer(Modifier.height(6.dp))
     Hint(
         "التسعير من Google: أول 1000 صورة كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 صورة.",
         Modifier.padding(top = 4.dp, start = 4.dp)

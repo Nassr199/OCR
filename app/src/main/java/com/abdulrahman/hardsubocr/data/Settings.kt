@@ -12,6 +12,7 @@ import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
@@ -38,6 +39,8 @@ data class RoiRect(val left: Float, val top: Float, val right: Float, val bottom
         val b = maxOf(top, bottom).coerceIn(0f, 1f)
         return if (r - l < 0.02f || b - t < 0.02f) DEFAULT else RoiRect(l, t, r, b)
     }
+
+    fun span() = Regions.Span(top, bottom)
 
     companion object {
         val DEFAULT = RoiRect(0.02f, 0.70f, 0.98f, 0.98f)
@@ -110,16 +113,6 @@ class Settings(context: Context) {
     var classicOneLine: Boolean
         get() = false
         @Suppress("UNUSED_PARAMETER") set(v) = Unit
-
-    /** Google Lens: extra looks at a picture whose first reading is suspicious (ClassicViews). */
-    var lensMultiView: Boolean
-        get() = sp.getBoolean("lens_multiview", true)
-        set(v) = putBool("lens_multiview", v)
-
-    /** 3.0.14: Google Lens also reads each picture's subtitle letters alone (a second request). */
-    var lensLetters: Boolean
-        get() = sp.getBoolean("lens_letters", true)
-        set(v) = putBool("lens_letters", v)
 
     /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
     var visionModel: String
@@ -416,6 +409,19 @@ class Settings(context: Context) {
         set(v) {
             putFloat("roi_l", v.left); putFloat("roi_t", v.top); putFloat("roi_r", v.right); putFloat("roi_b", v.bottom)
         }
+
+    /** 3.0.51: the regions beside [roi], in their order ("l,t,r,b;l,t,r,b"): empty = the one region, as always. */
+    var moreRois: List<RoiRect>
+        get() = str("roi_more", "").split(';').mapNotNull { one ->
+            val v = one.split(',').mapNotNull { it.toFloatOrNull() }
+            if (v.size == 4) RoiRect(v[0], v[1], v[2], v[3]).normalized() else null
+        }.take(Regions.MAX - 1)
+        set(v) = put("roi_more", v.joinToString(";") { "${it.left},${it.top},${it.right},${it.bottom}" })
+
+    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there. */
+    var topAtTop: Boolean
+        get() = sp.getBoolean("roi_top_at_top", true)
+        set(v) = putBool("roi_top_at_top", v)
 
     var subLang: SubLang
         get() = enumOf("sub_lang", SubLang.ARABIC)

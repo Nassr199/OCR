@@ -12,6 +12,7 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.abdulrahman.hardsubocr.core.LumaGrid
+import com.abdulrahman.hardsubocr.core.Mp4Clock
 import com.abdulrahman.hardsubocr.data.RoiRect
 import java.io.IOException
 
@@ -189,6 +190,52 @@ object Yuv {
     }
 }
 
+/** 3.0.51: how much later than players this phone's reader is with a video ([Mp4Clock]); a file is asked once. */
+object VideoClock {
+    private var last: Pair<Uri, Mp4Clock.First?>? = null
+
+    /** [givenUs]: the time the reader gives for the video's first picture. */
+    fun lateUs(context: Context, uri: Uri, givenUs: Long): Long = Mp4Clock.late(first(context, uri), givenUs)
+
+    /** Where a video begins whose first picture comes only at [pictureUs]: with its sound, when that is earlier. */
+    fun beginsUs(context: Context, uri: Uri, pictureUs: Long): Long {
+        var first = pictureUs
+        val ex = MediaExtractor()
+        try {
+            ex.setDataSource(context, uri, null)
+            for (i in 0 until ex.trackCount) {
+                if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") != true) continue
+                ex.selectTrack(i)
+                val t = ex.sampleTime     // -1: nothing in it
+                if (t != -1L) first = minOf(first, maxOf(0L, t))
+                ex.unselectTrack(i)
+            }
+        } catch (e: Exception) {
+            // its sound cannot be read: the picture's own beginning is all there is to go by
+        } finally {
+            ex.release()
+        }
+        return first
+    }
+
+    @Synchronized
+    private fun first(context: Context, uri: Uri): Mp4Clock.First? {
+        last?.let { if (it.first == uri) return it.second }
+        val f = runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { fd ->
+                val ch = java.io.FileInputStream(fd.fileDescriptor).channel
+                Mp4Clock.first(ch.size()) { at, n ->
+                    val b = java.nio.ByteBuffer.allocate(n)
+                    while (b.hasRemaining() && ch.read(b, at + b.position()) > 0) Unit
+                    b.array().copyOf(b.position())
+                }
+            }
+        }.getOrNull()
+        last = uri to f
+        return f
+    }
+}
+
 /**
  * Sequential hardware decoding with MediaCodec. Unlike MediaMetadataRetriever (one seek per
  * frame) every frame is decoded exactly once, so a full episode is analysed frame by frame.
@@ -197,6 +244,9 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
 
     /** Told which decoder is used (e.g. c2.qti.avc.decoder = Qualcomm hardware). */
     var onCodec: ((name: String, software: Boolean) -> Unit)? = null
+
+    /** Told when the phone's reader gives the video's times later than players show them, by how much (µs): it is taken off here. */
+    var onLate: ((Long) -> Unit)? = null
 
     private fun createCodec(mime: String, format: MediaFormat, software: Boolean): MediaCodec {
         if (!software) return MediaCodec.createDecoderByType(mime)
@@ -251,7 +301,9 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
             val format = ex.getTrackFormat(track)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: throw IOException("نوع فيديو غير معروف")
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
-            if (startUs > 0) ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val late = VideoClock.lateUs(context, uri, ex.sampleTime)
+            if (late != 0L) runCatching { onLate?.invoke(late) }
+            if (startUs > 0) ex.seekTo(startUs + late, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val c = createCodec(mime, format, software)
             codec = c
             runCatching { onCodec?.invoke(c.name, software) }
@@ -291,9 +343,10 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
                     if (outIdx < 0) continue // format / buffers changed
                     idle = 0
                     val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                    val pts = info.presentationTimeUs
+                    val pts = info.presentationTimeUs - late
                     if (info.size > 0 || !eos) {
-                        if (want(pts)) {
+                        // a picture before the video's beginning is decoded for those after it, and never shown
+                        if (pts >= -1_000 && want(pts)) {
                             val image = c.getOutputImage(outIdx)
                             if (image != null) {
                                 try {

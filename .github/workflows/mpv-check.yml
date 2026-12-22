@@ -87,15 +87,23 @@ jobs:
           sudo apt-get -qq update >/dev/null
           sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
           ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
-          ls -l clip_subs.mp4
+          # 3.0.51: ...and with a second character's lines at the top and a channel's name beside them (RegionsOnDeviceTest)
+          ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/regions.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_regions.mp4
+          # ...and that picture beginning 0.7 s after a sound (its lines are to be timed as players show them)
+          ffmpeg -v error -y -itsoffset 0.7 -t 12.5 -i clip_regions.mp4 -f lavfi -t 13 -i sine=frequency=440 -map 0:v -map 1:a -c:v copy -c:a aac clip_late.mp4
+          ls -l clip_subs.mp4 clip_regions.mp4 clip_late.mp4
+          for f in clip_regions.mp4 clip_late.mp4; do ffprobe -v error -show_entries stream=codec_type,start_time,has_b_frames -of compact $f; done
 
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
           # "[local-only]" in the commit message: only the local model test (the others take 15 minutes)
           LOCAL_ONLY: ${{ contains(github.event.head_commit.message, '[local-only]') && '1' || '0' }}
+          # "[regions-only]": only the test of several regions
+          REGIONS_ONLY: ${{ contains(github.event.head_commit.message, '[regions-only]') && '1' || '0' }}
         with:
-          api-level: 34
+          # "[api28]": on Android 9, whose reader of MP4 files does not follow their edit lists (core/Mp4Clock.kt)
+          api-level: ${{ contains(github.event.head_commit.message, '[api28]') && 28 || 34 }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
@@ -126,16 +134,18 @@ jobs:
             adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
             adb push clip_subs.mp4 /data/local/tmp/clip_subs.mp4
             adb shell "cat /data/local/tmp/clip_subs.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip_subs.mp4'"
+            for f in clip_regions.mp4 clip_late.mp4 bench/rust/regions.ass; do adb push "$f" "/data/local/tmp/$(basename $f)" > /dev/null; adb shell "cat /data/local/tmp/$(basename $f) | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/$(basename $f)'"; done
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            [ "$LOCAL_ONLY" = 1 ] || timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
-            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             # 3.0.46 (each line of this script runs alone): the model's two files into the app's files, then the local model test
-            adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
-            for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
-            adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
-            timeout 1800 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$REGIONS_ONLY" = 1 ] || adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
+            [ "$REGIONS_ONLY" = 1 ] || for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
+            [ "$REGIONS_ONLY" = 1 ] || adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
+            [ "$REGIONS_ONLY" = 1 ] || timeout 1800 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
             ls -l shots

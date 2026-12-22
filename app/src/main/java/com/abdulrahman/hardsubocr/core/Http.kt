@@ -68,8 +68,13 @@ class PreparedImage(
     val width: Int,
     val height: Int,
     /** Image name, only for the diagnostic file. */
-    val name: String = ""
+    val name: String = "",
+    /** 3.0.51: how its subtitle is drawn, where the video engine learned it ([LetterTrack.Line.inks], in this picture's pixels). */
+    val inks: List<IntArray> = emptyList()
 )
+
+/** 3.0.51: a picture's pixels (ARGB). */
+class Pixels(val argb: IntArray, val w: Int, val h: Int)
 
 /** Decoding / scaling / re-encoding lives on the platform side (Bitmap on Android). */
 fun interface ImagePreparer {
@@ -97,6 +102,10 @@ fun interface ImageResampler {
      * (3.0.15): also both views in one picture ([Isolated.both]).
      */
     fun isolate(image: PreparedImage, scale: Float, withPicture: Boolean = false): Isolated? = null
+
+    /** 3.0.51: the picture's pixels, and pixels as a JPEG, for the views made in pure code ([SubtitlePage]). Null: not here. */
+    fun pixels(image: PreparedImage): Pixels? = null
+    fun jpeg(p: Pixels, quality: Int, name: String): PreparedImage? = null
 }
 
 /**

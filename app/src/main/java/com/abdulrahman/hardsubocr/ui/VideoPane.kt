@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -1340,8 +1341,12 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
             }
     ) {
         VideoBox(slot, Modifier.fillMaxSize(), shape = if (full) RectangleShape else RoundedCornerShape(18.dp)) {
+            // 3.0.51: every line of this moment, each at its place: a second character's at the top ({\an8}); of two at
+            // the bottom the later above the earlier, as players stack them
+            val on = ed.showing.mapNotNull { ed.cues.getOrNull(it)?.e?.text }
             SubtitleLayer(
-                text = ed.playing?.let { ed.cues.getOrNull(it)?.e?.text },
+                text = on.filterNot(Regions::isTop).reversed().joinToString("\n").ifEmpty { null },
+                top = on.filter(Regions::isTop).joinToString("\n").ifEmpty { null },
                 look = look,
                 editable = player != null && !parked,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
@@ -1358,11 +1363,18 @@ fun PlayerEffects(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
     val ed = vm.editor
     val player = slot.player ?: return
     val scrubNow by rememberUpdatedState(ui)
+    // 3.0.51: the nearest millisecond, as a subtitle file's own times are written (cut down, a frame at 65.0657 s was
+    // still before a line that starts on it at 65,066: the line showed a frame late)
+    fun ms(at: Double) = Math.round(at * 1000)
     LaunchedEffect(player) {
-        snapshotFlow { if (player.loaded) ((scrubNow.scrub ?: player.position) * 1000).toLong() else null }
+        snapshotFlow { if (player.loaded) ms(scrubNow.scrub ?: player.position) else null }
             .collect { ed.playheadMs = it }
     }
-    DisposableEffect(player) { onDispose { ed.playheadMs = null } }
+    DisposableEffect(player) {
+        // while it plays, in the same turn as the video's place itself
+        player.onPosition = { if (player.loaded && scrubNow.scrub == null) ed.playheadMs = ms(it) }
+        onDispose { player.onPosition = null; ed.playheadMs = null }
+    }
     LaunchedEffect(player, ed.selected, player.loaded) {
         val i = ed.selected ?: return@LaunchedEffect
         if (player.loaded) ed.cues.getOrNull(i)?.let { player.seek(it.e.startMs / 1000.0) }
