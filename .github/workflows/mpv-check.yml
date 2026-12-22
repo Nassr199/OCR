@@ -189,6 +189,8 @@ jobs:
           java-version: 17
 
       - name: The clip and the released APK
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get -qq update >/dev/null
           sudo apt-get -qq install -y ffmpeg fonts-noto-core >/dev/null
@@ -201,7 +203,10 @@ jobs:
           done
           ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/regions.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_regions.mp4
           curl -fsSL -o released.apk https://github.com/Nassr199/OCR/releases/latest/download/HardSubOCR.apk
-          ls -l clip_regions.mp4 released.apk
+          # the version before it, for its starting times on the same device
+          PREVIOUS=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=5" --jq '[.[] | select(.prerelease==false)][1].tag_name')
+          curl -fsSL -o previous.apk "https://github.com/Nassr199/OCR/releases/download/$PREVIOUS/HardSubOCR.apk" || rm -f previous.apk
+          ls -l clip_regions.mp4 *.apk
 
       - name: Use it on the emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -226,6 +231,7 @@ jobs:
           cp -f instrument.txt install_released.txt out/ 2>/dev/null || true
           cp -f shots/* out/ 2>/dev/null || true
           grep -iE "mpv|ffmpeg|AndroidRuntime|FATAL|hardsubocr|hsocr_llm|TestRunner" logcat_all.txt | tail -400 > out/logcat.txt 2>/dev/null || true
+          gzip -c logcat_all.txt > out/logcat_all.txt.gz 2>/dev/null || true
           echo "${GITHUB_SHA}" > out/commit.txt
           cd out
           git init -q

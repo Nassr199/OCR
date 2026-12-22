@@ -95,16 +95,46 @@ def letters(s):
     return re.sub(r'[^\u0621-\u063a\u0641-\u064a]', '', s)
 
 
+def version():
+    return ' '.join(re.findall(r'version(?:Name|Code)=\S+', adb('shell', 'dumpsys', 'package', PKG).decode()))
+
+
+def start(label, most=150):
+    """Starts the app from nothing; how long until its first window is drawn, and until its first screen can be read."""
+    adb('shell', 'am', 'force-stop', PKG)
+    time.sleep(2)
+    adb('shell', 'log', '-t', 'RELCHECK', 'start ' + label.replace(' ', '_'))
+    began = time.time()
+    said = adb('shell', 'am', 'start', '-W', '-n', PKG + '/.ui.MainActivity', t=180).decode()
+    drawn = time.time() - began
+    shot('start')
+    names = []
+    while time.time() - began < most:
+        names = nodes()
+        if at(['لاحقًا', 'إعداد الاستخراج', 'اختيار مجلد', 'اختيار فيديو'], names):
+            break
+        time.sleep(1)
+    ready = time.time() - began
+    alive = adb('shell', 'pidof', PKG).decode().strip()
+    note('%s [%s]: %s; window after %.1f s, screen after %.1f s, process %s' % (label, version(), ' '.join(re.findall(r'(?:Status|LaunchState|TotalTime): \S+', said)), drawn, ready, alive or 'GONE'))
+    note('  on the screen: ' + ' | '.join((t or d).replace('\n', ' ')[:36] for t, d, _, _ in names)[:500])
+    shot('screen')
+
+
 adb('shell', 'mkdir', '-p', FOLDER)
 adb('push', CLIP, '/sdcard/Download/' + CLIP, t=300)
 adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/' + CLIP)
-note(adb('install', 'released.apk', t=300).decode().strip())
-note(re.sub(r'\s+', ' ', ' '.join(re.findall(r'version(?:Name|Code)=\S+', adb('shell', 'dumpsys', 'package', PKG).decode()))))
+time.sleep(45)    # a device just booted is busy with its own apps
+if os.path.exists('previous.apk'):
+    note('previous: ' + adb('install', 'previous.apk', t=300).decode().strip().replace('\n', ' '))
+    start('the version before, installed fresh')
+    start('the version before, again')
+    note('update: ' + adb('install', '-r', 'released.apk', t=300).decode().strip().replace('\n', ' '))
+    start('updated')
+    adb('uninstall', PKG)
+note('released: ' + adb('install', 'released.apk', t=300).decode().strip().replace('\n', ' '))
+start('installed fresh')
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS')
-adb('logcat', '-c')
-adb('shell', 'monkey', '-p', PKG, '-c', 'android.intent.category.LAUNCHER', '1')
-time.sleep(6)
-shot('start')
 tap('لاحقًا', scroll=False, tries=4)
 time.sleep(6)
 shot('home')
