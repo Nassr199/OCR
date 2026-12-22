@@ -463,7 +463,7 @@ private fun RegionTabs(vm: MainViewModel) {
         val crossed = all.indices.any { a -> all.indices.any { b -> a < b && overlap(all[a], all[b]) } }
         when {
             crossed -> Text(
-                "منطقتان متداخلتان: أبعد إحداهما عن الأخرى، فالسطر الواقع فيهما معًا يُقرأ مرتين.",
+                "منطقتان متداخلتان: أبعد إحداهما عن الأخرى، فالسطر الواقع فيهما معًا يُقرأ مرتين وقد يتكرر في الملف.",
                 style = MaterialTheme.typography.bodySmall, color = Amber
             )
             several && vm.darkText -> Text(
@@ -484,7 +484,6 @@ private fun overlap(a: RoiRect, b: RoiRect): Boolean =
 private fun RegionButton(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
     LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), modifier = modifier) {
         Icon(icon, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
         Text(text, maxLines = 1)
     }
 }

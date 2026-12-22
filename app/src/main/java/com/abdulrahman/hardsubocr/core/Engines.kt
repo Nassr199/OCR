@@ -42,66 +42,79 @@ class LensEngine(
     private val views: ImageResampler? = null,
     /** Receives one line per picture that got extra looks (what each look read and the choice). */
     private val looks: ((String) -> Unit)? = null,
-    /** 3.0.14: an outlined subtitle is read as its letters alone (ClassicViews.letters), not the picture. */
-    private val letters: Boolean = true,
+    /** 3.0.51: the subtitle is read from its page ([SubtitlePage]) beside its picture; off: from the picture alone. */
+    private val page: Boolean = true,
     /** The extra looks at a suspicious first reading (with [views]); off: the first reading as it is. */
     private val multiView: Boolean = true
 ) : OcrEngine {
     override val kind = EngineKind.LENS
     /**
-     * Resume-memory identity. ":w2" (2.7.9): words Lens gives twice on one place are left out
-     * (LensProtocol.withoutRepeats), so readings an interrupted 2.7.8 job kept are read again; Vision's
-     * identity, and memory, are untouched. ":mv3" (3.0.13): with the extra looks a short reading is
-     * judged anew (ClassicViews.verdict — 3.0.12's ":mv2" dropped real ones) and a picture no look read
-     * gets a last look at its letters alone, so kept readings are read again. ":L2" (3.0.14): an outlined
-     * subtitle is read as its letters alone instead of the picture (ClassicViews.letters). ":L3" (3.0.15): as
-     * its letters and the picture in one request, the two readings fused (ClassicViews.fuse).
+     * Resume-memory identity: readings an older version kept are read again when the way a picture is read changed.
+     * ":w2" (2.7.9): words Lens gives twice on one place are left out (LensProtocol.withoutRepeats). ":mv3" (3.0.13): the
+     * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15).
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && letters && language == "ar") ":L3" else "")
+        (if (views != null && page && language == "ar") ":P1" else "")
 
     /**
-     * One look at the whole picture; when its reading is suspicious (no Arabic, a short subtitle,
-     * background fragments next to it, or a dialogue with a dash on some lines only) a few more looks
-     * at the same pixels — enlarged, around the subtitle, its band — and the reading they agree on
-     * (ClassicViews.vote), with the dialogue dashes the looks read on its lines (ClassicShape).
+     * 3.0.51: one request shows Lens the subtitle's page — its letters alone, black on white — above the picture it comes
+     * from, both enlarged. The same words in both: read. Otherwise the page is read once more, alone, and [PageReading]
+     * chooses. A picture whose letters cannot be told from its scene is read as it is, enlarged; and where no view read a
+     * word, or only a few letters no two views agree on, a few more looks are taken at the picture ([lookAgain]).
      */
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
-        // 3.0.15: an outlined subtitle is read in ONE request as two views — its letters alone above the
-        // picture itself — and the two readings are fused (ClassicViews.fuse): the letters' view gives the
-        // letters (no stroke of the scene becomes one), the picture's view the punctuation it reads
-        var lettersRead = false
-        var first: LensProtocol.Result? = null
-        var text1 = ""
-        if (vr != null && letters && language == "ar") {
-            val scale = ClassicViews.isolateScale(image.width, image.height)
-            val iso = runCatching { vr.isolate(image, scale, withPicture = true) }.getOrNull()
-            val both = iso?.both
-            if (iso != null && iso.trusted && both != null) {
-                lettersRead = true
-                val got = read(PreparedImage(both.bytes, both.mime, both.width, both.height, image.name + " [الحروف والصورة]"))
-                val two = Marks.read(got, iso.lettersEnd, iso.pictureStart, both.width, both.height, image.width, image.height, iso.glyphs)
-                val lettersText = two.letters
-                val pictureText = two.picture
-                val seen = two.picturePart
-                val fused = two.fused
-                val line = "الحروف «${lettersText.replace("\n", " ⏎ ").take(80)}» | الصورة «${pictureText.replace("\n", " ⏎ ").take(80)}»"
-                if (ClassicViews.lettersEnough(lettersText) && ClassicViews.lettersComplete(lettersText, pictureText)) {
-                    DiagLog.i("lens", "${image.name} two views: $line → «${fused.replace("\n", " ⏎ ").take(120)}»")
-                    looks?.invoke("$line → «${fused.replace("\n", " ⏎ ").take(80)}»")
-                    return fused
-                }
-                looks?.invoke("$line → الصورة")
-                // the letters read nothing sure: the picture's own reading, as if read alone
-                first = seen; text1 = pictureText
-            }
+        if (vr == null || language != "ar") return read(image).readingText(image.width, image.height)
+        val own = if (page) runCatching { vr.pixels(image) }.getOrNull() else null
+        if (own == null) {
+            val first = read(image)
+            return checked(image, first, first.readingText(image.width, image.height), vr)
         }
-        val firstRead = first ?: read(image)
-        if (first == null) text1 = firstRead.readingText(image.width, image.height)
-        if (vr == null || language != "ar") return text1
-        if (!multiView || (!ClassicViews.suspicious(text1, firstRead.strays(image.width, image.height)) && !ClassicShape.dashMissing(text1))) return text1
-        return lookAgain(image, firstRead, text1, vr, lettersRead)
+        val f = SubtitlePage.scale(own.w, own.h)
+        val big = SubtitlePage.scaled(own, f)
+        val inks = if (image.inks.isNotEmpty()) SubtitlePage.scaled(image.inks, f) else SubtitlePage.inksIn(big)
+        val sheet = runCatching { SubtitlePage.draw(big.argb, big.w, big.h, inks) }.getOrNull()
+        if (sheet == null) {
+            val shown = vr.jpeg(big, 92, image.name) ?: image
+            val first = read(shown)
+            return checked(image, first, first.readingText(shown.width, shown.height), vr)
+        }
+        // both views in one request when they fit, each in its own otherwise
+        val pagePart: LensProtocol.Result; val picturePart: LensProtocol.Result
+        if (sheet.h * 2 + SubtitlePage.GAP <= LensProtocol.MAX_DIMENSION) {
+            val s = SubtitlePage.stack(sheet, big)
+            val got = read(vr.jpeg(s, 93, image.name + " [النص والصورة]") ?: return checked(image, read(image), null, vr))
+            val mid = (sheet.h + SubtitlePage.GAP / 2f) / s.h
+            pagePart = got.part(0f, mid); picturePart = got.part(mid, 1f)
+        } else {
+            pagePart = alone(sheet, vr, image.name) ?: LensProtocol.Result(emptyList(), "", null)
+            picturePart = read(vr.jpeg(big, 92, image.name) ?: image)
+        }
+        val half = sheet.h + SubtitlePage.GAP / 2
+        val a = ClassicViews.arabicForms(SubtitlePage.alefs(pagePart, sheet, half).readingText(sheet.w, half))
+        val b = picturePart.readingText(big.w, half)
+        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b)) return ClassicShape.restoreDashes(a, listOf(b))
+        val again = alone(sheet, vr, image.name)?.let { ClassicViews.arabicForms(SubtitlePage.alefs(it, sheet, sheet.h).readingText(sheet.w, sheet.h)) }
+        val kept = ClassicShape.restoreDashes(PageReading.choose(a, b, again), listOfNotNull(a, b, again))
+        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}» → «${short(kept)}»"
+        DiagLog.i("lens", "${image.name} views: $line")
+        looks?.invoke(line)
+        // the page's own words stand however few they are; the picture's alone are checked as a first reading is
+        if (PageReading.letters(kept).isNotEmpty() && (PageReading.same(kept, a) || again != null && PageReading.same(kept, again))) return kept
+        return checked(image, picturePart, kept, vr)
+    }
+
+    private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
+
+    /** The page read alone. */
+    private suspend fun alone(sheet: SubtitlePage.Page, vr: ImageResampler, name: String): LensProtocol.Result? =
+        vr.jpeg(Pixels(sheet.argb, sheet.w, sheet.h), 95, "$name [النص وحده]")?.let { read(it) }
+
+    /** [text] (null: [first]'s own) as it is, or, when it is suspicious, what a few more looks at the picture make of it. */
+    private suspend fun checked(image: PreparedImage, first: LensProtocol.Result, text: String?, vr: ImageResampler): String {
+        val t = text ?: first.readingText(image.width, image.height)
+        if (!multiView || (!ClassicViews.suspicious(t, first.strays(image.width, image.height)) && !ClassicShape.dashMissing(t))) return t
+        return lookAgain(image, first, t, vr, lettersRead = false)
     }
 
     /** The extra looks at a suspicious first reading, and the reading they keep ("" for none). */

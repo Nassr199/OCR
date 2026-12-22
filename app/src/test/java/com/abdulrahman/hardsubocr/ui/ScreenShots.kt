@@ -632,6 +632,9 @@ class ScreenShots {
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
                         vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        // (the settings of the test before it stay: its regions go)
+                        while (vm.regions.size > 1) vm.removeRegion(1)
+                        vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
                         act(vm)
                     }
                     RoiScreen(vm, onBack = {})

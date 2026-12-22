@@ -42,8 +42,63 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         /** 3.0.51: the frame its picture is. */
         val shotUs: Long = startUs,
         /** 3.0.51: the frame before [startUs] and the last that shows it: what lies between them and it is not known. */
-        val beforeUs: Long = startUs, val lastUs: Long = endUs
+        val beforeUs: Long = startUs, val lastUs: Long = endUs,
+        /** 3.0.51: its frames laid over one another ([Blend]), to be read; null when not asked for ([blendOn]) or too few. */
+        val blend: IntArray? = null,
+        /** 3.0.51: how each of its lines is drawn: its letters' colour (r, g, b), the height of its tallest and its box. */
+        val inks: List<IntArray> = emptyList()
     )
+
+    /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
+    var blendOn = false
+
+    /**
+     * 3.0.51: the frames of a stretch laid over one another, a frame every [BLEND_US]: its letters stay as they are, and
+     * cleaner (the video's coding noise evens out), while the scene that moves behind them fades into an even ground.
+     */
+    private inner class Blend {
+        private var rb = IntArray(w * h)   // the sums of red and of blue, 16 bits each: 255 frames at most
+        private var gg = IntArray(w * h)
+        private var mean: IntArray? = null // ...or, once [seal]ed, what they come to
+        var n = 0
+
+        fun add(argb: IntArray) {
+            if (n >= 255) return
+            open()
+            val a = rb; val b = gg
+            for (i in 0 until w * h) { val c = argb[i]; a[i] += c and 0xFF00FF; b[i] += (c ushr 8) and 0xFF }
+            n++
+        }
+
+        /** Takes the frames of [o] in as well. */
+        fun take(o: Blend) {
+            if (o === this || o.n == 0) return
+            if (n + o.n > 255) return
+            open(); o.open()
+            for (i in 0 until w * h) { rb[i] += o.rb[i]; gg[i] += o.gg[i] }
+            n += o.n
+        }
+
+        /** The mean alone is kept (half the memory), while the stretch waits to be judged. */
+        fun seal() { if (mean == null && n > 0) { mean = picture(); rb = NONE; gg = NONE } }
+
+        private fun open() {
+            val m = mean ?: return
+            rb = IntArray(w * h) { (m[it] and 0xFF00FF) * n }; gg = IntArray(w * h) { ((m[it] ushr 8) and 0xFF) * n }
+            mean = null
+        }
+
+        fun picture(): IntArray {
+            mean?.let { return it }
+            val k = n.coerceAtLeast(1); val half = k / 2
+            return IntArray(w * h) { i ->
+                val c = rb[i]
+                (0xFF shl 24) or ((((c ushr 16) + half) / k) shl 16) or (((gg[i] + half) / k) shl 8) or (((c and 0xFFFF) + half) / k)
+            }
+        }
+    }
+    private val blendN = Math.round(BLEND_US.toDouble() / frameUs.coerceAtLeast(1)).toInt().coerceAtLeast(1)
+    private var sinceBlend = 0
 
     /** One frame: its pixels and its letter pixels (any letter, for identity). */
     private class Frame(val us: Long, val argb: IntArray, val mask: IntArray)
@@ -122,7 +177,17 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private class Rec(val us: Long, val argb: IntArray, val score: Int, val all: Int)
 
     /** A stretch on its way out: kept a while so the same lines back after a gap make one stretch. */
-    private inner class Seg(var startUs: Long, var endUs: Long, var set: List<Track>, var argb: IntArray, var score: Int, var shotUs: Long = startUs)
+    private inner class Seg(var startUs: Long, var endUs: Long, var set: List<Track>, var argb: IntArray, var score: Int, var shotUs: Long = startUs) {
+        /** 3.0.51: its frames laid over one another. */
+        var blend: Blend? = null
+
+        /** The better picture of the two is this stretch's, and the frames of both are laid over one another. */
+        fun join(o: Seg) {
+            if (o.score > score) { argb = o.argb; score = o.score; shotUs = o.shotUs }
+            val a = blend; val b = o.blend
+            if (a == null) blend = b else if (b != null) a.take(b)
+        }
+    }
 
     private inner class Cand(val first: Group) { var kept = first; var count = 0; var last = first.f }
 
@@ -375,6 +440,33 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         return out
     }
 
+    /**
+     * 3.0.51: how the subtitle of one picture alone is drawn, with nothing learned before it: [Line.inks] of its lines of
+     * text — several letters of one colour, drawn flat, in a row; or, with none, a word in the middle of the picture. Text
+     * centred as subtitles are stands before text beside it (the names of a cast).
+     */
+    fun inksIn(argb: IntArray, mask: IntArray): List<IntArray> {
+        class P(val ink: IntArray, val text: Boolean, val word: Boolean, val centred: Boolean, val n: Int)
+        val all = components(mask)
+        val found = linesOf(all.filter { stroke(it) }, argb, mask).map { ps ->
+            val ts = ps.map { traitsOf(it, argb, w) }
+            val tall = ts.maxOf { it[T_Y1] - it[T_Y0] + 1 }
+            val box = intArrayOf(ts.minOf { it[T_X0] }, ts.minOf { it[T_Y0] }, ts.maxOf { it[T_X1] }, ts.maxOf { it[T_Y1] })
+            val c = colourOf(ts)
+            val big = ts.filter { it[T_INK] * 20 >= tall * tall }
+            fun even(most: Int) = big.filter { it[T_STD] <= most && maxOf(Math.abs(it[0] - c[0]), Math.abs(it[1] - c[1]), Math.abs(it[2] - c[2])) <= 2 * LOOK_NEAR }
+            val wide = box[2] - box[0] + 1; val high = box[3] - box[1] + 1
+            val ink = ts.sumOf { it[T_INK] }
+            val centred = Math.abs(box[0] + box[2] - w) <= 2 * maxOf(tall, w / 40)
+            val flat = even(LOOK_FLAT)
+            P(c + intArrayOf(tall) + box, flat.size >= 5 && wide >= 3 * tall || even(TEXT_THIN).size >= 12 && wide >= 6 * tall,
+                centred && maxOf(c[0], c[1], c[2]) >= 120 && wide * 2 >= high && flat.sumOf { it[T_INK] } * 10 >= ink * 7, centred, ink)
+        }
+        val text = found.filter { it.text }
+        val mine = text.filter { it.centred }.ifEmpty { text }
+        return mine.ifEmpty { listOfNotNull(found.filter { it.word }.maxByOrNull { it.n }) }.map { it.ink }
+    }
+
     /** The height of a group's tallest letter. */
     private fun tallOf(g: Group): Int {
         var best = 0
@@ -568,7 +660,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         val c = cur
         if (c != null && (last || !sameSet(c.set, on))) {
             c.endUs = r?.us ?: curEnd
-            share(waiting.lastOrNull(), c)
+            val before = waiting.lastOrNull()
+            share(before, c)
+            if (before != null && before.blend !== c.blend) before.blend?.seal()
             waiting.addLast(c); cur = null
         }
         if (r == null) { judgeWaiting(true); flushOut(true); return }
@@ -578,6 +672,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             val sc = if (on.any { !it.fade || it.own }) r.score else r.all
             if (now == null) cur = Seg(r.us, r.us, on, r.argb, sc)
             else if (sc > now.score) { now.argb = r.argb; now.score = sc; now.shotUs = r.us }
+            if (blendOn && ++sinceBlend >= blendN) { sinceBlend = 0; cur!!.let { x -> (x.blend ?: Blend().also { x.blend = it }).add(r.argb) } }
         }
         known.removeAll { t -> (t !in tracks && t.endUs < r.us - bridgeUs && held.none { it === t }).also { if (it) letGo(t) } }
         judgeWaiting(false)
@@ -607,18 +702,22 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         if (x.isEmpty() || !sameSet(x, text(b))) return
         val best = if (b.score > a.score) b else a
         a.argb = best.argb; b.argb = best.argb; a.shotUs = best.shotUs; b.shotUs = best.shotUs
+        val p = a.blend; val q = b.blend
+        if (p == null) a.blend = q else { if (q != null) p.take(q); b.blend = p }
     }
+    /** As many pictures as may wait for the look: [WAIT_MAX], fewer of a large area (a phone's memory). */
+    private val waitMax = (8_000_000 / (w * h).coerceAtLeast(1)).coerceIn(8, WAIT_MAX)
     /** Pictures the waiting stretches hold. */
     private fun held(): Int { var n = 0; var last: IntArray? = null; for (s in waiting) { if (s.argb !== last) n++; last = s.argb }; return n }
 
     private fun judgeWaiting(all: Boolean) {
-        while (waiting.isNotEmpty() && (all || anyLook || held() > WAIT_MAX || waiting.size > WAIT_ALL)) {
+        while (waiting.isNotEmpty() && (all || anyLook || held() > waitMax || waiting.size > WAIT_ALL)) {
             val s = waiting.removeFirst()
             s.set = judge(s)
             val j = joined
             if (j != null && j.endUs == s.startUs && sameSet(j.set, s.set)) {
                 j.endUs = s.endUs
-                if (s.score > j.score) { j.argb = s.argb; j.score = s.score; j.shotUs = s.shotUs }
+                j.join(s)
                 continue
             }
             if (j != null) ship(j)
@@ -720,7 +819,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         if (s.set[0] !== fadedMark && from < s.startUs && s.set.maxOf { it.startUs } == s.startUs) s.startUs = maxOf(from, prev?.endUs ?: 0L)
         if (prev != null && sameSet(prev.set, s.set) && s.startUs - prev.endUs <= bridgeUs) {
             prev.endUs = s.endUs
-            if (s.score > prev.score) { prev.argb = s.argb; prev.score = s.score; prev.shotUs = s.shotUs }
+            prev.join(s)
             return
         }
         if (prev != null && prev.endUs == s.startUs) {
@@ -744,7 +843,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             val box = if (real.isEmpty()) intArrayOf(0, 0, w - 1, h - 1) else
                 intArrayOf(real.minOf { it.box[0] }, real.minOf { it.box[1] }, real.maxOf { it.box[2] }, real.maxOf { it.box[3] })
             val end = maxOf(s.endUs, s.startUs + 1)
-            out.add(Line(s.startUs, end, s.argb, s.score, box, s.shotUs, before(s.startUs), maxOf(before(end), s.startUs)))
+            out.add(Line(s.startUs, end, s.argb, s.score, box, s.shotUs, before(s.startUs), maxOf(before(end), s.startUs),
+                s.blend?.takeIf { it.n >= BLEND_MIN }?.picture(),
+                real.filter { it.traits.isNotEmpty() }.map { t -> colourOf(t.traits) + intArrayOf(t.tall) + t.box }))
         }
     }
 
@@ -1466,6 +1567,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         const val TEXT_FLAT = 60     // letters of other text spread this much (tenths), or as much as the subtitles' own, or less
         const val TEXT_THIN = 200    // ...or, a dozen of them in a row, this much: thin letters are mostly edge
         const val WAIT_MAX = 24      // pictures that wait for the subtitles' look, at most
+        const val BLEND_US = 125_000L // a frame of a line in so long is laid over its others...
+        const val BLEND_MIN = 3       // ...and so many make a picture of their own
+        private val NONE = IntArray(0)
         const val WAIT_ALL = 400     // ...and stretches
         const val JOIN_US = 130_000L // letters of a line first seen this long after the rest of it are the line's
         const val OVER_US = 120_000L // a line that goes this soon after another came is not on screen with it
