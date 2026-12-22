@@ -437,6 +437,27 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_500)
     }
 
+    /** 3.0.51: how Google Lens and Google Vision read a subtitle, in their panels. */
+    private fun readingShot(name: String, engine: com.abdulrahman.hardsubocr.core.EngineKind, setup: (MainViewModel) -> Unit = {}) =
+        shot(name, Tab.EXTRACT, setup = { vm -> vm.chooseEngine(engine); setup(vm) }) {
+            if (rule.onAllNodesWithText("طريقة القراءة").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onNodeWithText("المطابقة").performScrollTo()
+            rule.mainClock.advanceTimeBy(800)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29b_lens_reading() =
+        readingShot("phone_29b_lens_reading", com.abdulrahman.hardsubocr.core.EngineKind.LENS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_29c_vision_reading_light() {
+        var model: MainViewModel? = null
+        readingShot("phone_29c_vision_reading_light", com.abdulrahman.hardsubocr.core.EngineKind.VISION) { vm ->
+            model = vm
+            vm.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, "AIza-test-only"); vm.saveKeys()
+        }
+        model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, ""); it.saveKeys() }
+    }
+
     // ------------------------------------------------------------------ 3.0.30: the key step, the key dialog, Thmanyah everywhere
 
     private val visionNoKey: (MainViewModel) -> Unit = { vm -> vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }

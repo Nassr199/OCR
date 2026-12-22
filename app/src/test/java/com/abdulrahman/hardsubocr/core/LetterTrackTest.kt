@@ -397,4 +397,45 @@ class LetterTrackTest {
         // from the very first frame there is none before
         assertEquals(0L, run(List(12) { line(9) } + empty(6)).single().beforeUs)
     }
+
+    /**
+     * 3.0.51: for Google Lens and Vision a line comes with its frames laid over one another: its letters as they are, the
+     * scene that changes behind them an even ground; and with how its letters are drawn. Asked for only: the lines are the
+     * same with it and without.
+     */
+    @Test
+    fun a_line_comes_with_its_frames_laid_over_one_another() {
+        fun lines(on: Boolean): List<LetterTrack.Line> {
+            // the scene behind the letters goes from dark to light, a step a frame
+            val frames = empty(3) + List(30) { n -> IntArray(w * h) { val g = 60 + 4 * n; (0xFF shl 24) or (g shl 16) or (g shl 8) or g }.also { write(it, 260, 90, lineA) } } + empty(6)
+            val t = LetterTrack(w, h, 440_000L, f); t.blendOn = on
+            val out = ArrayList<LetterTrack.Line>()
+            for ((n, px) in frames.withIndex()) out += t.push(n * f, px, ClassicViews.engineLetters(px, w, h))
+            return out + t.finish(frames.size * f)
+        }
+        val l = lines(true).single(); val plain = lines(false).single()
+        assertTrue(plain.blend == null)
+        assertEquals(plain.startUs to plain.endUs, l.startUs to l.endUs)
+        assertTrue(plain.argb.contentEquals(l.argb))
+        val b = l.blend!!
+        assertEquals("a letter's own colour", 0xFFE8D8D8.toInt(), b[80 * w + 261])
+        assertEquals("its outline", 0xFF101010.toInt(), b[80 * w + 258])
+        // the mean of the frames taken, one in 125 ms: near the middle of what the scene went through
+        assertTrue("the scene: ${b[20 * w + 100] and 255}", (b[20 * w + 100] and 255) in 108..128)
+        val q = l.inks.single()
+        assertEquals(listOf(0xE8, 0xD8, 0xD8, 30), q.take(4))
+        assertEquals(listOf(260, 60, 260 + 12 * 9 + 3, 89), q.drop(4))
+    }
+
+    /** 3.0.51: a line too short to lay its frames over one another has none; how it is drawn is known all the same. */
+    @Test
+    fun a_short_line_has_no_blend() {
+        val t = LetterTrack(w, h, 440_000L, f); t.blendOn = true
+        val out = ArrayList<LetterTrack.Line>()
+        val frames = empty(3) + List(6) { frame(0, lineA) } + empty(8)
+        for ((n, px) in frames.withIndex()) out += t.push(n * f, px, ClassicViews.engineLetters(px, w, h))
+        val l = (out + t.finish(frames.size * f)).single()
+        assertTrue(l.blend == null)
+        assertEquals(1, l.inks.size)
+    }
 }

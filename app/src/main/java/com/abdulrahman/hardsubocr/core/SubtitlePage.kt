@@ -452,6 +452,8 @@ object SubtitlePage {
             val d = row.maxByOrNull { it[2] } ?: return false
             val next = row.filter { it !== d }.maxOfOrNull { it[2] } ?: return false
             val dw = d[2] - d[0] + 1; val dh = d[3] - d[1] + 1; val c = (d[1] + d[3]) / 2f
+            // read already, as a line of its own beside this one
+            if (all.any { o -> ClassicShape.startsWithDash(o.text) && o.box?.let { q -> Math.abs(q.cy * viewH - c) <= t / 2f && (q.cx + q.w / 2) * p.w >= d[0] && (q.cx - q.w / 2) * p.w <= d[2] } == true }) return false
             return dw * 10 >= dh * 16 && dh * 100 <= t * 30 && dw * 100 >= t * 15 && dw * 100 <= t * 90 && (d[0] - next) * 100 >= t * 6 &&
                 d[2] >= right - 1.2f * t && d[0] <= right + 1.2f * t && c >= y0 + (y1 - y0) * 0.25f && c <= y0 + (y1 - y0) * 0.8f
         }
