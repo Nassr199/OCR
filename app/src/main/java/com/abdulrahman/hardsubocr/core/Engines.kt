@@ -81,22 +81,27 @@ class LensEngine(
         }
         // both views in one request when they fit, each in its own otherwise
         val pagePart: LensProtocol.Result; val picturePart: LensProtocol.Result
-        if (sheet.h * 2 + SubtitlePage.GAP <= LensProtocol.MAX_DIMENSION) {
+        val stacked = sheet.h * 2 + SubtitlePage.GAP <= LensProtocol.MAX_DIMENSION
+        if (stacked) {
             val s = SubtitlePage.stack(sheet, big)
             val got = read(vr.jpeg(s, 93, image.name + " [النص والصورة]") ?: return checked(image, read(image), null, vr))
             val mid = (sheet.h + SubtitlePage.GAP / 2f) / s.h
             pagePart = got.part(0f, mid); picturePart = got.part(mid, 1f)
         } else {
-            pagePart = alone(sheet, vr, image.name) ?: LensProtocol.Result(emptyList(), "", null)
+            pagePart = alone(sheet, vr, image.name, marks = true) ?: LensProtocol.Result(emptyList(), "", null)
             picturePart = read(vr.jpeg(big, 92, image.name) ?: image)
         }
-        val half = sheet.h + SubtitlePage.GAP / 2
+        val half = sheet.h + (if (stacked) SubtitlePage.GAP / 2 else 0)
         val a = ClassicViews.arabicForms(SubtitlePage.alefs(pagePart, sheet, half).readingText(sheet.w, half))
         val b = picturePart.readingText(big.w, half)
-        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b)) return ClassicShape.restoreDashes(a, listOf(b))
+        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b)) return PageReading.withTashkeel(ClassicShape.restoreDashes(a, listOf(b)), listOf(b))
         val again = alone(sheet, vr, image.name)?.let { ClassicViews.arabicForms(SubtitlePage.alefs(it, sheet, sheet.h).readingText(sheet.w, sheet.h)) }
-        val kept = ClassicShape.restoreDashes(PageReading.choose(a, b, again), listOfNotNull(a, b, again))
-        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}» → «${short(kept)}»"
+        // the picture's words as they lie on the page: it begins half a band below its half of the request
+        val up = if (stacked) SubtitlePage.GAP / 2 else 0
+        val lost = PageReading.lost(picturePart.arabicWordBoxes(big.w, big.h + up).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }, sheet)
+        val all = listOfNotNull(a, again, b)
+        val kept = PageReading.withTashkeel(ClassicShape.restoreDashes(PageReading.choose(a, b, again, lost), all), all)
+        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}»${if (lost) " (ناقص)" else ""} → «${short(kept)}»"
         DiagLog.i("lens", "${image.name} views: $line")
         looks?.invoke(line)
         // the page's own words stand however few they are; the picture's alone are checked as a first reading is
@@ -106,9 +111,9 @@ class LensEngine(
 
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
 
-    /** The page read alone. */
-    private suspend fun alone(sheet: SubtitlePage.Page, vr: ImageResampler, name: String): LensProtocol.Result? =
-        vr.jpeg(Pixels(sheet.argb, sheet.w, sheet.h), 95, "$name [النص وحده]")?.let { read(it) }
+    /** The page read alone; without its [marks] (tashkeel) the second time: one that is a stroke of the scene makes one letter of another. */
+    private suspend fun alone(sheet: SubtitlePage.Page, vr: ImageResampler, name: String, marks: Boolean = false): LensProtocol.Result? =
+        vr.jpeg(Pixels(if (marks) sheet.argb else sheet.bare, sheet.w, sheet.h), 95, "$name [النص وحده]")?.let { read(it) }
 
     /** [text] (null: [first]'s own) as it is, or, when it is suspicious, what a few more looks at the picture make of it. */
     private suspend fun checked(image: PreparedImage, first: LensProtocol.Result, text: String?, vr: ImageResampler): String {

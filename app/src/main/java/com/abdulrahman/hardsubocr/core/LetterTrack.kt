@@ -443,10 +443,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     /**
      * 3.0.51: how the subtitle of one picture alone is drawn, with nothing learned before it: [Line.inks] of its lines of
      * text — several letters of one colour, drawn flat, in a row; or, with none, a word in the middle of the picture. Text
-     * centred as subtitles are stands before text beside it (the names of a cast).
+     * centred as subtitles are stands before text beside it (the names of a cast); a row right over or under it, drawn as
+     * it is, is its other line, whatever of the scene its box takes in.
      */
     fun inksIn(argb: IntArray, mask: IntArray): List<IntArray> {
-        class P(val ink: IntArray, val text: Boolean, val word: Boolean, val centred: Boolean, val n: Int)
+        class P(val ink: IntArray, val text: Boolean, val word: Boolean, val centred: Boolean, val drawn: Boolean, val n: Int)
         val all = components(mask)
         val found = linesOf(all.filter { stroke(it) }, argb, mask).map { ps ->
             val ts = ps.map { traitsOf(it, argb, w) }
@@ -460,11 +461,19 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             val centred = Math.abs(box[0] + box[2] - w) <= 2 * maxOf(tall, w / 40)
             val flat = even(LOOK_FLAT)
             P(c + intArrayOf(tall) + box, flat.size >= 5 && wide >= 3 * tall || even(TEXT_THIN).size >= 12 && wide >= 6 * tall,
-                centred && maxOf(c[0], c[1], c[2]) >= 120 && wide * 2 >= high && flat.sumOf { it[T_INK] } * 10 >= ink * 7, centred, ink)
+                centred && maxOf(c[0], c[1], c[2]) >= 120 && wide * 2 >= high && flat.sumOf { it[T_INK] } * 10 >= ink * 7, centred,
+                flat.sumOf { it[T_INK] } * 2 >= ink, ink)
         }
         val text = found.filter { it.text }
         val mine = text.filter { it.centred }.ifEmpty { text }
-        return mine.ifEmpty { listOfNotNull(found.filter { it.word }.maxByOrNull { it.n }) }.map { it.ink }
+        val lines = ArrayList(mine.ifEmpty { listOfNotNull(found.filter { it.word }.maxByOrNull { it.n }) })
+        fun with(a: IntArray, b: IntArray): Boolean {
+            val tall = maxOf(a[3], b[3])
+            return maxOf(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) <= 2 * LOOK_NEAR && minOf(a[3], b[3]) * 10 >= tall * 6 &&
+                a[4] <= b[6] && b[4] <= a[6] && maxOf(a[5], b[5]) - minOf(a[7], b[7]) <= tall * 3 / 2
+        }
+        for (x in found) if (x !in lines && x.drawn && lines.any { with(it.ink, x.ink) }) lines.add(x)
+        return lines.map { it.ink }
     }
 
     /** The height of a group's tallest letter. */

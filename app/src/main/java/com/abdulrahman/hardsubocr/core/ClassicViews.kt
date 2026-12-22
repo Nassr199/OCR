@@ -225,7 +225,7 @@ object ClassicViews {
         var kept = true
     }
 
-    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK, valley: Int = 0): Letters? {
+    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK, valley: Int = 0, reach: Int = 1, anyRow: Boolean = false): Letters? {
         val n = w * h
         if (w < 16 || h < 16 || argb.size < n) return null
         val lum = ByteArray(n)
@@ -234,7 +234,7 @@ object ClassicViews {
             lum[i] = ((299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000).toByte()
         }
         fun l(i: Int) = lum[i].toInt() and 255
-        val dark = outlineOf(lum, w, h, outline, valley)
+        val dark = outlineOf(lum, w, h, outline, valley, reach)
         // a subtitle area (wide) holds a line or two; in a whole frame a line is about an eighth of its height
         val tallest = if (w >= 3 * h) h * 45 / 100 else h / 8
         val largest = tallest * tallest * 4
@@ -310,7 +310,7 @@ object ClassicViews {
         val kept = patches.filter { it.kept }
         if (kept.sumOf { it.size } < MIN_INK) return null
         val bands = bandsOf(kept.map { intArrayOf(it.top, it.bottom, it.left, it.right) })
-        fun inBand(p: Patch, grow: Float): Boolean = bands.any { b ->
+        fun inBand(p: Patch, grow: Float): Boolean = anyRow || bands.any { b ->
             val g = ((b[1] - b[0] + 1) * grow).toInt()
             p.bottom >= b[0] - g && p.top <= b[1] + g
         }
@@ -363,8 +363,9 @@ object ClassicViews {
      * wide; where it steps diagonally or runs over a pink scene its pixels are 88 to 140, and the white letters ran
      * out through them into the scene: no line over a light scene of a Lucky Star episode was seen. A wide grey
      * area (a red stripe on a sleeve, 117) parts nothing: it stays what it was. 0: [outline] only.
+     * 3.0.51: up to [reach] times as far as well, on a picture enlarged so much: its outlines are as much wider.
      */
-    fun outlineOf(lum: ByteArray, w: Int, h: Int, outline: Int, valley: Int): BooleanArray {
+    fun outlineOf(lum: ByteArray, w: Int, h: Int, outline: Int, valley: Int, reach: Int = 1): BooleanArray {
         val n = w * h
         val dark = BooleanArray(n)
         for (i in 0 until n) dark[i] = (lum[i].toInt() and 255) <= outline
@@ -377,9 +378,10 @@ object ClassicViews {
             if (v > VALLEY_CAP) continue
             val need = v + valley
             var hit = false
-            for (d in 0 until 4) {
-                val dx = when (d) { 0 -> 1; 1 -> 0; 2 -> 1; else -> 1 }
-                val dy = when (d) { 0 -> 0; 1 -> 1; 2 -> 1; else -> -1 }
+            for (e in 0 until 4 * reach) {
+                val d = e % 4; val r = e / 4 + 1
+                val dx = r * when (d) { 0 -> 1; 1 -> 0; 2 -> 1; else -> 1 }
+                val dy = r * when (d) { 0 -> 0; 1 -> 1; 2 -> 1; else -> -1 }
                 val a = maxOf(l(x + dx, y + dy), l(x + 2 * dx, y + 2 * dy))
                 if (a < need) continue
                 val b = maxOf(l(x - dx, y - dy), l(x - 2 * dx, y - 2 * dy))
