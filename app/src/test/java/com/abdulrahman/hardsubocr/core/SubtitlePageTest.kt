@@ -195,6 +195,9 @@ class SubtitlePageTest {
         assertEquals("همم...", PageReading.choose("", "همم...", "", lost = false))
         assertEquals("وقع سكاب بورست في", PageReading.choose("وقع في", "وقع سكاب بورست في", "وقع في", lost = true))
         assertEquals("يرقة..؟", PageReading.choose("قة...؟", "يرقة..؟", "قة...؟", lost = false))
+        // a letter or two more than the page's first reading are no part of the line
+        assertEquals("لا، أنا لا أخلط شيء", PageReading.choose("لا، أنا لا أخلط شيء", "الا و أنا لا أخلط شيء", "لا، أنا لا أخلط شيء", lost = true))
+        assertEquals("إلى مواقعكم!", PageReading.choose("مواقعكم", "إلى مواقعكم!", "ا مواقعكم", lost = true))
         // the picture read more, and the page has its place full: its reading stands
         assertEquals("الإجازة السابقة", PageReading.choose("الإجازة السابقة", "الجبارة كان الإجازة السابقة", "الإجازة السابقة", lost = false))
     }
@@ -211,6 +214,18 @@ class SubtitlePageTest {
         assertTrue("another row of theirs", lost(a, b, intArrayOf(320, 8, 450, 46, 6)))
         assertFalse("text at the side", lost(a, b, intArrayOf(20, 8, 150, 46, 6)))
         assertTrue("a page with no letters", PageReading.lost(listOf(a), pageOf()))
+    }
+
+    @Test
+    fun a_row_with_a_word_and_nothing_read_there_was_left_out() {
+        val first = intArrayOf(300, 10, 420, 48, 1500); val word = intArrayOf(320, 70, 380, 100, 900)
+        val read = intArrayOf(298, 8, 422, 50, 5); val below = intArrayOf(318, 68, 382, 102, 3)
+        assertTrue(PageReading.rowLeft(listOf(read), pageOf(first, word)))
+        assertFalse(PageReading.rowLeft(listOf(read, below), pageOf(first, word)))
+        assertFalse("one row", PageReading.rowLeft(listOf(read), pageOf(first)))
+        // strokes of the scene: too low, too narrow or too thin for a word
+        for (s in listOf(intArrayOf(320, 70, 380, 80, 500), intArrayOf(320, 70, 340, 108, 700), intArrayOf(320, 70, 400, 110, 350)))
+            assertFalse(s.toList().toString(), PageReading.rowLeft(listOf(read), pageOf(first, s)))
     }
 
     @Test
@@ -241,13 +256,14 @@ class SubtitlePageTest {
     /** A reader that answers by the name of what it is shown; the pictures are never encoded. */
     private inner class Reader(val px: IntArray, val answers: Map<String, LensProtocol.Result>) {
         val asked = ArrayList<String>()
+        val widths = ArrayList<Int>()
         val views = object : ImageResampler {
             override fun view(image: PreparedImage, x0: Int, y0: Int, x1: Int, y1: Int, scale: Float): PreparedImage? = null
             override fun pixels(image: PreparedImage) = Pixels(px, w, h)
             override fun jpeg(p: Pixels, quality: Int, name: String) = PreparedImage(ByteArray(0), "image/jpeg", p.w, p.h, name)
         }
         fun read(inks: List<IntArray> = listOf(ink())): PageReader.Reading? = kotlinx.coroutines.runBlocking {
-            PageReader(views, { asked.add(it.name.substringAfter('[').substringBefore(']')); answers.getValue(asked.last()) }, "test")
+            PageReader(views, { asked.add(it.name.substringAfter('[').substringBefore(']')); widths.add(it.width); answers.getValue(asked.last()) }, "test")
                 .recognize(PreparedImage(ByteArray(0), "image/jpeg", w, h, "x", inks))
         }
     }
@@ -281,6 +297,25 @@ class SubtitlePageTest {
         val r2 = Reader(px, mapOf("النص والصورة" to both("", "همم"), "النص وحده" to answer()))
         val got2 = r2.read()!!
         assertEquals("همم", got2.text); assertFalse(got2.sure)
+    }
+
+    /** Both views agree, and neither read the page's second row: the page is asked about again, at another size. */
+    @Test
+    fun a_row_nobody_read_is_asked_about_again() {
+        val px = ground(); line(px, foot = 50)
+        // a joined word on the row below
+        val parts = listOf(intArrayOf(300, 70, 305, 99), intArrayOf(340, 70, 345, 99), intArrayOf(300, 94, 345, 99))
+        for (p in parts) fill(px, p[0] - 2, p[1] - 2, p[2] + 2, p[3] + 2, dark)
+        for (p in parts) fill(px, p[0], p[1], p[2], p[3], white)
+        fun row(t: String, y0: Int, y1: Int) = lineOf(word(t, 240, y0, 430, y1))
+        val all = 240 * 2 + SubtitlePage.GAP
+        fun seen(y: Int) = LensProtocol.Box(0.46f, (y + 72f) / all, 0.27f, 66f / all, 0f)
+        val first = answer(*listOf(0, 240 + SubtitlePage.GAP).map { y -> LensProtocol.Line("هل تسمعني", seen(y), listOf(LensProtocol.Word("هل تسمعني", "", seen(y)))) }.toTypedArray())
+        val r = Reader(px, mapOf("النص والصورة" to first, "النص وحده" to answer(row("هل تسمعني", 20, 52), row("همم", 68, 100))))
+        val got = r.read(listOf(ink(y0 = 21, y1 = 50), ink(y0 = 70, y1 = 99)))!!
+        assertEquals("هل تسمعني\nهمم", got.text)
+        assertEquals(listOf("النص والصورة", "النص وحده"), r.asked)
+        assertEquals(listOf(1440, 1080), r.widths)
     }
 
     @Test

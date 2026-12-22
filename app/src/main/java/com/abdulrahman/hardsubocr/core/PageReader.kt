@@ -8,7 +8,7 @@ package com.abdulrahman.hardsubocr.core
  * chooses.
  *
  * Measured with Google Lens on two whole episodes, letter for letter against texts checked by eye: of 498 lines of Lucky
- * Star 339 were right as 3.0.50 read them and 477 so; of 290 of the other 288 and 289; in 1.15 requests a line.
+ * Star 339 were right as 3.0.50 read them and 479 so; of 290 of the other 288 and 289; in 1.15 requests a line.
  */
 class PageReader(
     private val views: ImageResampler,
@@ -54,10 +54,13 @@ class PageReader(
         val h = page.h + up
         val a = text(pagePart, page, h)
         val b = picturePart.readingText(big.w, h)
-        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b)) return Reading(whole(a, listOf(b)), true, a, null, picturePart)
+        // a whole row of the page may stay unread beside another: at another size it is seen
+        val rowLeft = PageReading.letters(a).isNotEmpty() && PageReading.rowLeft(pagePart.arabicWordBoxes(page.w, h), page)
+        if (PageReading.letters(a).isNotEmpty() && !rowLeft && PageReading.same(a, b)) return Reading(whole(a, listOf(b)), true, a, null, picturePart)
 
         // the page alone, without its tashkeel: a mark that is a stroke of the scene makes one letter of another
-        val again = views.jpeg(Pixels(page.bare, page.w, page.h), 95, image.name + " [النص وحده]")?.let { text(read(it), page, page.h) }
+        val alone = SubtitlePage.scaled(Pixels(page.bare, page.w, page.h), if (rowLeft) SMALLER else 1f)
+        val again = views.jpeg(alone, 95, image.name + " [النص وحده]")?.let { text(read(it), page, page.h) }
         val words = picturePart.arabicWordBoxes(big.w, h).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }
         val lost = PageReading.lost(words, page)
         val all = listOfNotNull(a, again, b)
@@ -77,6 +80,8 @@ class PageReader(
         ClassicViews.arabicForms(SubtitlePage.dashes(SubtitlePage.alefs(r, page, h), page, h).readingText(page.w, h))
 
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
+
+    private companion object { const val SMALLER = 0.75f }
 }
 
 /**
@@ -123,6 +128,21 @@ object PageReading {
     }
 
     /**
+     * A row of the [page] was left out of its reading ([words], as in [lost]): it has a word — letters joined, as wide as
+     * the tallest is high or more — and no word was read there.
+     */
+    fun rowLeft(words: List<IntArray>, page: SubtitlePage.Page): Boolean {
+        val tall = page.tall
+        val letters = page.patches.filter { it[4] * 20 >= tall * tall }
+        return SubtitlePage.rowsOf(letters).any { r ->
+            words.none { (it[1] + it[3]) / 2 in r[0]..r[1] } && letters.any { p ->
+                val high = p[3] - p[1] + 1
+                p[1] >= r[0] && p[3] <= r[1] && p[2] - p[0] + 1 >= tall && high * 10 in tall * 4..tall * 12 && p[4] * 4 >= tall * tall
+            }
+        }
+    }
+
+    /**
      * The reading kept: [page], or [again] (the page read a second time, alone) where the two views differed; [picture]
      * when the page read nothing or [lost] a part of the subtitle, or read only an end of the one word the picture has.
      */
@@ -130,7 +150,7 @@ object PageReading {
         val a = letters(page); val c = letters(again ?: "")
         val best = if (c.isEmpty() || c.length * 5 < a.length * 4) page else again!!
         val k = letters(best); val b = letters(picture)
-        return if (k.isEmpty() || b.length > k.length && (lost || k.length <= 4 && k in b)) picture else best
+        return if (k.isEmpty() || lost && b.length >= a.length + 3 || b.length > k.length && k.length <= 4 && k in b) picture else best
     }
 
     /** The letters that differ by their dots or their hamza alone, fewest first (a bare «ف» is read as «م»). */

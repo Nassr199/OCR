@@ -53,6 +53,12 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     var blendOn = false
 
     /**
+     * 3.0.51: a further region of the video: a second character's few lines, and the scene behind them all the time. Until
+     * the look of its lines is known, only what is text by itself ([textItself]) is a line there.
+     */
+    var fewLines = false
+
+    /**
      * 3.0.51: the frames of a stretch laid over one another, a frame every [BLEND_US]: its letters stay as they are, and
      * cleaner (the video's coding noise evens out), while the scene that moves behind them fades into an even ground.
      */
@@ -447,22 +453,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      * it is, is its other line, whatever of the scene its box takes in.
      */
     fun inksIn(argb: IntArray, mask: IntArray): List<IntArray> {
-        class P(val ink: IntArray, val text: Boolean, val word: Boolean, val centred: Boolean, val drawn: Boolean, val n: Int)
         val all = components(mask)
         val found = linesOf(all.filter { stroke(it) }, argb, mask).map { ps ->
             val ts = ps.map { traitsOf(it, argb, w) }
             val tall = ts.maxOf { it[T_Y1] - it[T_Y0] + 1 }
-            val box = intArrayOf(ts.minOf { it[T_X0] }, ts.minOf { it[T_Y0] }, ts.maxOf { it[T_X1] }, ts.maxOf { it[T_Y1] })
-            val c = colourOf(ts)
-            val big = ts.filter { it[T_INK] * 20 >= tall * tall }
-            fun even(most: Int) = big.filter { it[T_STD] <= most && maxOf(Math.abs(it[0] - c[0]), Math.abs(it[1] - c[1]), Math.abs(it[2] - c[2])) <= 2 * LOOK_NEAR }
-            val wide = box[2] - box[0] + 1; val high = box[3] - box[1] + 1
-            val ink = ts.sumOf { it[T_INK] }
-            val centred = Math.abs(box[0] + box[2] - w) <= 2 * maxOf(tall, w / 40)
-            val flat = even(LOOK_FLAT)
-            P(c + intArrayOf(tall) + box, flat.size >= 5 && wide >= 3 * tall || even(TEXT_THIN).size >= 12 && wide >= 6 * tall,
-                centred && maxOf(c[0], c[1], c[2]) >= 120 && wide * 2 >= high && flat.sumOf { it[T_INK] } * 10 >= ink * 7, centred,
-                flat.sumOf { it[T_INK] } * 2 >= ink, ink)
+            Drawn(ts, tall, intArrayOf(ts.minOf { it[T_X0] }, ts.minOf { it[T_Y0] }, ts.maxOf { it[T_X1] }, ts.maxOf { it[T_Y1] }))
         }
         val text = found.filter { it.text }
         val mine = text.filter { it.centred }.ifEmpty { text }
@@ -474,6 +469,24 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         }
         for (x in found) if (x !in lines && x.drawn && lines.any { with(it.ink, x.ink) }) lines.add(x)
         return lines.map { it.ink }
+    }
+
+    /**
+     * What the letters of a line (their traits, the tallest's height, its box) say by themselves. [text]: several of one
+     * colour, drawn flat, in a row; [word]: a bright one, drawn flat, in the middle ([centred]); [drawn]: more flat than not.
+     */
+    private inner class Drawn(ts: List<IntArray>, tall: Int, box: IntArray) {
+        private val c = colourOf(ts)
+        private val big = ts.filter { it[T_INK] * 20 >= tall * tall }
+        private fun even(most: Int) = big.filter { it[T_STD] <= most && maxOf(Math.abs(it[0] - c[0]), Math.abs(it[1] - c[1]), Math.abs(it[2] - c[2])) <= 2 * LOOK_NEAR }
+        private val wide = box[2] - box[0] + 1
+        private val flat = even(LOOK_FLAT)
+        val ink = c + intArrayOf(tall) + box
+        val n = ts.sumOf { it[T_INK] }
+        val centred = Math.abs(box[0] + box[2] - w) <= 2 * maxOf(tall, w / 40)
+        val text = flat.size >= 5 && wide >= 3 * tall || even(TEXT_THIN).size >= 12 && wide >= 6 * tall
+        val word = centred && maxOf(c[0], c[1], c[2]) >= 120 && wide * 2 >= box[3] - box[1] + 1 && flat.sumOf { it[T_INK] } * 10 >= n * 7
+        val drawn = flat.sumOf { it[T_INK] } * 2 >= n
     }
 
     /** The height of a group's tallest letter. */
@@ -744,7 +757,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      * no such line is on screen.
      */
     private fun judge(s: Seg): List<Track> {
-        if (!anyLook) return s.set.filter { !it.fade }.ifEmpty { listOf(fadedMark) }
+        if (!anyLook) return if (fewLines) alone(s.set.filter { textItself(it) }) else s.set.filter { !it.fade }.ifEmpty { listOf(fadedMark) }
         val lines = ArrayList<Track>()
         // those that come as the subtitles do first: a credit that faded in never stands in the way of one that came at once
         fun aside(t: Track) = (ownLook(t)?.fades ?: t.faded) != fading
@@ -754,9 +767,14 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             if (t.state == LINE) lines.add(t)
         }
         if (lines.isNotEmpty()) return lines.filter { aside(it) == aside(lines[0]) }
-        val rest = s.set.filter { textAlone(it) }
-        return rest.filter { !it.fade }.ifEmpty { if (rest.isEmpty()) emptyList() else listOf(fadedMark) }
+        return alone(s.set.filter { textAlone(it) })
     }
+
+    /** What a stretch with [text] in it, and no line of the subtitles' own, is: the text that came at once, or a time with other text. */
+    private fun alone(text: List<Track>) = text.filter { !it.fade }.ifEmpty { if (text.isEmpty()) emptyList() else listOf(fadedMark) }
+
+    /** A line that shows it is text with nothing learned before it: letters of one colour, drawn flat, in a row; or a word in the middle. */
+    private fun textItself(t: Track): Boolean = t.traits.isNotEmpty() && Drawn(t.traits, t.tall, t.box).let { it.text || it.word }
 
     /**
      * What a line that comes while [lines] are on screen is: a line of its own, or no line: letters of another look

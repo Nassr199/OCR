@@ -481,7 +481,7 @@ class VideoScanner(
         fun process(fr: RoiFrame, an: Analysed, grid: com.abdulrahman.hardsubocr.core.LumaGrid, area: Area? = null) {
             if (area == null || area.n == 0) analysed++
             if (area != null) {
-                val t = area.track ?: LetterTrack(area.w, area.h, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { it.blendOn = blend; area.track = it }
+                val t = area.track ?: LetterTrack(area.w, area.h, params.bridgeMs * 1000L, (info.frameUs * every).coerceAtLeast(1)).also { it.blendOn = blend; it.fewLines = area.n > 0; area.track = it }
                 for (l in t.push(fr.ptsUs, an.argb!!, an.letters, an.prep)) letterLine(area, l)
                 val now = System.currentTimeMillis()
                 if (now - lastProgressAt > 250) {

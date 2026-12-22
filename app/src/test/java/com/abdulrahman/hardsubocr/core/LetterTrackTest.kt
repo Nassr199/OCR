@@ -438,4 +438,34 @@ class LetterTrackTest {
         assertTrue(l.blend == null)
         assertEquals(1, l.inks.size)
     }
+
+    /**
+     * A further region ([LetterTrack.fewLines]): bright leaves closed in by the dark between them stand there before the
+     * first word comes, and others in their place after a cut: the word is one line, from its first frame to its last.
+     */
+    @Test
+    fun in_a_further_region_leaves_neither_cut_a_word_nor_make_a_picture() {
+        val leaves = intArrayOf(rgb(196, 214, 92), rgb(118, 188, 104), rgb(232, 226, 158), rgb(86, 150, 78))
+        fun forest(seed: Int): IntArray = IntArray(w * h) { rgb(22, 34, 20) }.also { px ->
+            val r = java.util.Random(seed.toLong())
+            for (k in 0 until 26) {
+                val x0 = 8 + k * 24 + r.nextInt(6); val y0 = 4 + r.nextInt(60); val wide = 6 + r.nextInt(7); val high = 14 + r.nextInt(18)
+                for (y in y0 until minOf(h, y0 + high)) for (x in x0 until minOf(w, x0 + wide)) px[y * w + x] = leaves[(k + seed) % 4]
+            }
+        }
+        fun lines(further: Boolean): List<LetterTrack.Line> {
+            val word = listOf(30, 14, 22, 30, 14)
+            val frames = List(8) { forest(1) } + List(12) { forest(1).also { write(it, 292, 100, word) } } +
+                List(12) { forest(2).also { write(it, 292, 100, word) } } + List(10) { forest(2) }
+            val t = LetterTrack(w, h, 440_000L, f).also { it.fewLines = further }
+            val out = ArrayList<LetterTrack.Line>()
+            for ((n, px) in frames.withIndex()) out += t.push(n * f, px, ClassicViews.engineLetters(px, w, h))
+            return out + t.finish(frames.size * f)
+        }
+        val got = lines(true)
+        assertEquals(listOf(8 * f to 32 * f), got.map { it.startUs to it.endUs })
+        // in the first region, where most of a video's lines are, nothing is left out before the subtitles' look is known
+        assertTrue(lines(false).size > 1)
+    }
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
 }
