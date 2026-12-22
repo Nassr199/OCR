@@ -401,7 +401,7 @@ private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (t
         "فتح «محلي»", { acts.openCard(0) }
     ) else Step(
         AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
-        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens يقرأ بلا مفتاح.",
+        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens لا يحتاج إلى مفتاح.",
         "إدخال المفتاح", acts.enterKey, "طريقة الحصول عليه", { acts.openCard(0) }
     )
     1 -> when (vm.sourceMode) {
@@ -652,8 +652,8 @@ private fun SourceCard(
             enabled
         ) { vm.chooseLang(it) }
         Hint(
-            if (vm.subLang == SubLang.ARABIC) "مضبوط للعربية: الحروف المتصلة، النقاط والتشكيل، ومنع انقسام السطر الواحد."
-            else "مضبوط للإنجليزية: كشف الحروف اللاتينية وقراءتها وتنظيفها.",
+            if (vm.subLang == SubLang.ARABIC) "كشف وقراءة مضبوطان للخط العربي: الحروف المتصلة والنقاط والتشكيل."
+            else "كشف وقراءة مضبوطان للحروف اللاتينية.",
             Modifier.padding(top = 4.dp, bottom = 10.dp, start = 4.dp)
         )
         val modes = listOf(SourceMode.IMAGE, SourceMode.FOLDER, SourceMode.MULTI, SourceMode.VIDEO)

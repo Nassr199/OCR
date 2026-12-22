@@ -171,6 +171,7 @@ class FileOcrCache private constructor(private val file: File) : OcrCache, Close
             val v = File(context.cacheDir, "video-frames")
             val n = v.listFiles()?.count { it.deleteRecursively() } ?: 0
             File(context.cacheDir, "export").listFiles()?.forEach { it.delete() }
+            File(context.cacheDir, "letters").listFiles()?.forEach { it.delete() }
             if (n > 0) DiagLog.i("Cache", "حُذفت $n مجلدات إطارات مؤقتة من مهمة سابقة لم تكتمل")
         }
     }

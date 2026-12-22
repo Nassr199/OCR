@@ -20,6 +20,7 @@ import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.data.VideoMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Srt
 import com.abdulrahman.hardsubocr.core.SubEntry
@@ -88,6 +89,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var visionKey by mutableStateOf(s.visionKey)
     var visionDocument by mutableStateOf(s.visionDocument)
         private set
+
+    /** 3.0.52: what the engine is given to read ([ReadingWay]): one choice for Lens and Vision, one for Gemini and OpenRouter. */
+    var readingClassic by mutableStateOf(s.readingClassic)
+        private set
+    var readingAi by mutableStateOf(s.readingAi)
+        private set
+
+    fun chooseReading(classic: Boolean, way: ReadingWay) {
+        if (classic) { readingClassic = way; s.readingClassic = way } else { readingAi = way; s.readingAi = way }
+    }
 
     fun chooseVisionDocument(v: Boolean) {
         visionDocument = v; s.visionDocument = v
@@ -405,19 +416,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when (engine) {
                     EngineKind.GEMINI -> {
                         if (geminiKey.isBlank()) {
-                            message = "أدخل Gemini API Key أولاً"; return@launch
+                            message = "أدخل مفتاح Gemini أولاً"; return@launch
                         }
                         fetchedGemini = GeminiEngine.listModels(Net.transport, geminiKey.trim())
-                        message = "✓ تم جلب ${fetchedGemini.size} موديل"
+                        message = "✓ حُدّثت قائمة النماذج (${fetchedGemini.size})"
                     }
                     EngineKind.OPENROUTER -> {
                         fetchedOpenRouter = OpenRouterEngine.listModels(Net.transport)
-                        message = "✓ تم جلب ${fetchedOpenRouter.size} موديل يدعم الصور"
+                        message = "✓ حُدّثت قائمة النماذج التي تقرأ الصور (${fetchedOpenRouter.size})"
                     }
                     EngineKind.LENS, EngineKind.VISION, EngineKind.LOCAL -> Unit
                 }
             } catch (e: Exception) {
-                message = "تعذر جلب الموديلات: ${e.message}"
+                message = "تعذّر تحديث قائمة النماذج: ${e.message}"
             } finally {
                 loadingModels = false
             }
@@ -732,8 +743,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (JobManager.isRunning) return "يوجد استخراج قيد التشغيل"
         val imagesOnly = sourceMode == SourceMode.VIDEO && videoMode == VideoMode.FRAMES_ONLY
         if (!imagesOnly) when (engine) {
-            EngineKind.GEMINI -> if (geminiKey.isBlank()) return "أدخل Gemini API Key أولاً"
-            EngineKind.OPENROUTER -> if (openRouterKey.isBlank()) return "أدخل OpenRouter API Key أولاً"
+            EngineKind.GEMINI -> if (geminiKey.isBlank()) return "أدخل مفتاح Gemini أولاً"
+            EngineKind.OPENROUTER -> if (openRouterKey.isBlank()) return "أدخل مفتاح OpenRouter أولاً"
             EngineKind.VISION -> if (visionKey.isBlank()) return "أدخل مفتاح Google Cloud Vision أولاً"
             EngineKind.LOCAL -> local.notReady()?.let { return it }
             EngineKind.LENS -> Unit
@@ -801,6 +812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             lang = s.subLang,
             profile = s.profileFor(e),
             enhance = s.enhanceFor(e),
+            reading = s.readingFor(e),
             mediaHigh = true,
             stabilize = s.stabilizeFor(e),
             // a local model has its own cross-check switch (off by default: LocalModels.kt)
@@ -988,9 +1000,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mergeLabel(c: Choice): String = when (c) {
         Choice.AUTO -> "تلقائي (حسب المحرك)"
-        Choice.PRO -> "دمج التكرار الذكي"
-        Choice.STRICT_OR_PRECISE -> "دمج الانقسام فقط (آمن)"
-        Choice.NONE -> "بدون دمج إطلاقًا"
+        Choice.PRO -> "دمج التكرار"
+        Choice.STRICT_OR_PRECISE -> "دمج الانقسام فقط"
+        Choice.NONE -> "بلا دمج"
     }
 
 }

@@ -45,16 +45,20 @@ class LensEngine(
     /** 3.0.51: the subtitle is read from its page ([SubtitlePage]) beside its picture; off: from the picture alone. */
     private val page: Boolean = true,
     /** The extra looks at a suspicious first reading (with [views]); off: the first reading as it is. */
-    private val multiView: Boolean = true
-) : OcrEngine {
+    private val multiView: Boolean = true,
+    /** 3.0.52: what tells the letters from the scene ([LetterEyes]); null: by their closed shapes alone. */
+    private val eyes: LetterEyes? = null
+) : OcrEngine, ReadsPages {
     override val kind = EngineKind.LENS
+    @Volatile override var letters: VideoLetters? = null
     /**
      * Resume-memory identity: readings an older version kept are read again when the way a picture is read changed.
      * ":w2" (2.7.9): words Lens gives twice on one place are left out (LensProtocol.withoutRepeats). ":mv3" (3.0.13): the
-     * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15).
+     * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15);
+     * ":P2" (3.0.52): two pages, made in two ways.
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && page && language == "ar") ":P1" else "")
+        (if (views != null && page && language == "ar") (if (eyes != null) ":P2" else ":P1") else "")
 
     /**
      * 3.0.51: the subtitle read by its page and its picture ([PageReader]). A picture whose letters cannot be told from its
@@ -65,10 +69,10 @@ class LensEngine(
         val vr = views
         if (vr == null || language != "ar") return read(image).readingText(image.width, image.height)
         if (page) {
-            val reader = PageReader(vr, { read(it) }, "lens", looks)
+            val reader = PageReader(vr, { read(it) }, "lens", looks, letters, eyes)
             val got = reader.recognize(image)
             val own = reader.original ?: image
-            if (got != null) return if (got.sure) got.text else checked(own, got.picture, got.text, vr)
+            if (got != null) return if (got.sure || got.picture == null) got.text else checked(own, got.picture, got.text, vr)
             val shown = reader.enlarged ?: own
             val first = read(shown)
             return checked(own, first, first.readingText(shown.width, shown.height), vr)
@@ -245,11 +249,14 @@ class VisionEngine(
     /** Receives what Vision read for every image (the Vision report next to the SRT). */
     private val trace: ((Trace) -> Unit)? = null,
     /** 3.0.51: Arabic subtitles are read by their page beside their picture ([PageReader]); null: by the picture alone. */
-    private val views: ImageResampler? = null
-) : OcrEngine {
+    private val views: ImageResampler? = null,
+    /** 3.0.52: what tells the letters from the scene ([LetterEyes]); null: by their closed shapes alone. */
+    private val eyes: LetterEyes? = null
+) : OcrEngine, ReadsPages {
     override val kind = EngineKind.VISION
+    @Volatile override var letters: VideoLetters? = null
     override val cacheId = "vision:$language:${if (document) "doc" else "text"}:${model.ifEmpty { "stable" }}:c$CLASSIC_OCR_VERSION" +
-        (if (views != null && language == "ar") ":P1" else "")
+        (if (views != null && language == "ar") (if (eyes != null) ":P2" else ":P1") else "")
 
     /** Set once Google refused [model]: every later request uses the default model. */
     private val modelRefused = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -259,8 +266,8 @@ class VisionEngine(
 
     /** For the report: which model read the pictures. */
     fun modelNote(): String = when {
-        model.isEmpty() -> "المعتاد (builtin/stable)"
-        modelRefused.get() -> "الأحدث ($model) غير متاح لحسابك، فقرأ المعتاد (builtin/stable)"
+        model.isEmpty() -> "المستقر (builtin/stable)"
+        modelRefused.get() -> "الأحدث ($model) غير متاح لحسابك، فاستُعمل المستقر (builtin/stable)"
         else -> "الأحدث ($model)"
     }
 
@@ -364,7 +371,7 @@ class VisionEngine(
                 if (a.words.isNotEmpty()) DiagLog.i("vision", "${shown.name} words: " + VisionLayout.describe(a.words))
                 full.add(a.full); if (full.size == 1) conf = VisionLayout.confidence(a.words)
                 VisionLayout.asResult(a.words, shown.width, shown.height)
-            }, "vision")
+            }, "vision", null, letters, eyes)
             val got = reader.recognize(image)
             if (got != null) {
                 trace?.invoke(Trace(image.name, full.firstOrNull() ?: "", got.first, conf, got.again, got.again != null && PageReading.same(got.text, got.again), got.text.takeIf { it != (got.again ?: got.first) }))
@@ -600,6 +607,9 @@ object AiRecipe {
     /** What the model is told, for this style and subtitle language. */
     fun prompt(profile: AiProfile, lang: SubLang): String = if (lang == SubLang.ENGLISH) Prompts.ENGLISH_PROMPT else profile.prompt
 
+    /** 3.0.52: [prompt], and what the second picture is when the request has one ([PreparedImage.letters]). */
+    fun told(prompt: String, image: PreparedImage): String = if (image.letters == null) prompt else prompt.trimEnd() + "\n\n" + Prompts.LETTERS_NOTE
+
     /**
      * The thinking level sent. «minimal» on a model known to lack it (Gemini 4, Gemini 3.8: a 400 answer)
      * goes as «low» from the first request; any other model that refuses a level is lowered at its first
@@ -673,11 +683,11 @@ class GeminiEngine(
                 put("role", "user")
                 putJsonArray("parts") {
                     // v2.6: generate_content([OCR_SYSTEM_PROMPT, image])
-                    addJsonObject { put("text", prompt) }
-                    addJsonObject {
+                    addJsonObject { put("text", AiRecipe.told(prompt, image)) }
+                    for (one in listOfNotNull(image, image.letters)) addJsonObject {
                         putJsonObject("inlineData") {
-                            put("mimeType", image.mime)
-                            put("data", Base64.getEncoder().encodeToString(image.bytes))
+                            put("mimeType", one.mime)
+                            put("data", Base64.getEncoder().encodeToString(one.bytes))
                         }
                     }
                 }
@@ -904,11 +914,11 @@ class OpenRouterEngine(
                 put("role", "user")
                 putJsonArray("content") {
                     // the same order as Gemini's request (v2.6): the instructions, then the picture
-                    addJsonObject { put("type", "text"); put("text", prompt) }
-                    addJsonObject {
+                    addJsonObject { put("type", "text"); put("text", AiRecipe.told(prompt, image)) }
+                    for (one in listOfNotNull(image, image.letters)) addJsonObject {
                         put("type", "image_url")
                         putJsonObject("image_url") {
-                            put("url", "data:${image.mime};base64," + Base64.getEncoder().encodeToString(image.bytes))
+                            put("url", "data:${one.mime};base64," + Base64.getEncoder().encodeToString(one.bytes))
                             if (highResolution) put("detail", "high")
                         }
                     }

@@ -12,6 +12,7 @@ import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
@@ -105,6 +106,22 @@ class Settings(context: Context) {
     var visionDocument: Boolean
         get() = sp.getBoolean("vision_document", true)
         set(v) = putBool("vision_document", v)
+
+    /**
+     * 3.0.52: what the engine is given: the subtitle's letters told from the scene first, or the picture as it is. One choice
+     * for Google Lens and Vision (their reading gains by it), one for the AI engines (the picture, unless chosen).
+     */
+    var readingClassic: ReadingWay
+        get() = enumOf("reading_classic", ReadingWay.LETTERS)
+        set(v) = put("reading_classic", v.name)
+    var readingAi: ReadingWay
+        get() = enumOf("reading_ai", ReadingWay.PICTURE)
+        set(v) = put("reading_ai", v.name)
+    fun readingFor(kind: EngineKind): ReadingWay = when {
+        subLang != SubLang.ARABIC || kind == EngineKind.LOCAL -> ReadingWay.PICTURE
+        kind.isClassicOcr -> readingClassic
+        else -> readingAi
+    }
 
     /**
      * Google Lens / Vision text shape: as on screen (lines, dialogue dashes, punctuation, tashkeel). 3.0.48: the

@@ -203,9 +203,9 @@ private fun summary(vm: MainViewModel, rust: Boolean, gpu: Boolean, merge: Choic
     ).joinToString("\n")
 
 private fun imagesLabel(v: ImagesAfter): String = when (v) {
-    ImagesAfter.ASK -> "اسألني بعد كل استخراج"
-    ImagesAfter.KEEP -> "احتفظ بها"
-    ImagesAfter.DELETE -> "احذفها تلقائيًا"
+    ImagesAfter.ASK -> "السؤال بعد كل استخراج"
+    ImagesAfter.KEEP -> "الاحتفاظ بها"
+    ImagesAfter.DELETE -> "حذفها تلقائيًا"
 }
 
 /** The step's card: the ring of the three steps, which step this is, its title and what it decides. */

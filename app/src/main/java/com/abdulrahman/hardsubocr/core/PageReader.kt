@@ -4,12 +4,12 @@ package com.abdulrahman.hardsubocr.core
  * 3.0.51: reads the subtitle of a picture with a reader of text (Google Lens, Google Vision: [read], one request).
  *
  * One request shows it the subtitle's page — its letters alone, black on white ([SubtitlePage]) — above the picture they
- * come from, both enlarged. The same letters in both: read. Otherwise the page is read once more, alone, and [PageReading]
- * chooses.
+ * come from, both enlarged. The same letters in both: read. Otherwise a page is read once more, alone, and one reading is
+ * chosen.
  *
- * Measured with Google Lens on two whole episodes, letter for letter against texts checked by eye: of 498 lines of Lucky
- * Star 339 were right as 3.0.50 read them and 478 so; of 290 of the other 288 and 289; in 1.15 requests a line. Of 500
- * lines in five fonts at 720p and 1080p, their tallest letters 12 to 53 pixels high, 302 and 484 ([SubtitlePage.enough]).
+ * 3.0.52: the letters are told from the scene in two ways that know nothing of each other: by the networks ([eyes]), and by
+ * the closed shapes drawn in the line's colours ([SubtitlePage.draw]). The second request shows the other way's page; and
+ * what each page shows, letter by letter ([letters]), chooses among the readings and may put a letter of them right.
  */
 class PageReader(
     private val views: ImageResampler,
@@ -17,14 +17,20 @@ class PageReader(
     private val read: suspend (PreparedImage) -> LensProtocol.Result,
     /** The diagnostic file's tag, and who else is told what each view read. */
     private val tag: String,
-    private val looks: ((String) -> Unit)? = null
+    private val looks: ((String) -> Unit)? = null,
+    /** 3.0.52: the video's letters: what a page shows is kept there beside its reading, to judge it when all are read. */
+    private val letters: VideoLetters? = null,
+    private val eyes: LetterEyes? = null
 ) {
     /**
      * [text]: the reading. [sure]: two views read these letters, or the page did; otherwise it is the picture's alone.
      * [first], [again]: what the page read in the first request, and alone (null: no second one was needed).
-     * [picture]: what was read of the picture.
+     * [picture]: what was read of the picture, where it was shown.
      */
-    class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result)
+    class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result?)
+
+    /** A page made of a picture, and the picture it lies over, of the same size; [byEyes]: made by the networks; [colour]: of most of its letters (r, g, b). */
+    class Sheet(val page: SubtitlePage.Page, val picture: Pixels, val byEyes: Boolean, val colour: IntArray? = null)
 
     /** The picture as it came, no larger than a reader takes it: for a closer look at parts of it. */
     var original: PreparedImage? = null
@@ -34,66 +40,169 @@ class PageReader(
     var enlarged: PreparedImage? = null
         private set
 
+    /** The pages of [own] (its lines' colours known, [inks], or not), the one to read first first; and the picture enlarged. */
+    fun sheets(own: Pixels, inks: List<IntArray>): Pair<List<Sheet>, Pixels> {
+        // a line of a video comes cut and enlarged ([SubtitlePage.shown]); a picture alone is enlarged here, and stays whole:
+        // what is found of its line, with nothing learned before it, may be another text
+        var plain = own; var big = own; var of = inks
+        if (of.isEmpty()) {
+            val f = SubtitlePage.scale(own.w, own.h)
+            plain = SubtitlePage.scaled(own, f); big = plain; of = SubtitlePage.inksIn(plain)
+            val s = SubtitlePage.enough(own.w, own.h, SubtitlePage.scaled(of, 1 / f))
+            if (s > f) { big = SubtitlePage.scaled(own, s); of = SubtitlePage.scaled(of, s / f) }
+        }
+        val shapes = runCatching { SubtitlePage.draw(big.argb, big.w, big.h, of) }.getOrNull()
+            ?.let { Sheet(it, big, false, of.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3)) }
+        val seen = eyes?.let { e ->
+            runCatching {
+                e.look(own, SubtitlePage.scaled(of, own.h.toFloat() / big.h), inks.isNotEmpty())?.let { q ->
+                    val k = q.p.h.toFloat() / own.h
+                    e.page(q, inks.map { intArrayOf(Math.round(it[5] * k), Math.round(it[7] * k)) })?.let { Sheet(it, q.p, true, q.inks.maxByOrNull { i -> i.n }?.letters) }
+                }
+            }.getOrNull()
+        }
+        return listOfNotNull(seen, shapes) to plain
+    }
+
+    /** What one request, or two, read of a page and of the picture under it; [h]: as high as each was, [up]: half the band between them. */
+    class Both(val page: LensProtocol.Result, val picture: LensProtocol.Result, val h: Int, val up: Int)
+
+    suspend fun both(s: Sheet, name: String): Both? {
+        val page = s.page; val big = s.picture
+        // both views in one request when they fit, each in its own otherwise
+        if (page.h * 2 + SubtitlePage.GAP > maxOf(LensProtocol.MAX_DIMENSION, page.w)) return Both(
+            read(views.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 95, "$name [النص]") ?: return null),
+            read(views.jpeg(SubtitlePage.fitted(big), 92, name) ?: return null), page.h, 0
+        )
+        val up = SubtitlePage.GAP / 2     // each part of the request takes half of the band between them
+        val st = SubtitlePage.stack(page, big)
+        val got = read(views.jpeg(SubtitlePage.fitted(st), 93, "$name [النص والصورة]") ?: return null)
+        val mid = (page.h + up).toFloat() / st.h
+        return Both(got.part(0f, mid), got.part(mid, 1f), page.h + up, up)
+    }
+
+    /** What one request reads of several pictures put one above another ([parts]), each by itself. */
+    suspend fun together(parts: List<Pixels>, name: String): List<LensProtocol.Result>? {
+        val w = parts.maxOf { it.w }; val h = parts.sumOf { it.h } + SubtitlePage.GAP * (parts.size - 1)
+        val all = IntArray(w * h) { -1 }; var y = 0
+        for (q in parts) { for (r in 0 until q.h) System.arraycopy(q.argb, r * q.w, all, (y + r) * w, q.w); y += q.h + SubtitlePage.GAP }
+        val got = read(views.jpeg(SubtitlePage.fitted(Pixels(all, w, h)), 93, name) ?: return null)
+        y = 0
+        return parts.map { q -> got.part(y.toFloat() / h, (y + q.h).toFloat() / h, q.w.toFloat() / w).also { y += q.h + SubtitlePage.GAP } }
+    }
+
+    /** A page read by itself, without its tashkeel: a mark that is a stroke of the scene makes one letter of another. */
+    suspend fun alone(page: SubtitlePage.Page, name: String, size: Float = 1f): String? {
+        val p = SubtitlePage.scaled(SubtitlePage.fitted(Pixels(page.bare, page.w, page.h)), size)
+        return views.jpeg(p, 95, "$name [النص وحده]")?.let { text(read(it), page, page.h) }
+    }
+
     /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
     suspend fun recognize(image: PreparedImage): Reading? {
         val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
         original = if (maxOf(own.w, own.h) <= LensProtocol.MAX_DIMENSION) image else views.jpeg(SubtitlePage.fitted(own), 92, image.name)
-        // a line of a video comes cut and enlarged ([SubtitlePage.shown]); a picture alone is enlarged here, and stays whole:
-        // what is found of its line, with nothing learned before it, may be another text
-        var plain = own; var big = own; var inks = image.inks
-        if (inks.isEmpty()) {
-            val f = SubtitlePage.scale(own.w, own.h)
-            plain = SubtitlePage.scaled(own, f); big = plain; inks = SubtitlePage.inksIn(plain)
-            val s = SubtitlePage.enough(own.w, own.h, SubtitlePage.scaled(inks, 1 / f))
-            if (s > f) { big = SubtitlePage.scaled(own, s); inks = SubtitlePage.scaled(inks, s / f) }
-        }
-        val page = runCatching { SubtitlePage.draw(big.argb, big.w, big.h, inks) }.getOrNull()
-        if (page == null) { enlarged = if (plain === own) original else views.jpeg(SubtitlePage.fitted(plain), 92, image.name); return null }
+        val (sheets, plain) = sheets(own, image.inks)
+        if (sheets.isEmpty()) { enlarged = if (plain === own) original else views.jpeg(SubtitlePage.fitted(plain), 92, image.name); return null }
+        val net = sheets.firstOrNull { it.byEyes }; val shapes = sheets.firstOrNull { !it.byEyes }
+        val seen = letters?.let { l -> runCatching { l.see(net?.page, shapes?.page) }.getOrNull() }
+        colour = image.inks.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3) ?: sheets[0].colour
+        return if (net != null && shapes != null) byTwo(image.name, net, shapes, seen) else byOne(image.name, sheets[0], seen)
+    }
 
-        // both views in one request when they fit, each in its own otherwise
-        val stacked = page.h * 2 + SubtitlePage.GAP <= maxOf(LensProtocol.MAX_DIMENSION, page.w)
-        val up = if (stacked) SubtitlePage.GAP / 2 else 0     // each part of the request takes half of the band between them
-        val pagePart: LensProtocol.Result; val picturePart: LensProtocol.Result
-        if (stacked) {
-            val s = SubtitlePage.stack(page, big)
-            val got = read(views.jpeg(SubtitlePage.fitted(s), 93, image.name + " [النص والصورة]") ?: return null)
-            val mid = (page.h + up).toFloat() / s.h
-            pagePart = got.part(0f, mid); picturePart = got.part(mid, 1f)
-        } else {
-            pagePart = read(views.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 95, image.name + " [النص]") ?: return null)
-            picturePart = read(views.jpeg(SubtitlePage.fitted(big), 92, image.name) ?: return null)
+    /** What the line's letters are drawn in: lines of one colour are lines of one font ([VideoLetters]). */
+    private var colour: IntArray? = null
+
+    /**
+     * Both pages in one request, one above the other: made in two ways that know nothing of each other, they seldom show the
+     * same wrong letter, and most lines need no more. Where they are read otherwise, the shapes' page is read alone; and
+     * where that leaves a doubt, the networks' page above the picture.
+     */
+    private suspend fun byTwo(name: String, net: Sheet, shapes: Sheet, seen: VideoLetters.Seen?): Reading? {
+        val n = net.page; val c = shapes.page
+        val pair = together(listOf(Pixels(n.argb, n.w, n.h), Pixels(c.argb, c.w, c.h)), "$name [النص بطريقتين]") ?: return null
+        val a = text(pair[0], n, n.h); val b = text(pair[1], c, c.h)
+        val looks = arrayListOf(LetterCheck.Look(a, LetterCheck.Look.NET), LetterCheck.Look(b, LetterCheck.Look.SHAPES))
+        val rowLeft = PageReading.rowLeft(pair[0].arabicWordBoxes(n.w, n.h), n) || PageReading.rowLeft(pair[1].arabicWordBoxes(c.w, c.h), c)
+        if (PageReading.letters(a).isNotEmpty() && PageReading.same(a, b) && !rowLeft) {
+            val text = PageReading.whole(b, listOf(a))
+            if (seen != null) letters?.add(VideoLetters.Line(name, seen, looks, text, true, colour))
+            return Reading(text, true, a, null, null)
         }
-        val h = page.h + up
-        val a = text(pagePart, page, h)
-        val b = picturePart.readingText(big.w, h)
+        val again = alone(c, name, if (rowLeft) SMALLER else 1f)
+        if (again != null) looks.add(LetterCheck.Look(again, LetterCheck.Look.SHAPES))
+        var best = choose(looks, seen)
+        var picture: LensProtocol.Result? = null; var lost = false
+        if (best == null || best.by < DOUBT || rowLeft) {
+            val got = both(net, name)
+            if (got != null) {
+                picture = got.picture
+                val p = got.picture.readingText(net.picture.w, got.h)
+                looks.add(LetterCheck.Look(text(got.page, n, got.h), LetterCheck.Look.NET)); looks.add(LetterCheck.Look(p, LetterCheck.Look.PICTURE))
+                best = choose(looks, seen)
+                // a part of the line on neither page: the picture's reading has it
+                val words = got.picture.arabicWordBoxes(net.picture.w, got.h).map { intArrayOf(it[0], it[1] - got.up, it[2], it[3] - got.up, it[4]) }
+                val k = c.w.toFloat() / net.picture.w
+                lost = PageReading.lost(words, n) && PageReading.lost(words.map { q -> IntArray(5) { if (it < 4) Math.round(q[it] * k) else q[it] } }, c) &&
+                    PageReading.letters(p).length >= PageReading.letters(best?.look?.text ?: "").length + 3
+                if (lost) best = LetterCheck.Choice(looks.last(), 0.0)
+            }
+        }
+        val kept = best?.look ?: LetterCheck.Look("", LetterCheck.Look.PICTURE)
+        val chosen = if (c.faint && kept.of == LetterCheck.Look.SHAPES && picture != null) PageReading.mended(kept.text, looks.last().text) else kept.text
+        val text = PageReading.whole(chosen, looks.map { it.text })
+        tell(name, looks, lost, c.faint, text)
+        val sure = kept.of != LetterCheck.Look.PICTURE || looks.any { it.of != LetterCheck.Look.PICTURE && PageReading.same(it.text, text) }
+        if (seen != null && !lost && PageReading.letters(text).isNotEmpty()) letters?.add(VideoLetters.Line(name, seen, looks, text, false, colour))
+        return Reading(text, sure && PageReading.letters(text).isNotEmpty(), a, again, picture)
+    }
+
+    /** One page only: above the picture it comes from; and alone, where the two are not read the same. */
+    private suspend fun byOne(name: String, sheet: Sheet, seen: VideoLetters.Seen?): Reading? {
+        val page = sheet.page; val of = if (sheet.byEyes) LetterCheck.Look.NET else LetterCheck.Look.SHAPES
+        val got = both(sheet, name) ?: return null
+        val picturePart = got.picture; val h = got.h
+        val a = text(got.page, page, h)
+        val b = picturePart.readingText(sheet.picture.w, h)
         // a whole row of the page may stay unread beside another: at another size it is seen
-        val rowLeft = PageReading.letters(a).isNotEmpty() && PageReading.rowLeft(pagePart.arabicWordBoxes(page.w, h), page)
-        if (PageReading.letters(a).isNotEmpty() && !rowLeft && PageReading.same(a, b)) return Reading(whole(a, listOf(b)), true, a, null, picturePart)
-
-        // the page alone, without its tashkeel: a mark that is a stroke of the scene makes one letter of another
-        val alone = SubtitlePage.scaled(SubtitlePage.fitted(Pixels(page.bare, page.w, page.h)), if (rowLeft) SMALLER else 1f)
-        val again = views.jpeg(alone, 95, image.name + " [النص وحده]")?.let { text(read(it), page, page.h) }
-        val words = picturePart.arabicWordBoxes(big.w, h).map { intArrayOf(it[0], it[1] - up, it[2], it[3] - up, it[4]) }
+        val rowLeft = PageReading.letters(a).isNotEmpty() && PageReading.rowLeft(got.page.arabicWordBoxes(page.w, h), page)
+        if (PageReading.letters(a).isNotEmpty() && !rowLeft && PageReading.same(a, b)) {
+            val text = PageReading.whole(a, listOf(b))
+            if (seen != null) letters?.add(VideoLetters.Line(name, seen, listOf(LetterCheck.Look(a, of), LetterCheck.Look(b, LetterCheck.Look.PICTURE)), text, true, colour))
+            return Reading(text, true, a, null, picturePart)
+        }
+        val again = alone(page, name, if (rowLeft) SMALLER else 1f)
+        val words = picturePart.arabicWordBoxes(sheet.picture.w, h).map { intArrayOf(it[0], it[1] - got.up, it[2], it[3] - got.up, it[4]) }
         val lost = PageReading.lost(words, page)
-        val all = listOfNotNull(a, again, b)
         val chosen = PageReading.choose(a, b, again, lost)
-        val kept = whole(if (page.faint) PageReading.mended(chosen, b) else chosen, all)
-        val line = "النص «${short(a)}» | الصورة «${short(b)}» | النص وحده «${short(again ?: "")}»${if (lost) " (ناقص)" else ""}${if (page.faint) " (إطار خافت)" else ""} → «${short(kept)}»"
-        DiagLog.i(tag, "${image.name} views: $line")
-        looks?.invoke(line)
+        val looks = listOfNotNull(LetterCheck.Look(a, of), again?.let { LetterCheck.Look(it, of) }, LetterCheck.Look(b, LetterCheck.Look.PICTURE))
+        val kept = PageReading.whole(if (page.faint) PageReading.mended(chosen, b) else chosen, looks.map { it.text })
+        tell(name, looks, lost, page.faint, kept)
         val sure = PageReading.letters(kept).isNotEmpty() && (PageReading.same(kept, a) || again != null && PageReading.same(kept, again))
+        if (seen != null && !lost && sure) letters?.add(VideoLetters.Line(name, seen, looks, kept, false, colour))
         return Reading(kept, sure, a, again, picturePart)
     }
 
-    /** [text] with what another reading of it saw and it has not: a dialogue's dashes, tashkeel. */
-    private fun whole(text: String, others: List<String>): String = PageReading.withTashkeel(ClassicShape.restoreDashes(text, others), others)
+    /** Without the reader network: what most looks read, the shapes' page first among equals. */
+    private fun choose(looks: List<LetterCheck.Look>, seen: VideoLetters.Seen?): LetterCheck.Choice? =
+        if (seen != null) letters?.choose(looks, seen) else LetterCheck(0L, "").choose(looks, null)
 
-    private fun text(r: LensProtocol.Result, page: SubtitlePage.Page, h: Int): String =
+    private fun tell(name: String, looks: List<LetterCheck.Look>, lost: Boolean, faint: Boolean, kept: String) {
+        val names = arrayOf("الصورة", "النص بالشكل", "النص باللون")
+        val line = looks.joinToString(" | ") { "${names[it.of]} «${short(it.text)}»" } + (if (lost) " (ناقص)" else "") + (if (faint) " (إطار خافت)" else "") + " → «${short(kept)}»"
+        DiagLog.i(tag, "$name views: $line")
+        looks.let { this.looks?.invoke(line) }
+    }
+
+    fun text(r: LensProtocol.Result, page: SubtitlePage.Page, h: Int): String =
         ClassicViews.arabicForms(SubtitlePage.dashes(SubtitlePage.alefs(r, page, h), page, h).readingText(page.w, h))
 
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
 
-    private companion object { const val SMALLER = 0.75f }
+    companion object {
+        private const val SMALLER = 0.75f
+        /** The readings' lead (natural logarithm) under which one more look is taken. */
+        @JvmField var DOUBT = 10.0
+    }
 }
 
 /**
@@ -102,8 +211,14 @@ class PageReader(
  * of another colour, or with no outline to close them in), or read nothing.
  */
 object PageReading {
+    /** [text] with what another reading of it saw and it has not: a dialogue's dashes, tashkeel. */
+    fun whole(text: String, others: List<String>): String = withTashkeel(ClassicShape.restoreDashes(text, others), others)
+
     /** The letters of [t] alone: no spaces, marks or tashkeel, and the letters readers take for one another as one. */
-    fun letters(t: String): String = ClassicViews.plain(ClassicViews.key(ClassicViews.arabicForms(t))).replace(" ", "")
+    fun letters(t: String): String = ClassicViews.plain(ClassicViews.key(ClassicViews.arabicForms(ours(t)))).replace(" ", "")
+
+    /** The lines of [t] that can be the subtitle's: a line with no Arabic letter is another text of the picture, and is not kept ([Cleaner]). */
+    fun ours(t: String): String = if ('\n' !in t || !ArabicText.hasArabic(t)) t else t.split('\n').filter { ArabicText.hasArabic(it) }.joinToString("\n")
 
     /** Two readings of the same words. */
     fun same(a: String, b: String): Boolean = letters(a) == letters(b)

@@ -8,9 +8,13 @@ import com.abdulrahman.hardsubocr.core.ImagePreparer
 import com.abdulrahman.hardsubocr.core.ImageV26
 import com.abdulrahman.hardsubocr.core.LensProtocol
 import com.abdulrahman.hardsubocr.core.OcrError
+import com.abdulrahman.hardsubocr.core.PageReader
+import com.abdulrahman.hardsubocr.core.Pixels
 import com.abdulrahman.hardsubocr.core.PngGray
 import com.abdulrahman.hardsubocr.core.PreparedImage
+import com.abdulrahman.hardsubocr.core.SavedPicture
 import com.abdulrahman.hardsubocr.core.SubtitleFrame
+import com.abdulrahman.hardsubocr.core.SubtitlePage
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import java.io.ByteArrayOutputStream
 
@@ -28,10 +32,28 @@ class AndroidImagePreparer(
     private val enhance: Boolean = false,
     private val cropBand: Boolean = true,
     /** 3.0.51: the reader (Lens, Vision) sizes what it sends by itself: it gets the picture as it is, up to [OWN_PIXELS]. */
-    private val own: Boolean = false
+    private val own: Boolean = false,
+    /** 3.0.52: an AI engine is to see the subtitle's letters alone too, beside the picture ([PreparedImage.letters]): what makes their page. */
+    private val pages: PageReader? = null
 ) : ImagePreparer {
 
     override fun prepare(bytes: ByteArray, nameHint: String, kind: EngineKind): PreparedImage {
+        // 3.0.52: a picture this app saved from a video carries what its line is best read from (SavedPicture)
+        if (own) SavedPicture.of(bytes)?.let { r -> return prepared(r.jpeg, nameHint, kind, r.inks) }
+        val bare = SavedPicture.bare(bytes)
+        val image = prepared(bare, nameHint, kind, emptyList())
+        return if (pages == null || kind.isClassicOcr) image else PreparedImage(image.bytes, image.mime, image.width, image.height, image.name, letters = lettersOf(bytes, bare, nameHint))
+    }
+
+    /** The letters of the subtitle alone, black on white: from what the app saved with the picture, or from the picture. */
+    private fun lettersOf(bytes: ByteArray, bare: ByteArray, name: String): PreparedImage? = runCatching {
+        val r = SavedPicture.of(bytes)
+        val px = AndroidResampler.pixels(PreparedImage(r?.jpeg ?: bare, "image/jpeg", 0, 0, name)) ?: return null
+        val page = pages!!.sheets(px, r?.inks ?: emptyList()).first.firstOrNull()?.page ?: return null
+        AndroidResampler.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 92, "$name [النص وحده]")
+    }.getOrNull()
+
+    private fun prepared(bytes: ByteArray, nameHint: String, kind: EngineKind, inks: List<IntArray>): PreparedImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val w = bounds.outWidth
@@ -47,7 +69,7 @@ class AndroidImagePreparer(
         return when {
             own && kind.isClassicOcr -> {
                 val f = Math.sqrt(OWN_PIXELS / (w.toDouble() * h))
-                if (f >= 1) PreparedImage(bytes, mime, w, h) else encodeJpeg(bytes, w, h, (longest * f).toInt())
+                if (f >= 1) PreparedImage(bytes, mime, w, h, inks = inks) else encodeJpeg(bytes, w, h, (longest * f).toInt())
             }
             // Google Lens: the JPEG as it came, or encoded once (see above)
             kind == EngineKind.LENS -> {

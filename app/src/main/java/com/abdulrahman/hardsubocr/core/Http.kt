@@ -51,6 +51,12 @@ enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION, LOCAL }
  */
 val EngineKind.isClassicOcr: Boolean get() = this == EngineKind.LENS || this == EngineKind.VISION
 
+/**
+ * 3.0.52: what an engine is given to read of an Arabic subtitle: its letters told from the scene first, on the phone
+ * ([PageReader]), or the picture as it is, in one request.
+ */
+enum class ReadingWay { LETTERS, PICTURE }
+
 /** 3.0.48: engines whose answer to the same picture can change (Gemini, OpenRouter): an empty one is read again. */
 val EngineKind.rereadsEmpty: Boolean get() = this == EngineKind.GEMINI || this == EngineKind.OPENROUTER
 
@@ -70,7 +76,9 @@ class PreparedImage(
     /** Image name, only for the diagnostic file. */
     val name: String = "",
     /** 3.0.51: how its subtitle is drawn, where the video engine learned it ([LetterTrack.Line.inks], in this picture's pixels). */
-    val inks: List<IntArray> = emptyList()
+    val inks: List<IntArray> = emptyList(),
+    /** 3.0.52: for an AI engine asked to read by the letters: the same subtitle's letters alone, black on white, a second picture of the request. */
+    val letters: PreparedImage? = null
 )
 
 /** 3.0.51: a picture's pixels (ARGB). */

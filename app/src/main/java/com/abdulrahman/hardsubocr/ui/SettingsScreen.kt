@@ -180,7 +180,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             ).filterNotNull().joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
-                if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج ضبطًا ليكمل والشاشة مطفأة", last = true)
+                if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج إلى ضبط ليكتمل العمل والشاشة مطفأة", last = true)
         }
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
             Entry(SettingsPage.MERGE, onOpen, selected, vm.mergeLabel(u.merge))
@@ -299,46 +299,46 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
             SettingsCard("المحرك") {
                 // 3.0.51: what the engine does, a point at a time (it was one long paragraph)
-                Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها فقط.", style = MaterialTheme.typography.bodyMedium)
+                Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها.", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(6.dp))
                 PointLine("البداية", "أول إطار تظهر فيه حروف السطر. وإن دخل السطر بالتلاشي فمن الإطار الذي بدأت فيه حروفه بالظهور.")
                 PointLine("النهاية", "أول إطار تغيب عنه حروف السطر.")
                 PointLine("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
-                PointLine("ما يُعد ترجمة", "يتعلم المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها. أسماء الشارة والشعارات وكتابة المشهد لا تقطع السطر.")
+                PointLine("تمييز الترجمة", "يستنتج المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها، ليفرّق بينها وبين أسماء الشارة والشعارات وكتابة المشهد.")
                 PointLine("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
-                PointLine("أكثر من منطقة", "إن كانت شخصية ثانوية تتكلم في أعلى الفيديو فأضف لسطورها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
+                PointLine("أكثر من منطقة", "إن ظهرت سطور أخرى في أعلى الفيديو فأضف لها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     // the shortest line it catches: the time the same letters must stay to begin one
-                    StatTile("أقصر سطر", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أقصر مدة للسطر", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                     StatTile("أطول انقطاع داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا يحتاج المحرك إلى ضبط. الحروف الداكنة على خلفية فاتحة، وخيارها في شاشة المنطقة، تُكشف بطريقة أخرى وللمنطقة الأولى وحدها.")
+                Hint("لا يحتاج المحرك إلى إعداد. وللترجمة الداكنة على خلفية فاتحة خيار في شاشة «منطقة الترجمة»، يعمل مع المنطقة الأولى فقط.")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(
                     listOf(
-                        ChoiceItem(ImagesAfter.ASK, "اسألني بعد كل استخراج", "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
-                        ChoiceItem(ImagesAfter.KEEP, "احتفظ بها", "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
-                        ChoiceItem(ImagesAfter.DELETE, "احذفها تلقائيًا", "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
+                        ChoiceItem(ImagesAfter.ASK, "السؤال بعد كل استخراج", "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
+                        ChoiceItem(ImagesAfter.KEEP, "الاحتفاظ بها", "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
+                        ChoiceItem(ImagesAfter.DELETE, "حذفها تلقائيًا", "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
                     ),
                     vm.imagesAfter
                 ) { vm.chooseImagesAfter(it) }
             }
             SettingsCard("المعالج المركزي") {
                 SwitchRow(
-                    "المحرك السريع (Rust)",
-                    "تحليل كل إطار بكود Rust أصلي على أنوية جوالك (تعليمات NEON على arm64)، ومتابعة الأسطر على خيط مستقل بينما يُفك ترميز الإطار التالي. يُقارن Rust بكود Kotlin بكسلًا بكسل أثناء التحليل، وأي اختلاف يوقفه، ولا يبقى إلا إن كان أسرع. أطفئه لتعود إلى طريقة 3.0.33 كما هي وتقارن السرعة على الحلقة نفسها.",
+                    "التحليل بكود أصلي (Rust)",
+                    "يحلل الإطارات بكود أصلي على أنوية المعالج المركزي، وهو أسرع عادةً. يقارن التطبيق نتيجته بالطريقة الأساسية (Kotlin) أثناء التحليل، ويرجع إليها تلقائيًا إن اختلفت النتيجة أو لم يكن أسرع على جهازك.",
                     u.rust
                 ) { u.rust = it; s.rust = it }
                 val info = remember { com.abdulrahman.hardsubocr.core.RustLetters.info }
-                Hint(info ?: "مكتبة Rust غير متاحة على هذا الجهاز: يعمل Kotlin.")
+                Hint(info ?: "المكتبة الأصلية غير متاحة على هذا الجهاز، فتعمل الطريقة الأساسية.")
             }
             SettingsCard("المعالج الرسومي") {
                 SwitchRow(
-                    "تسريع Vulkan",
-                    "التحليل يعمل على معالج جوالك الرسومي (Adreno وغيره) عبر تعريفه. يُقارن بالمعالج المركزي بكسلًا بكسل، وأي اختلاف يوقفه.",
+                    "التحليل على المعالج الرسومي (Vulkan)",
+                    "يحلل الإطارات على المعالج الرسومي في جهازك. يقارن التطبيق نتيجته بالمعالج المركزي، ويتوقف عن استعماله إن اختلفت.",
                     u.gpu
                 ) { u.gpu = it; s.gpu = it }
                 Spacer(Modifier.height(6.dp))
@@ -366,9 +366,9 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
 
         SettingsPage.SRT -> {
             SettingsCard(null) {
-                SwitchRow("UTF-8 مع BOM", "تحتاجه بعض برامج ويندوز لتظهر العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
+                SwitchRow("UTF-8 مع BOM", "تحتاج إليه بعض برامج ويندوز لتعرض العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
                 SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
-                SwitchRow("استبدال الملف إن وُجد", "عند الإيقاف يُحفظ باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+                SwitchRow("استبدال الملف إن وُجد", "إن كان الخيار متوقفًا حُفظ الملف باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
             }
             SettingsCard("الترميز") {
                 SwitchRow(
@@ -430,35 +430,36 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             }
         }
 
-        SettingsPage.ABOUT -> SettingsCard(null) {
-            Text("HardSub Arabic OCR — Android ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Hint(
-                "يستخرج الترجمة المدمجة في الفيديو ويحوّلها إلى ملف SRT. " +
-                    "يكتشف الترجمة في الفيديو مباشرة بطريقة مصمَّمة للخط العربي، ثم يقرأ النص بالمحرك الذي تختاره: " +
-                    "Google Lens أو Google Cloud Vision أو Gemini أو OpenRouter، أو نموذج محلي تختاره يعمل على جوالك. ويقرأ أيضًا مجلدات صور الترجمة التي تحمل أسماؤها التوقيت (كما يحفظها VideoSubFinder)."
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "مفاتيح API محفوظة مشفّرة على جهازك، ولا تُرسل إلا إلى الخدمة التي تختارها.",
-                style = MaterialTheme.typography.bodySmall
-            )
-            Spacer(Modifier.height(12.dp))
-            CommunityLink()
-            Spacer(Modifier.height(12.dp))
-            val context = LocalContext.current
-            if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
-                Hint("خط التطبيق: ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
+        // 3.0.52: rewritten for everyone the app reaches: what it does and where, what leaves the phone, whose work it stands on
+        SettingsPage.ABOUT -> {
+            SettingsCard(null) {
+                Text("HardSub OCR ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text("يستخرج الترجمة المدمجة في الفيديو إلى ملف SRT. مصمَّم للترجمة العربية ويدعم الإنجليزية.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(8.dp))
+                PointLine("التوقيت", "تُحلَّل إطارات الفيديو على جهازك، ولا يُرسل الفيديو نفسه إلى أي خدمة.")
+                PointLine("القراءة", "بالمحرك الذي تختاره: Google Lens أو Google Cloud Vision أو Gemini أو OpenRouter، أو نموذج محلي على جهازك.")
+                PointLine("المصادر", "فيديو، أو صور تحمل أسماؤها التوقيت بصيغة VideoSubFinder.")
+                PointLine("الخصوصية", "تُرسل صور الترجمة وحدها، وإلى الخدمة التي تختارها فقط. ومفاتيح API محفوظة مشفّرة على جهازك.")
+                Spacer(Modifier.height(4.dp))
+                Hint("قد تخطئ القراءة الآلية في بعض الكلمات، فراجع الملف قبل نشره.")
+                Spacer(Modifier.height(12.dp))
+                CommunityLink()
             }
-            // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
-            Hint("الزجاج السائل في التطبيق كله (الشريط والزر الرئيسي وعدسة كل اختيار ومفاتيح التشغيل): نقلٌ لمشروع liquid-glass للمطوّر Bilal Abdullah Gürşen ‏(ترخيص MIT) — مظلّله وأرقامه ونوابضه — إلى محرك رسوم أندرويد.")
-            Spacer(Modifier.height(8.dp))
-            // 3.0.28: the video player brings GPL-3.0 binaries; the app is distributed under GPL-3.0
-            Hint(
-                "مشغّل الفيديو في قسم التحرير ومنطقة الترجمة: libmpv-android ‏(mpv ‏0.41، FFmpeg ‏8.1، libass، HarfBuzz، FriBidi، FreeType، fontconfig)، " +
-                    "وملفاته المبنية مرخّصة بـ GPL-3.0، فهذا التطبيق موزّع بترخيص GNU GPL-3.0، وكوده في github.com/Nassr199/OCR."
-            )
-            Hint("أدوات الاتجاه والاستبدال المتعدد والبحث والاستبدال منقولة عن Subtitle Edit (Nikolaj Olsson).")
+            SettingsCard("المكوّنات والتراخيص") {
+                val context = LocalContext.current
+                // 3.0.28: the video player brings GPL-3.0 binaries; the app is distributed under GPL-3.0
+                PointLine("التطبيق", "مفتوح المصدر بترخيص GNU GPL-3.0، وكوده في github.com/Nassr199/OCR.")
+                PointLine("مشغّل الفيديو", "libmpv-android ‏(mpv ‏0.41، FFmpeg ‏8.1، libass، HarfBuzz، FriBidi، FreeType، fontconfig)، بترخيص GPL-3.0.")
+                // 3.0.52: trained with tools/letters (sources and licences: NOTICE.md)
+                PointLine("عزل النص", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. مصادرها في ملف NOTICE.md.")
+                PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
+                // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
+                PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")
+                if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
+                    PointLine("خط الواجهة", "ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
+                }
+            }
         }
     }
 }

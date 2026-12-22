@@ -75,6 +75,18 @@ sentences) are used as its authors publish them; and PaddleOCR-VL 1.8 (PaddlePad
 huggingface.co/PaddlePaddle), Apache-2.0, given its published task prompt «OCR:». Any other model a user
 brings in keeps its own licence.
 
+3.0.52: the three small networks that tell a subtitle's letters from the scene and read them (`app/src/main/assets/nets`)
+are the app's own: they were trained from nothing with `tools/letters`, on lines of Arabic text drawn by a program over
+open pictures. No subtitle, frame or picture of a user's was used. None of the material below is shipped; it was:
+
+- the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1), and the KACST,
+  Arabeyes, FarsiWeb and DejaVu fonts packaged by Debian;
+- the pictures behind them: GPT_Storybook_Anime_Style_Images and GPT_Watercolor_Anime_Style_Images (neonforestmist, on
+  Hugging Face; Apache-2.0); Pepper&Carrot by David Revoy (www.peppercarrot.com; CC BY 4.0); and frames of the Blender
+  Foundation's open films Elephants Dream, Sintel, Tears of Steel and Caminandes (CC BY);
+- the words: the Arabic list of FrequencyWords (Hermit Dave, github.com/hermitdave/FrequencyWords; CC BY-SA 4.0), made from
+  the OpenSubtitles corpus, together with words made up at random.
+
 ## Not covered by the GPL / خارج ترخيص GPL
 
 The Thmanyah Sans font (© Thmanyah) is used under its own licence and is not part of the GPL-licensed

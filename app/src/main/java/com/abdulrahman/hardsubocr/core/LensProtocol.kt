@@ -106,12 +106,12 @@ object LensProtocol {
         /**
          * 3.0.15: what Lens read in a band of a picture made of two views one above the other (from [y0]
          * to [y1], fractions of its height), as if Lens had read that view alone: its lines, with their
-         * boxes as fractions of the band.
+         * boxes as fractions of the band. [across] (3.0.52): of the picture's width, what the view takes, from its left.
          */
-        fun part(y0: Float, y1: Float): Result {
+        fun part(y0: Float, y1: Float, across: Float = 1f): Result {
             val span = (y1 - y0).coerceAtLeast(1e-6f)
             fun inside(b: Box?) = b != null && b.cy >= y0 && b.cy < y1
-            fun moved(b: Box?) = b?.let { Box(it.cx, (it.cy - y0) / span, it.w, it.h / span, it.rotation) }
+            fun moved(b: Box?) = b?.let { Box(it.cx / across, (it.cy - y0) / span, it.w / across, it.h / span, it.rotation) }
             val ps = paragraphs.mapNotNull { pg ->
                 val ls = pg.lines.filter { inside(it.box) }.map { l -> Line(l.text, moved(l.box), l.words.map { w -> Word(w.text, w.sep, moved(w.box)) }) }
                 if (ls.isEmpty()) null else Paragraph(ls, moved(pg.box))

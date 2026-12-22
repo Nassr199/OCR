@@ -437,14 +437,14 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_500)
     }
 
-    /** 3.0.51: how Google Lens and Google Vision read a subtitle, in their panels. */
+    /** 3.0.52: what the engines are given to read of a subtitle: its letters, or the picture as it is. */
     private fun readingShot(name: String, engine: com.abdulrahman.hardsubocr.core.EngineKind, setup: (MainViewModel) -> Unit = {}) =
         shot(name, Tab.EXTRACT, setup = { vm -> vm.chooseEngine(engine); setup(vm) }) {
-            if (rule.onAllNodesWithText("طريقة القراءة").fetchSemanticsNodes().isEmpty()) {
+            if (rule.onAllNodesWithText("معالجة الصورة").fetchSemanticsNodes().isEmpty()) {
                 rule.onNodeWithText("محرك القراءة").performClick()
                 rule.mainClock.advanceTimeBy(1_500)
             }
-            rule.onNodeWithText("المطابقة").performScrollTo()
+            rule.onNodeWithText("الصورة الأصلية").performScrollTo()
             rule.mainClock.advanceTimeBy(800)
         }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29b_lens_reading() =
@@ -946,9 +946,9 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_82_setup_images() = setupShot("phone_82_setup_images", 2)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_83_setup_done() = setupShot("phone_83_setup_done", 3)
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_84_setup_light() = setupShot("phone_84_setup_light", 0, light = true)
-    /** The merge step with «بدون دمج» chosen: the example's file gets the four images as they are. */
+    /** The merge step with «بلا دمج» chosen: the example's file gets the four images as they are. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_85_setup_merge_none() = setupShot("phone_85_setup_merge_none", 1) {
-        rule.onNodeWithText("بدون دمج إطلاقًا").performScrollTo().performClick()
+        rule.onAllNodesWithText("بلا دمج")[0].performScrollTo().performClick()
         rule.mainClock.advanceTimeBy(1_500)
     }
     /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */

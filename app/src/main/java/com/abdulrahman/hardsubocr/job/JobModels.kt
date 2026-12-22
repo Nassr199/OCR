@@ -64,6 +64,8 @@ data class JobRequest(
     val lang: SubLang,
     val profile: AiProfile?,
     val enhance: Boolean,
+    /** 3.0.52: the subtitle's letters told from the scene first, or the picture as it is. */
+    val reading: com.abdulrahman.hardsubocr.core.ReadingWay = com.abdulrahman.hardsubocr.core.ReadingWay.PICTURE,
     val mediaHigh: Boolean,
     val stabilize: Boolean,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */

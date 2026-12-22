@@ -39,7 +39,11 @@ for row in \
   for a in $("$TC/llvm-readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
     if [ $((a)) -lt 16384 ]; then echo "$abi: a LOAD segment aligned to $a, not 16 KB"; "$TC/llvm-readelf" -lW "$so"; exit 1; fi
   done
-  exports=$("$TC/llvm-nm" -D --defined-only "$so" | grep -c ' T Java_com_abdulrahman_hardsubocr_core_RustLetters_' || true)
-  [ "$exports" = 3 ] || { echo "$abi: $exports JNI functions exported, 3 expected"; exit 1; }
+  # the letters engine's functions (RustLetters.kt), and the networks' (3.0.52, RustNet.kt)
+  for of in "RustLetters 3" "RustNet 8"; do
+    set -- $of
+    exports=$("$TC/llvm-nm" -D --defined-only "$so" | grep -c " T Java_com_abdulrahman_hardsubocr_core_$1_" || true)
+    [ "$exports" = "$2" ] || { echo "$abi: $exports functions of $1 exported, $2 expected"; exit 1; }
+  done
   echo "$abi: libhsocr_letters.so $(stat -c%s "$so") bytes, 16 KB pages, needs: $("$TC/llvm-readelf" -d "$so" | grep NEEDED | sed 's/.*\[\(.*\)\]/\1/' | tr '\n' ' ')"
 done

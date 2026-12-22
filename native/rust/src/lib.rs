@@ -8,7 +8,10 @@
 
 pub mod jni;
 pub mod letters;
+pub mod letters_of;
+pub mod net;
 pub mod outline;
+pub mod reader;
 #[cfg(test)]
 pub mod reference;
 pub mod yuv;
