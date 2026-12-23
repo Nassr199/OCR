@@ -191,8 +191,9 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
 
 // ---- the reader of a page's letters (reader.rs) and what it learns of one video's (letters_of.rs)
 
+use crate::language::Language;
 use crate::letters_of::{Line, Top};
-use crate::reader::{Reader, Seen};
+use crate::reader::{Page, Picture, Reader, Row, Seen};
 
 const NEW_BYTES: usize = 176;
 const NEW_FLOATS: usize = 181;
@@ -208,20 +209,27 @@ unsafe fn new_array<T: Copy>(env: JEnv, kind: usize, v: &[T]) -> JObj {
     a
 }
 
-/// What [Reader::see] gives, as the app keeps it: how many places, what a byte stands for, the bytes.
+/// What [Reader::see] gives, as the app keeps it: how many rows, how many places each has, what a byte stands for, the bytes.
 fn packed(s: &Seen) -> Vec<u8> {
-    let mut v = Vec::with_capacity(8 + s.seen.len());
-    v.extend_from_slice(&(s.places as u32).to_le_bytes());
+    let mut v = Vec::with_capacity(8 + 4 * s.rows.len() + s.seen.len());
+    v.extend_from_slice(&(s.rows.len() as u32).to_le_bytes());
+    s.rows.iter().for_each(|n| v.extend_from_slice(&(*n as u32).to_le_bytes()));
     v.extend_from_slice(&s.by.to_le_bytes());
     v.extend_from_slice(&s.seen);
     v
 }
 
 fn unpacked(v: &[u8], traits: usize) -> Option<(f32, &[u8])> {
-    let n = u32::from_le_bytes(v.get(0..4)?.try_into().ok()?) as usize;
-    let by = f32::from_le_bytes(v.get(4..8)?.try_into().ok()?);
-    let seen = &v[8..];
-    if n == 0 || seen.len() != n * traits || !by.is_finite() { None } else { Some((by, seen)) }
+    let u = |i: usize| -> Option<usize> { Some(u32::from_le_bytes(v.get(4 * i..4 * i + 4)?.try_into().ok()?) as usize) };
+    let rows = u(0)?;
+    if rows > 64 {
+        return None;
+    }
+    let places = (0..rows).map(|i| u(1 + i)).sum::<Option<usize>>()?;
+    let at = 4 + 4 * rows;
+    let by = f32::from_le_bytes(v.get(at..at + 4)?.try_into().ok()?);
+    let seen = &v[at + 4..];
+    if places == 0 || seen.len() != places.checked_mul(traits)? || !by.is_finite() { None } else { Some((by, seen)) }
 }
 
 #[no_mangle]
@@ -246,20 +254,67 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     f(env, s.as_ptr())
 }
 
-/// What is seen on a page of w × h (a byte a pixel, 0: ink); null when it has no row of text.
+fn page_of(p: &Option<(Vec<u8>, usize, usize)>) -> Option<Page<'_>> {
+    p.as_ref().map(|(v, w, h)| Page { px: v, w: *w, h: *h })
+}
+
+/// The rows of a line, cut out of its picture (0xAARRGGBB, w × h) and its two pages, either of which may be missing (a byte a
+/// pixel, 0: ink), the letters of the first there is `tall` high: how many, and of each its width and its five planes; null when
+/// it has no row of text.
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, page: JObj, w: i32, h: i32) -> JObj {
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeRows(
+    env: JEnv, _cls: JObj, argb: JObj, w: i32, h: i32, net: JObj, nw: i32, nh: i32, shapes: JObj, sw: i32, sh: i32, tall: f32,
+) -> JObj {
     let none = core::ptr::null_mut();
-    if reader == 0 || w < 1 || h < 1 || w as i64 * h as i64 > 1 << 24 {
+    let fits = |w: i32, h: i32| w > 0 && h > 0 && w as i64 * h as i64 <= 1 << 24;
+    if argb.is_null() || !fits(w, h) || !net.is_null() && !fits(nw, nh) || !shapes.is_null() && !fits(sw, sh) {
         return none;
     }
     let (w, h) = (w as usize, h as usize);
-    let Some(px) = copied::<u8>(env, page, w * h) else { return none };
+    let Some(px) = copied::<i32>(env, argb, w * h) else { return none };
+    let page = |a: JObj, w: i32, h: i32| if a.is_null() { Some(None) } else { copied::<u8>(env, a, w as usize * h as usize).map(|v| Some((v, w as usize, h as usize))) };
+    let (Some(n), Some(s)) = (page(net, nw, nh), page(shapes, sw, sh)) else { return none };
+    match catch_unwind(AssertUnwindSafe(|| crate::reader::rows(Picture { px: &px, w, h }, page_of(&n), page_of(&s), tall))) {
+        Ok(r) if !r.is_empty() && r.len() <= 64 => {
+            let mut v = (r.len() as u32).to_le_bytes().to_vec();
+            r.iter().for_each(|r| {
+                v.extend_from_slice(&(r.w as u32).to_le_bytes());
+                v.extend_from_slice(&r.px);
+            });
+            new_array(env, NEW_BYTES, &v)
+        }
+        _ => none,
+    }
+}
+
+/// What the reader sees of a line's rows (as nativeRows gives them) at its look number `look`; null when none of them is of the subtitle.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, rows: JObj, look: i32) -> JObj {
+    let none = core::ptr::null_mut();
+    if reader == 0 || rows.is_null() || look < 0 {
+        return none;
+    }
+    let n = array_length(env, rows) as usize;
+    let Some(v) = copied::<u8>(env, rows, n) else { return none };
     let r = &*(reader as *const Reader);
-    match catch_unwind(AssertUnwindSafe(|| r.see(&px, w, h).map(|s| packed(&s)))) {
+    match catch_unwind(AssertUnwindSafe(|| rows_of(&v).and_then(|q| r.see(&q, look as usize)).map(|s| packed(&s)))) {
         Ok(Some(v)) => new_array(env, NEW_BYTES, &v),
         _ => none,
     }
+}
+
+fn rows_of(v: &[u8]) -> Option<Vec<Row>> {
+    let u = |i: usize| -> Option<usize> { Some(u32::from_le_bytes(v.get(i..i + 4)?.try_into().ok()?) as usize) };
+    let n = u(0)?;
+    let mut at = 4;
+    let mut o = Vec::new();
+    for _ in 0..n.min(64) {
+        let w = u(at)?;
+        let many = w.checked_mul(5 * crate::reader::HIGH)?;
+        o.push(Row { w, px: v.get(at + 4..(at + 4).checked_add(many)?)?.to_vec() });
+        at += 4 + many;
+    }
+    if at == v.len() { Some(o) } else { None }
 }
 
 /// The probability of every class at every place of `seen`, by what the reader learned of a video (`top`), or by the reader as it is (0).
@@ -312,6 +367,41 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     match r {
         Ok(Some(t)) if t.w.iter().chain(&t.b).all(|v| v.is_finite()) => Box::into_raw(Box::new(t)) as i64,
         _ => 0,
+    }
+}
+
+/// The network of subtitles' language (language.rs), from the app's own file; 0: none.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLanguage(env: JEnv, _cls: JObj, bytes: JObj) -> i64 {
+    if bytes.is_null() {
+        return 0;
+    }
+    let n = array_length(env, bytes) as usize;
+    let Some(b) = copied::<u8>(env, bytes, n) else { return 0 };
+    match catch_unwind(|| Language::load(&b)) {
+        Ok(Some(l)) => Box::into_raw(Box::new(l)) as i64,
+        _ => 0,
+    }
+}
+
+/// How likely each of the lines is (natural logarithm): their letters one after another, and how many each line has.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLikely(env: JEnv, _cls: JObj, language: i64, letters: JObj, lengths: JObj) -> JObj {
+    let none = core::ptr::null_mut();
+    if language == 0 || letters.is_null() || lengths.is_null() {
+        return none;
+    }
+    let (n, m) = (array_length(env, letters) as usize, array_length(env, lengths) as usize);
+    let (Some(all), Some(many)) = (copied::<u8>(env, letters, n), copied::<i32>(env, lengths, m)) else { return none };
+    if many.iter().any(|k| *k < 0) || many.iter().map(|k| *k as usize).sum::<usize>() != n {
+        return none;
+    }
+    let mut at = 0;
+    let lines: Vec<Vec<u8>> = many.iter().map(|k| { at += *k as usize; all[at - *k as usize..at].to_vec() }).collect();
+    let l = &*(language as *const Language);
+    match catch_unwind(AssertUnwindSafe(|| l.likely(&lines))) {
+        Ok(p) => new_array(env, NEW_FLOATS, &p),
+        _ => none,
     }
 }
 

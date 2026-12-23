@@ -20,9 +20,9 @@ def keep(b, name):
     k = min(1, 1440 / max(a.shape[:2]))
     if k < 1: a = cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
     cv2.imwrite(f'{HOME}/bg/{name}.jpg', a, [cv2.IMWRITE_JPEG_QUALITY, 95]); return 1
-def hugging(repo, tag, n):
+def hugging(repo, tag, n, first=0):
     t = json.loads(get(f'https://huggingface.co/api/datasets/{repo}/tree/main?recursive=true')); f = sorted(x['path'] for x in t if x['path'].endswith('.png')); random.Random(1).shuffle(f)
-    with cf.ThreadPoolExecutor(8) as ex: print(repo, sum(ex.map(lambda q: keep(get(HF + repo + '/resolve/main/' + urllib.request.quote(q[1])), f'{tag}_{q[0]:04d}'), enumerate(f[:n]))), flush=True)
+    with cf.ThreadPoolExecutor(8) as ex: print(repo, sum(ex.map(lambda q: keep(get(HF + repo + '/resolve/main/' + urllib.request.quote(q[1])), f'{tag}_{first + q[0]:04d}'), enumerate(f[first:first + n]))), flush=True)
 def carrot(n):
     B = 'https://www.peppercarrot.com/0_sources/'; P = []
     for e in (x for x in re.findall(r'href="([^"]+)"', get(B).decode(errors='replace')) if re.match(r'(new-)?ep\d+', x)):
@@ -30,7 +30,12 @@ def carrot(n):
         if h: P += [B + e + 'low-res/gfx-only/' + x for x in re.findall(r'href="([^"]+\.(?:jpg|png))"', h.decode(errors='replace'))]
     P = [p for p in P if not re.search(r'P00|_cover', p)]
     with cf.ThreadPoolExecutor(6) as ex: print('Pepper&Carrot', sum(ex.map(lambda q: keep(get(q[1]), f'pc_{q[0]:04d}'), enumerate(P[:n]))), flush=True)
-FAMILIES = '''amiri amiriquran scheherazadenew notonaskharabic notosansarabic notokufiarabic cairo tajawal almarai changa elmessiri lateef harmattan reemkufi reemkufifun mada markazitext lemonada arefruqaa katibeh rakkas mirza jomhuria lalezar baloobhaijaan2 vazirmatn ibmplexsansarabic readexpro alexandria gulzar marhey qahiri kufam rubik handjet notonastaliqurdu alkalami ruwudu vibes playpensansarabic beiruti zain badeendisplay fustat notonaskharabicui changaone lexendgiga mirza tajawal awaminastaliq kanun cairoplay oi sahel solway estedad'''.split()
+FAMILIES = '''amiri amiriquran scheherazadenew notonaskharabic notosansarabic notokufiarabic cairo tajawal almarai changa elmessiri lateef harmattan reemkufi reemkufifun mada markazitext lemonada arefruqaa katibeh rakkas mirza jomhuria lalezar baloobhaijaan2 vazirmatn ibmplexsansarabic readexpro alexandria gulzar marhey qahiri kufam rubik handjet notonastaliqurdu alkalami ruwudu vibes playpensansarabic beiruti zain badeendisplay fustat notonaskharabicui changaone lexendgiga mirza tajawal awaminastaliq kanun cairoplay oi sahel solway estedad alansans alyamama cascadiacode firjar googlesans parastoo'''.split()
+MORE = '''samim-font/master/dist/Samim samim-font/master/dist/Samim-Bold shabnam-font/master/dist/Shabnam-Bold gandom-font/master/dist/Gandom tanha-font/master/dist/Tanha nahid-font/master/dist/Nahid'''.split()    # Saber Rastikerdar's (OFL)
+def more():
+    for u in MORE:
+        d = get(f'https://raw.githubusercontent.com/rastikerdar/{u}.ttf')
+        if d: open(f'{HOME}/fonts/{u.rsplit("/", 1)[1]}.ttf', 'wb').write(d)
 def family(n):
     B = 'https://raw.githubusercontent.com/google/fonts/main/ofl/'; m = get(f'{B}{n}/METADATA.pb')
     for f in [f for f in re.findall(r'filename: "([^"]+)"', m.decode()) if not re.search(r'(Thin|ExtraLight|Italic)', f)][:4] if m else []:
@@ -38,5 +43,6 @@ def family(n):
         if d: open(f'{HOME}/fonts/{n}__{f.replace("/", "_")}', 'wb').write(d)
 if __name__ == '__main__':
     with cf.ThreadPoolExecutor(8) as ex: list(ex.map(family, FAMILIES))
+    more()
     hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 960); hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 150); carrot(420)
     for n in ('50k', 'full'): open(f'{HOME}/ar_{n}.txt', 'wb').write(get(f'https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_{n}.txt', 900))

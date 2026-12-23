@@ -1,5 +1,7 @@
 package com.abdulrahman.hardsubocr.core
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.withPermit
 
 /**
@@ -8,9 +10,13 @@ import kotlinx.coroutines.sync.withPermit
  * It is shown the subtitle's page — its letters alone, black on white ([SubtitlePage]).
  *
  * 3.0.52: the letters are told from the scene in two ways that know nothing of each other: by the networks ([eyes]), and by
- * the closed shapes drawn in the line's colours ([SubtitlePage.draw]). Each page is read by itself, with other lines' pages of
- * the same kind in one request ([Sheaf]); what both read is kept. Where they differ each is looked at once more, and the
- * picture too; and what the pages show, letter by letter ([LetterCheck]), chooses among the looks.
+ * the closed shapes drawn in the line's colours ([SubtitlePage.draw]).
+ *
+ * 3.0.53: the app reads the line too, with a network of its own that sees the picture and both pages at once ([LetterCheck]).
+ * The reader of text is shown the clearer page, with other lines' pages of the same kind in one request ([Sheaf]); where it
+ * reads what the app's own reader sees, that is the line. Where the two differ it is shown the other page and the picture as
+ * well, the app's reader looks at the line twice more, and the text for which all of it speaks most is kept: one that was
+ * read, or one put together of what was.
  */
 class PageReader(
     private val views: ImageResampler,
@@ -23,11 +29,12 @@ class PageReader(
     private val eyes: LetterEyes? = null
 ) {
     /**
-     * [text]: the reading. [sure]: a page was read so; otherwise it is the picture's alone. [first], [again]: what the first
-     * page read, and what was kept after more looks (null: none were needed). [picture]: what was read of the picture, where
-     * it was shown. [confidence]: the reader's own, of the first look (0: it gives none).
+     * [text]: the reading. [sure]: a page was read so; otherwise it is the picture's alone. [witnesses]: all that was read of
+     * the line, where the first look was not enough: by whom or of what, and the text. [picture]: what was read of the
+     * picture, where it was shown. [confidence]: the reader's own, of the first look (0: it gives none). [alone]: what the
+     * app's reader sees plainly where no look read a letter ([text] is empty then): kept when nothing else reads the picture.
      */
-    class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result?, val confidence: Double)
+    class Reading(val text: String, val sure: Boolean, val witnesses: List<Pair<String, String>>, val picture: LensProtocol.Result?, val confidence: Double, val alone: String = "")
 
     /** A page made of a picture, and the picture it lies over, of the same size; [byEyes]: made by the networks; [colour]: of most of its letters (r, g, b). */
     class Sheet(val page: SubtitlePage.Page, val picture: Pixels, val byEyes: Boolean, val colour: IntArray? = null)
@@ -42,10 +49,11 @@ class PageReader(
 
     /**
      * What is asked of a line, held while its answers come: its pages, cut to their letters; the rows of the picture around
-     * them, and from which of how many; how much larger each is than the picture that came; what the reader network saw; the
-     * colour of its letters; and whether the video's engine [found] a line there, or it is a picture nobody knows.
+     * them, and from which of how many; how much larger each is than the picture that came; its rows, cut out for the app's reader; the
+     * colour of its letters; whether the closed shapes' page has nothing where the networks' has letters; and whether the
+     * video's engine [found] a line there, or it is a picture nobody knows.
      */
-    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val seen: VideoLetters.Seen?, val colour: IntArray?, val found: Boolean)
+    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val rows: ByteArray?, val colour: IntArray?, val shapesLack: Boolean, val found: Boolean)
 
     private fun made(image: PreparedImage): Made? {
         val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
@@ -53,7 +61,7 @@ class PageReader(
         val (sheets, plain) = sheets(own, image.inks, eyes)
         if (sheets.isEmpty()) { enlarged = if (plain === own) original else views.jpeg(SubtitlePage.fitted(plain), 92, image.name); return null }
         val net = sheets.firstOrNull { it.byEyes }; val shapes = sheets.firstOrNull { !it.byEyes }
-        val seen = letters?.let { l -> runCatching { l.see(net?.page, shapes?.page) }.getOrNull() }
+        val cut = letters?.let { l -> runCatching { l.check.rows((net ?: shapes)!!.picture, net?.page, shapes?.page) }.getOrNull() }
         // the rows of the picture the pages' letters stand on, and as much again around them
         val big = plain; val by = big.w.toFloat() / own.w
         val rows = sheets.flatMap { s -> val k = big.h.toFloat() / s.page.h; s.page.patches.filter { it[4] * 20 >= s.page.tall * s.page.tall }.map { intArrayOf((it[1] * k).toInt(), (it[3] * k).toInt()) } }
@@ -61,7 +69,7 @@ class PageReader(
         val y0 = maxOf(0, (rows.minOfOrNull { it[0] } ?: 0) - m); val y1 = minOf(big.h, (rows.maxOfOrNull { it[1] } ?: big.h) + 1 + m)
         val part = if (y0 == 0 && y1 == big.h) big else Pixels(big.argb.copyOfRange(y0 * big.w, y1 * big.w), big.w, y1 - y0)
         val colour = image.inks.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3) ?: sheets[0].colour
-        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, seen, colour, image.inks.isNotEmpty())
+        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, cut, colour, net != null && shapes != null && PageReading.lacks(shapes.page, net.page), image.inks.isNotEmpty())
     }
 
     /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
@@ -79,25 +87,41 @@ class PageReader(
             }), k, k in alone) }
             for ((k, r) in of.zip(sheaf.read(strips, name))) {
                 if (all.isEmpty()) confidence = r.confidence
-                if (k == Sheaf.PICTURE) { picture = r; all.add(LetterCheck.Look(r.readingText(m.picture.w, m.picture.h), LetterCheck.Look.PICTURE)); continue }
-                val net = k == Sheaf.NET || k == Sheaf.NET_BARE; val page = if (net) n!! else c!!
-                all.add(LetterCheck.Look(text(r, page, page.h), if (net) LetterCheck.Look.NET else LetterCheck.Look.SHAPES))
+                if (k == Sheaf.PICTURE) { picture = r; all.add(LetterCheck.Look(r.readingText(m.picture.w, m.picture.h), k)); continue }
+                val page = if (k == Sheaf.NET || k == Sheaf.NET_BARE) n!! else c!!
+                all.add(LetterCheck.Look(text(r, page, page.h), k))
                 if (PageReading.rowLeft(r.arabicWordBoxes(page.w, page.h), page)) rowLeft = true
             }
         }
+        val check = letters?.check ?: NO_CHECK; val eye = ArrayList<ByteArray>()
+        /** The app's own looks at the line's rows, beside Google's. */
+        suspend fun own(of: IntRange): List<ByteArray> = if (m.rows == null) emptyList() else sheaf.making.withPermit { of.mapNotNull { k -> runCatching { check.see(m.rows, k) }.getOrNull() } }
         val two = n != null && c != null
-        look(if (two) listOf(Sheaf.SHAPES_BARE, Sheaf.NET) else listOf(if (n != null) Sheaf.NET else Sheaf.SHAPES, Sheaf.PICTURE))
-        val first = all[0].text; val speech = m.seen?.let { letters?.speech(it) }
-        val same = PageReading.letters(first).isNotEmpty() && PageReading.same(first, all[1].text) && !rowLeft
-        var lost = false; val faint = c?.faint == true
+        // the clearer page: the closed shapes' keeps a letter's edges, and the networks' keeps a word in another colour
+        val clear = if (c != null && !m.shapesLack || n == null) Sheaf.SHAPES_BARE else Sheaf.NET
+        coroutineScope {
+            val its = async { own(0..0) }
+            look(when { m.rows != null -> listOf(clear); two -> listOf(Sheaf.SHAPES_BARE, Sheaf.NET); else -> listOf(clear, Sheaf.PICTURE) })
+            eye.addAll(its.await())
+        }
+        var speech = check.speech(eye)
+        val first = all[0].text; val seen = speech?.heard?.firstOrNull()?.let { check.lettersOf(it) }
+        val same = PageReading.letters(first).isNotEmpty() && !rowLeft && (if (speech != null) seen != null && check.alike(seen, check.lettersOf(first)) else all.size > 1 && PageReading.same(first, all[1].text))
+        var lost = false
         if (!same) {
-            // each page once more, its tashkeel on it or not, and the picture; a page of which nothing was read, by itself
-            fun unread(of: Int) = all.none { it.of == of && PageReading.letters(it.text).isNotEmpty() }
-            val more = ArrayList<Int>(); val alone = HashSet<Int>()
-            if (c != null) { val k = if (two) Sheaf.SHAPES else Sheaf.SHAPES_BARE; if (unread(LetterCheck.Look.SHAPES)) alone.add(k); if (k in alone || c.bare !== c.argb) more.add(k) }
-            if (n != null) { if (unread(LetterCheck.Look.NET)) alone.add(Sheaf.NET_BARE); if (Sheaf.NET_BARE in alone || n.bare !== n.argb) more.add(Sheaf.NET_BARE) }
-            if (two) more.add(Sheaf.PICTURE)
-            if (more.isNotEmpty()) look(more, alone)
+            // the other page, the picture, and each page once more, its tashkeel on it or not; a page of which nothing was read, by itself
+            val asked = all.map { it.of }.toSet(); val alone = HashSet<Int>()
+            fun unread(vararg of: Int) = all.any { it.of in of } && all.none { it.of in of && PageReading.letters(it.text).isNotEmpty() }
+            val more = LinkedHashSet<Int>()
+            if (c != null) { more.add(Sheaf.SHAPES_BARE); if (c.bare !== c.argb) more.add(Sheaf.SHAPES); if (unread(Sheaf.SHAPES_BARE)) { more.add(Sheaf.SHAPES); alone.add(Sheaf.SHAPES) } }
+            if (n != null) { more.add(Sheaf.NET); if (n.bare !== n.argb) more.add(Sheaf.NET_BARE); if (unread(Sheaf.NET)) { more.add(Sheaf.NET_BARE); alone.add(Sheaf.NET_BARE) } }
+            more.add(Sheaf.PICTURE); more.removeAll(asked)
+            coroutineScope {
+                val its = async { if (eye.isEmpty()) emptyList() else own(1 until LetterCheck.LOOKS) }
+                if (more.isNotEmpty()) look(more.toList(), alone)
+                eye.addAll(its.await())
+            }
+            speech = check.speech(eye)
             picture?.let { p ->
                 // where the picture has words the pages drew nothing of
                 fun on(page: SubtitlePage.Page, by: Float) = p.arabicWordBoxes(m.picture.w, m.picture.h).map { q ->
@@ -108,28 +132,37 @@ class PageReader(
                 lost = (n == null || PageReading.lost(on(n, m.netBy), n)) && (c == null || PageReading.lost(on(c, m.shapesBy), c))
             }
         }
-        val got = if (speech != null) letters!!.check.let { if (same) it.choose(all, speech)?.let { q -> LetterCheck.Agreed(q.look.text, q.look, emptyList()) } else it.agreed(all, speech) }
-            else NO_CHECK.choose(all, null)?.let { LetterCheck.Agreed(it.look.text, it.look, emptyList()) }
-        val ofPicture = all.lastOrNull { it.of == LetterCheck.Look.PICTURE }?.text
+        val got = if (same) LetterCheck.Verdict(first, SURE) else check.decide(all, speech)
+        val ofPicture = all.lastOrNull { it.of == Sheaf.PICTURE }?.text
         val less = lost && ofPicture != null && PageReading.letters(ofPicture).length >= PageReading.letters(got?.text ?: "").length + 3
         val chosen = when {
             less -> ofPicture!!
-            got == null -> ofPicture ?: ""
-            faint && got.from.of == LetterCheck.Look.SHAPES && ofPicture != null -> PageReading.mended(got.text, ofPicture)
-            else -> got.text
+            // without the network's word: a page whose letters' outline is faint may have lost a dot, and never has one too many
+            speech == null && c?.faint == true && got != null && ofPicture != null && all.any { (it.of == Sheaf.SHAPES || it.of == Sheaf.SHAPES_BARE) && it.text == got.text } -> PageReading.mended(got.text, ofPicture)
+            else -> got?.text ?: ""
         }
-        val text = if (!m.found && !same && PageReading.stroke(chosen, all) { speech?.shown(letters!!.check.lettersOf(chosen)) ?: 0.0 }) "" else PageReading.whole(chosen, all.map { it.text })
-        if (!same) tell(name, all, less, faint, text)
+        if (all.none { PageReading.letters(it.text).isNotEmpty() }) {
+            // no look read a letter: the picture as it is may be read yet; and if not, what the app's reader sees, if it is plain
+            val y = check.lettersOf(chosen); val plain = m.found && y.size >= 2 && speech != null && speech.score(y) / y.size > PLAIN
+            val said = witnesses(all, speech); if (y.isNotEmpty()) tell(name, said, false, "")
+            return Reading("", false, said, picture?.within(m.pictureFrom.toFloat() / m.pictureOf, (m.pictureFrom + m.picture.h).toFloat() / m.pictureOf), 0.0, if (plain) chosen else "")
+        }
+        val text = if (!m.found && !same && PageReading.stroke(chosen, all) { speech?.let { s -> check.lettersOf(chosen).let { s.score(it) / (it.size + 2) } } ?: 0.0 }) "" else PageReading.whole(chosen, all.map { it.text })
+        val said = if (same) emptyList() else witnesses(all, speech)
+        if (!same) tell(name, said, less, text)
         val any = PageReading.letters(text).isNotEmpty()
-        if (m.seen != null && any && !less) letters?.add(VideoLetters.Line(name, m.seen, all, text, same, m.colour))
-        val sure = any && !less && all.any { it.of != LetterCheck.Look.PICTURE && PageReading.same(it.text, text) }
+        if (eye.isNotEmpty() && any && !less) letters?.add(VideoLetters.Line(name, eye, all, text, got!!.by >= SURE, same, m.colour))
+        val sure = any && !less && (speech != null || all.any { it.of != Sheaf.PICTURE && PageReading.same(it.text, text) })
         val whole = picture?.within(m.pictureFrom.toFloat() / m.pictureOf, (m.pictureFrom + m.picture.h).toFloat() / m.pictureOf)
-        return Reading(text, sure, first, if (same) null else chosen, whole, confidence)
+        return Reading(text, sure, said, whole, confidence)
     }
 
-    private fun tell(name: String, looks: List<LetterCheck.Look>, lost: Boolean, faint: Boolean, kept: String) {
-        val names = arrayOf("الصورة", "النص بالشكل", "النص باللون")
-        val line = looks.joinToString(" | ") { "${names[it.of]} «${short(it.text)}»" } + (if (lost) " (ناقص)" else "") + (if (faint) " (إطار خافت)" else "") + " → «${short(kept)}»"
+    /** All that was read of a line: by whom or of what, and the text. */
+    private fun witnesses(looks: List<LetterCheck.Look>, speech: LetterCheck.Speech?): List<Pair<String, String>> =
+        looks.map { SOURCES[it.of] to it.text } + listOfNotNull(speech?.let { "قارئ التطبيق" to (it.heard.firstOrNull() ?: "") })
+
+    private fun tell(name: String, said: List<Pair<String, String>>, lost: Boolean, kept: String) {
+        val line = said.joinToString(" | ") { (of, t) -> "$of «${short(t)}»" } + (if (lost) " (ناقص)" else "") + " → «${short(kept)}»"
         DiagLog.i(tag, "$name views: $line")
         this.looks?.invoke(line)
     }
@@ -140,7 +173,13 @@ class PageReader(
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
 
     companion object {
-        private val NO_CHECK = LetterCheck(0L, "")
+        /** What each kind of look is of ([Sheaf]), as the log and the report name it. */
+        private val SOURCES = arrayOf("النص بالشكل", "النص بالشكل بلا تشكيل", "النص باللون", "النص باللون بلا تشكيل", "الصورة")
+        private val NO_CHECK = LetterCheck(0L, "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيپچڤگ0123456789٠١٢٣٤٥٦٧٨٩ .,،؛:؟!-\"()«»…~*/%L")
+        /** The app's reader sees a text plainly: a letter of it costs no more than this (natural logarithm). */
+        private const val PLAIN = -0.3
+        /** Nothing else comes near a text for which this much more speaks. */
+        private const val SURE = 1.5
         /** How much of its page is kept around a line, in the height of its letters. */
         private const val AROUND = 0.75f
 
@@ -246,17 +285,6 @@ object PageReading {
                 p[1] >= r[0] && p[3] <= r[1] && p[2] - p[0] + 1 >= tall && high * 10 in tall * 4..tall * 12 && p[4] * 4 >= tall * tall
             }
         }
-    }
-
-    /**
-     * The reading kept: [page], or [again] (the page read a second time, alone) where the two views differed; [picture]
-     * when the page read nothing or [lost] a part of the subtitle, or read only an end of the one word the picture has.
-     */
-    fun choose(page: String, picture: String, again: String?, lost: Boolean): String {
-        val a = letters(page); val c = letters(again ?: "")
-        val best = if (c.isEmpty() || c.length * 5 < a.length * 4) page else again!!
-        val k = letters(best); val b = letters(picture)
-        return if (k.isEmpty() || lost && b.length >= a.length + 3 || b.length > k.length && k.length <= 4 && k in b) picture else best
     }
 
     /**

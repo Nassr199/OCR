@@ -22,8 +22,15 @@ struct Conv {
     d: [usize; 2],
     /// each plane by itself (ci = co)
     apart: bool,
-    relu: bool,
+    /// what every value that comes out goes through ([bent])
+    act: usize,
     w: Vec<f32>,
+    b: Vec<f32>,
+}
+
+/// The gain and the bias of each trait, after every place's traits are brought to one mean and one spread.
+struct Even {
+    g: Vec<f32>,
     b: Vec<f32>,
 }
 
@@ -38,12 +45,18 @@ enum Op {
     Shuffle(usize),
     /// the mean of all places, weighed by how much each looks like what is sought, added to every place
     Whole(usize, Conv, Conv, Conv),
+    /// nothing below nothing (3.0.53, as the two below)
+    Above(usize),
+    /// the traits of every place brought to one mean and one spread
+    Even(usize, Even),
+    /// every place of a row looks at every other (`heads` looks at once): what it seeks, what each has, what it gives
+    Look(usize, usize, Conv, Conv),
 }
 
 impl Op {
     fn uses(&self) -> [Option<usize>; 2] {
         match *self {
-            Op::Conv(a, _) | Op::Unshuffle(a) | Op::Shuffle(a) | Op::Whole(a, ..) => [Some(a), None],
+            Op::Conv(a, _) | Op::Unshuffle(a) | Op::Shuffle(a) | Op::Whole(a, ..) | Op::Above(a) | Op::Even(a, _) | Op::Look(a, ..) => [Some(a), None],
             Op::Add(a, b) | Op::AddUp(a, b) | Op::Cat(a, b) => [Some(a), Some(b)],
         }
     }
@@ -73,18 +86,29 @@ impl Read<'_> {
         self.at += n * 2;
         Some(v.chunks_exact(2).map(|q| half(u16::from_le_bytes([q[0], q[1]]))).collect())
     }
+    /// [n] weights of a byte each, for [by] planes; before them the factor of each plane's.
+    fn bytes(&mut self, n: usize, by: usize) -> Option<Vec<f32>> {
+        let f = self.b.get(self.at..self.at + 4 * by)?;
+        let v = self.b.get(self.at + 4 * by..self.at + 4 * by + n)?;
+        self.at += 4 * by + n;
+        let each = n / by;
+        Some(v.iter().enumerate().map(|(i, &q)| q as i8 as f32 * f32::from_le_bytes(f[i / each * 4..i / each * 4 + 4].try_into().unwrap())).collect())
+    }
     fn conv(&mut self) -> Option<Conv> {
         let mut v = [0usize; 12];
         for x in v.iter_mut() {
             *x = self.u16()?;
         }
-        let [ci, co, kh, kw, sh, sw, ph, pw, dh, dw, apart, relu] = v;
-        if ci == 0 || co == 0 || ci > 1024 || co > 1024 || kh * kw == 0 || kh * kw > 64 || !(1..=2).contains(&sh) || !(1..=2).contains(&sw) || dh == 0 || dw == 0 || (apart == 1 && ci != co) {
+        let [ci, co, kh, kw, sh, sw, ph, pw, dh, dw, apart, act] = v;
+        // a weight in one byte, with what it is to be multiplied by for each plane that comes out
+        let (act, small) = (act & 15, act & 16 != 0);
+        if act > 2 || ci == 0 || co == 0 || ci > 1024 || co > 1024 || kh * kw == 0 || kh * kw > 64 || !(1..=2).contains(&sh) || !(1..=2).contains(&sw) || dh == 0 || dw == 0 || (apart == 1 && ci != co) {
             return None;
         }
-        let w = self.halves(co * kh * kw * if apart == 1 { 1 } else { ci })?;
+        let n = co * kh * kw * if apart == 1 { 1 } else { ci };
+        let w = if small { self.bytes(n, co)? } else { self.halves(n)? };
         let b = self.halves(co)?;
-        Some(Conv { ci, co, k: [kh, kw], s: [sh, sw], p: [ph, pw], d: [dh, dw], apart: apart == 1, relu: relu == 1, w, b })
+        Some(Conv { ci, co, k: [kh, kw], s: [sh, sw], p: [ph, pw], d: [dh, dw], apart: apart == 1, act, w, b })
     }
 }
 
@@ -125,6 +149,19 @@ impl Net {
                 5 => Op::Unshuffle(a),
                 6 => Op::Shuffle(a),
                 7 => Op::Whole(a, r.conv()?, r.conv()?, r.conv()?),
+                8 => Op::Above(a),
+                9 => {
+                    let n = r.u16()?;
+                    Op::Even(a, Even { g: r.halves(n)?, b: r.halves(n)? })
+                }
+                10 => {
+                    let heads = r.u16()?;
+                    let (p, q) = (r.conv()?, r.conv()?);
+                    if heads == 0 || p.co != 3 * q.ci || q.ci % heads != 0 {
+                        return None;
+                    }
+                    Op::Look(a, heads, p, q)
+                }
                 _ => return None,
             });
         }
@@ -173,6 +210,12 @@ impl Net {
                 Op::Unshuffle(a) => unshuffle(of(*a)?)?,
                 Op::Shuffle(a) => shuffle(of(*a)?)?,
                 Op::Whole(a, w, p, q) => whole(of(*a)?, w, p, q)?,
+                Op::Above(a) => {
+                    let p = of(*a)?;
+                    Planes { c: p.c, h: p.h, w: p.w, d: p.d.iter().map(|v| v.max(0.0)).collect() }
+                }
+                Op::Even(a, e) => even(of(*a)?, e)?,
+                Op::Look(a, heads, p, q) => looked(of(*a)?, *heads, p, q)?,
             };
             got.push(Some(y));
             for a in o.uses().into_iter().flatten() {
@@ -267,6 +310,73 @@ fn whole(x: &Planes, w: &Conv, p: &Conv, q: &Conv) -> Option<Planes> {
     Some(Planes { c: x.c, h: x.h, w: x.w, d })
 }
 
+/// What a value becomes: itself (0), nothing below nothing (1), or x / (1 + e⁻ˣ), which lets a little through below it (2).
+fn bent(d: &mut [f32], act: usize) {
+    match act {
+        1 => d.iter_mut().for_each(|v| *v = v.max(0.0)),
+        2 => d.iter_mut().for_each(|v| *v /= 1.0 + (-*v).exp()),
+        _ => {}
+    }
+}
+
+fn even(x: &Planes, e: &Even) -> Option<Planes> {
+    if e.g.len() != x.c {
+        return None;
+    }
+    let n = x.h * x.w;
+    let (mut m, mut v) = (vec![0f32; n], vec![0f32; n]);
+    for p in x.d.chunks_exact(n) {
+        m.iter_mut().zip(p).for_each(|(a, b)| *a += b);
+    }
+    m.iter_mut().for_each(|a| *a /= x.c as f32);
+    for p in x.d.chunks_exact(n) {
+        for i in 0..n {
+            let q = p[i] - m[i];
+            v[i] += q * q;
+        }
+    }
+    v.iter_mut().for_each(|a| *a = 1.0 / (*a / x.c as f32 + 1e-5).sqrt());
+    let mut d = vec![0f32; x.d.len()];
+    for c in 0..x.c {
+        let (g, b) = (e.g[c], e.b[c]);
+        for (i, (o, p)) in d[c * n..(c + 1) * n].iter_mut().zip(&x.d[c * n..(c + 1) * n]).enumerate() {
+            *o = (p - m[i]) * v[i] * g + b;
+        }
+    }
+    Some(Planes { c: x.c, h: x.h, w: x.w, d })
+}
+
+fn looked(x: &Planes, heads: usize, p: &Conv, q: &Conv) -> Option<Planes> {
+    let a = conv(x, p)?;
+    let (t, c) = (x.h * x.w, q.ci);
+    let z = c / heads;
+    let by = 1.0 / (z as f32).sqrt();
+    let mut d = vec![0f32; c * t];
+    let mut s = vec![0f32; t];
+    for h in 0..heads {
+        let plane = |k: usize, i: usize| &a.d[((k * c + h * z + i) * t)..((k * c + h * z + i + 1) * t)];
+        for u in 0..t {
+            // how much each place has of what the place u seeks
+            s.fill(0.0);
+            for i in 0..z {
+                let k = plane(0, i)[u] * by;
+                s.iter_mut().zip(plane(1, i)).for_each(|(o, v)| *o += k * v);
+            }
+            let most = s.iter().cloned().fold(f32::MIN, f32::max);
+            let mut sum = 0f32;
+            for v in s.iter_mut() {
+                *v = (*v - most).exp();
+                sum += *v;
+            }
+            let k = 1.0 / sum;
+            for i in 0..z {
+                d[(h * z + i) * t + u] = crate::letters_of::dot(&s, plane(2, i)) * k;
+            }
+        }
+    }
+    conv(&Planes { c, h: x.h, w: x.w, d }, q)
+}
+
 fn conv(x: &Planes, k: &Conv) -> Option<Planes> {
     let [kh, kw] = k.k;
     let [sh, sw] = k.s;
@@ -350,9 +460,7 @@ fn conv(x: &Planes, k: &Conv) -> Option<Planes> {
             }
         }
     }
-    if k.relu {
-        d.iter_mut().for_each(|v| *v = v.max(0.0));
-    }
+    bent(&mut d, k.act);
     Some(Planes { c: k.co, h: oh, w: ow, d })
 }
 
@@ -545,7 +653,9 @@ mod tests {
                             }
                         }
                     }
-                    d.push(if k.relu { v.max(0.0) as f32 } else { v as f32 });
+                    let mut v = [v as f32];
+                        bent(&mut v, k.act);
+                        d.push(v[0]);
                 }
             }
         }
@@ -564,7 +674,7 @@ mod tests {
             let p = [r.below(k[0] * d[0] / 2 + 1), r.below(k[1] * d[1] / 2 + 1)];
             let (h, w) = (k[0] * d[0] + r.below(9), k[1] * d[1] + r.below(40));
             let per = if apart { 1 } else { ci } * k[0] * k[1];
-            let c = Conv { ci, co, k, s: [1 + r.below(2), 1 + r.below(2)], p, d, apart, relu: n % 2 == 0, w: (0..co * per).map(|_| r.f()).collect(), b: (0..co).map(|_| r.f()).collect() };
+            let c = Conv { ci, co, k, s: [1 + r.below(2), 1 + r.below(2)], p, d, apart, act: n % 3, w: (0..co * per).map(|_| r.f()).collect(), b: (0..co).map(|_| r.f()).collect() };
             let x = Planes { c: ci, h, w, d: (0..ci * h * w).map(|_| r.f()).collect() };
             let (a, b) = (conv(&x, &c).unwrap(), plain(&x, &c));
             assert_eq!((a.c, a.h, a.w), (b.c, b.h, b.w));
