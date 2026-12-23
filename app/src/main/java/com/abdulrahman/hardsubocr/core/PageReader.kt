@@ -28,9 +28,10 @@ class PageReader(
     /**
      * [text]: the reading. [sure]: a page was read so; otherwise it is the picture's alone. [witnesses]: all that was read of
      * the line, where the first look was not enough: by whom or of what, and the text. [picture]: what was read of the
-     * picture, where it was shown. [confidence]: the reader's own, of the first look (0: it gives none).
+     * picture, where it was shown. [confidence]: the reader's own, of the first look (0: it gives none). [alone]: what the
+     * app's reader sees plainly where no look read a letter ([text] is empty then): kept when nothing else reads the picture.
      */
-    class Reading(val text: String, val sure: Boolean, val witnesses: List<Pair<String, String>>, val picture: LensProtocol.Result?, val confidence: Double)
+    class Reading(val text: String, val sure: Boolean, val witnesses: List<Pair<String, String>>, val picture: LensProtocol.Result?, val confidence: Double, val alone: String = "")
 
     /** A page made of a picture, and the picture it lies over, of the same size; [byEyes]: made by the networks; [colour]: of most of its letters (r, g, b). */
     class Sheet(val page: SubtitlePage.Page, val picture: Pixels, val byEyes: Boolean, val colour: IntArray? = null)
@@ -126,6 +127,12 @@ class PageReader(
             speech == null && c?.faint == true && got != null && ofPicture != null && all.any { (it.of == Sheaf.SHAPES || it.of == Sheaf.SHAPES_BARE) && it.text == got.text } -> PageReading.mended(got.text, ofPicture)
             else -> got?.text ?: ""
         }
+        if (all.none { PageReading.letters(it.text).isNotEmpty() }) {
+            // no look read a letter: the picture as it is may be read yet; and if not, what the app's reader sees, if it is plain
+            val y = check.lettersOf(chosen); val plain = m.found && y.size >= 2 && speech != null && speech.score(y) / y.size > PLAIN
+            val said = witnesses(all, speech); if (y.isNotEmpty()) tell(name, said, false, "")
+            return Reading("", false, said, picture?.within(m.pictureFrom.toFloat() / m.pictureOf, (m.pictureFrom + m.picture.h).toFloat() / m.pictureOf), 0.0, if (plain) chosen else "")
+        }
         val text = if (!m.found && !same && PageReading.stroke(chosen, all) { speech?.let { s -> check.lettersOf(chosen).let { s.score(it) / (it.size + 2) } } ?: 0.0 }) "" else PageReading.whole(chosen, all.map { it.text })
         val said = if (same) emptyList() else witnesses(all, speech)
         if (!same) tell(name, said, less, text)
@@ -155,6 +162,8 @@ class PageReader(
         /** What each kind of look is of ([Sheaf]), as the log and the report name it. */
         private val SOURCES = arrayOf("النص بالشكل", "النص بالشكل بلا تشكيل", "النص باللون", "النص باللون بلا تشكيل", "الصورة")
         private val NO_CHECK = LetterCheck(0L, "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيپچڤگ0123456789٠١٢٣٤٥٦٧٨٩ .,،؛:؟!-\"()«»…~*/%L")
+        /** The app's reader sees a text plainly: a letter of it costs no more than this (natural logarithm). */
+        private const val PLAIN = -0.3
         /** Nothing else comes near a text for which this much more speaks. */
         private const val SURE = 1.5
         /** How much of its page is kept around a line, in the height of its letters. */

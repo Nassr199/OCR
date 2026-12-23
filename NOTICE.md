@@ -75,21 +75,22 @@ sentences) are used as its authors publish them; and PaddleOCR-VL 1.8 (PaddlePad
 huggingface.co/PaddlePaddle), Apache-2.0, given its published task prompt «OCR:». Any other model a user
 brings in keeps its own licence.
 
-3.0.52: the three small networks that tell a subtitle's letters from the scene and read them (`app/src/main/assets/nets`)
-are the app's own: they were trained from nothing with `tools/letters`, on lines of Arabic text drawn by a program over
-open pictures. No subtitle, frame or picture of a user's was used. None of the material below is itself shipped; it was:
+3.0.52, 3.0.53: the four small networks that tell a subtitle's letters from the scene, read them and know which letters follow
+which in subtitles (`app/src/main/assets/nets`) are the app's own: they were trained from nothing with `tools/letters`, on
+lines of Arabic text drawn by a program over open pictures. No subtitle, frame or picture of a user's was used. None of the
+material below is itself shipped; it was:
 
 - the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1), and the KACST,
-  Arabeyes, FarsiWeb and DejaVu fonts packaged by Debian;
+  Arabeyes, FarsiWeb, PakType, Nafees, Thabit and DejaVu fonts packaged by Debian; and fonts made of these, for teaching
+  alone, by moving parts of their letters (`lamheh.py`, `near.py`);
 - the pictures behind them: GPT_Storybook_Anime_Style_Images and GPT_Watercolor_Anime_Style_Images (neonforestmist, on
   Hugging Face; Apache-2.0); Pepper&Carrot by David Revoy (www.peppercarrot.com; CC BY 4.0); and frames of the Blender
   Foundation's open films Elephants Dream, Sintel, Tears of Steel and Caminandes (CC BY);
-- the words: the Arabic list of FrequencyWords (Hermit Dave, github.com/hermitdave/FrequencyWords; CC BY-SA 4.0), made from
-  the OpenSubtitles corpus, together with words made up at random.
-
-`words.bin`, beside them, tells whether a word is one that subtitles are written with: two Bloom filters made from the same
-FrequencyWords list by `tools/letters/words.py`. No word can be read out of it. As an adaptation of that list it is under
-CC BY-SA 4.0 too, which may be used in works under the GPL-3.0.
+- the sentences: the Arabic part of the OpenSubtitles v2018 corpus of OPUS (P. Lison and J. Tiedemann, 2016,
+  «OpenSubtitles2016: Extracting Large Parallel Corpora from Movie and TV Subtitles»; opus.nlpl.eu, made from
+  www.opensubtitles.org), and the Arabic word list of FrequencyWords (Hermit Dave, github.com/hermitdave/FrequencyWords;
+  CC BY-SA 4.0), made from the same corpus, together with words made up at random. No sentence can be read out of the networks'
+  files: they hold weights alone.
 
 ## Not covered by the GPL / خارج ترخيص GPL
 

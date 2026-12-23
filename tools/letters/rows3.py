@@ -60,11 +60,21 @@ def over(f, *by):
 over(gen.sample, ('[6, 66, 24, 4]', '[0, 34, 50, 16]'), ('np.log(24), np.log(62)', 'np.log(22), np.log(54)'))    # more rows in a picture
 over(gen.line_masks, ("t = ''.join(c for c in words(", "ft = ['dlig'] if R.random() < .6 else None; t = ''.join(c for c in words("), ("direction='rtl', language='ar'", "direction='rtl', language='ar', features=ft"),
     ('if R.random() < 0.12:', 'if R.random() < 0.27:'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
-    'q = R.uniform(0.06, 0.32) * R.choice([-1, -1, 1]); M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'))    # leaning letters, to either side
+    'q = R.uniform(0.06, 0.32) * R.choice([-1, -1, 1]); M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'), ('return m, s, st, k, t', 'm, s, k = otherhand(m, s, k, 2 * tall); return m, s, st, k, t'))    # leaning letters, to either side
 # letters written one over another («تحـ», «مخـ», «لحـ», «نجـ»), as many a subtitle has them: few open fonts do, and some of them only when they are asked to (dlig)
 STACKS=re.compile(r'amiri|mirza|rakkas|katibeh|fustat|arefruqaa|marhey|playpen',re.I); _fonts=gen.fonts
 def fonts(): o=_fonts(); return o+[f for f in o if STACKS.search(f[0]) for _ in range(3)]
 gen.fonts=fonts
+def otherhand(m,s,k,tall):
+    """the same letters narrower or wider, and as another hand would draw them: bent a little here and there"""
+    h,w=m.shape
+    if R.random()<.3:
+        w2=max(4,int(w*np.exp(R.uniform(np.log(.74),np.log(1.35))))); m,s,k=(cv2.resize(a,(w2,h),interpolation=cv2.INTER_AREA if w2<w else cv2.INTER_LINEAR) for a in (m,s,k)); w=w2
+    if R.random()<.35:
+        a=tall*R.uniform(.02,.075); g=R.uniform(.28,.8)*tall; n=(int(h/g)+3,int(w/g)+3); y,x=np.mgrid[0:h,0:w].astype(np.float32)
+        d=[cv2.resize(np.random.normal(0,a,n).astype(np.float32),(w,h),interpolation=cv2.INTER_CUBIC) for _ in (0,1)]; m,s,k=(cv2.remap(q,x+d[0],y+d[1],cv2.INTER_LINEAR,borderValue=0) for q in (m,s,k))
+    return m,s,k
+gen.otherhand=otherhand
 _pool=[]
 def bgcrop(h,w):
     """a part of an open picture; the pictures are held a while (reading one costs more than all the rest)"""

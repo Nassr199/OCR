@@ -143,16 +143,17 @@ struct Shape {
     n: usize,
 }
 
-/// The letters of a page: its shapes that are large enough for one, and no higher than one is.
-fn letters(p: Page, tall: f32) -> Vec<Shape> {
+/// The letters of a page: its shapes that are large enough for one (`least`: how many times their pixels make the square of
+/// a letter's height), and no higher than one is.
+fn letters(p: Page, tall: f32, least: f32) -> Vec<Shape> {
     shapes(p).into_iter().filter(|s| {
         let high = (s.y1 - s.y0) as f32;
-        s.n as f32 * 20.0 >= tall * tall && high >= tall * 0.3 && high <= tall * 2.4
+        s.n as f32 * least >= tall * tall && high >= tall * 0.3 && high <= tall * 2.4
     }).collect()
 }
 
-/// The rows of text of a page, from the top down: letters that stand beside one another. Where the `other` page has letters
-/// on a row a word further than the first one has any, the row goes on to them.
+/// The rows of text of a page, from the top down: letters that stand beside one another. Where either page has more on a row
+/// a word further on — a thin «أ» by itself, a word the first page lost —, the row goes on to it.
 pub fn bands(page: Page, other: Option<Page>, tall: f32) -> Vec<Band> {
     if !(tall >= 4.0) {
         return Vec::new();
@@ -165,7 +166,7 @@ pub fn bands(page: Page, other: Option<Page>, tall: f32) -> Vec<Band> {
         b: [f32; 4],
         at: f32,
     }
-    let mut big = letters(page, tall);
+    let mut big = letters(page, tall, 20.0);
     big.sort_by_key(|s| std::cmp::Reverse(s.n));
     let mut rows: Vec<Row> = Vec::new();
     for s in &big {
@@ -200,18 +201,19 @@ pub fn bands(page: Page, other: Option<Page>, tall: f32) -> Vec<Band> {
     let most = rows.iter().map(|r| r.ink).max().unwrap_or(0);
     rows.retain(|r| r.ink * 12 >= most || r.ink as f32 >= tall * tall);
     rows.sort_by(|a, b| (a.y0 + a.y1).total_cmp(&(b.y0 + b.y1)));
-    if let Some(o) = other {
+    let mut more: Vec<[f32; 4]> = Vec::new();
+    for o in [Some(page), other].into_iter().flatten() {
         let (kx, ky) = (page.w as f32 / o.w as f32, page.h as f32 / o.h as f32);
-        let mut more: Vec<[f32; 4]> = letters(o, tall / ky).iter().map(|s| [s.x0 as f32 * kx, s.y0 as f32 * ky, s.x1 as f32 * kx, s.y1 as f32 * ky]).collect();
-        more.sort_by(|a, b| a[0].total_cmp(&b[0]));
-        for r in &mut rows {
-            let on = |s: &[f32; 4]| (s[3].min(r.y1) - s[1].max(r.y0)) * 2.0 >= (s[3] - s[1]).min(r.y1 - r.y0);
-            for s in more.iter().filter(|s| on(s)) {
-                if s[0] <= r.b[2] + tall * 1.3 && s[2] > r.b[2] { r.b[2] = s[2] }
-            }
-            for s in more.iter().rev().filter(|s| on(s)) {
-                if s[2] >= r.b[0] - tall * 1.3 && s[0] < r.b[0] { r.b[0] = s[0] }
-            }
+        more.extend(letters(o, tall / ky, 60.0).iter().map(|s| [s.x0 as f32 * kx, s.y0 as f32 * ky, s.x1 as f32 * kx, s.y1 as f32 * ky]));
+    }
+    more.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    for r in &mut rows {
+        let on = |s: &[f32; 4]| (s[3].min(r.y1) - s[1].max(r.y0)) * 2.0 >= (s[3] - s[1]).min(r.y1 - r.y0);
+        for s in more.iter().filter(|s| on(s)) {
+            if s[0] <= r.b[2] + tall * 1.3 && s[2] > r.b[2] { r.b[2] = s[2] }
+        }
+        for s in more.iter().rev().filter(|s| on(s)) {
+            if s[2] >= r.b[0] - tall * 1.3 && s[0] < r.b[0] { r.b[0] = s[0] }
         }
     }
     rows.iter().map(|r| Band { x0: r.b[0] - BESIDE * tall, x1: r.b[2] + BESIDE * tall, mid: (r.b[1] + r.b[3]) / 2.0 }).collect()
@@ -371,6 +373,9 @@ mod tests {
         // «ضي»: a word that hangs under its row's others is of that row
         let p = page(200, 80, &[[20, 20, 80, 44], [84, 20, 92, 44], [100, 34, 150, 62]]);
         assert_eq!(bands(Page { px: &p, w: 200, h: 80 }, None, 28.0).len(), 1);
+        // «أ-أنا»: a thin letter by itself, a dash away from the rest
+        let p = page(300, 80, &[[20, 20, 120, 60], [150, 38, 170, 42], [178, 26, 182, 58]]);
+        assert_eq!(bands(Page { px: &p, w: 300, h: 80 }, None, 45.0)[0].x1, 182.0 + 27.0);
     }
 
     #[test]
@@ -402,5 +407,27 @@ mod tests {
         assert!((at(3, 60, 24) + 1.0).abs() < 1e-5 && (at(3, 60, 5) - 1.0).abs() < 1e-5 && (at(3, 2, 24) - 1.0).abs() < 1e-5 && (at(4, 60, 24) - 1.0).abs() < 1e-5);
         // beyond the row's end there is nothing
         assert_eq!(at(3, pw - 1, 24), 0.0);
+    }
+
+    /// Timing only: a row of the app's own reader (cargo test --release -- --ignored --nocapture timing), of the usual length.
+    #[test]
+    #[ignore]
+    fn timing_a_row() {
+        let r = Reader::load(&std::fs::read("../../app/src/main/assets/nets/reader.bin").unwrap()).unwrap();
+        let (w, h) = (820, 90);
+        let boxes: Vec<[usize; 4]> = (0..18).map(|k| [20 + k * 43, 28, 44 + k * 43, 60]).collect();
+        let px = page(w, h, &boxes);
+        let argb: Vec<i32> = px.iter().map(|&v| (0xFF00_0000u32 | 0x0001_0101 * v as u32) as i32).collect();
+        let p = Page { px: &px, w, h };
+        let mut best = (f64::MAX, vec![]);
+        for _ in 0..5 {
+            let t = std::time::Instant::now();
+            let s = r.see(Picture { px: &argb, w, h }, Some(p), Some(p), 40.0).unwrap();
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            if ms < best.0 {
+                best = (ms, s.rows.clone());
+            }
+        }
+        println!("the reader: a row of {:?} places in {:.0} ms on one core", best.1, best.0);
     }
 }
