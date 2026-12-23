@@ -30,7 +30,8 @@ fun interface StripReader {
  * coming. [requests]: how many are under way at once.
  */
 class Sheaf(private val views: ImageResampler, private val reader: StripReader, requests: Int) : java.io.Closeable {
-    class Strip(val p: Pixels, val of: Int)
+    /** [alone]: in a request of its own: a word or two that a reader passed over among other lines, and reads by itself. */
+    class Strip(val p: Pixels, val of: Int, val alone: Boolean = false)
     private class Waiting(val strip: Strip, val name: String) { val got = CompletableDeferred<LensProtocol.Result>() }
 
     private val open = LinkedHashMap<Int, ArrayList<Waiting>>()
@@ -59,6 +60,7 @@ class Sheaf(private val views: ImageResampler, private val reader: StripReader, 
         val mine = strips.map { Waiting(it, name) }; val full = ArrayList<List<Waiting>>()
         synchronized(this) {
             for (w in mine) {
+                if (w.strip.alone) { full.add(listOf(w)); continue }
                 val q = open.getOrPut(w.strip.of) { ArrayList() }
                 if (q.size >= MOST || q.isNotEmpty() && q.sumOf { it.strip.p.h + SubtitlePage.GAP } + w.strip.p.h > LensProtocol.MAX_DIMENSION) { full.add(q.toList()); q.clear() }
                 q.add(w)

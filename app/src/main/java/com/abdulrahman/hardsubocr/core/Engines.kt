@@ -276,6 +276,9 @@ class VisionEngine(
     override val cacheId = "vision:$language:${if (document) "doc" else "text"}:${model.ifEmpty { "stable" }}:c$CLASSIC_OCR_VERSION" +
         (if (views != null && language == "ar") (if (eyes != null) ":P2" else ":P2s") else "")
 
+    /** 3.0.52: how many requests Google has answered: what its bill counts. */
+    val answered = java.util.concurrent.atomic.AtomicInteger()
+
     /** Set once Google refused [model]: every later request uses the default model. */
     private val modelRefused = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -308,7 +311,9 @@ class VisionEngine(
         val second: String? = null,
         val secondChosen: Boolean = false,
         /** The text given on when it is made of both looks (a dialogue dash or tashkeel one of them read) or of neither. */
-        val restored: String? = null
+        val restored: String? = null,
+        /** 3.0.52: read by its letters alone ([PageReader]): [text] is the first look at them, [second] what was kept after more looks. */
+        val byPage: Boolean = false
     )
 
     init {
@@ -349,6 +354,7 @@ class VisionEngine(
             )
         )
         if (resp.code == 200) {
+            answered.incrementAndGet()
             // a model Google does not accept comes back as this image's INVALID_ARGUMENT
             val err = imageError(resp.text)
             if (m.isNotEmpty() && err != null && err.first == 3 && err.second.contains("model", ignoreCase = true)) {
@@ -375,8 +381,7 @@ class VisionEngine(
      * Pictures with the subtitle alone are read once, exactly as before.
      *
      * 3.0.51: that is how a picture is read whose subtitle's letters cannot be told from the scene. The others are read as
-     * Google Lens reads them ([PageReader]): the page of their letters above the picture in one request, and the page alone
-     * in a second one only where the two did not read the same.
+     * Google Lens reads them ([PageReader]): by their letters alone, several lines in one request ([Sheaf]).
      */
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
@@ -385,7 +390,7 @@ class VisionEngine(
             val reader = PageReader(vr, sheaf, "vision", null, letters, eyes)
             val got = reader.recognize(image)
             if (got != null) {
-                trace?.invoke(Trace(image.name, got.first, got.first, got.confidence, got.again, got.again != null, got.text.takeIf { it != (got.again ?: got.first) }))
+                trace?.invoke(Trace(image.name, got.first, got.first, got.confidence, got.again, got.again != null, got.text.takeIf { it != (got.again ?: got.first) }, byPage = true))
                 return got.text
             }
             picture = reader.original ?: image

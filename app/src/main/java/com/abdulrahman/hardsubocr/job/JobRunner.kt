@@ -501,12 +501,18 @@ class JobRunner(
     /** Google Vision: what Vision read for every image of this unit, next to the SRT. */
     private val visionTraces = java.util.concurrent.ConcurrentLinkedQueue<VisionEngine.Trace>()
 
+    /** 3.0.52: the requests Google Vision answered for this unit (its bill counts them): several lines share one. */
+    @Volatile private var visionBefore = 0
+    private fun visionRequests(): Int = (visionEngine?.answered?.get() ?: 0) - visionBefore
+
     private fun writeVisionReport(folder: FolderRef, baseName: String) {
         if (req.engine != EngineKind.VISION || visionTraces.isEmpty()) return
+        addLog("📨 أُرسل إلى Google Vision ${visionRequests()} طلبًا لقراءة ${visionTraces.size} صورة")
         val text = VisionReport.build(
             baseName, req.visionDocument, req.lang.code, visionTraces.toList(),
             pipeline?.stats?.cached?.get() ?: 0,
-            visionEngine?.modelNote() ?: req.visionModel.ifEmpty { "builtin/stable" }
+            visionEngine?.modelNote() ?: req.visionModel.ifEmpty { "builtin/stable" },
+            requests = visionRequests()
         )
         val ok = runCatching {
             Saf.writeFile(context, folder, "${baseName}_vision.txt", "text/plain", text.toByteArray(Charsets.UTF_8), true)
@@ -519,6 +525,7 @@ class JobRunner(
 
     private fun beginUnit(title: String, total: Int, p: OcrPipeline, engine: OcrEngine) {
         visionTraces.clear()
+        visionBefore = visionEngine?.answered?.get() ?: 0
         letters?.close()
         letters = if (!byPage) null else LetterNets.video(runCatching { SeenStore(File(File(context.cacheDir, "letters").apply { mkdirs() }, "${System.nanoTime()}.bin")) }.getOrNull())
         (engine as? ReadsPages)?.letters = letters
@@ -639,7 +646,7 @@ class JobRunner(
             phase = "دمج وحفظ"
             // those whose reading came from the resume memory were not opened: their heads say it
             if (p.stats.cached.get() > 0) withContext(Dispatchers.IO) {
-                for (d in images) if (d.name !in known && Timestamps.parseVsfName(d.name) != null) runCatching { SavedPicture.origin(Saf.readHead(context, d.uri, SavedPicture.HEAD))?.let { known[d.name] = it } }
+                for (d in images) if (!known.containsKey(d.name) && Timestamps.parseVsfName(d.name) != null) runCatching { SavedPicture.origin(Saf.readHead(context, d.uri, SavedPicture.HEAD))?.let { known[d.name] = it } }
             }
             // 3.0.52: from here on the folder's lines go the way its video's go
             val regionOf = images.associate { d -> d.name to if (at.isEmpty()) 0 else at.indexOf(Timestamps.parseVsfPlace(d.name)).coerceAtLeast(0) }

@@ -71,13 +71,13 @@ class PageReader(
         val n = m.net; val c = m.shapes
         val all = ArrayList<LetterCheck.Look>(); var picture: LensProtocol.Result? = null; var confidence = 0.0; var rowLeft = false
         /** Looks at pages and at the picture, each by itself, and what was read of each. */
-        suspend fun look(vararg of: Int) {
+        suspend fun look(of: List<Int>, alone: Set<Int> = emptySet()) {
             val strips = of.map { k -> Sheaf.Strip(SubtitlePage.fitted(when (k) {
                 Sheaf.NET -> Pixels(n!!.argb, n.w, n.h); Sheaf.NET_BARE -> Pixels(n!!.bare, n.w, n.h)
                 Sheaf.SHAPES -> Pixels(c!!.argb, c.w, c.h); Sheaf.SHAPES_BARE -> Pixels(c!!.bare, c.w, c.h)
                 else -> m.picture
-            }), k) }
-            for ((k, r) in of.toList().zip(sheaf.read(strips, name))) {
+            }), k, k in alone) }
+            for ((k, r) in of.zip(sheaf.read(strips, name))) {
                 if (all.isEmpty()) confidence = r.confidence
                 if (k == Sheaf.PICTURE) { picture = r; all.add(LetterCheck.Look(r.readingText(m.picture.w, m.picture.h), LetterCheck.Look.PICTURE)); continue }
                 val net = k == Sheaf.NET || k == Sheaf.NET_BARE; val page = if (net) n!! else c!!
@@ -86,17 +86,18 @@ class PageReader(
             }
         }
         val two = n != null && c != null
-        if (two) look(Sheaf.SHAPES_BARE, Sheaf.NET) else look(if (n != null) Sheaf.NET else Sheaf.SHAPES, Sheaf.PICTURE)
+        look(if (two) listOf(Sheaf.SHAPES_BARE, Sheaf.NET) else listOf(if (n != null) Sheaf.NET else Sheaf.SHAPES, Sheaf.PICTURE))
         val first = all[0].text; val speech = m.seen?.let { letters?.speech(it) }
         val same = PageReading.letters(first).isNotEmpty() && PageReading.same(first, all[1].text) && !rowLeft
         var lost = false; val faint = c?.faint == true
         if (!same) {
-            // each page once more, its tashkeel on it or not, and the picture
-            val more = ArrayList<Int>()
-            if (c != null && c.bare !== c.argb) more.add(if (two) Sheaf.SHAPES else Sheaf.SHAPES_BARE)
-            if (n != null && n.bare !== n.argb) more.add(Sheaf.NET_BARE)
+            // each page once more, its tashkeel on it or not, and the picture; a page of which nothing was read, by itself
+            fun unread(of: Int) = all.none { it.of == of && PageReading.letters(it.text).isNotEmpty() }
+            val more = ArrayList<Int>(); val alone = HashSet<Int>()
+            if (c != null) { val k = if (two) Sheaf.SHAPES else Sheaf.SHAPES_BARE; if (unread(LetterCheck.Look.SHAPES)) alone.add(k); if (k in alone || c.bare !== c.argb) more.add(k) }
+            if (n != null) { if (unread(LetterCheck.Look.NET)) alone.add(Sheaf.NET_BARE); if (Sheaf.NET_BARE in alone || n.bare !== n.argb) more.add(Sheaf.NET_BARE) }
             if (two) more.add(Sheaf.PICTURE)
-            if (more.isNotEmpty()) look(*more.toIntArray())
+            if (more.isNotEmpty()) look(more, alone)
             picture?.let { p ->
                 // where the picture has words the pages drew nothing of
                 fun on(page: SubtitlePage.Page, by: Float) = p.arabicWordBoxes(m.picture.w, m.picture.h).map { q ->
