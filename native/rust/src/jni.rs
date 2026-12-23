@@ -303,6 +303,21 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     }
 }
 
+/// How far the letters of each of a line's rows (as nativeRows gives them) lean to the right at the top, in hundredths of their height; 0: they stand upright.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLeans(env: JEnv, _cls: JObj, rows: JObj) -> JObj {
+    let none = core::ptr::null_mut();
+    if rows.is_null() {
+        return none;
+    }
+    let n = array_length(env, rows) as usize;
+    let Some(v) = copied::<u8>(env, rows, n) else { return none };
+    match catch_unwind(AssertUnwindSafe(|| rows_of(&v).map(|q| crate::reader::leans_of(&q).iter().map(|l| (l * 100.0).round() as i8 as u8).collect::<Vec<u8>>()))) {
+        Ok(Some(o)) => new_array(env, NEW_BYTES, &o),
+        _ => none,
+    }
+}
+
 fn rows_of(v: &[u8]) -> Option<Vec<Row>> {
     let u = |i: usize| -> Option<usize> { Some(u32::from_le_bytes(v.get(i..i + 4)?.try_into().ok()?) as usize) };
     let n = u(0)?;

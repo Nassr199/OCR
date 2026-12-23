@@ -75,28 +75,24 @@ impl Reader {
         Some(Reader { net, top: Top { classes, traits, w: w.to_vec(), b: bias.to_vec() }, letters })
     }
 
-    /// What it sees of a line's rows at its `look`th look ([looks]). None when none of them is of the subtitle.
+    /// What it sees of a line's rows at its `look`th look ([looks]). None when there is no row.
     pub fn see(&self, rows: &[Row], look: usize) -> Option<Seen> {
-        let (lean, wide) = *looks(rows).get(look)?;
+        let leans = leans_of(rows);
         let f = self.top.traits;
         let mut all: Vec<f32> = Vec::new();
         let mut places = Vec::new();
-        for r in rows {
+        for (r, q) in rows.iter().zip(leans) {
+            let (lean, wide) = *looks(q).get(look)?;
             let (w, d) = leant(r, lean, wide)?;
             let p = self.net.run(Planes { c: 5, h: HIGH, w: w.div_ceil(4) * 4, d })?.into_iter().next()?;
             if p.h != 1 || p.c != f {
                 return None;
             }
-            let from = all.len();
-            for t in (0..w.div_ceil(4).min(p.w)).rev() {
+            let many = w.div_ceil(4).min(p.w);
+            for t in (0..many).rev() {
                 all.extend((0..f).map(|c| p.d[c * p.w + t]));
             }
-            // a row of foreign letters — the credits a subtitle lies over — is no part of the subtitle
-            if self.foreign(&all[from..]) {
-                all.truncate(from);
-            } else {
-                places.push((all.len() - from) / f);
-            }
+            places.push(many);
         }
         if all.is_empty() {
             return None;
@@ -105,26 +101,6 @@ impl Reader {
         Some(Seen { rows: places, by: most / 127.0, seen: all.iter().map(|v| ((v / most * 127.0).round() + 128.0) as u8).collect() })
     }
 
-    /// Whether most letters of what was seen are Latin ones (the class «L»: three or more, and twice as many as all others).
-    fn foreign(&self, seen: &[f32]) -> bool {
-        let latin = self.letters.chars().position(|c| c == 'L').map_or(usize::MAX, |i| i + 1);
-        let quiet: Vec<bool> = std::iter::once(true).chain(self.letters.chars().map(|c| !c.is_alphanumeric())).collect();
-        let (mut ours, mut theirs, mut before) = (0, 0, 0);
-        for x in seen.chunks_exact(self.top.traits) {
-            let mut best = (f32::MIN, 0);
-            for k in 0..self.top.classes {
-                let v = self.top.b[k] + crate::letters_of::dot(&self.top.w[k * self.top.traits..(k + 1) * self.top.traits], x);
-                if v > best.0 {
-                    best = (v, k);
-                }
-            }
-            if best.1 != before && !quiet[best.1] {
-                if best.1 == latin { theirs += 1 } else { ours += 1 }
-            }
-            before = best.1;
-        }
-        theirs >= 3 && theirs >= 2 * ours
-    }
 }
 
 /// A row of a line, cut out to be read: `w` wide and [HIGH] high, a byte for each of its five planes (blue, green, red of the
@@ -286,34 +262,58 @@ fn row(picture: Picture, net: Option<Page>, shapes: Option<Page>, first: Page, b
     Row { w, px }
 }
 
-/// The reader's looks at a line: how far its letters are leant to the left at the top, as a part of their height, and how much
-/// wider they are made. The first is the one it reads best by itself. Most subtitles' letters are upright or lean to the
-/// right, as in italics; those that lean to the left ([lean_of]) are leant the other way.
-pub fn looks(rows: &[Row]) -> [(f32, f32); 3] {
-    let q = lean_of(rows).max(-0.4);
-    if q < -0.08 { [(q / 2.0, 1.12), (0.0, 1.0), (q, 1.0)] } else { [(0.1, 1.12), (0.0, 1.0), (0.2, 1.0)] }
+/// The reader's looks at a row whose letters lean by `lean` ([leans_of]): how far they are leant to the left at the top, as a
+/// part of their height, and how much wider they are made. The first is the one it reads best by itself. Most subtitles'
+/// letters are upright or lean to the right, as in italics; those that lean to the left are leant the other way.
+pub fn looks(lean: f32) -> [(f32, f32); 3] {
+    let q = lean.max(-0.5);
+    if q < -0.08 { [(q, 1.12), (q, 1.3), (0.0, 1.0)] } else { [(0.1, 1.12), (0.0, 1.0), (0.2, 1.0)] }
 }
 
-/// How far a line's letters lean to the right at the top, as a part of their height: leant back by as much their upright
-/// strokes stand over themselves, and the ink of its columns is the most unequal.
-fn lean_of(rows: &[Row]) -> f32 {
-    let mut sum = [0f64; 21];
-    for r in rows {
-        let ink: Vec<(f32, f32)> = (0..HIGH * r.w).filter(|i| r.px[3 * HIGH * r.w + i].min(r.px[4 * HIGH * r.w + i]) < 127).map(|i| ((i % r.w) as f32, (HIGH / 2) as f32 - (i / r.w) as f32)).collect();
-        for (k, s) in sum.iter_mut().enumerate() {
-            let q = (k as f32 - 10.0) * 0.05;
-            let mut c = vec![0f32; r.w + HIGH + 2];
-            for &(x, y) in &ink {
-                let to = x - q * y + (HIGH / 2) as f32;
-                let i = to as usize;
-                c[i] += 1.0 - (to - i as f32);
-                c[i + 1] += to - i as f32;
-            }
-            *s += c.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>();
-        }
+/// The leans a row is tried at: 25 of them, from 0.6 of its height to the left on, 0.05 from one to the next.
+const LEANS: usize = 25;
+
+/// How far the letters of each of a line's rows lean to the right at the top, as a part of their height. The rows lean alike,
+/// unless one plainly does not: a subtitle over the names of a film's credits.
+pub fn leans_of(rows: &[Row]) -> Vec<f32> {
+    let e: Vec<[f64; LEANS]> = rows.iter().map(unequal).collect();
+    // of two that are the same, the one nearer to upright
+    let far = |k: usize| k.abs_diff(LEANS / 2);
+    let most = |f: &dyn Fn(usize) -> f64| (0..LEANS).max_by(|&a, &b| f(a).total_cmp(&f(b)).then(far(b).cmp(&far(a)))).unwrap_or(LEANS / 2);
+    let all = most(&|k| e.iter().map(|q| q[k]).sum());
+    e.iter()
+        .map(|q| {
+            let own = most(&|k| q[k]);
+            let k = if q[all] >= 0.9 * q[own] { all } else { own };
+            (k as f32 - (LEANS / 2) as f32) * 0.05
+        })
+        .collect()
+}
+
+/// How unlike its neighbours each column of a row is, at each of the leans: put upright, its upright strokes stand over themselves.
+fn unequal(r: &Row) -> [f64; LEANS] {
+    const BELL: f32 = 1.2;
+    let bell: Vec<f32> = (-5..=5).map(|i: i32| (-0.5 * (i as f32 / BELL).powi(2)).exp()).collect();
+    let mut o = [0f64; LEANS];
+    if r.px.len() != 5 * HIGH * r.w {
+        return o;
     }
-    let best = (0..21).max_by(|&a, &b| sum[a].total_cmp(&sum[b]).then(b.cmp(&a))).unwrap_or(10);
-    if sum[best] > sum[10] { (best as f32 - 10.0) * 0.05 } else { 0.0 }
+    let half = (HIGH / 2) as f32;
+    let ink: Vec<(f32, f32)> = (0..HIGH * r.w).filter(|i| r.px[3 * HIGH * r.w + i].min(r.px[4 * HIGH * r.w + i]) < 127).map(|i| ((i % r.w) as f32, half - (i / r.w) as f32)).collect();
+    for (k, v) in o.iter_mut().enumerate() {
+        let q = (k as f32 - (LEANS / 2) as f32) * 0.05;
+        let mut c = vec![0f32; r.w + HIGH + 2];
+        for &(x, y) in &ink {
+            // (not whole places: letters that are not leant would be the sharper for it)
+            let to = x - q * y + half + 0.29;
+            let i = to as usize;
+            c[i] += 1.0 - (to - i as f32);
+            c[i + 1] += to - i as f32;
+        }
+        let soft: Vec<f32> = (0..c.len()).map(|i| bell.iter().enumerate().map(|(j, b)| c.get((i + j).wrapping_sub(5)).map_or(0.0, |v| v * b)).sum()).collect();
+        *v = soft.windows(2).map(|w| ((w[1] - w[0]) as f64).powi(2)).sum();
+    }
+    o
 }
 
 /// A row as the network takes it: its width, and its planes, each as wide as that made whole fours; leant and widened ([looks]).
@@ -492,12 +492,15 @@ mod tests {
         // seven more places on either side, and the stroke over the same place from top to foot
         assert!((2..HIGH - 2).all(|y| d[(3 * HIGH + y) * pw + 37] < -0.9 && d[(3 * HIGH + y) * pw + 32] > 0.9 && d[(3 * HIGH + y) * pw + 42] > 0.9));
         assert!((0..HIGH).all(|y| d[(4 * HIGH + y) * pw + 3] > 0.99 && d[(HIGH + y) * pw + 3] > 0.99));
-        assert!((lean_of(&[Row { w, px: r.px.clone() }]) - 0.25).abs() < 0.06 && looks(&[Row { w, px: r.px.clone() }])[2].0 == 0.2);
+        let one = || Row { w, px: r.px.clone() };
+        assert!((leans_of(&[one()])[0] - 0.25).abs() < 0.06 && looks(0.25)[2].0 == 0.2);
         // one that leans to the left
-        let back = Row { w, px: (0..5 * HIGH * w).map(|i| r.px[i / w * w + w - 1 - i % w]).collect() };
-        let l = looks(&[back]);
-        assert!((l[2].0 + 0.25).abs() < 0.06 && l[1].0 == 0.0 && l[0].0 == l[2].0 / 2.0);
-        assert_eq!(lean_of(&[Row { w: 8, px: vec![255; 5 * HIGH * 8] }]), 0.0);
+        let back = || Row { w, px: (0..5 * HIGH * w).map(|i| r.px[i / w * w + w - 1 - i % w]).collect() };
+        let q = leans_of(&[back(), one()]);
+        assert!((q[0] + 0.25).abs() < 0.06 && (q[1] - 0.25).abs() < 0.06, "{q:?}");
+        let l = looks(leans_of(&[back(), back()])[1]);
+        assert!((l[0].0 + 0.25).abs() < 0.06 && l[1].0 == l[0].0 && l[2].0 == 0.0);
+        assert_eq!(leans_of(&[Row { w: 8, px: vec![255; 5 * HIGH * 8] }]), vec![0.0]);
         // twice as wide
         let (rw, d) = leant(&r, 0.0, 2.0).unwrap();
         assert!(rw == 2 * w && d[(3 * HIGH + 24) * rw + 60] < -0.9 && d[(3 * HIGH + 24) * rw + 50] > 0.9);

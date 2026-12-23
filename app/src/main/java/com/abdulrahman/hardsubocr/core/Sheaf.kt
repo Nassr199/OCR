@@ -113,9 +113,9 @@ class Sheaf(private val views: ImageResampler, private val reader: StripReader, 
         private const val MOST = 8
         /** On a phone that takes seconds over a line's pages, a request waits for as many lines as on a fast one: the others are made meanwhile. */
         private const val WAIT_MS = 8_000L
-        // the kinds of strips: the networks' page and the closed shapes', each with its tashkeel and without it, and the picture
-        const val NET = 0; const val NET_BARE = 1; const val SHAPES = 2; const val SHAPES_BARE = 3; const val PICTURE = 4
-        private val KINDS = arrayOf(" [النص بالشكل]", " [النص بالشكل، بلا تشكيل]", " [النص باللون]", " [النص باللون، بلا تشكيل]", " [الصورة]")
+        // the kinds of strips: the networks' page and the closed shapes', each with its tashkeel and without it, and the picture; and either page with letters that lean put upright
+        const val NET = 0; const val NET_BARE = 1; const val SHAPES = 2; const val SHAPES_BARE = 3; const val PICTURE = 4; const val NET_UPRIGHT = 5; const val SHAPES_UPRIGHT = 6
+        private val KINDS = arrayOf(" [النص بالشكل]", " [النص بالشكل، بلا تشكيل]", " [النص باللون]", " [النص باللون، بلا تشكيل]", " [الصورة]", " [النص بالشكل، بعد تعديل ميله]", " [النص باللون، بعد تعديل ميله]")
 
         /** Lines at work at once: enough to fill requests while others are answered, and no more than the app's memory takes (some ten megabytes a line). */
         val LINES: Int get() = (Runtime.getRuntime().maxMemory() / (12L shl 20)).toInt().coerceIn(6, 24)
