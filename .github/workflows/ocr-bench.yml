@@ -30,7 +30,7 @@ jobs:
         run: |
           ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^rows-" | sort -u > /tmp/sim; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51377543795/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/real; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51386618559/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51398387870/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/fresh; wc -l /tmp/sim /tmp/real /tmp/fresh
           take() { n=$(wc -l < $1); for j in $(seq 0 $(($2 - 1))); do q=$(( (0 + j * $3) % n + 1 )); id=$(sed -n "${q}p" $1 | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; }
-          take /tmp/real 0 5; take /tmp/fresh 1 4; take /tmp/sim 0 11
+          take /tmp/real 1 5; take /tmp/fresh 1 4; take /tmp/sim 1 11
           ls /tmp/rows | cut -c1 | sort | uniq -c
       - uses: actions/download-artifact@v4
         with: { pattern: "s3-*", path: /tmp/in, run-id: 51386674606, github-token: "${{ github.token }}" }
@@ -41,7 +41,6 @@ jobs:
           LETTERS: /tmp/l
           ROWS: /tmp/rows
           THREADS: 3
-          FROM: /tmp/from/w.pt
         run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
       - uses: actions/upload-artifact@v4
         with: { name: v0, path: /tmp/out/w.pt, retention-days: 3 }
@@ -101,7 +100,7 @@ jobs:
         run: |
           ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^rows-" | sort -u > /tmp/sim; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51377543795/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/real; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51386618559/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51398387870/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/fresh; wc -l /tmp/sim /tmp/real /tmp/fresh
           take() { n=$(wc -l < $1); for j in $(seq 0 $(($2 - 1))); do q=$(( (0 + j * $3) % n + 1 )); id=$(sed -n "${q}p" $1 | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; }
-          take /tmp/real 0 5; take /tmp/fresh 1 4; take /tmp/sim 0 11
+          take /tmp/real 1 5; take /tmp/fresh 1 4; take /tmp/sim 1 11
           ls /tmp/rows | cut -c1 | sort | uniq -c
       - uses: actions/download-artifact@v4
         with: { pattern: "s1-*", path: /tmp/in }
@@ -172,7 +171,7 @@ jobs:
         run: |
           ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^rows-" | sort -u > /tmp/sim; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51377543795/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/real; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51386618559/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51398387870/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/fresh; wc -l /tmp/sim /tmp/real /tmp/fresh
           take() { n=$(wc -l < $1); for j in $(seq 0 $(($2 - 1))); do q=$(( (0 + j * $3) % n + 1 )); id=$(sed -n "${q}p" $1 | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; }
-          take /tmp/real 0 5; take /tmp/fresh 1 4; take /tmp/sim 0 11
+          take /tmp/real 1 5; take /tmp/fresh 1 4; take /tmp/sim 1 11
           ls /tmp/rows | cut -c1 | sort | uniq -c
       - uses: actions/download-artifact@v4
         with: { pattern: "s2-*", path: /tmp/in }
@@ -243,7 +242,7 @@ jobs:
         run: |
           ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^rows-" | sort -u > /tmp/sim; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51377543795/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/real; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51386618559/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51398387870/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/fresh; wc -l /tmp/sim /tmp/real /tmp/fresh
           take() { n=$(wc -l < $1); for j in $(seq 0 $(($2 - 1))); do q=$(( (0 + j * $3) % n + 1 )); id=$(sed -n "${q}p" $1 | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; }
-          take /tmp/real 0 5; take /tmp/fresh 1 4; take /tmp/sim 0 11
+          take /tmp/real 1 5; take /tmp/fresh 1 4; take /tmp/sim 1 11
           ls /tmp/rows | cut -c1 | sort | uniq -c
       - uses: actions/download-artifact@v4
         with: { pattern: "s3-*", path: /tmp/in }
@@ -314,7 +313,7 @@ jobs:
         run: |
           ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^rows-" | sort -u > /tmp/sim; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51377543795/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/real; ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51386618559/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'  ; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51398387870/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | grep "^real-" | sort -u > /tmp/fresh; wc -l /tmp/sim /tmp/real /tmp/fresh
           take() { n=$(wc -l < $1); for j in $(seq 0 $(($2 - 1))); do q=$(( (0 + j * $3) % n + 1 )); id=$(sed -n "${q}p" $1 | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; }
-          take /tmp/real 0 5; take /tmp/fresh 1 4; take /tmp/sim 0 11
+          take /tmp/real 1 5; take /tmp/fresh 1 4; take /tmp/sim 1 11
           ls /tmp/rows | cut -c1 | sort | uniq -c
       - uses: actions/download-artifact@v4
         with: { pattern: "s4-*", path: /tmp/in }
