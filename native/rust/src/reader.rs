@@ -1,8 +1,8 @@
 //! The reader of a subtitle's rows (3.0.53). A row is shown to it as three pictures, one upon another: the picture in
 //! its own colours, the page the closer made of it, and the page of its closed shapes ([rows]); so what one of them
 //! lost or never had — a dot, an outline that runs into the scene — is there in the others. It says of every place of the
-//! row, right to left, which letter ends there ([Reader::see]); a row in doubt is looked at again, its letters leant to the
-//! other side or upright. What it says is learned further from the work's own lines (`letters_of.rs`).
+//! row, right to left, which letter ends there ([Reader::see]); a line in doubt is looked at again, its letters leant
+//! otherwise ([looks]). What it says is learned further from the work's own lines (`letters_of.rs`).
 
 use crate::letters_of::Top;
 use crate::net::{half, Net, Planes};
@@ -75,9 +75,9 @@ impl Reader {
         Some(Reader { net, top: Top { classes, traits, w: w.to_vec(), b: bias.to_vec() }, letters })
     }
 
-    /// What it sees of a line's rows, their letters leant by `lean` (their height times that, to the left at the top) and made
-    /// `wide` times as wide. None when none of them is of the subtitle.
-    pub fn see(&self, rows: &[Row], lean: f32, wide: f32) -> Option<Seen> {
+    /// What it sees of a line's rows at its `look`th look ([looks]). None when there is no row.
+    pub fn see(&self, rows: &[Row], look: usize) -> Option<Seen> {
+        let (lean, wide) = *looks(rows).get(look)?;
         let f = self.top.traits;
         let mut all: Vec<f32> = Vec::new();
         let mut places = Vec::new();
@@ -87,16 +87,11 @@ impl Reader {
             if p.h != 1 || p.c != f {
                 return None;
             }
-            let from = all.len();
-            for t in (0..w.div_ceil(4).min(p.w)).rev() {
+            let many = w.div_ceil(4).min(p.w);
+            for t in (0..many).rev() {
                 all.extend((0..f).map(|c| p.d[c * p.w + t]));
             }
-            // a row of foreign letters — the credits a subtitle lies over — is no part of the subtitle
-            if self.foreign(&all[from..]) {
-                all.truncate(from);
-            } else {
-                places.push((all.len() - from) / f);
-            }
+            places.push(many);
         }
         if all.is_empty() {
             return None;
@@ -105,26 +100,6 @@ impl Reader {
         Some(Seen { rows: places, by: most / 127.0, seen: all.iter().map(|v| ((v / most * 127.0).round() + 128.0) as u8).collect() })
     }
 
-    /// Whether most letters of what was seen are Latin ones (the class «L»: three or more, and twice as many as all others).
-    fn foreign(&self, seen: &[f32]) -> bool {
-        let latin = self.letters.chars().position(|c| c == 'L').map_or(usize::MAX, |i| i + 1);
-        let quiet: Vec<bool> = std::iter::once(true).chain(self.letters.chars().map(|c| !c.is_alphanumeric())).collect();
-        let (mut ours, mut theirs, mut before) = (0, 0, 0);
-        for x in seen.chunks_exact(self.top.traits) {
-            let mut best = (f32::MIN, 0);
-            for k in 0..self.top.classes {
-                let v = self.top.b[k] + crate::letters_of::dot(&self.top.w[k * self.top.traits..(k + 1) * self.top.traits], x);
-                if v > best.0 {
-                    best = (v, k);
-                }
-            }
-            if best.1 != before && !quiet[best.1] {
-                if best.1 == latin { theirs += 1 } else { ours += 1 }
-            }
-            before = best.1;
-        }
-        theirs >= 3 && theirs >= 2 * ours
-    }
 }
 
 /// A row of a line, cut out to be read: `w` wide and [HIGH] high, a byte for each of its five planes (blue, green, red of the
@@ -286,7 +261,37 @@ fn row(picture: Picture, net: Option<Page>, shapes: Option<Page>, first: Page, b
     Row { w, px }
 }
 
-/// A row as the network takes it: its width, and its planes, each as wide as that made whole fours; `lean` and `wide`: [Reader::see].
+/// The reader's looks at a line: how far its letters are leant to the left at the top, as a part of their height, and how much
+/// wider they are made. The first is the one it reads best by itself. Most subtitles' letters are upright or lean to the
+/// right, as in italics; those that lean to the left ([lean_of]) are leant the other way.
+pub fn looks(rows: &[Row]) -> [(f32, f32); 3] {
+    let q = lean_of(rows).max(-0.4);
+    if q < -0.08 { [(q / 2.0, 1.12), (0.0, 1.0), (q, 1.0)] } else { [(0.1, 1.12), (0.0, 1.0), (0.2, 1.0)] }
+}
+
+/// How far a line's letters lean to the right at the top, as a part of their height: leant back by as much their upright
+/// strokes stand over themselves, and the ink of its columns is the most unequal.
+pub fn lean_of(rows: &[Row]) -> f32 {
+    let mut sum = [0f64; 21];
+    for r in rows {
+        let ink: Vec<(f32, f32)> = (0..HIGH * r.w).filter(|i| r.px[3 * HIGH * r.w + i].min(r.px[4 * HIGH * r.w + i]) < 127).map(|i| ((i % r.w) as f32, (HIGH / 2) as f32 - (i / r.w) as f32)).collect();
+        for (k, s) in sum.iter_mut().enumerate() {
+            let q = (k as f32 - 10.0) * 0.05;
+            let mut c = vec![0f32; r.w + HIGH + 2];
+            for &(x, y) in &ink {
+                let to = x - q * y + (HIGH / 2) as f32;
+                let i = to as usize;
+                c[i] += 1.0 - (to - i as f32);
+                c[i + 1] += to - i as f32;
+            }
+            *s += c.iter().map(|v| (*v as f64) * (*v as f64)).sum::<f64>();
+        }
+    }
+    let best = (0..21).max_by(|&a, &b| sum[a].total_cmp(&sum[b]).then(b.cmp(&a))).unwrap_or(10);
+    if sum[best] > sum[10] { (best as f32 - 10.0) * 0.05 } else { 0.0 }
+}
+
+/// A row as the network takes it: its width, and its planes, each as wide as that made whole fours; leant and widened ([looks]).
 fn leant(r: &Row, lean: f32, wide: f32) -> Option<(usize, Vec<f32>)> {
     if r.w == 0 || r.px.len() != 5 * HIGH * r.w || !(0.5..=2.0).contains(&wide) || lean.abs() > 1.0 {
         return None;
@@ -462,6 +467,12 @@ mod tests {
         // seven more places on either side, and the stroke over the same place from top to foot
         assert!((2..HIGH - 2).all(|y| d[(3 * HIGH + y) * pw + 37] < -0.9 && d[(3 * HIGH + y) * pw + 32] > 0.9 && d[(3 * HIGH + y) * pw + 42] > 0.9));
         assert!((0..HIGH).all(|y| d[(4 * HIGH + y) * pw + 3] > 0.99 && d[(HIGH + y) * pw + 3] > 0.99));
+        assert!((lean_of(&[Row { w, px: r.px.clone() }]) - 0.25).abs() < 0.06 && looks(&[Row { w, px: r.px.clone() }])[2].0 == 0.2);
+        // one that leans to the left
+        let back = Row { w, px: (0..5 * HIGH * w).map(|i| r.px[i / w * w + w - 1 - i % w]).collect() };
+        let l = looks(&[back]);
+        assert!((l[2].0 + 0.25).abs() < 0.06 && l[1].0 == 0.0 && l[0].0 == l[2].0 / 2.0);
+        assert_eq!(lean_of(&[Row { w: 8, px: vec![255; 5 * HIGH * 8] }]), 0.0);
         // twice as wide
         let (rw, d) = leant(&r, 0.0, 2.0).unwrap();
         assert!(rw == 2 * w && d[(3 * HIGH + 24) * rw + 60] < -0.9 && d[(3 * HIGH + 24) * rw + 50] > 0.9);
@@ -481,7 +492,7 @@ mod tests {
         let mut best = (f64::MAX, vec![]);
         for _ in 0..5 {
             let t = std::time::Instant::now();
-            let s = r.see(&rows(Picture { px: &argb, w, h }, Some(p), Some(p), 40.0), 0.1, 1.0).unwrap();
+            let s = r.see(&rows(Picture { px: &argb, w, h }, Some(p), Some(p), 40.0), 0).unwrap();
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             if ms < best.0 {
                 best = (ms, s.rows.clone());

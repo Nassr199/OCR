@@ -37,11 +37,11 @@ object RustNet {
         return one { nativeRows(picture.argb, picture.w, picture.h, ink(net), net?.w ?: 0, net?.h ?: 0, ink(shapes), shapes?.w ?: 0, shapes?.h ?: 0, tall) }
     }
 
-    /**
-     * What the reader sees at the places of a line's [rows], its letters leant to the left at the top by [lean] of their height
-     * and [wide] times as wide; in a form of its own; null: none of them is of the subtitle.
-     */
-    fun see(reader: Long, rows: ByteArray, lean: Float, wide: Float): ByteArray? = if (reader == 0L) null else one { nativeSee(reader, rows, lean, wide) }
+    /** What the reader sees at the places of a line's [rows] at its [look]th look (reader.rs: looks), in a form of its own; null: none of them is of the subtitle. */
+    fun see(reader: Long, rows: ByteArray, look: Int): ByteArray? = if (reader == 0L) null else one { nativeSee(reader, rows, look) }
+
+    /** How far the letters of a line's [rows] lean to the right at the top, as a part of their height; 0: they stand upright. */
+    fun lean(rows: ByteArray): Float = one { nativeLean(rows) } ?: 0f
 
     /** How many places each row of what was [seen] has. */
     fun places(seen: ByteArray): IntArray {
@@ -76,7 +76,8 @@ object RustNet {
     @JvmStatic external fun nativeReader(bytes: ByteArray): Long
     @JvmStatic external fun nativeLetters(reader: Long): String
     @JvmStatic external fun nativeRows(argb: IntArray, w: Int, h: Int, net: ByteArray?, nw: Int, nh: Int, shapes: ByteArray?, sw: Int, sh: Int, tall: Float): ByteArray?
-    @JvmStatic external fun nativeSee(reader: Long, rows: ByteArray, lean: Float, wide: Float): ByteArray?
+    @JvmStatic external fun nativeSee(reader: Long, rows: ByteArray, look: Int): ByteArray?
+    @JvmStatic external fun nativeLean(rows: ByteArray): Float
     @JvmStatic external fun nativeLanguage(bytes: ByteArray): Long
     @JvmStatic external fun nativeLikely(language: Long, letters: ByteArray, lengths: IntArray): FloatArray?
     @JvmStatic external fun nativeSpeak(reader: Long, top: Long, seen: ByteArray): FloatArray?

@@ -287,20 +287,31 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     }
 }
 
-/// What the reader sees of a line's rows (as nativeRows gives them), leant and widened so; null when it cannot read them.
+/// What the reader sees of a line's rows (as nativeRows gives them) at its look number `look`; null when none of them is of the subtitle.
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, rows: JObj, lean: f32, wide: f32) -> JObj {
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, rows: JObj, look: i32) -> JObj {
     let none = core::ptr::null_mut();
-    if reader == 0 || rows.is_null() {
+    if reader == 0 || rows.is_null() || look < 0 {
         return none;
     }
     let n = array_length(env, rows) as usize;
     let Some(v) = copied::<u8>(env, rows, n) else { return none };
     let r = &*(reader as *const Reader);
-    match catch_unwind(AssertUnwindSafe(|| rows_of(&v).and_then(|q| r.see(&q, lean, wide)).map(|s| packed(&s)))) {
+    match catch_unwind(AssertUnwindSafe(|| rows_of(&v).and_then(|q| r.see(&q, look as usize)).map(|s| packed(&s)))) {
         Ok(Some(v)) => new_array(env, NEW_BYTES, &v),
         _ => none,
     }
+}
+
+/// How far the letters of a line's rows (as nativeRows gives them) lean to the right at the top, as a part of their height; 0: they stand upright.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLean(env: JEnv, _cls: JObj, rows: JObj) -> f32 {
+    if rows.is_null() {
+        return 0.0;
+    }
+    let n = array_length(env, rows) as usize;
+    let Some(v) = copied::<u8>(env, rows, n) else { return 0.0 };
+    catch_unwind(AssertUnwindSafe(|| rows_of(&v).map_or(0.0, |q| crate::reader::lean_of(&q)))).unwrap_or(0.0)
 }
 
 fn rows_of(v: &[u8]) -> Option<Vec<Row>> {
