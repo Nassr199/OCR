@@ -58,8 +58,13 @@ def over(f, *by):
     for a, b in by: assert a in s, a; s = s.replace(a, b)
     exec(s, gen.__dict__)
 over(gen.sample, ('[6, 66, 24, 4]', '[0, 34, 50, 16]'), ('np.log(24), np.log(62)', 'np.log(22), np.log(54)'))    # more rows in a picture
-over(gen.line_masks, ('if R.random() < 0.12:', 'if R.random() < 0.22:'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
+over(gen.line_masks, ("t = ''.join(c for c in words(", "ft = ['dlig'] if R.random() < .6 else None; t = ''.join(c for c in words("), ("direction='rtl', language='ar'", "direction='rtl', language='ar', features=ft"),
+    ('if R.random() < 0.12:', 'if R.random() < 0.27:'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
     'q = R.uniform(0.06, 0.32) * R.choice([-1, -1, 1]); M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'))    # leaning letters, to either side
+# letters written one over another («تحـ», «مخـ», «لحـ», «نجـ»), as many a subtitle has them: few open fonts do, and some of them only when they are asked to (dlig)
+STACKS=re.compile(r'amiri|mirza|rakkas|katibeh|fustat|arefruqaa|marhey|playpen',re.I); _fonts=gen.fonts
+def fonts(): o=_fonts(); return o+[f for f in o if STACKS.search(f[0]) for _ in range(3)]
+gen.fonts=fonts
 _pool=[]
 def bgcrop(h,w):
     """a part of an open picture; the pictures are held a while (reading one costs more than all the rest)"""

@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [56, 57, 58, 59, 60, 61, 62, 63, 64, 65]
+        part: [56, 57, 58, 59, 60, 61, 62, 63]
     steps:
       - uses: actions/checkout@v4
       - name: Fonts and Python
