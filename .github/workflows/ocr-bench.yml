@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+        part: [48, 49, 50, 51, 52, 53, 54, 55]
     steps:
       - uses: actions/checkout@v4
       - name: Fonts and Python
@@ -26,7 +26,7 @@ jobs:
           for p in fonts-paktype fonts-nafees fonts-hosny-thabit; do sudo apt-get install -y -qq $p > /dev/null 2>&1 && echo "$p"; done
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools uharfbuzz skia-pathops
           /tmp/py/bin/python -c "from PIL import features; print('raqm', features.check('raqm')); assert features.check('raqm')"
           grep -m1 "model name" /proc/cpuinfo; nproc
       - name: Open fonts, pictures and sentences
@@ -40,6 +40,7 @@ jobs:
           k = int(os.environ['PART'])
           with cf.ThreadPoolExecutor(8) as ex: list(ex.map(s.family, s.FAMILIES))
           s.more(); os.system('find /usr/share/fonts -iname "*paktype*.ttf" -o -iname "*nafees*.ttf" -o -iname "*thabit*.ttf" -o -iname "*nafees*.TTF" | xargs -I{} cp "{}" /tmp/l/fonts/')
+          os.system('/tmp/py/bin/python lamheh.py /tmp/lh /tmp/l/fonts/*.ttf /usr/share/fonts/truetype/kacst*/*.ttf /usr/share/fonts/truetype/fonts-arabeyes/*.ttf /usr/share/fonts/truetype/farsiweb/*.ttf 2>&1 | tail -1; cp /tmp/lh/*.ttf /tmp/l/fonts/')
           s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * (k % 16))
           s.hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 18, first=18 * (k % 8))
           open(s.HOME + '/ar_50k.txt', 'wb').write(s.get('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt', 900))
@@ -69,7 +70,7 @@ jobs:
         run: |
           mkdir -p /tmp/out && cd tools/letters; N=$GITHUB_WORKSPACE/native/rust/target/release
           CP=/tmp/k/out:/tmp/k/libs/coroutines.jar:/tmp/k/libs/ser-core.jar:/tmp/k/libs/ser-json.jar:/tmp/k/kotlinc/lib/kotlin-stdlib.jar
-          end=$(( $(date +%s) + 1500 ))
+          end=$(( $(date +%s) + 2400 ))
           for p in 0 1 2 3; do (
             q=0; while [ $(date +%s) -lt $end ]; do
               n=$((PART * 100 + p * 25 + q)); D=/tmp/w_$n; python3 -c pass

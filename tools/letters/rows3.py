@@ -40,12 +40,14 @@ def cry():
     i=R.randrange(len(w)); return w[:i]+w[i]*R.choice([1,1,2,3,5])+w[i+1:]
 def short():
     w=R.choice(gen.WORDS[:3000]); return w[0]+'-'+w if R.random()<.5 else w[0]+'-'+w[0]+'-'+w
+STEM='لهذا لهذه لها لهم له لهن لهما لهنا لهذين لهؤلاء لهجة لهو لهفة لهيب لهما لهدف لهناك لهواء لهاتف'.split(); BARE='هذا هذه ها هم هو هن هما هنا هناك هؤلاء هيا هي هل هكذا هدف هواء هاتف'.split()     # told apart by a stem alone (lamheh.py)
 def text(_=0):
     k=R.random()
     if k<.55: t=sentence()
     elif k<.88: t=recgen.text(); w=t.split(' '); t=' '.join(w[:R.choice([2,3,4,5,6,7,8])])
     else: t=' '.join(R.choice([foreign,foreign,cry,short,lambda:R.choice(gen.WORDS[:5000]),lambda:R.choice(gen.WORDS[:5000])])() for _ in range(R.choice([1,1,2,3,3,4,5])))
     if R.random()<.12: t=t.rstrip('.!؟،, ')+R.choice(['!','!!','...','..','؟','؟!',',','،','!؟','.'])
+    if R.random()<.12: w=t.split(' '); i=R.randrange(len(w)+1); w.insert(i,R.choice(STEM if R.random()<.65 else BARE)); t=' '.join(w)
     if R.random()<.05:                                                          # one word put in marks, or with a letter for one that looks like it
         w=t.split(' '); i=R.randrange(len(w)); w[i]=recgen.twin(); t=' '.join(w)
     return t
