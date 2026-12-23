@@ -111,7 +111,8 @@ class Sheaf(private val views: ImageResampler, private val reader: StripReader, 
 
     companion object {
         private const val MOST = 8
-        private const val WAIT_MS = 2_500L
+        /** On a phone that takes seconds over a line's pages, a request waits for as many lines as on a fast one: the others are made meanwhile. */
+        private const val WAIT_MS = 8_000L
         // the kinds of strips: the networks' page and the closed shapes', each with its tashkeel and without it, and the picture
         const val NET = 0; const val NET_BARE = 1; const val SHAPES = 2; const val SHAPES_BARE = 3; const val PICTURE = 4
         private val KINDS = arrayOf(" [النص بالشكل]", " [النص بالشكل، بلا تشكيل]", " [النص باللون]", " [النص باللون، بلا تشكيل]", " [الصورة]")

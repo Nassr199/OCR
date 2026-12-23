@@ -63,10 +63,10 @@ class LensEngine(
      * Resume-memory identity: readings an older version kept are read again when the way a picture is read changed.
      * ":w2" (2.7.9): words Lens gives twice on one place are left out (LensProtocol.withoutRepeats). ":mv3" (3.0.13): the
      * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15);
-     * ":P2" (3.0.52): two pages, made in two ways, read with other lines' pages.
+     * ":P2" (3.0.52): two pages, made in two ways, read with other lines' pages; ":P3" (3.0.53): and with the app's own reader.
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && page && language == "ar") (if (eyes != null) ":P2" else ":P2s") else "")
+        (if (views != null && page && language == "ar") (if (eyes != null) ":P3" else ":P3s") else "")
 
     /**
      * 3.0.51: the subtitle read by its page and its picture ([PageReader]). A picture whose letters cannot be told from its
@@ -274,7 +274,7 @@ class VisionEngine(
     override val byPages: Boolean get() = sheaf != null
     override fun close() { sheaf?.close() }
     override val cacheId = "vision:$language:${if (document) "doc" else "text"}:${model.ifEmpty { "stable" }}:c$CLASSIC_OCR_VERSION" +
-        (if (views != null && language == "ar") (if (eyes != null) ":P2" else ":P2s") else "")
+        (if (views != null && language == "ar") (if (eyes != null) ":P3" else ":P3s") else "")
 
     /** 3.0.52: how many requests Google has answered: what its bill counts. */
     val answered = java.util.concurrent.atomic.AtomicInteger()
@@ -312,8 +312,10 @@ class VisionEngine(
         val secondChosen: Boolean = false,
         /** The text given on when it is made of both looks (a dialogue dash or tashkeel one of them read) or of neither. */
         val restored: String? = null,
-        /** 3.0.52: read by its letters alone ([PageReader]): [text] is the first look at them, [second] what was kept after more looks. */
-        val byPage: Boolean = false
+        /** 3.0.52: read by its letters alone ([PageReader]): [text] is what was kept, */
+        val byPage: Boolean = false,
+        /** and these are all the readings of the line, with what each is of, where the first look was not enough. */
+        val witnesses: List<Pair<String, String>> = emptyList()
     )
 
     init {
@@ -390,7 +392,7 @@ class VisionEngine(
             val reader = PageReader(vr, sheaf, "vision", null, letters, eyes)
             val got = reader.recognize(image)
             if (got != null) {
-                trace?.invoke(Trace(image.name, got.first, got.first, got.confidence, got.again, got.again != null, got.text.takeIf { it != (got.again ?: got.first) }, byPage = true))
+                trace?.invoke(Trace(image.name, got.text, got.text, if (got.witnesses.isEmpty()) got.confidence else 0.0, byPage = true, witnesses = got.witnesses))
                 return got.text
             }
             picture = reader.original ?: image
@@ -440,6 +442,9 @@ class VisionEngine(
 
     companion object {
         const val ENDPOINT = "https://vision.googleapis.com/v1/images:annotate"
+
+        /** Google's OCR model updated every week. */
+        const val NEWEST = "builtin/weekly"
 
         /** google.rpc code and message of the first response's own error, if it has one. */
         fun imageError(body: String): Pair<Int, String>? {

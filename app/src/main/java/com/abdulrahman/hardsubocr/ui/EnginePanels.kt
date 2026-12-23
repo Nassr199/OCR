@@ -71,6 +71,7 @@ import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
+import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
@@ -145,8 +146,8 @@ private fun PictureChoice(vm: MainViewModel, enabled: Boolean, e: EngineKind) {
     Hint(
         when {
             way == ReadingWay.PICTURE -> "تُرسل الصورة كما هي، بلا معالجة، وطلب واحد لكل صورة. للترجمة الواضحة العالية الدقة."
-            classic -> "تُفصل حروف الترجمة عن المشهد على جهازك بطريقتين مستقلتين، وتُرسل سوداء على أبيض، عدة أسطر في الطلب الواحد، ثم تُقارن القراءتان. للخلفيات المزدحمة والخطوط الملوّنة." +
-                (if (e == EngineKind.VISION) " يختلف عدد الطلبات المحتسبة في التسعير بحسب صعوبة الصور." else "")
+            classic -> "تُفصل حروف الترجمة عن المشهد على جهازك، ويقرؤها Google، ويقرؤها معه قارئ عربي داخل التطبيق. إذا اختلفا يُنظر إلى السطر من جوانب أخرى، ويُختار النص الذي ترجّحه القراءات كلها. للخلفيات المزدحمة والخطوط الملوّنة." +
+                (if (e == EngineKind.VISION) " بلغت الطلبات في القياس من 40 إلى 60 طلبًا لكل 100 صورة، وتزيد نسبتها في المجلد الصغير." else "")
             else -> "تُفصل حروف الترجمة عن المشهد على جهازك، وتُرسل إلى النموذج صورةً ثانية مع الصورة الأصلية. للخلفيات المزدحمة والخطوط الملوّنة، ويزيد معها عدد الرموز المحتسبة لكل صورة."
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
@@ -188,13 +189,13 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
     Text("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
-        listOf("" to "المستقر", "builtin/weekly" to "الأحدث"),
+        listOf(VisionEngine.NEWEST to "الأحدث", "" to "المستقر"),
         vm.visionModel,
         enabled = enabled
     ) { vm.chooseVisionModel(it) }
     Hint(
         if (vm.visionModel.isEmpty()) "النموذج الذي تستخدمه Google افتراضيًا (builtin/stable)."
-        else "تحديث أسبوعي من Google لنموذج القراءة (builtin/weekly). إن لم يتوفر لحسابك أكمل التطبيق بالمستقر وذكر ذلك في التقرير.",
+        else "نموذج تحدّثه Google أسبوعيًا (builtin/weekly)، وكان الأدق في القياس. إن لم يتوفر لحسابك أكمل التطبيق بالمستقر وذكر ذلك في التقرير.",
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(10.dp))
@@ -203,7 +204,7 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
     PictureChoice(vm, enabled, EngineKind.VISION)
     Spacer(Modifier.height(6.dp))
     Hint(
-        "التسعير من Google: أول 1000 صورة كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 صورة.",
+        "التسعير من Google: أول 1000 طلب كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 طلب.",
         Modifier.padding(top = 4.dp, start = 4.dp)
     )
 }

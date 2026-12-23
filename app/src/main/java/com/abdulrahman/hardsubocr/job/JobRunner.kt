@@ -159,9 +159,11 @@ class JobRunner(
     }
 
     /** 3.0.52: what tells the letters from the scene, for the engines that read by them (assets/nets, loaded once). */
+    private var toldSlow = false
     private fun eyes(): LetterEyes? {
         if (!byLetters) return null
         LetterNets.load { name -> runCatching { context.assets.open("nets/$name").use { it.readBytes() } }.getOrNull() }
+        if (LetterNets.slow && !toldSlow) { toldSlow = true; addLog("ℹ شبكات عزل النص بطيئة على معالج هذا الجهاز، فيُعزل النص بلون السطر وحده") }
         return LetterNets.eyes
     }
 

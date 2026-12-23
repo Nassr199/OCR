@@ -353,6 +353,9 @@ class SubtitlePageTest {
         assertEquals("its own stays", "مهلاً. هيا", s("مهلاً. هيا", "مهلاً! هيا"))
         assertEquals("after its tashkeel", "حسناً, انه نفس\nالتصرف...", s("حسناً انه نفس\nالتصرف", ".. حسناً, انه نفس التصرف ..."))
         assertEquals("another word gives none", "كيف تخون", s("كيف تخون", "كيف قون!"))
+        assertEquals("a spot of the scene", "هو عن بوني, شو؟", s("هو عن بوني, شو؟", "هو عن. بوني, شو؟"))
+        assertEquals("لنبدأ.\nهيا.", s("لنبدأ\nهيا", "لنبدأ.\nهيا."))
+        assertEquals("dots in place of a word", "من النادر أن نجتمع أربعتنا", s("من النادر أن نجتمع أربعتنا", "من النادر أن ... أربعتنا", "من النادر أن..."))
         assertEquals("نعم", s("نعم", "نعم")); assertEquals("", s("", "!"))
     }
 
@@ -407,10 +410,10 @@ class SubtitlePageTest {
     @Test
     fun two_looks_that_agree_are_enough() {
         val px = ground(); line(px)
-        val r = Reader(px, mapOf(PAGE to shown("شكرا لك"), PICTURE to shown("شكراً لك")))
+        val r = Reader(px, mapOf(BARE to shown("شكرا لك"), PICTURE to shown("شكراً لك")))
         val got = r.read()!!
-        assertEquals("شكراً لك", got.text); assertTrue(got.sure); assertNull(got.again)
-        assertEquals(setOf(PAGE, PICTURE), r.asked.toSet()); assertEquals(2, r.asked.size)
+        assertEquals("شكراً لك", got.text); assertTrue(got.sure); assertTrue(got.witnesses.isEmpty())
+        assertEquals(setOf(BARE, PICTURE), r.asked.toSet()); assertEquals(2, r.asked.size)
     }
 
     @Test
@@ -420,6 +423,7 @@ class SubtitlePageTest {
         val r = Reader(px, mapOf(PAGE to shown("كيف قون"), PICTURE to shown("كيف قرن"), BARE to shown("كيف قون")))
         val got = r.read()!!
         assertEquals("كيف قون", got.text); assertTrue(got.sure)
+        assertEquals("all that was read of it is told", 3, got.witnesses.size); assertTrue(("الصورة" to "كيف قرن") in got.witnesses)
         assertEquals(listOf(PAGE, PICTURE, BARE).sorted(), r.asked.sorted())
         // a page nobody reads: the picture's word, and it is not sure
         val got2 = Reader(px, mapOf(PAGE to answer(), PICTURE to shown("همم"), BARE to answer())).read()!!
@@ -466,5 +470,19 @@ class SubtitlePageTest {
         assertEquals(listOf("هل", "أنت", "بخير", "؟"), r.lines.single().words.map { it.text })
         assertEquals(listOf(280, 60, 330, 100, 2), r.arabicWordBoxes(w, h).first().toList())
         assertTrue(VisionLayout.asResult(emptyList(), w, h).lines.isEmpty())
+    }
+
+    /** 3.0.52: two letters one page alone showed, and no word, are a stroke of the scene; a short word is a subtitle. */
+    @Test fun strokes_of_the_scene_are_no_subtitle() {
+        fun looks(shapes: String, net: String, picture: String) = listOf(LetterCheck.Look(shapes, Sheaf.SHAPES), LetterCheck.Look(net, Sheaf.NET), LetterCheck.Look(picture, Sheaf.PICTURE))
+        fun stroke(t: String, l: List<LetterCheck.Look>, shown: Double = -0.3) = PageReading.stroke(t, l) { shown }
+        assertTrue(stroke("ات", looks("ات", "", "")))
+        assertTrue("foreign text beside it", stroke("دا\nTV TOKYO", looks("دا\nTV TOKYO", "TV TOKYO", "TV TOKYO")))
+        assertFalse("two pages have it", stroke("ات", looks("ات", "ات", "")))
+        assertFalse("the picture has it", stroke("ات", looks("ات", "", "ات")))
+        for (w in listOf("لا", "هل؟", "اه...", "قف!", "خذي", "امم..", "نعم")) assertFalse(w, stroke(w, looks(w, "", "")))
+        assertTrue("a word its page does not show", stroke("ان", looks("ان", "", ""), -3.4))
+        assertFalse(stroke("نعم", looks("نعم", "", ""), -3.4))
+        assertFalse(stroke("", looks("", "", "")))
     }
 }

@@ -18,6 +18,7 @@ import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
+import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 
 enum class SourceMode { IMAGE, FOLDER, MULTI, VIDEO }
@@ -131,9 +132,12 @@ class Settings(context: Context) {
         get() = false
         @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
-    /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
+    /**
+     * Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly" — 3.0.52: the first choice, for
+     * whoever has not chosen (795 lines of two episodes: 775 read letter for letter, 768 by the default; 7 stops missed, not 26).
+     */
     var visionModel: String
-        get() = str("vision_model", "")
+        get() = str("vision_model", VisionEngine.NEWEST)
         set(v) = put("vision_model", v.trim())
 
     // 3.0.46: local models (core/LocalModels.kt) — the models brought in (their files are in the app's models
