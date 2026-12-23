@@ -49,7 +49,7 @@ def text():
     return t
 def label(t):
     """What is seen from right to left: numbers and foreign words run the other way."""
-    t = ''.join(c for c in t if c not in MARKS); t = re.sub(r'[A-Za-z]', 'L', t)
+    t = ''.join(c for c in t if c not in MARKS); t = re.sub('[“”„]', '"', re.sub(r'[A-Za-z]', 'L', t))
     t = re.sub(r'[0-9٠-٩L]+(?:[.,:/][0-9٠-٩L]+)*', lambda m: m.group()[::-1], t); return t.strip()
 def scene(o):
     """What the scene leaves on a page: strokes in the letters' own colour that touch or cross them, and places where it took a bite of one."""

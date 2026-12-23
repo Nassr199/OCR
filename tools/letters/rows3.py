@@ -48,6 +48,8 @@ def text(_=0):
     else: t=' '.join(R.choice([foreign,foreign,cry,short,lambda:R.choice(gen.WORDS[:5000]),lambda:R.choice(gen.WORDS[:5000])])() for _ in range(R.choice([1,1,2,3,3,4,5])))
     if R.random()<.12: t=t.rstrip('.!؟،, ')+R.choice(['!','!!','...','..','؟','؟!',',','،','!؟','.'])
     if R.random()<.12: w=t.split(' '); i=R.randrange(len(w)+1); w.insert(i,R.choice(STEM if R.random()<.65 else BARE)); t=' '.join(w)
+    if R.random()<.12:                                                          # a few words between quotation marks: leaning, they look like an «ا» or two
+        w=t.split(' '); i=R.randrange(len(w)); j=min(len(w)-1,i+R.choice([0,0,1,2])); q=R.choice(['""','""','“”','”“','«»']); w[i]=q[0]+w[i]; w[j]+=q[1]; t=' '.join(w)
     if R.random()<.05:                                                          # one word put in marks, or with a letter for one that looks like it
         w=t.split(' '); i=R.randrange(len(w)); w[i]=recgen.twin(); t=' '.join(w)
     return t
