@@ -32,6 +32,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** What the network itself reads on each page. */
         val heard: List<IntArray> get() = pages.map { it.heard }
 
+        /** How well the letters [y] are shown by the page that shows them best (natural logarithm, a letter's share). */
+        fun shown(y: IntArray): Double = pages.maxOf { it.score(y) / (y.size + 2) }
+
         /**
          * What each page's word is worth on a line whose readings are [ys]: one that explains none of them — a page of leaves and
          * windows, or half a line — says nothing of them.
@@ -45,12 +48,14 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /**
          * By how much the pages speak for [z] more than for [y], each up to [MOST]. A page can lose letters it should show, and
          * seldom shows some that are not there: what it says only by not showing letters of a shape no scene has counts up to
-         * [LOST] — and nothing, when it is known to lack some that the other page has.
+         * [LOST] — and nothing, when it is known to lack some that the other page has, or when what it shows is a part of a
+         * short line («ني» of «أبي»).
          */
         internal fun more(z: IntArray, y: IntArray, worth: DoubleArray): Double {
             val letters = z.size - y.size; val shapes = shapely(z) - shapely(y); var v = 0.0
+            val part = letters != 0 && maxOf(z.size, y.size) <= SHORT && (if (letters > 0) within(y, z) else within(z, y))
             for ((i, p) in pages.withIndex()) if (worth[i] > 0) {
-                val by = if (lacks[i]) letters else shapes; val little = if (lacks[i]) 0.0 else LOST
+                val lost = lacks[i] || part; val by = if (lost) letters else shapes; val little = if (lost) 0.0 else LOST
                 v += worth[i] * (p.score(z) - p.score(y)).coerceIn(if (by > 0) -little else -MOST, if (by < 0) little else MOST)
             }
             return v
@@ -214,7 +219,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     fun choose(looks: List<Look>, speech: Speech?): Choice? {
         // the same letters to the hamza and the dots; readings that differ in those alone back one another by half
         val by = LinkedHashMap<List<Int>, MutableList<Look>>()
-        for (l in looks) if (PageReading.letters(l.text).isNotEmpty()) by.getOrPut(exact(l.text)) { ArrayList() }.add(l)
+        // one letter is no subtitle — the shortest word has two —: what is left of a word cut off on one page is not weighed against it
+        val least = if (looks.any { PageReading.letters(it.text).length > 1 }) 2 else 1
+        for (l in looks) if (PageReading.letters(l.text).length >= least) by.getOrPut(exact(l.text)) { ArrayList() }.add(l)
         if (by.isEmpty()) return null
         val g = by.values.toList(); val ys = g.map { lettersOf(it[0].text) }; val like = g.map { PageReading.letters(it[0].text) }
         val worth = speech?.worth(ys)
@@ -239,7 +246,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         for ((o, theirs) in looks.zip(all).distinctBy { it.second.toList() }) {
             val marks = marksOf(now).filter { !quiet[it[0]] }
             val y = IntArray(marks.size) { marks[it][0] }
-            if (y.isEmpty() || theirs.isEmpty() || y.contentEquals(theirs)) continue
+            if (y.isEmpty() || theirs.isEmpty() || theirs.size < 2 && y.size > 1 || y.contentEquals(theirs)) continue
             val at = marksOf(o.text).filter { !quiet[it[0]] }
             var letters = y; var written = now
             for (b in apart(y, theirs).asReversed()) {
@@ -258,6 +265,16 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     }
 
     private fun strange(text: String): Double = words?.let { Lexicon.strange(text, it) } ?: 0.0
+
+    /** The letters [a], but for their dots, are some of [b]'s, in their order. */
+    private fun within(a: IntArray, b: IntArray): Boolean {
+        var j = 0
+        for (c in a) { while (j < b.size && bare(charOf[b[j]]) != bare(charOf[c])) j++; if (j == b.size) return false; j++ }
+        return true
+    }
+
+    /** The first of the letters that are [c] but for their dots, hamza or madda. */
+    private fun bare(c: Char): Char = BARE.firstOrNull { c in it }?.get(0) ?: c
 
     /** How many of the letters [y] no stroke of a scene looks like: all but a bar, a hook and a drop. */
     private fun shapely(y: IntArray): Int = y.count { charOf[it] !in "اأإآلردذزوءىه" }
@@ -293,6 +310,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** How much a look that differs by a hamza or by dots alone backs a reading, next to one that is the same. */
         @JvmField var ALIKE = 0.25
         @JvmField var LOST = 4.0
+        /** A line of this many letters at the most is short: a word or two. */
+        @JvmField var SHORT = 6
+        private val BARE = arrayOf("ىيئبتثن", "حجخ", "دذ", "رز", "سش", "صض", "طظ", "عغ", "فق", "اأإآ", "هة", "وؤ")
         private const val FLOOR = 1e-7
         private fun tashkeel(c: Char) = c in '\u064B'..'\u0652'
         private const val IMPOSSIBLE = -1e6

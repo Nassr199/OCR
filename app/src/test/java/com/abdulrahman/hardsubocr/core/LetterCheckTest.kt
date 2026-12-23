@@ -51,6 +51,22 @@ class LetterCheckTest {
         assertNull(check.choose(listOf(net(""), picture("...")), s))
     }
 
+    /** «أبي» in a box over a film's credits: the networks' page cut it off, and showed its last letter well. */
+    @Test fun what_is_left_of_a_word_does_not_stand_for_it() {
+        val looks = listOf(shapes("ineş أبي"), net("Gökhan\nـى"), picture("Gökhan Yılmaz"))
+        val s = page("ى")
+        assertEquals("ineş أبي", check.choose(looks, s)!!.look.text)
+        assertEquals("ineş أبي", check.agreed(looks, s)!!.text)
+        // two letters of its three, by their shapes: the page lost the third, and does not speak against it
+        val part = listOf(shapes("ineş أبي"), net("fineş\nني"), picture("Gökhan Yılmaz"))
+        assertEquals("ineş أبي", check.choose(part, page("ني"))!!.look.text)
+        assertEquals("ineş أبي", check.agreed(part, page("ني"))!!.text)
+        // of a longer line the page's word stands
+        assertEquals("هل أنت ذهبت الآن", check.choose(listOf(shapes("هل أنت ذاهبت الآن"), net("هل أنت ذهبت الآن")), page("هلأنتذهبتالآن"))!!.look.text)
+        // where nothing more was read, it is all there is
+        assertEquals("ـى", check.choose(listOf(net("ـى"), picture("")), s)!!.look.text)
+    }
+
     @Test fun each_place_goes_by_its_own_letters() {
         // each look is wrong somewhere, and right where the other is wrong
         val r = check.agreed(listOf(net("ها هو النكيف قادم"), shapes("ها هو النحيف قارم")), page("هاهوالنحيفقادم"))!!

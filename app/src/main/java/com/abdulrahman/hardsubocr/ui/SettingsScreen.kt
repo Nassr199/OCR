@@ -450,9 +450,9 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 val context = LocalContext.current
                 // 3.0.28: the video player brings GPL-3.0 binaries; the app is distributed under GPL-3.0
                 PointLine("التطبيق", "مفتوح المصدر بترخيص GNU GPL-3.0، وكوده في github.com/Nassr199/OCR.")
-                PointLine("مشغّل الفيديو", "libmpv-android ‏(mpv ‏0.41، FFmpeg ‏8.1، libass، HarfBuzz، FriBidi، FreeType، fontconfig)، بترخيص GPL-3.0.")
+                PointLine("مشغّل الفيديو", "libmpv-android، وفيه \u2066mpv 0.41\u2069 و\u2066FFmpeg 8.1\u2069 وlibass وHarfBuzz وFriBidi وFreeType وfontconfig، بترخيص GPL-3.0.")
                 // 3.0.52: trained with tools/letters (sources and licences: NOTICE.md)
-                PointLine("عزل النص", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. مصادرها في ملف NOTICE.md.")
+                PointLine("عزل النص", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. وقائمة الكلمات المستعملة في الترجمات من FrequencyWords ‏(Hermit Dave)، بترخيص CC BY-SA 4.0. التفاصيل في ملف NOTICE.md.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
                 PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")

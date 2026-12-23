@@ -43,9 +43,9 @@ class PageReader(
     /**
      * What is asked of a line, held while its answers come: its pages, cut to their letters; the rows of the picture around
      * them, and from which of how many; how much larger each is than the picture that came; what the reader network saw; the
-     * colour of its letters.
+     * colour of its letters; and whether the video's engine [found] a line there, or it is a picture nobody knows.
      */
-    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val seen: VideoLetters.Seen?, val colour: IntArray?)
+    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val seen: VideoLetters.Seen?, val colour: IntArray?, val found: Boolean)
 
     private fun made(image: PreparedImage): Made? {
         val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
@@ -61,7 +61,7 @@ class PageReader(
         val y0 = maxOf(0, (rows.minOfOrNull { it[0] } ?: 0) - m); val y1 = minOf(big.h, (rows.maxOfOrNull { it[1] } ?: big.h) + 1 + m)
         val part = if (y0 == 0 && y1 == big.h) big else Pixels(big.argb.copyOfRange(y0 * big.w, y1 * big.w), big.w, y1 - y0)
         val colour = image.inks.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3) ?: sheets[0].colour
-        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, seen, colour)
+        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, seen, colour, image.inks.isNotEmpty())
     }
 
     /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
@@ -118,7 +118,7 @@ class PageReader(
             faint && got.from.of == LetterCheck.Look.SHAPES && ofPicture != null -> PageReading.mended(got.text, ofPicture)
             else -> got.text
         }
-        val text = PageReading.whole(chosen, all.map { it.text })
+        val text = if (!m.found && !same && PageReading.stroke(chosen, all) { speech?.shown(letters!!.check.lettersOf(chosen)) ?: 0.0 }) "" else PageReading.whole(chosen, all.map { it.text })
         if (!same) tell(name, all, less, faint, text)
         val any = PageReading.letters(text).isNotEmpty()
         if (m.seen != null && any && !less) letters?.add(VideoLetters.Line(name, m.seen, all, text, same, m.colour))
@@ -192,6 +192,15 @@ object PageReading {
 
     /** Two readings of the same words. */
     fun same(a: String, b: String): Boolean = letters(a) == letters(b)
+
+    /**
+     * [text] is what a reader makes of a stroke of the scene («ات», «ان»), not a subtitle: two letters at the most, which of
+     * all [looks] one page alone had — the other page and the picture none —, and no common word, or one that its page does
+     * not show ([shown], [LetterCheck.Speech.shown]).
+     */
+    fun stroke(text: String, looks: List<LetterCheck.Look>, shown: () -> Double): Boolean =
+        letters(text).length in 1..2 && looks.filter { letters(it.text).isNotEmpty() }.distinctBy { it.of }.size == 1 &&
+            (!ClassicViews.common(ClassicViews.key(ours(text))) || shown() < -2.5)
 
     /**
      * The page lost a part of the subtitle: among the words read of the picture ([words]: x0, y0, x1, y1 of its box and how

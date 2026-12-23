@@ -470,4 +470,18 @@ class SubtitlePageTest {
         assertEquals(listOf(280, 60, 330, 100, 2), r.arabicWordBoxes(w, h).first().toList())
         assertTrue(VisionLayout.asResult(emptyList(), w, h).lines.isEmpty())
     }
+
+    /** 3.0.52: two letters one page alone showed, and no word, are a stroke of the scene; a short word is a subtitle. */
+    @Test fun strokes_of_the_scene_are_no_subtitle() {
+        fun looks(shapes: String, net: String, picture: String) = listOf(LetterCheck.Look(shapes, LetterCheck.Look.SHAPES), LetterCheck.Look(net, LetterCheck.Look.NET), LetterCheck.Look(picture, LetterCheck.Look.PICTURE))
+        fun stroke(t: String, l: List<LetterCheck.Look>, shown: Double = -0.3) = PageReading.stroke(t, l) { shown }
+        assertTrue(stroke("ات", looks("ات", "", "")))
+        assertTrue("foreign text beside it", stroke("دا\nTV TOKYO", looks("دا\nTV TOKYO", "TV TOKYO", "TV TOKYO")))
+        assertFalse("two pages have it", stroke("ات", looks("ات", "ات", "")))
+        assertFalse("the picture has it", stroke("ات", looks("ات", "", "ات")))
+        for (w in listOf("لا", "هل؟", "اه...", "قف!", "خذي", "امم..", "نعم")) assertFalse(w, stroke(w, looks(w, "", "")))
+        assertTrue("a word its page does not show", stroke("ان", looks("ان", "", ""), -3.4))
+        assertFalse(stroke("نعم", looks("نعم", "", ""), -3.4))
+        assertFalse(stroke("", looks("", "", "")))
+    }
 }
