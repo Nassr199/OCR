@@ -1,11 +1,11 @@
 """sources.py: the open fonts, pictures and words the networks are taught with, fetched into $LETTERS (fonts/, bg/, bgm/, ar_50k.txt).
 
-Fonts: the Arabic families of Google Fonts (OFL). Those of KACST, Arabeyes, FarsiWeb and DejaVu come with Debian's packages
+Fonts: the Arabic families of Google Fonts (OFL); Saber Rastikerdar's (OFL, or public domain); Mikhak by Amin Abedi (OFL). Those of KACST, Arabeyes, FarsiWeb and DejaVu come with Debian's packages
 fonts-kacst, fonts-kacst-one, fonts-arabeyes, fonts-farsiweb, fonts-dejavu, and are taken from /usr/share/fonts.
 Pictures: GPT_Storybook_Anime_Style_Images and GPT_Watercolor_Anime_Style_Images (Apache-2.0), Pepper&Carrot by David Revoy
 (CC BY 4.0). Frames of the Blender Foundation's films (CC BY; Elephants Dream, Sintel, Tears of Steel, Caminandes) go into
 bgm/ by hand: ffmpeg -i FILM -vf fps=1/3,scale=-2:'min(1080,ih)' bgm/NAME_%04d.jpg
-Words: FrequencyWords' Arabic list (CC BY-SA 4.0). words.py makes the app's word filter of the full one."""
+Words: FrequencyWords' Arabic list (CC BY-SA 4.0)."""
 import urllib.request, json, os, random, re, concurrent.futures as cf, numpy as np, cv2
 HOME = os.environ.get('LETTERS', '.'); HF = 'https://huggingface.co/datasets/'
 for d in ('fonts', 'bg', 'bgm'): os.makedirs(f'{HOME}/{d}', exist_ok=True)
@@ -31,11 +31,14 @@ def carrot(n):
     P = [p for p in P if not re.search(r'P00|_cover', p)]
     with cf.ThreadPoolExecutor(6) as ex: print('Pepper&Carrot', sum(ex.map(lambda q: keep(get(q[1]), f'pc_{q[0]:04d}'), enumerate(P[:n]))), flush=True)
 FAMILIES = '''amiri amiriquran scheherazadenew notonaskharabic notosansarabic notokufiarabic cairo tajawal almarai changa elmessiri lateef harmattan reemkufi reemkufifun mada markazitext lemonada arefruqaa katibeh rakkas mirza jomhuria lalezar baloobhaijaan2 vazirmatn ibmplexsansarabic readexpro alexandria gulzar marhey qahiri kufam rubik handjet notonastaliqurdu alkalami ruwudu vibes playpensansarabic beiruti zain badeendisplay fustat notonaskharabicui changaone lexendgiga mirza tajawal awaminastaliq kanun cairoplay oi sahel solway estedad alansans alyamama cascadiacode firjar googlesans parastoo'''.split()
-MORE = '''samim-font/master/dist/Samim samim-font/master/dist/Samim-Bold shabnam-font/master/dist/Shabnam-Bold gandom-font/master/dist/Gandom tanha-font/master/dist/Tanha nahid-font/master/dist/Nahid'''.split()    # Saber Rastikerdar's (OFL)
+MORE = '''samim-font/master/dist/Samim samim-font/master/dist/Samim-Bold shabnam-font/master/dist/Shabnam-Bold gandom-font/master/dist/Gandom tanha-font/master/dist/Tanha nahid-font/master/dist/Nahid parastoo-font/master/dist/Parastoo parastoo-font/master/dist/Parastoo-Bold sahel-font/master/dist/Sahel sahel-font/master/dist/Sahel-Bold'''.split()
 def more():
     for u in MORE:
         d = get(f'https://raw.githubusercontent.com/rastikerdar/{u}.ttf')
         if d: open(f'{HOME}/fonts/{u.rsplit("/", 1)[1]}.ttf', 'wb').write(d)
+    # (as the package registry has it, @fontsource-variable/mikhak: a woff2, which fontTools reads with brotli at hand)
+    d = get('https://cdn.jsdelivr.net/npm/@fontsource-variable/mikhak@5.2.1/files/mikhak-arabic-wght-normal.woff2')
+    if d: import io; from fontTools.ttLib import TTFont; f = TTFont(io.BytesIO(d)); f.flavor = None; f.save(f'{HOME}/fonts/Mikhak[wght].ttf')
 def family(n):
     B = 'https://raw.githubusercontent.com/google/fonts/main/ofl/'; m = get(f'{B}{n}/METADATA.pb')
     for f in [f for f in re.findall(r'filename: "([^"]+)"', m.decode()) if not re.search(r'(Thin|ExtraLight|Italic)', f)][:4] if m else []:

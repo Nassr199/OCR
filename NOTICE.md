@@ -80,9 +80,11 @@ which in subtitles (`app/src/main/assets/nets`) are the app's own: they were tra
 lines of Arabic text drawn by a program over open pictures. No subtitle, frame or picture of a user's was used. None of the
 material below is itself shipped; it was:
 
-- the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1), and the KACST,
-  Arabeyes, FarsiWeb, PakType, Nafees, Thabit and DejaVu fonts packaged by Debian; and fonts made of these, for teaching
-  alone, by moving parts of their letters (`lamheh.py`, `near.py`);
+- the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1); Samim, Shabnam,
+  Gandom, Parastoo and Sahel (SIL OFL 1.1), Tanha and Nahid (public domain), by Saber Rastikerdar and others
+  (github.com/rastikerdar); Mikhak by Amin Abedi (SIL OFL 1.1); and the KACST, Arabeyes, FarsiWeb, PakType, Nafees, Thabit
+  and DejaVu fonts packaged by Debian; and fonts made of these, for teaching alone, by moving parts of their letters
+  (`lamheh.py`, `near.py`);
 - the pictures behind them: GPT_Storybook_Anime_Style_Images and GPT_Watercolor_Anime_Style_Images (neonforestmist, on
   Hugging Face; Apache-2.0); Pepper&Carrot by David Revoy (www.peppercarrot.com; CC BY 4.0); and frames of the Blender
   Foundation's open films Elephants Dream, Sintel, Tears of Steel and Caminandes (CC BY);

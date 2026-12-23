@@ -48,6 +48,8 @@ def text(_=0):
     else: t=' '.join(R.choice([foreign,foreign,cry,short,lambda:R.choice(gen.WORDS[:5000]),lambda:R.choice(gen.WORDS[:5000])])() for _ in range(R.choice([1,1,2,3,3,4,5])))
     if R.random()<.12: t=t.rstrip('.!؟،, ')+R.choice(['!','!!','...','..','؟','؟!',',','،','!؟','.'])
     if R.random()<.12: w=t.split(' '); i=R.randrange(len(w)+1); w.insert(i,R.choice(STEM if R.random()<.65 else BARE)); t=' '.join(w)
+    if R.random()<.12:                                                          # a few words between quotation marks: leaning, they look like an «ا» or two
+        w=t.split(' '); i=R.randrange(len(w)); j=min(len(w)-1,i+R.choice([0,0,1,2])); q=R.choice(['""','""','“”','”“','«»']); w[i]=q[0]+w[i]; w[j]+=q[1]; t=' '.join(w)
     if R.random()<.05:                                                          # one word put in marks, or with a letter for one that looks like it
         w=t.split(' '); i=R.randrange(len(w)); w[i]=recgen.twin(); t=' '.join(w)
     return t
@@ -59,12 +61,39 @@ def over(f, *by):
     exec(s, gen.__dict__)
 over(gen.sample, ('[6, 66, 24, 4]', '[0, 34, 50, 16]'), ('np.log(24), np.log(62)', 'np.log(22), np.log(54)'))    # more rows in a picture
 over(gen.line_masks, ("t = ''.join(c for c in words(", "ft = ['dlig'] if R.random() < .6 else None; t = ''.join(c for c in words("), ("direction='rtl', language='ar'", "direction='rtl', language='ar', features=ft"),
-    ('if R.random() < 0.12:', 'if R.random() < 0.27:'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
-    'q = R.uniform(0.06, 0.32) * R.choice([-1, -1, 1]); M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'))    # leaning letters, to either side
-# letters written one over another («تحـ», «مخـ», «لحـ», «نجـ»), as many a subtitle has them: few open fonts do, and some of them only when they are asked to (dlig)
-STACKS=re.compile(r'amiri|mirza|rakkas|katibeh|fustat|arefruqaa|marhey|playpen',re.I); _fonts=gen.fonts
-def fonts(): o=_fonts(); return o+[f for f in o if STACKS.search(f[0]) for _ in range(3)]
+    ('if R.random() < 0.12:', 'if R.random() < (0.5 if HANDS.search(p) else 0.27):'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
+    'q = R.uniform(0.06, 0.34) * (1 if R.random() < LEFT else -1); q = q * 1.5 if q > 0 else q; M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'), ('return m, s, st, k, t', 'm, s, k = otherhand(m, s, k, 2 * tall); return m, s, st, k, t'))    # leaning letters, to either side
+# letters written one over another («تحـ», «مخـ», «لحـ», «نجـ»), as many a subtitle has them: few open fonts do, and some of them only when they are asked to (dlig);
+# and letters as a hand writes them, which songs are often set in
+STACKS=re.compile(r'amiri|mirza|rakkas|katibeh|fustat|arefruqaa|marhey|playpen',re.I); HANDS=re.compile(os.environ.get('HANDS') or 'marhey|playpen|lemonada|beiruti|gandom|tanha|nahid|mikhak|vibes',re.I); HAND=float(os.environ.get('HAND','.0')); _fonts=gen.fonts
+def fonts():
+    o=_fonts(); o+=[f for f in o if STACKS.search(f[0]) for _ in range(3)]; h=[f for f in o if HANDS.search(f[0])]
+    return o+[f for f in h for _ in range(max(0,round(HAND*len(o)/max(1,len(h)))))]
 gen.fonts=fonts
+def otherhand(m,s,k,tall):
+    """the same letters narrower or wider, and as another hand would draw them: bent a little here and there"""
+    h,w=m.shape
+    if R.random()<.3:
+        w2=max(4,int(w*np.exp(R.uniform(np.log(.74),np.log(1.35))))); m,s,k=(cv2.resize(a,(w2,h),interpolation=cv2.INTER_AREA if w2<w else cv2.INTER_LINEAR) for a in (m,s,k)); w=w2
+    if R.random()<.35:
+        a=tall*R.uniform(.02,.075); g=R.uniform(.28,.8)*tall; n=(int(h/g)+3,int(w/g)+3); y,x=np.mgrid[0:h,0:w].astype(np.float32)
+        d=[cv2.resize(np.random.normal(0,a,n).astype(np.float32),(w,h),interpolation=cv2.INTER_CUBIC) for _ in (0,1)]; m,s,k=(cv2.remap(q,x+d[0],y+d[1],cv2.INTER_LINEAR,borderValue=0) for q in (m,s,k))
+    return m,s,k
+gen.otherhand=otherhand
+gen.HANDS=HANDS; gen.LEFT=float(os.environ.get('LEFT','.33'))    # how many of the rows that lean, lean to the left
+_alike=gen.alike; SPOTS=float(os.environ.get('SPOTS','.25'))
+def alike(img,base,edge,tall,at):
+    """...and spots of the scene where a letter's dots could be: as large and as bright, with an edge of their own or none"""
+    _alike(img,base,edge,tall,at); h,w=at.shape; ys,xs=np.where(at>.5)
+    if not len(ys) or R.random()>=SPOTS: return
+    near=lambda c,d:[int(np.clip(v+R.gauss(0,d),0,255)) for v in c]
+    for _ in range(R.choice([1,1,2,3,4])):
+        i=R.randrange(len(ys)); x,y=xs[i],ys[i]; up=R.random()<.62; k=y
+        while 0<=k<h and at[k,x]>.5: k+=-1 if up else 1
+        r=tall*R.uniform(.045,.13); q=(int((x+R.gauss(0,.1)*tall)*16),int((k+(-1 if up else 1)*(r+tall*R.uniform(.0,.3)))*16)); s=(max(8,int(r*16)),max(8,int(r*R.uniform(.55,1.2)*16))); g=R.randint(0,180); m=R.random()
+        if m<.6: e=max(1,tall*R.uniform(.03,.1)); cv2.ellipse(img,q,(s[0]+int(e*16),s[1]+int(e*16)),g,0,360,near(edge,30) if m<.42 else gen.colour(R.choice(['dark','black','bright'])),-1,cv2.LINE_AA,4)
+        cv2.ellipse(img,q,s,g,0,360,near(base,22),-1,cv2.LINE_AA,4)
+gen.alike=alike
 _pool=[]
 def bgcrop(h,w):
     """a part of an open picture; the pictures are held a while (reading one costs more than all the rest)"""

@@ -80,7 +80,7 @@ class LensEngine(
             val reader = PageReader(vr, sheaf, "lens", looks, letters, eyes)
             val got = reader.recognize(image)
             val own = reader.original ?: image
-            if (got != null) return if (got.sure || got.picture == null) got.text else checked(own, got.picture, got.text, vr)
+            if (got != null) return if (got.sure || got.picture == null) got.text else checked(own, got.picture, got.text, vr).ifBlank { got.alone }
             val shown = reader.enlarged ?: own
             val first = read(shown)
             return checked(own, first, first.readingText(shown.width, shown.height), vr)
@@ -391,6 +391,8 @@ class VisionEngine(
         if (vr != null && sheaf != null) {
             val reader = PageReader(vr, sheaf, "vision", null, letters, eyes)
             val got = reader.recognize(image)
+            // no look at its letters read one, and the app's reader sees some: the picture as it is, once
+            if (got != null && got.alone.isNotEmpty()) return byPicture(reader.original ?: image).ifBlank { got.alone }
             if (got != null) {
                 trace?.invoke(Trace(image.name, got.text, got.text, if (got.witnesses.isEmpty()) got.confidence else 0.0, byPage = true, witnesses = got.witnesses))
                 return got.text

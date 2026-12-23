@@ -60,8 +60,10 @@ class LetterCheckTest {
         assertTrue(s.score(ids("أمالنحيفهو")) > s.score(ids("أمالنكيفهو")) + 10)
         assertTrue(s.score(ids("أمالنحيفهو")) > -1)
         // a row that is another text of the picture is passed over, at the same price for all
-        val two = seen("نعم", "LLLL")
+        val two = seen("نعم", "سوق الخضار")
         assertEquals(LetterCheck.OTHER_ROW, two.score(ids("نعم")), 0.1)
+        // foreign letters are seen, and cost nothing
+        assertEquals(0.0, seen("نعم", "LLLL").score(ids("نعم")), 0.1)
         // a letter twice needs nothing between
         assertTrue(seen("اااه").score(ids("اااه")) > seen("اااه").score(ids("ااه")) + 5)
     }
@@ -98,6 +100,26 @@ class LetterCheckTest {
 
     @Test fun a_dot_the_shapes_have_is_kept_though_nobody_read_it() {
         assertEquals("لأمر محرج", decided(listOf(net("لأمر محرح"), shapes("لأمر محرح"), picture("لأمر محرح")), seen("لأمر محرج")))
+    }
+
+    /** «هوليا» in a box, a name of the credits on either side of it: the app's reader sees all of the row, and is no judge of a part of it. */
+    @Test fun letters_of_the_credits_do_not_speak_against_a_subtitle() {
+        val looks = listOf(net("Selin\n- هوليا\n- ابتعدي يا جوليزار"), shapes("- هوليا\n- ابتعدي يا جوليزار"), picture("Selin\n- هوليا\nابتعدي يا جوليزار"))
+        assertEquals("هوليا\nابتعدي يا جوليزار", decided(looks, seen("LLLLتلL- هولياLLLLصنا", "- ابتعدي يا جوليزار")).replace("- ", "").removePrefix("Selin\n"))
+        // the credits' row for itself: the name in the box goes and comes whole
+        assertEquals("هوليا\nابتعدي يا جوليزار", decided(looks, seen("LLLLLL هوليا LLLLLLL", "- ابتعدي يا جوليزار")).replace("- ", "").removePrefix("Selin\n"))
+        assertEquals("ابتعدي يا جوليزار", seen("LLLLLL هوليا LLLLLLL", "ابتعدي يا جوليزار").heard.first())
+        assertFalse(seen("LLLLLL هوليا LLLLLLL", "ابتعدي يا جوليزار").pure); assertTrue(seen("ابتعدي يا جوليزار").pure)
+        // a foreign word of the subtitle itself is read by both
+        assertEquals("شاهد Lucky الآن", decided(listOf(net("شاهد Lucky الان"), shapes("شاهد Lucky الان")), seen("شاهد LLLLL الآن")))
+    }
+
+    /** Fonts draw «ي» like «ى», or its dots into its bowl: which of the two it is, what Google read says. */
+    @Test fun the_two_forms_of_ya_go_by_what_was_read() {
+        assertEquals("إسمحي لي", decided(listOf(shapes("إسمحي لي"), net("إسمحي لي"), picture("إسمحي لي")), seen("إسمحى لى")))
+        assertTrue(check.alike(ids("إسمحيلي"), ids("إسمحىلى"))); assertFalse(check.alike(ids("علي"), ids("عله"))); assertFalse(check.alike(ids("علي"), ids("علين")))
+        // where the looks are divided, what the shapes show
+        assertEquals("حتى لو", decided(listOf(shapes("حتى لو"), net("حتي لو")), seen("حتى لو")))
     }
 
     @Test fun figures_and_foreign_words_keep_their_places() {

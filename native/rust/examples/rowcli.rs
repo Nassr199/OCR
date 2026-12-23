@@ -49,13 +49,9 @@ fn main() {
         }
         let first = net.or(shapes).unwrap();
         let on = bands(first, if net.is_some() { shapes } else { None }, tall);
-        for (i, ((rw, d), b)) in got.iter().zip(on).enumerate() {
-            o.write_all(&head(i, *rw, [b.x0 / first.w as f32, b.x1 / first.w as f32, b.mid / first.h as f32])).unwrap();
-            let pw = rw.div_ceil(4) * 4;
-            for y in 0..5 * 48 {
-                let v: Vec<u8> = d[y * pw..y * pw + rw].iter().map(|v| ((v + 1.0) * 127.5 + 0.5).clamp(0.0, 255.0) as u8).collect();
-                o.write_all(&v).unwrap();
-            }
+        for (i, (r, b)) in got.iter().zip(on).enumerate() {
+            o.write_all(&head(i, r.w, [b.x0 / first.w as f32, b.x1 / first.w as f32, b.mid / first.h as f32])).unwrap();
+            o.write_all(&r.px).unwrap();
         }
     }
     eprintln!("{n} pictures, {m} rows");
