@@ -57,9 +57,119 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
             val s = RustNet.shares(closer, seenBy(big.argb, ink), big.w, big.h) ?: continue
             any = true; most(sum.letters, s.letters); most(sum.marks, s.marks); most(sum.outline, s.outline)
         }
-        return if (!any) null else Seen(big, sum, got.inks, Math.round(tall * scale), got.inks.take(MOST_INKS).map { i ->
+        if (!any) return null
+        val drawn = ArrayList(got.inks.take(MOST_INKS).map { i ->
             intArrayOf(i.letters[0], i.letters[1], i.letters[2], Math.round(tall), Math.round(i.box[0] / f), Math.round(i.box[1] / f), Math.round(i.box[2] / f), Math.round(i.box[3] / f))
         })
+        // words of the line in a colour the first look did not see
+        val inks = ArrayList(got.inks)
+        if (inks.size < MOST_INKS) for (o in others(big, sum, got.inks[0], Math.round(tall * scale))) {
+            inks.add(o); drawn.add(intArrayOf(o.letters[0], o.letters[1], o.letters[2], Math.round(tall), Math.round(o.box[0] / scale), Math.round(o.box[1] / scale), Math.round(o.box[2] / scale), Math.round(o.box[3] / scale)))
+        }
+        return Seen(big, sum, inks, Math.round(tall * scale), drawn)
+    }
+
+    /**
+     * Words of the line drawn in another colour, that the first look passed over: a thin one, small, dimmer than the rest.
+     * They stand on the line's own rows, a space from its letters, and their outline is the line's: so what is closed in by that
+     * outline there, and is not in the line's colour, is looked at by its own colour — a part of the picture, by the second
+     * look — and is a word of the line when that look sees letters in it. What it sees is put in [sum].
+     */
+    private fun others(p: Pixels, sum: RustNet.Shares, line: Ink, tall: Int): List<Ink> {
+        val w = p.w; val h = p.h; if (tall < 12) return emptyList()
+        // the outline's colour as this look saw it: from afar a thin one is half its letters' colour
+        val edge = (0 until w * h).filter { (sum.outline[it].toInt() and 255) >= 200 }
+        val ink = if (edge.size < 60) line else Ink(line.letters, middle(p.argb, edge), line.n)
+        fun letter(i: Int) = (sum.letters[i].toInt() and 255) + (sum.marks[i].toInt() and 255)
+        // the rows its letters stand on, and where they begin and end
+        class Row(var y0: Int, var y1: Int, var x0: Int, var x1: Int, var n: Int)
+        val rows = ArrayList<Row>()
+        for (q in LetterTrack.components(IntArray(w * h) { if (letter(it) >= SURE_PIXEL) 0xFF000000.toInt() else -1 }, w, h).filter { it.size * 20 >= tall * tall }.sortedByDescending { it.size }) {
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0; for (i in q) { val x = i % w; val y = i / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            if ((y1 - y0 + 1) * 10 !in tall * 3..tall * 24) continue
+            val r = rows.maxByOrNull { minOf(it.y1, y1) - maxOf(it.y0, y0) }
+            if (r != null && (minOf(r.y1, y1) - maxOf(r.y0, y0) + 1) * 2 >= minOf(y1 - y0 + 1, r.y1 - r.y0 + 1)) {
+                r.y0 = minOf(r.y0, maxOf(y0, r.y0 - tall / 4)); r.y1 = maxOf(r.y1, minOf(y1, r.y1 + tall / 4)); r.x0 = minOf(r.x0, x0); r.x1 = maxOf(r.x1, x1); r.n += q.size
+            } else rows.add(Row(y0, y1, x0, x1, q.size))
+        }
+        val most = rows.maxOfOrNull { it.n } ?: return emptyList(); val out = ArrayList<Ink>()
+        class Shape(val p: IntArray, val x0: Int, val y0: Int, val x1: Int, val y1: Int, val c: IntArray, val edge: IntArray) { var on = false }
+        for (r in rows.filter { it.n * 4 >= most }.take(3)) {
+            val top = maxOf(0, r.y0 - tall * 6 / 10); val end = minOf(h, r.y1 + tall * 6 / 10 + 1); val high = end - top; if (high < 8) continue
+            val part = Pixels(p.argb.copyOfRange(top * w, end * w), w, high); val by = seenBy(part.argb, ink)
+            // everything there that is not the outline's colour, in one piece each
+            val mask = IntArray(w * high) {
+                // (a thin outline was seen lighter than it is: what lies beyond it, away from the letters, is of it too)
+                val c = by[it]; val on = (c shr 16) and 255; val aside = ASIDE + maxOf(0, 85 - on) / 2
+                if (on < EDGE && Math.abs(((c shr 8) and 255) - 128) < aside && Math.abs((c and 255) - 128) < aside) -1 else 0xFF000000.toInt()
+            }
+            val shapes = ArrayList<Shape>()
+            /** [edge]: the outline's colour; null: a shape's own, all around it. */
+            fun look(mask: IntArray, edge: IntArray?) {
+                for (q in LetterTrack.components(mask, w, high)) {
+                    if (q.size * 80 < tall * tall || q.size > 3 * tall * tall) continue
+                    var x0 = w; var y0 = high; var x1 = 0; var y1 = 0; var seen = 0
+                    for (i in q) { val x = i % w; val y = i / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (letter(i + top * w) >= SURE_PIXEL) seen++ }
+                    if (x0 == 0 || y0 == 0 || x1 == w - 1 || y1 == high - 1 || (y1 - y0 + 1) * 10 > tall * 17 || x1 - x0 > 7 * tall || seen * 2 > q.size) continue
+                    if (edge == null && shapes.any { o -> o.x0 <= x1 && o.x1 >= x0 && o.y0 <= y1 && o.y1 >= y0 }) continue
+                    val around = edge ?: ringOf(part, q, x0, y0, x1, y1, maxOf(2, tall / 16)) ?: continue
+                    // its colour: that of its pixels farthest from the outline's
+                    fun off(i: Int): Int { val c = part.argb[i]; var d = 0; for (k in 0..2) { val v = ((c shr (16 - 8 * k)) and 255) - around[k]; d += v * v }; return d }
+                    val far = q.sortedByDescending { off(it) }.take(maxOf(6, q.size * 4 / 10)); val c = middle(part.argb, far)
+                    if ((0..2).all { Math.abs(c[it] - ink.letters[it]) < SAME } || (0..2).sumOf { (c[it] - around[it]) * (c[it] - around[it]) } < FAR * FAR) continue
+                    shapes.add(Shape(q, x0, y0, x1, y1, c, around))
+                }
+            }
+            look(mask, ink.outline)
+            // a word may have an outline of its own colour too: every light shape closed in by a darker one
+            SubtitlePage.lettersOf(part.argb, w, high, maxOf(1, tall / 24), tall)?.let { look(it, null) }
+            // from the line's own letters outwards, no further from one to the next than words are
+            var x0 = r.x0; var x1 = r.x1; val gap = tall * 13 / 10
+            while (true) { val q = shapes.firstOrNull { !it.on && it.x0 <= x1 + gap && it.x1 >= x0 - gap } ?: break; q.on = true; x0 = minOf(x0, q.x0); x1 = maxOf(x1, q.x1) }
+            val groups = ArrayList<ArrayList<Shape>>()
+            for (q in shapes.filter { it.on }.sortedByDescending { it.p.size }) (groups.firstOrNull { g -> (0..2).all { Math.abs(g[0].c[it] - q.c[it]) < LIKE && Math.abs(g[0].edge[it] - q.edge[it]) < LIKE } } ?: ArrayList<Shape>().also { groups.add(it) }).add(q)
+            for (g in groups.filter { g -> g.sumOf { it.p.size } * 9 >= tall * tall && g.any { (it.y1 - it.y0 + 1) * 10 >= tall * 4 } }.sortedByDescending { g -> g.sumOf { it.p.size } }.take(2)) {
+                val c = IntArray(3) { k -> g.sumOf { it.c[k] * it.p.size } / g.sumOf { it.p.size } }
+                val edge = IntArray(3) { k -> g.sumOf { it.edge[k] * it.p.size } / g.sumOf { it.p.size } }; val own = Ink(c, edge, g.sumOf { it.p.size })
+                val l = maxOf(0, g.minOf { it.x0 } - 3 * tall); val e = minOf(w, g.maxOf { it.x1 } + 1 + 3 * tall); val t0 = maxOf(0, top - tall / 2); val t1 = minOf(h, end + tall / 2); val cw = e - l; val ch = t1 - t0
+                val cut = IntArray(cw * ch); for (y in 0 until ch) System.arraycopy(p.argb, (y + t0) * w + l, cut, y * cw, cw)
+                val s = RustNet.shares(closer, seenBy(cut, own), cw, ch) ?: continue
+                fun seen(i: Int): Int { val k = (i / w + top - t0) * cw + i % w - l; return (s.letters[k].toInt() and 255) + (s.marks[k].toInt() and 255) }
+                val kept = g.filter { q -> q.p.sumOf { minOf(255, seen(it)) } >= BORNE * q.p.size }
+                // word by word: a word stands by itself among the line's letters, whole, as high as they are. A stroke of the
+                // scene in a colour of its own shows between them, over them, or in pieces of more
+                val on = BooleanArray(w * high); for (q in kept) for (i in q.p) on[i] = true
+                val taken = BooleanArray(w); for (y in r.y0..r.y1) for (x in 0 until w) if (letter(y * w + x) >= SURE_PIXEL && !on[(y - top) * w + x]) taken[x] = true
+                val words = ArrayList<ArrayList<Shape>>()
+                for (q in kept.sortedBy { it.x0 }) { val last = words.lastOrNull(); if (last != null && q.x0 <= last.maxOf { it.x1 } + tall * 45 / 100) last.add(q) else words.add(arrayListOf(q)) }
+                val mine = words.filter { a ->
+                    val a0 = a.minOf { it.x0 }; val a1 = a.maxOf { it.x1 }; val b0 = a.minOf { it.y0 }; val b1 = a.maxOf { it.y1 }
+                    var ink = 0L; for (y in b0..b1) for (x in a0..a1) ink += minOf(255, seen(y * w + x))
+                    a.sumOf { it.p.size } * 9 >= tall * tall && a.maxOf { it.y1 - it.y0 + 1 } * 10 >= tall * 6 && (b0 + top - r.y0) * 10 <= tall * 6 &&
+                        (a0..a1).count { taken[it] } * 6 <= a1 - a0 + 1 && a.sumOf { q -> q.p.sumOf { minOf(255, seen(it)).toLong() } } * 10 >= ink * 8
+                }.flatten()
+                if (mine.isEmpty()) continue
+                // its letters, and the dots and marks about them
+                val near = tall * 4 / 10
+                for (y in 0 until ch) for (x in 0 until cw) { val gx = x + l; val gy = y + t0 - top; if (mine.none { gx in it.x0 - near..it.x1 + near && gy in it.y0 - near..it.y1 + near }) continue
+                    val k = y * cw + x; val i = (y + t0) * w + gx
+                    if ((s.letters[k].toInt() and 255) > (sum.letters[i].toInt() and 255)) sum.letters[i] = s.letters[k]; if ((s.marks[k].toInt() and 255) > (sum.marks[i].toInt() and 255)) sum.marks[i] = s.marks[k]; if ((s.outline[k].toInt() and 255) > (sum.outline[i].toInt() and 255)) sum.outline[i] = s.outline[k] }
+                out.add(Ink(c, edge, mine.sumOf { it.p.size }, box = intArrayOf(mine.minOf { it.x0 }, mine.minOf { it.y0 } + top, mine.maxOf { it.x1 }, mine.maxOf { it.y1 } + top)))
+            }
+        }
+        return out.sortedByDescending { it.n }.take(MOST_INKS - 1)
+    }
+
+    /** The colour all around the shape [q] of [p] (its box: [x0], [y0], [x1], [y1]), [r] pixels wide; null where it is not one colour. */
+    private fun ringOf(p: Pixels, q: IntArray, x0: Int, y0: Int, x1: Int, y1: Int, r: Int): IntArray? {
+        val l = maxOf(0, x0 - r - 1); val t = maxOf(0, y0 - r - 1); val w = minOf(p.w, x1 + r + 2) - l; val h = minOf(p.h, y1 + r + 2) - t
+        val on = ByteArray(w * h); for (i in q) on[(i / p.w - t) * w + i % p.w - l] = 1
+        val near = around(on, w, h, r); val close = around(on, w, h, 1)
+        val ring = ArrayList<Int>(); for (y in 0 until h) for (x in 0 until w) if (near[y * w + x] && !close[y * w + x]) ring.add((y + t) * p.w + x + l)
+        if (ring.size < 12) return null
+        val c = middle(p.argb, ring)
+        val like = ring.count { i -> (0..2).all { k -> Math.abs(((p.argb[i] shr (16 - 8 * k)) and 255) - c[k]) < 48 } }
+        return if (like * 10 >= ring.size * 7) c else null
     }
 
     /**
@@ -226,6 +336,8 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
         private const val SAME = 30          // two shapes' colours this near are one
         private const val NEAR = 40; private const val BORNE_OUT = 60    // a hint's pixels: this near its colour, this much of a letter in the mean
         private const val HALF = 128; private const val ASIDE = 40     // half the way from outline to letters, and this near that way: a letter's colour
+        // another colour's word ([others]): the outline's side of that way; the least a colour is off the outline's, and how near two shapes' are; how much of a letter its shapes are
+        private const val EDGE = 117; private const val FAR = 60; private const val LIKE = 48; @JvmField var BORNE = 150
         // a page's shapes: pixels this much letters, shapes this much in the mean; and the shares drawn white and black
         private const val SURE_PIXEL = 150; private const val SURE_PART = 185
         private const val PAPER = 90; private const val INK = 215

@@ -135,7 +135,7 @@ class PageReader(
     }
 
     fun text(r: LensProtocol.Result, page: SubtitlePage.Page, h: Int): String =
-        ClassicViews.arabicForms(SubtitlePage.dashes(SubtitlePage.alefs(r, page, h), page, h).readingText(page.w, h))
+        ClassicViews.arabicForms(SubtitlePage.cries(SubtitlePage.dashes(SubtitlePage.alefs(r, page, h), page, h), page, h).readingText(page.w, h))
 
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
 
@@ -181,8 +181,8 @@ class PageReader(
  * of another colour, or with no outline to close them in), or read nothing.
  */
 object PageReading {
-    /** [text] with what another reading of it saw and it has not: a dialogue's dashes, tashkeel. */
-    fun whole(text: String, others: List<String>): String = withTashkeel(ClassicShape.restoreDashes(text, others), others)
+    /** [text] with what another reading of it saw and it has not: a dialogue's dashes, tashkeel, a stop after a word. */
+    fun whole(text: String, others: List<String>): String = withStops(withTashkeel(ClassicShape.restoreDashes(text, others), others), others)
 
     /** The letters of [t] alone: no spaces, marks or tashkeel, and the letters readers take for one another as one. */
     fun letters(t: String): String = ClassicViews.plain(ClassicViews.key(ClassicViews.arabicForms(ours(t)))).replace(" ", "")
@@ -339,6 +339,44 @@ object PageReading {
         val out = StringBuilder(); var at = 0
         for ((i, m) in words.withIndex()) { out.append(best, at, m.range.first).append(now[i]); at = m.range.last + 1 }
         return out.append(best, at, best.length).toString()
+    }
+
+    private const val STOPS = ".,،!؟?:؛…"
+    private val WORD = Regex("\\S+")
+
+    /**
+     * [best] with the stops another of the readings of the same line has after a word and it has not: one look passes over a
+     * comma, or a mark of exclamation at a line's end, that another sees. (Those before a word are not taken: a line's
+     * first dots are as often a stroke of the scene.)
+     */
+    fun withStops(best: String, others: List<String>): String {
+        fun letters(w: String) = w.filter { it.isLetterOrDigit() }
+        /** The words of a reading, each with the stops after it, those that stand by themselves among them; and where it ends. */
+        class W(val key: String, var stops: String, val end: Int)
+        fun words(t: String): List<W> {
+            val out = ArrayList<W>()
+            for (l in WORD.findAll(t)) {
+                val v = l.value; val key = letters(v)
+                if (key.isEmpty()) { if (v.all { it in STOPS }) out.lastOrNull()?.let { it.stops += v }; continue }
+                out.add(W(key, v.takeLastWhile { it in STOPS }, l.range.last + 1))
+            }
+            return out
+        }
+        val mine = words(best)
+        if (mine.isEmpty()) return best
+        val more = arrayOfNulls<String>(mine.size)
+        for (o in others) {
+            if (o.none { it in STOPS }) continue
+            val theirs = words(o)
+            for ((i, j) in shared(mine.map { it.key }, theirs.map { it.key })) {
+                val t = theirs[j].stops
+                if (mine[i].stops.isEmpty() && t.length > (more[i]?.length ?: 0) && best.getOrNull(mine[i].end - 1)?.let { it.isLetterOrDigit() || mark(it) } == true) more[i] = t
+            }
+        }
+        if (more.all { it == null }) return best
+        val out = StringBuilder(best)
+        for (i in mine.indices.reversed()) more[i]?.let { out.insert(mine[i].end, it) }
+        return out.toString()
     }
 
     /** The letters of [word] with the marks that follow each in [from] (the same letters). */

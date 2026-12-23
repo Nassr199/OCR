@@ -343,6 +343,32 @@ class SubtitlePageTest {
         assertEquals("مرارا\nوتكراراً", PageReading.withTashkeel("مرارا\nوتكرارا", listOf("وتكراراً")))
     }
 
+    /** One look passes over a stop that another sees: it is taken over, after the word it stood by. */
+    @Test
+    fun a_stop_comes_from_whichever_look_saw_it() {
+        fun s(t: String, vararg o: String) = PageReading.withStops(t, o.toList())
+        assertEquals("إلى مواقعكم!", s("إلى مواقعكم", "إلى مواقعكم !"))
+        assertEquals("ماذا؟ أليست هذه مييوكي-سان؟", s("ماذا؟ أليست هذه مييوكي-سان", "ماذا؟ أليست هذه مييوكي-سان؟"))
+        assertEquals("الحلقة القادمة: الجهد والنتيجة", s("الحلقة القادمة الجهد والنتيجة", "الحلقة القادمة الجهد والنتيجة", "الحلقة القادمة: الجهد والنتيجة"))
+        assertEquals("its own stays", "مهلاً. هيا", s("مهلاً. هيا", "مهلاً! هيا"))
+        assertEquals("after its tashkeel", "حسناً, انه نفس\nالتصرف...", s("حسناً انه نفس\nالتصرف", ".. حسناً, انه نفس التصرف ..."))
+        assertEquals("another word gives none", "كيف تخون", s("كيف تخون", "كيف قون!"))
+        assertEquals("نعم", s("نعم", "نعم")); assertEquals("", s("", "!"))
+    }
+
+    /** A bar as high as a letter with a dot under it, past the last word, is a mark of exclamation; an alef there is not. */
+    @Test
+    fun an_exclamation_mark_is_known_by_its_shape() {
+        val word = intArrayOf(300, 50, 500, 88, 3000); val bar = intArrayOf(282, 50, 287, 76, 140); val dot = intArrayOf(282, 81, 287, 86, 30)
+        fun read(t: String, vararg p: IntArray) = SubtitlePage.cries(answer(lineOf(word(t, 298, 48, 502, 90))), pageOf(*p)).lines.single().text
+        assertEquals("مواقعكم!", read("مواقعكم", word, bar, dot))
+        assertEquals("مواقعكم!", read("مواقعكم!", word, bar, dot)); assertEquals("مواقعكم؟", read("مواقعكم؟", word, bar, dot))
+        assertEquals("no dot", "مواقعكم", read("مواقعكم", word, bar))
+        assertEquals("a dot of the row below", "مواقعكم", read("مواقعكم", word, bar, intArrayOf(282, 98, 287, 103, 30)))
+        assertEquals("more of the line past it", "مواقعكم", read("مواقعكم", word, bar, dot, intArrayOf(240, 50, 270, 88, 500)))
+        assertEquals("inside the word", "مواقعكم", read("مواقعكم", intArrayOf(340, 50, 500, 88, 2600), intArrayOf(330, 50, 335, 76, 140), intArrayOf(330, 81, 335, 86, 30), intArrayOf(300, 60, 322, 88, 400)))
+    }
+
     /** Letters whose outline is faint may lose one, or a dot: the page's reading gets it from the picture's, and nothing else. */
     @Test
     fun a_faint_page_gets_its_lost_letters_from_the_picture() {

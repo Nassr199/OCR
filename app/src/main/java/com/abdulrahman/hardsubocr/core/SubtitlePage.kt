@@ -153,7 +153,7 @@ object SubtitlePage {
      * Every closed light shape of a picture, as the letters engine sees them ([ClassicViews.engineLetters]), on any row.
      * [tall]: the line's tallest letter, for a line cut out of its picture ([cut]): that is neither a wide area nor a frame.
      */
-    private fun lettersOf(argb: IntArray, w: Int, h: Int, reach: Int = 1, tall: Int = 0): IntArray? {
+    internal fun lettersOf(argb: IntArray, w: Int, h: Int, reach: Int = 1, tall: Int = 0): IntArray? {
         val usual = ClassicViews.tallestIn(w, h)
         return ClassicViews.letters(
             argb, w, h, byColour = false, outline = ClassicViews.LETTERS_OUTLINE, valley = ClassicViews.LETTERS_VALLEY, reach = reach, anyRow = true,
@@ -670,6 +670,40 @@ object SubtitlePage {
                 else l.copy(text = "$dash ${l.text.trim()}", words = l.words.mapIndexed { i, w -> if (i == 0) w.copy(text = "$dash ${w.text}") else w })
             })
         })
+    }
+
+    // ------------------------------------------------------------------ «!» at a line's end
+
+    /**
+     * A line whose reading ends without the mark of exclamation its page has drawn: past its last word, by itself, a bar as
+     * high as a letter with a dot right under it. No letter is drawn so, and a reader passes over one in ten of them.
+     * [r]: what was read of [p], as fractions of a view [viewH] high with the page at its top.
+     */
+    fun cries(r: LensProtocol.Result, p: Page, viewH: Int = p.h): LensProtocol.Result {
+        val t = p.tall
+        fun drawn(l: LensProtocol.Line): Boolean {
+            val b = l.box ?: return false
+            val left = (b.cx - b.w / 2) * p.w; val y0 = (b.cy - b.h / 2) * viewH; val y1 = (b.cy + b.h / 2) * viewH
+            val row = p.patches.filter { it[3] >= y0 - t * 0.2f && it[1] <= y1 + t * 0.35f && it[4] >= 4 }
+            val bar = row.filter { (it[3] - it[1] + 1) * 100 >= t * 40 }.minByOrNull { it[0] } ?: return false
+            val bw = bar[2] - bar[0] + 1; val bh = bar[3] - bar[1] + 1; val mid = (bar[0] + bar[2]) / 2f
+            if (bw * 100 > bh * 55 || bar[2] < left - 1.6f * t || bar[0] > left + 0.45f * t) return false
+            // (a slanted one leans: its dot is under its foot)
+            val dots = row.filter { d -> val dw = d[2] - d[0] + 1; val dh = d[3] - d[1] + 1; val c = (d[0] + d[2]) / 2f
+                d !== bar && d[1] > bar[3] - t * 0.05f && d[1] - bar[3] <= t * 0.3f && dh * 100 <= t * 32 && dw * 100 <= t * 40 && dw * 10 in dh * 5..dh * 22 && c >= bar[0] - bw && c <= mid + bw * 0.8f }
+            val dot = dots.singleOrNull() ?: return false
+            // nothing else past the line's last word
+            return row.none { it !== bar && it !== dot && it[2] < bar[0] && it[2] >= bar[0] - 2 * t }
+        }
+        var changed = false
+        val out = r.paragraphs.map { pg ->
+            pg.copy(lines = pg.lines.map { l ->
+                val end = l.text.trimEnd()
+                if (ClassicViews.arabicLetters(l.text) < 2 || end.takeLast(3).any { it in "!؟?" } || !drawn(l)) l
+                else { changed = true; l.copy(text = "$end!", words = l.words.mapIndexed { i, w -> if (i == l.words.size - 1) w.copy(text = w.text.trimEnd() + "!") else w }) }
+            })
+        }
+        return if (changed) r.copy(paragraphs = out) else r
     }
 
     private const val MOST = 2f

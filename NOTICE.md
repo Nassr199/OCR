@@ -77,7 +77,7 @@ brings in keeps its own licence.
 
 3.0.52: the three small networks that tell a subtitle's letters from the scene and read them (`app/src/main/assets/nets`)
 are the app's own: they were trained from nothing with `tools/letters`, on lines of Arabic text drawn by a program over
-open pictures. No subtitle, frame or picture of a user's was used. None of the material below is shipped; it was:
+open pictures. No subtitle, frame or picture of a user's was used. None of the material below is itself shipped; it was:
 
 - the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1), and the KACST,
   Arabeyes, FarsiWeb and DejaVu fonts packaged by Debian;
@@ -86,6 +86,10 @@ open pictures. No subtitle, frame or picture of a user's was used. None of the m
   Foundation's open films Elephants Dream, Sintel, Tears of Steel and Caminandes (CC BY);
 - the words: the Arabic list of FrequencyWords (Hermit Dave, github.com/hermitdave/FrequencyWords; CC BY-SA 4.0), made from
   the OpenSubtitles corpus, together with words made up at random.
+
+`words.bin`, beside them, tells whether a word is one that subtitles are written with: two Bloom filters made from the same
+FrequencyWords list by `tools/letters/words.py`. No word can be read out of it. As an adaptation of that list it is under
+CC BY-SA 4.0 too, which may be used in works under the GPL-3.0.
 
 ## Not covered by the GPL / خارج ترخيص GPL
 
