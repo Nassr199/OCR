@@ -3,12 +3,18 @@ package com.abdulrahman.hardsubocr.ui
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -19,10 +25,15 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.core.MultiReplace
 import com.abdulrahman.hardsubocr.job.JobManager
 import com.abdulrahman.hardsubocr.job.JobOutput
 import com.abdulrahman.hardsubocr.job.JobState
@@ -115,9 +126,16 @@ class ScreenShots {
 
     private fun shot(
         name: String, tab: Tab, state: JobState = JobState.Idle, bgCard: Boolean = false, fontScale: Float = 1f,
-        setup: ((MainViewModel) -> Unit)? = null, before: (() -> Unit)? = null
+        setup: ((MainViewModel) -> Unit)? = null,
+        look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        black: Boolean = false,
+        before: (() -> Unit)? = null
     ) {
         JobManager.preview(state)
+        // 3.0.26: the look of this picture (the Application keeps it between tests: put back after)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = look?.first ?: com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = look?.second ?: com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = black
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -157,10 +175,460 @@ class ScreenShots {
         val dir = File("build/shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         JobManager.preview(JobState.Idle)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
     }
 
-    /** A frame of a drama with a two-line subtitle, the upper line high in the picture. */
-    private fun sampleFrame(w: Int, h: Int, shade: Int = 0): Bitmap {
+    // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
+
+    /** A subtitle picture as the extraction writes it: the subtitle area, white letters outlined in black. */
+    private fun stripOf(lines: List<String>, shade: Int): Bitmap {
+        val w = 1254; val h = 214
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(),
+            android.graphics.Color.rgb(64 + shade, 80, 96), android.graphics.Color.rgb(150, 118 - shade / 2, 92), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.color = android.graphics.Color.rgb(40, 34, 36)
+        c.drawCircle(w * 0.2f, h * 0.2f, h * 0.5f, p)
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        p.textSize = 54f
+        lines.forEachIndexed { k, line ->
+            val y = h * (if (lines.size == 1) 0.62f else 0.42f + 0.36f * k)
+            p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 7f; p.color = android.graphics.Color.BLACK
+            c.drawText(line, w / 2f, y, p)
+            p.style = android.graphics.Paint.Style.FILL; p.color = android.graphics.Color.WHITE
+            c.drawText(line, w / 2f, y, p)
+        }
+        return b
+    }
+
+    private val editorEntries = listOf(
+        SubEntry(724310, 726120, "هوليا هي آخر همي الآن"),
+        SubEntry(726900, 728400, "- هوليا\n- ابتعدي يا جوليزار"),
+        SubEntry(729050, 729250, "Kurbanoğlu"),
+        SubEntry(731000, 732900, "هوليا. ساعدوني\nماذا حدث؟"),
+        SubEntry(733200, 735000, "أريد أمي"),
+        SubEntry(735400, 737100, "بخير بخير أجل أنا بخير"),
+        SubEntry(737800, 739000, "أبي"),
+        SubEntry(739500, 741200, "هوليا. استيقظي")
+    )
+
+    private fun openEditor(vm: MainViewModel, select: Int?) {
+        val pics = editorEntries.mapIndexed { k, e ->
+            val uri = Uri.parse("content://sample/pic/$k")
+            val lines = if (k == 2) listOf("Kurbanoğlu") else if (k == 3) listOf("هوليا. ساعدوني", "ماذا حدث؟") else e.text.split("\n")
+            PictureLoader.fixed[uri] = stripOf(lines, k * 9).asImageBitmap()
+            // the picture of the third cue was read wrong: the reading has the credit's name
+            EditorPic(e.startMs, e.endMs, uri, com.abdulrahman.hardsubocr.core.Timestamps.vsfName(e.startMs, e.endMs))
+        }
+        vm.editor.previewForTest("الحلقة 12", editorEntries, pics, select)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_18_editor_start() = shot("phone_18_editor_start", Tab.EDITOR, doneImages)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_19_editor() = shot("phone_19_editor", Tab.EDITOR, setup = { openEditor(it, null) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_20_editor_cue() = shot("phone_20_editor_cue", Tab.EDITOR, setup = { openEditor(it, 1) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_21_editor_light() = shot("phone_21_editor_light", Tab.EDITOR, setup = { openEditor(it, null) })
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_22_editor_small_review() = shot("phone_22_editor_small_review", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        rule.onNodeWithText("للمراجعة 1").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+    /** A line reversed by hand (Subtitle Edit's «Reverse RTL start/end»): the dashes at the other end, the player's view right. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_30_editor_reverse_line() =
+        shot("phone_30_editor_reverse_line", Tab.EDITOR, setup = { openEditor(it, 1); it.editor.rtlTool(1, RtlTool.REVERSE) })
+    // ------------------------------------------------------------------ 3.0.36: the editor's menus, find & replace, direction, sync
+
+    private fun openMenu() {
+        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.mainClock.advanceTimeBy(800)
+    }
+
+    /** «Right-to-left mode» on (off by default): an Arabic line laid out for an Arabic reader. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_59_editor_rtl_mode() =
+        shot("phone_59_editor_rtl_mode", Tab.EDITOR, setup = { openEditor(it, null); it.editor.rtlMode = true })
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_54_editor_menu() =
+        shot("phone_54_editor_menu", Tab.EDITOR, setup = { openEditor(it, null) }) { openMenu() }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_55_editor_find_replace() =
+        shot("phone_55_editor_find_replace", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            rule.onAllNodesWithContentDescription("بحث واستبدال")[0].performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_56_editor_direction() =
+        shot("phone_56_editor_direction", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("اتجاه النص").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
+        shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("مزامنة التوقيت").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_58_editor_save_as() =
+        shot("phone_58_editor_save_as", Tab.EDITOR, setup = { openEditor(it, null) }) {
+            openMenu()
+            rule.onNodeWithText("حفظ باسم").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+
+    // ------------------------------------------------------------------ 3.0.28: Subtitle Edit's tools
+
+    private val replaceEntries = listOf(
+        SubEntry(361000, 363000, "اتساءل .. اذا كانت رون تشان ستسعد ."),
+        SubEntry(363500, 365000, "هل أنت بخير ؟"),
+        SubEntry(365400, 367000, "- نعم ، أنا بخير\n- حقًا ؟"),
+        SubEntry(367500, 368600, "رون تشان !"),
+        SubEntry(369000, 371000, "لا شيء هنا يحتاج تعديلًا")
+    )
+
+    private fun openReplaceSample(vm: MainViewModel) {
+        // the activity's own files (the view model's application can be an earlier test's)
+        ReplaceRules.save(
+            rule.activity,
+            listOf(
+                MultiReplace.Category("ترقيم عربي", true, listOf(
+                    MultiReplace.Rule(" +([.؟!،])", "$1", "المسافة قبل علامة الترقيم", true, MultiReplace.Type.RegularExpression),
+                    MultiReplace.Rule("..", "…", "نقطتان", true, MultiReplace.Type.CaseSensitive)
+                )),
+                MultiReplace.Category("أسماء", false, listOf(MultiReplace.Rule("رون تشان", "رون-تشان", "", true, MultiReplace.Type.CaseInsensitive, wholeWord = true)))
+            )
+        )
+        vm.editor.previewForTest("الحلقة 3", replaceEntries, emptyList(), null)
+    }
+
+    /** Lines picked by a long press (Subtitle Edit's selection), the bar of their tools. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_36_editor_marks() =
+        shot("phone_36_editor_marks", Tab.EDITOR, setup = { openEditor(it, null); it.editor.startMarking(1); it.editor.toggleMark(3) })
+
+    /** «Reverse RTL start/end (selected lines)» on two picked lines; the others as they were. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_37_marks_reversed() =
+        shot("phone_37_marks_reversed", Tab.EDITOR, setup = {
+            openReplaceSample(it); it.editor.startMarking(0); it.editor.toggleMark(3); it.editor.rtlToolMarked(RtlTool.REVERSE)
+        })
+
+    /** Find and replace: «؟» found, lit in its line. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_38_find_replace() =
+        shot("phone_38_find_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("بحث واستبدال")).performClick()
+            rule.mainClock.advanceTimeBy(800)
+            rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(" ؟")
+            rule.onNodeWithContentDescription("التالي").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    /** Multiple replace: the rules. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_39_multiple_replace_rules() =
+        shot("phone_39_multiple_replace_rules", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+
+    /** Multiple replace: what the rules do, line by line. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_40_multiple_replace_preview() =
+        shot("phone_40_multiple_replace_preview", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+            rule.onNodeWithText("المعاينة", substring = true).performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+        }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12_multiple_replace() =
+        shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_7_editor() = shot("land_7_editor", Tab.EDITOR, setup = { openEditor(it, 3) })
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_7_editor() = shot("tablet_7_editor", Tab.EDITOR, setup = { openEditor(it, 1) })
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_8_upright_editor() = shot("tablet_8_upright_editor", Tab.EDITOR, setup = { openEditor(it, 0) })
+
+    /** 3.0.29: the night's true black (OLED), on the extraction tab and on the appearance page. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_41_night() =
+        shot("phone_41_night", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE, black = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_42_night_appearance() =
+        shot("phone_42_night_appearance", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE, black = true) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    /** 3.0.36: a narrow phone (or a large display size), «شفق» chosen: the five orbs fit, every ring round. */
+    @Test @Config(qualifiers = "w340dp-h740dp-port-night-xxhdpi") fun phone_60_narrow_appearance_dusk() =
+        shot("phone_60_narrow_appearance_dusk", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    /**
+     * 3.0.36: an old Arabic subtitle (Windows-1256, written here from lines of this test) opened in the
+     * editor: Subtitle Edit's encoding found, saved as UTF-8; then its «manually chosen encoding» list
+     * and the preview of the file in it.
+     */
+    private val oldArabic: ByteArray
+        get() = buildString {
+            listOf("مرحبًا، هذا ملف ترجمة قديم.", "هل تقرأ الحروف صحيحة الآن؟", "- نعم.\r\n- إذن لنحفظه بترميز UTF-8.").forEachIndexed { i, t ->
+                append("${i + 1}\r\n00:00:0${i * 2},000 --> 00:00:0${i * 2 + 1},500\r\n$t\r\n\r\n")
+            }
+        }.toByteArray(charset("windows-1256"))
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_61_editor_encoding() =
+        shot("phone_61_editor_encoding", Tab.EDITOR, setup = {
+            val ed = it.editor
+            ed.openBytesForTest("ترجمة قديمة.srt", oldArabic)
+            org.junit.Assert.assertEquals(1256, ed.readEnc?.codePage)
+            org.junit.Assert.assertEquals(if (it.s.bom) com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithBom else com.abdulrahman.hardsubocr.core.TextEnc.Utf8WithoutBom, ed.saveEnc)
+            org.junit.Assert.assertEquals("هل تقرأ الحروف صحيحة الآن؟", ed.cues[1].e.text)
+        }) {
+            openMenu()
+            rule.onNodeWithText("الترميز").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
+        shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
+            openMenu()
+            rule.onNodeWithText("الترميز").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
+            rule.mainClock.advanceTimeBy(800)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_43_graphite_light() =
+        shot("phone_43_graphite_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_23_appearance() = shot("phone_23_appearance", Tab.SETTINGS) {
+        rule.onNodeWithText("المظهر").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_24_appearance_sand_light() =
+        shot("phone_24_appearance_sand_light", Tab.SETTINGS, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.SAND) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_25_sapphire() =
+        shot("phone_25_sapphire", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.SAPPHIRE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_26_dusk_light() =
+        shot("phone_26_dusk_light", Tab.EXTRACT, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_27_sand_dark_on_light_phone() =
+        shot("phone_27_sand_dark_on_light_phone", Tab.PROCESS, done, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.SAND)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_9_dusk_editor() =
+        shot("tablet_9_dusk_editor", Tab.EDITOR, setup = { openEditor(it, 1) }, look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK to com.abdulrahman.hardsubocr.ui.theme.Design.DUSK)
+
+    /** 3.0.36: Settings → ملف الترجمة: the file's settings; the right-to-left tools are the editor's, by hand. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_28_subtitle_file() = shot("phone_28_subtitle_file", Tab.SETTINGS) {
+        rule.onNodeWithText("ملف الترجمة").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+
+    /** The deck on the extraction tab: the engine card opened by its own header. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29_deck_engine() = shot("phone_29_deck_engine", Tab.EXTRACT) {
+        rule.onNodeWithText("محرك القراءة").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+
+    /** 3.0.52: what the engines are given to read of a subtitle: its letters, or the picture as it is. */
+    private fun readingShot(name: String, engine: com.abdulrahman.hardsubocr.core.EngineKind, setup: (MainViewModel) -> Unit = {}) =
+        shot(name, Tab.EXTRACT, setup = { vm -> vm.chooseEngine(engine); setup(vm) }) {
+            if (rule.onAllNodesWithText("معالجة الصورة").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onNodeWithText("الصورة الأصلية").performScrollTo()
+            rule.mainClock.advanceTimeBy(800)
+            // ...and what it says of the choice, clear of the bar
+            rule.onRoot().performTouchInput { swipe(Offset(centerX, centerY + 260f), Offset(centerX, centerY - 420f), 600) }
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29d_gemini_reading() =
+        readingShot("phone_29d_gemini_reading", com.abdulrahman.hardsubocr.core.EngineKind.GEMINI)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29b_lens_reading() =
+        readingShot("phone_29b_lens_reading", com.abdulrahman.hardsubocr.core.EngineKind.LENS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_29c_vision_reading_light() {
+        var model: MainViewModel? = null
+        readingShot("phone_29c_vision_reading_light", com.abdulrahman.hardsubocr.core.EngineKind.VISION) { vm ->
+            model = vm
+            vm.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, "AIza-test-only"); vm.saveKeys()
+        }
+        model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, ""); it.saveKeys() }
+    }
+
+    // ------------------------------------------------------------------ 3.0.30: the key step, the key dialog, Thmanyah everywhere
+
+    private val visionNoKey: (MainViewModel) -> Unit = { vm -> vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_44_vision_key_step() =
+        shot("phone_44_vision_key_step", Tab.EXTRACT, setup = visionNoKey)
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_45_key_entry() =
+        shot("phone_45_key_entry", Tab.EXTRACT, setup = visionNoKey) {
+            rule.onNodeWithText("إدخال المفتاح").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            // 3.0.29's button opened the engine card, open already: nothing seemed to happen
+            rule.onNodeWithText("مفتاح Google Vision").assertExists()
+        }
+
+    /** A key typed and saved in the card: the card moves on to the source by itself. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_47_key_saved_moves_on() {
+        var model: MainViewModel? = null
+        shot("phone_47_key_saved_moves_on", Tab.EXTRACT, setup = { vm ->
+            model = vm
+            vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI)
+            vm.setKey(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI, ""); vm.saveKeys()
+        }) {
+            rule.onNodeWithText("أدخل مفتاح Gemini").assertExists()
+            rule.onNodeWithText("إدخال المفتاح").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.onNodeWithText("مفتاح Gemini").performTextInput("AIza-test-only")
+            rule.onNodeWithText("مفتاح Gemini").performImeAction()
+            rule.mainClock.advanceTimeBy(1_500)
+            rule.onNodeWithText("اختر فيديو").assertExists()
+        }
+        model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.GEMINI, ""); it.saveKeys() }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_46_engine_tiles() =
+        shot("phone_46_engine_tiles", Tab.EXTRACT, setup = visionNoKey) {
+            rule.onNodeWithText("محرك القراءة").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+
+    // ------------------------------------------------------------------ 3.0.31: the bar folded, a page sliding in, the new card and mark
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_48_bar_folded() =
+        shot("phone_48_bar_folded", Tab.EXTRACT) {
+            rule.onRoot().performTouchInput { swipeUp(startY = bottom * 0.75f, endY = bottom * 0.35f, durationMillis = 400) }
+            rule.mainClock.advanceTimeBy(1_200)
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_49_settings_sliding_in() =
+        shot("phone_49_settings_sliding_in", Tab.SETTINGS) {
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(120)
+        }
+
+    /** A page pulled back by a finger still on it: it follows the finger, the list under it shows. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_51_page_pulled_back() =
+        shot("phone_51_page_pulled_back", Tab.SETTINGS) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.55f))
+                repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.035f, 0f)) }
+            }
+            rule.mainClock.advanceTimeBy(100)
+        }
+
+    /** Let go past a third of the way: the page goes, the list is back as it was. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_52_page_swiped_away() =
+        shot("phone_52_page_swiped_away", Tab.SETTINGS) {
+            rule.onNodeWithText("المظهر").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            org.junit.Assert.assertTrue("the page is open", rule.onAllNodesWithText("الوضع").fetchSemanticsNodes().isNotEmpty())
+            rule.onRoot().performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * 0.8f, height * 0.55f))
+                repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(-width * 0.04f, 0f)) }
+                up()
+            }
+            rule.mainClock.advanceTimeBy(1_500)
+            org.junit.Assert.assertTrue("the page is gone", rule.onAllNodesWithText("الوضع").fetchSemanticsNodes().isEmpty())
+            rule.onNodeWithText("المظهر").assertExists()
+        }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_50_step_source() =
+        shot("phone_50_step_source", Tab.EXTRACT)
+
+    // ------------------------------------------------------------------ 3.0.27: home, motion, the glow, the glass
+
+    /** A folder of pictures chosen: the next-step card says all is set. */
+    private val folderChosen: (MainViewModel) -> Unit = { vm ->
+        vm.setFolderForTest(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:eps", "الحلقة 12_RGBImages"), 612)
+    }
+
+    /**
+     * Frames of a motion: [act] at time 0, then a picture every [stepMs] ms, side by side at a third of
+     * their size, in build/shots/[name].png.
+     */
+    private fun filmstrip(name: String, frames: Int, stepMs: Long, act: () -> Unit) {
+        val view = rule.activity.window.decorView
+        rule.mainClock.autoAdvance = false
+        val pics = ArrayList<Bitmap>()
+        try {
+            act()
+            for (k in 0 until frames) {
+                if (k > 0) rule.mainClock.advanceTimeBy(stepMs) else rule.mainClock.advanceTimeByFrame()
+                // the clock stays where it is; what the main thread still has to do is done (the renderer's buffer)
+                rule.waitForIdle()
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+                // with the clock held the GPU renderer gives no frame here: the frames are drawn in software
+                // (the bar's glass is then a plain tint; the cards, their sizes and gaps are drawn as they are)
+                val full = runCatching { hardwareShot(view) }.getOrElse {
+                    Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+                }
+                pics += Bitmap.createScaledBitmap(full, full.width / 3, full.height / 3, true)
+            }
+        } finally {
+            rule.mainClock.autoAdvance = true
+        }
+        val w = pics.sumOf { it.width } + (pics.size - 1) * 6
+        val out = Bitmap.createBitmap(w, pics[0].height + 40, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        c.drawColor(android.graphics.Color.WHITE)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = android.graphics.Color.BLACK }
+        var x = 0f
+        pics.forEachIndexed { k, b ->
+            c.drawBitmap(b, x, 40f, null)
+            c.drawText(if (k == 0) "0 ms" else "${k * stepMs} ms", x + 8f, 30f, p)
+            x += b.width + 6
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_31_ready() = shot("phone_31_ready", Tab.EXTRACT, setup = folderChosen)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_31b_ready_light() =
+        shot("phone_31b_ready_light", Tab.EXTRACT, setup = folderChosen)
+
+    /** The source card open and the tab scrolled: its content passes under the glass bar. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_32_bar_over_content() = shot("phone_32_bar_over_content", Tab.EXTRACT) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_32b_bar_over_content_light() = shot("phone_32b_bar_over_content_light", Tab.EXTRACT) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** A card of the deck opening (the engine card, while the source card closes), frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_33_deck_motion_open() = shot("phone_33_deck_motion_open", Tab.EXTRACT) {
+        filmstrip("phone_33_strip_open", 9, 50) { rule.onNodeWithText("محرك القراءة").performSemanticsAction(SemanticsActions.OnClick) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    /** The open card closing by its header, frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_34_deck_motion_close() = shot("phone_34_deck_motion_close", Tab.EXTRACT) {
+        filmstrip("phone_34_strip_close", 9, 50) { rule.onNodeWithText("المصدر").performSemanticsAction(SemanticsActions.OnClick) }
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_8_home() = shot("land_8_home", Tab.EXTRACT)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_10_upright_home() = shot("tablet_10_upright_home", Tab.EXTRACT)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_11_home_light() = shot("tablet_11_home_light", Tab.EXTRACT, setup = folderChosen)
+
+    /** A frame of a drama with a two-line subtitle, the upper line high in the picture; [second]: a second character's line at the top. */
+    private fun sampleFrame(w: Int, h: Int, shade: Int = 0, second: Boolean = false): Bitmap {
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(b)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -174,7 +642,7 @@ class ScreenShots {
         c.drawCircle(w * 0.30f, h * 0.55f, h * 0.36f, p)
         p.textAlign = android.graphics.Paint.Align.CENTER
         p.textSize = h * 0.075f
-        for ((line, y) in listOf("- لم أنظر إلى أي امرأة غيرك قط" to h * 0.70f, "- أعرف ذلك" to h * 0.82f)) {
+        for ((line, y) in listOf("- لم أنظر إلى أي امرأة غيرك قط" to h * 0.70f, "- أعرف ذلك" to h * 0.82f) + (if (second) listOf("هل سمعتم ما قالاه؟" to h * 0.14f) else emptyList())) {
             p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = h * 0.012f; p.color = android.graphics.Color.BLACK
             c.drawText(line, w / 2f, y, p)
             p.style = android.graphics.Paint.Style.FILL; p.color = android.graphics.Color.WHITE
@@ -183,14 +651,18 @@ class ScreenShots {
         return b
     }
 
-    private fun roiShot(name: String) {
+    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, act: (MainViewModel) -> Unit = {}) {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
-                        vm.showPreviewForTest(sampleFrame(1280, 720), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        // (the settings of the test before it stay: its regions go)
+                        while (vm.regions.size > 1) vm.removeRegion(1)
+                        vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
+                        act(vm)
                     }
                     RoiScreen(vm, onBack = {})
                 }
@@ -199,6 +671,11 @@ class ScreenShots {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
+        if (scrollTo != null) {
+            rule.onNodeWithText(scrollTo, substring = true).performScrollTo()
+            rule.mainClock.advanceTimeBy(1_000)
+            rule.waitForIdle()
+        }
         val view = rule.activity.window.decorView
         val bmp = runCatching { hardwareShot(view) }.getOrElse {
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
@@ -211,6 +688,43 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11_region() = roiShot("phone_11_region")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
+
+    /** 3.0.51: a second region for a second character's lines at the top; the one being set, and the other beside it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11b_regions() =
+        roiShot("phone_11b_regions", second = true) { it.addRegion() }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11c_regions_light() =
+        roiShot("phone_11c_regions_light", second = true) { it.addRegion(); it.selectRegion(0) }
+
+    /** Two regions that share a strip of the picture: said. */
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_11d_regions_crossed() =
+        roiShot("phone_11d_regions_crossed", second = true) {
+            it.addRegion(); it.addRegion()
+            it.setRoi(com.abdulrahman.hardsubocr.data.RoiRect(0.02f, 0.50f, 0.98f, 0.80f), persist = true)
+        }
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6b_regions() =
+        roiShot("land_6b_regions", second = true) { it.addRegion() }
+
+    /** 3.0.51: two lines of one moment on the editor's video, each at its place. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11e_two_lines_on_video() {
+        rule.setContent {
+            AppTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val vm: MainViewModel = viewModel()
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color(0xFF37474F))) {
+                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟")
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val view = rule.activity.window.decorView
+        val bmp = runCatching { hardwareShot(view) }.getOrElse {
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+        }
+        FileOutputStream(File(File("build/shots").apply { mkdirs() }, "phone_11e_two_lines_on_video.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     /**
      * The window drawn by the GPU renderer (Robolectric's native HardwareRenderer), as on a phone: render
@@ -232,8 +746,17 @@ class ScreenShots {
         try {
             renderer.setSurface(reader.surface)
             renderer.setContentRoot(node)
-            renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-            val image = reader.acquireNextImage()
+            // a frame can be dropped (a ripple's animators starting, say): draw again, up to three times
+            var image: android.media.Image? = null
+            for (attempt in 0 until 3) {
+                renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+                image = reader.acquireNextImage()
+                if (image?.hardwareBuffer != null) break
+                image?.close()
+                image = null
+                org.robolectric.shadows.ShadowLooper.idleMainLooper()
+            }
+            if (image == null) error("no frame from the renderer")
             try {
                 val hb = image.hardwareBuffer!!
                 val wrapped = Bitmap.wrapHardwareBuffer(hb, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
@@ -304,6 +827,21 @@ class ScreenShots {
         rule.onNodeWithText("حذف 612 صورة نهائيًا؟").assertExists()
     }
 
+    /** 3.0.52: a job that saved the pictures only offers to read them. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_17c_saved_images() = shot(
+        "phone_17c_saved_images", Tab.PROCESS,
+        JobState.Done(
+            listOf(
+                JobOutput(
+                    "الحلقة 12_RGBImages", null, emptyList(), "Subtitles/الحلقة 12_RGBImages", null,
+                    info = "تم حفظ 612 صورة ترجمة في: Subtitles/الحلقة 12_RGBImages\nلاستخراج النص لاحقًا: اختر «مجلد صور» وحدد هذا المجلد.", imagesSaved = 612,
+                    savedImages = com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://test/tree/x"), "x", "الحلقة 12_RGBImages")
+                )
+            ),
+            stopped = false, elapsedSec = 341.0, summary = "تم حفظ 612 صورة ترجمة"
+        )
+    ) { rule.onNodeWithText("قراءة النص من هذه الصور").assertExists() }
+
     /** First run (3.0.13): the card that asks for what keeps a job running with the screen off. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_14_background_card() = shot("phone_14_background_card", Tab.EXTRACT, bgCard = true) {
         rule.onNodeWithText("الاستخراج والشاشة مطفأة").assertExists()
@@ -344,12 +882,24 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_500)
     }
 
+    /** 3.0.34: Settings → الفيديو, scrolled to the processor cards: the fast engine (Rust) switch. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_53_settings_rust() = shot("phone_53_settings_rust", Tab.SETTINGS) {
+        rule.onNodeWithText("الفيديو").performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
+        rule.mainClock.advanceTimeBy(1_000)
+    }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_10_settings_video_light() = shot("phone_10_settings_video_light", Tab.SETTINGS) {
         rule.onNodeWithText("الفيديو").performClick()
         rule.mainClock.advanceTimeBy(1_500)
     }
 
     // phone on its side (2340 × 1080, dark)
+    @Test @Config(qualifiers = "w834dp-h380dp-land-night-xxhdpi") fun land_9_extract_834() = shot("land_9_extract_834", Tab.EXTRACT)
+
+    @Test @Config(qualifiers = "w834dp-h380dp-land-night-xxhdpi") fun land_10_settings_834() = shot("land_10_settings_834", Tab.SETTINGS)
+
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_1_extract() = shot("land_1_extract", Tab.EXTRACT)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_2_running() = shot("land_2_running", Tab.PROCESS, running)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_3_settings() = shot("land_3_settings", Tab.SETTINGS)
@@ -373,4 +923,251 @@ class ScreenShots {
     }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_4_running_light() = shot("land_4_running_light", Tab.PROCESS, running)
+
+    // ------------------------------------------------------------------ 3.0.45: the guided setup, the screen's rate
+
+    /**
+     * The guided setup (SetupFlow.kt) at [step], on its own as it opens over the app. Rust taken as there: the
+     * native library does not load under Robolectric, and the pictures show the phone's choices.
+     */
+    private fun setupShot(name: String, step: Int, light: Boolean = false, before: (() -> Unit)? = null) {
+        JobManager.preview(JobState.Idle)
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode =
+            if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
+        rule.setContent {
+            AppTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    val vm: MainViewModel = viewModel()
+                    androidx.compose.runtime.remember(vm) { vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS); true }
+                    SetupFlow(vm, onClose = {}, startStep = step, rustAvailable = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.waitForIdle()
+        if (before != null) {
+            before()
+            rule.waitForIdle()
+        }
+        val view = rule.activity.window.decorView
+        val bmp = runCatching { hardwareShot(view) }.getOrElse {
+            println("hardware capture failed for $name: $it — software drawing")
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_80_setup_processing() = setupShot("phone_80_setup_processing", 0)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_81_setup_merge() = setupShot("phone_81_setup_merge", 1)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_82_setup_images() = setupShot("phone_82_setup_images", 2)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_83_setup_done() = setupShot("phone_83_setup_done", 3)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_84_setup_light() = setupShot("phone_84_setup_light", 0, light = true)
+    /** The merge step with «بلا دمج» chosen: the example's file gets the four images as they are. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_85_setup_merge_none() = setupShot("phone_85_setup_merge_none", 1) {
+        rule.onAllNodesWithText("بلا دمج")[0].performScrollTo().performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+    }
+    /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_86_setup_processing_gpu() = setupShot("phone_86_setup_processing_gpu", 0) {
+        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
+        rule.mainClock.advanceTimeBy(800)
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_setup_processing() = setupShot("land_30_setup_processing", 0)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_setup_merge() = setupShot("land_31_setup_merge", 1)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_30_setup_merge() = setupShot("tablet_30_setup_merge", 1)
+
+    /** The settings list with the guided setup's row at the head of «المعالجة». */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_88_settings_setup_row() = shot("phone_88_settings_setup_row", Tab.SETTINGS)
+
+    // ------------------------------------------------------------------ 3.0.46: the «محلي» engine (local models)
+
+    private val nuqtaModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, name = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.name,
+        modelFile = "nuqta-ocr-0.8b-Q4_K_M.gguf", mmprojFile = "nuqta-ocr-0.8b-mmproj-f16.gguf",
+        modelBytes = 559_595_520L, mmprojBytes = 204_986_688L, arch = "qwen35", quant = "Q4_K_M",
+        sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B.id, thinks = true
+    )
+    private val paddleModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id, name = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.name,
+        modelFile = "PaddleOCR-VL-1.8-GGUF.gguf", mmprojFile = "PaddleOCR-VL-1.8-GGUF-mmproj.gguf",
+        modelBytes = 935_768_736L, mmprojBytes = 881_770_560L, arch = "paddleocr", quant = "Q8_0",
+        sha256 = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.model.sha256, preset = com.abdulrahman.hardsubocr.core.LocalPresets.PADDLE_18.id
+    )
+    private val otherModel = com.abdulrahman.hardsubocr.core.LocalModel(
+        id = "m-3f9a0c11d2e4", name = "Qwen3-VL-2B-Instruct-Q4_K_M", modelFile = "Qwen3-VL-2B-Instruct-Q4_K_M.gguf", mmprojFile = "mmproj-F16.gguf",
+        modelBytes = 1_107_000_000L, mmprojBytes = 819_000_000L, arch = "qwen3vl", quant = "Q4_K_M", sha256 = "3f9a0c11d2e4aa"
+    )
+
+    /** The local engine chosen, on a phone that runs models, with [state] set on its panel; the engine card open. */
+    private fun localShot(
+        name: String, state: (LocalModelsUi) -> Unit, scrollTo: String? = null, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        openCard: Boolean = true, scrollToPart: Boolean = false, check: (() -> Unit)? = null
+    ) {
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = true
+        try {
+            shot(name, Tab.EXTRACT, look = look, setup = { vm ->
+                vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
+                state(vm.local)
+            }) {
+                // the engine card opens by itself while the engine is not ready (no model yet): only a closed one is tapped
+                if (openCard && rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
+                    rule.onNodeWithText("محرك القراءة").performClick()
+                    rule.mainClock.advanceTimeBy(1_500)
+                }
+                scrollTo?.let { rule.onAllNodesWithText(it, substring = scrollToPart).onFirst().performScrollTo(); rule.mainClock.advanceTimeBy(800) }
+                check?.invoke()
+            }
+        } finally {
+            com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = null
+        }
+    }
+
+    /** No model yet: the next-step card asks for one (no key: a local model needs none). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_90_local_next_step() =
+        localShot("phone_90_local_next_step", { it.preview() }, openCard = false) {
+            rule.onNodeWithText("أضِف نموذجًا محليًا").assertExists()
+        }
+
+    /** The five engines: «محلي» across the last row. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_91_local_tiles() =
+        localShot("phone_91_local_tiles", { it.preview() }, scrollTo = "مكان التشغيل")
+
+    /** No model yet: the known model to download, and the two ways to add one. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_92_local_add() =
+        localShot("phone_92_local_add", { it.preview() }, scrollTo = "📂 من الجوال") {
+            rule.onNodeWithText("⬇ تنزيل (765 م.ب)").assertExists()
+        }
+
+    /** A download under way (3.0.49: the app's own, its speed and connections, pause and cancel). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93_local_download() =
+        localShot("phone_93_local_download", {
+            val p = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B
+            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), emptyList(), listOf(p.model.sha256, p.mmproj.sha256)),
+                done = 318_000_000L, total = p.totalBytes, speed = 54.3, connections = 12)
+        }, scrollTo = "إيقاف مؤقت") {
+            rule.onNodeWithText("إيقاف مؤقت").assertExists()
+        }
+
+    /** 3.0.49: the same download paused: «متابعة» continues from its complete pieces. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93b_local_download_paused() =
+        localShot("phone_93b_local_download_paused", {
+            val p = com.abdulrahman.hardsubocr.core.LocalPresets.NUQTA_08B
+            it.preview(download = com.abdulrahman.hardsubocr.data.LocalModelStore.Download(p.id, p.name, p.id, listOf(p.model.name, p.mmproj.name), listOf(p.model.url, p.mmproj.url), emptyList(), listOf(p.model.sha256, p.mmproj.sha256)),
+                done = 318_000_000L, total = p.totalBytes, paused = true)
+        }, scrollTo = "متابعة") {
+            rule.onNodeWithText("متابعة").assertExists()
+        }
+
+    /** 3.0.49: a model from a Hugging Face repository: its model files (Q4_0 chosen) and the F16 vision file. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_93c_local_hf_dialog() =
+        localShot("phone_93c_local_hf_dialog", {
+            val e = { path: String, size: Long -> com.abdulrahman.hardsubocr.core.HfRepo.Entry(path, size, "00") }
+            it.preview(hf = com.abdulrahman.hardsubocr.core.HfRepo.listing("unsloth/Qwen3-VL-8B-Instruct-GGUF", "main", listOf(
+                e("Qwen3-VL-8B-Instruct-Q2_K.gguf", 3281734496), e("Qwen3-VL-8B-Instruct-Q4_0.gguf", 4787333984),
+                e("Qwen3-VL-8B-Instruct-Q4_K_M.gguf", 5027785568), e("Qwen3-VL-8B-Instruct-Q8_0.gguf", 8709520224),
+                e("mmproj-F16.gguf", 1159030336), e("mmproj-BF16.gguf", 1162569280))))
+        }, scrollTo = "🔗 من Hugging Face") {
+            rule.onNodeWithText("🔗 من Hugging Face").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.waitForIdle()
+            rule.onNodeWithText("ملف النموذج").assertExists()
+            windowsShot("phone_93d_local_hf_dialog_window")
+        }
+
+    /**
+     * 3.0.49: every window on the screen, the dialogs above the app (a Compose Dialog is a window of its own, which
+     * the activity's capture leaves out): each window's view drawn where the window manager placed it.
+     */
+    private fun windowsShot(name: String) {
+        val wmg = Class.forName("android.view.WindowManagerGlobal").getMethod("getInstance").invoke(null)
+        @Suppress("UNCHECKED_CAST")
+        val views = (wmg.javaClass.getDeclaredField("mViews").apply { isAccessible = true }.get(wmg) as List<android.view.View>).toList()
+        val main = rule.activity.window.decorView
+        val bmp = Bitmap.createBitmap(main.width, main.height, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        for (v in views) {
+            if (v.width == 0 || v.height == 0) continue
+            val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            c.save()
+            c.translate(at[0].toFloat(), at[1].toFloat())
+            if (v !== main) c.drawColor(0x99000000.toInt())   // the dim behind a dialog
+            v.draw(c)
+            c.restore()
+        }
+        val dir = File("build/shots").apply { mkdirs() }
+        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Two models in, Nuqta chosen: its picture size and instructions. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_94_local_model() =
+        localShot("phone_94_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** Further down: the instructions, the cross-check and the model test's result (its text as the CI emulator gave it). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_95_local_test() =
+        localShot("phone_95_local_test", {
+            it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id, test = LocalModelsUi.Test(true, "✓ قرأ «مرحبا بكم»: الحروف صحيحة، والتشكيل يختلف عن «مرحبًا بكم» — قراءة الصورة 49.7 ث (وتحميل النموذج 2.4 ث، مرة واحدة في كل مهمة)"))
+        }, scrollTo = "▶ تجربة النموذج")
+
+    /** On a server: its address, the model's name there and what kind of model it is. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_96_local_server() =
+        localShot("phone_96_local_server", { it.preview(runtime = com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) }, scrollTo = "نوع النموذج")
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_97_local_model_light() =
+        localShot("phone_97_local_model_light", { it.preview(listOf(nuqtaModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج",
+            look = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
+
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_32_local_model() =
+        localShot("land_32_local_model", { it.preview(listOf(nuqtaModel, otherModel), nuqtaModel.id) }, scrollTo = "حجم الصورة للنموذج")
+
+    /** 3.0.47: where the model computes, after the NPU or GPU ended the model's process once («تلقائي» on the CPU). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99_local_device() =
+        localShot("phone_99_local_device", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true)
+        }, scrollTo = "حذف النموذج من الجوال") {
+            rule.onNodeWithText("العصبي").assertExists()
+        }
+
+    /** 3.0.48: the model test on the phone: the warm reading timed stage by stage, and the copyable technical report. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99c_local_test_report() =
+        localShot("phone_99c_local_test_report", {
+            it.preview(
+                listOf(nuqtaModel), nuqtaModel.id, accel = com.abdulrahman.hardsubocr.core.LocalAccel.GPU,
+                test = LocalModelsUi.Test(
+                    true,
+                    "✓ قرأ «مرحبًا بكم» كما كُتبت\nزمن القراءة 0.9 ث على المعالج الرسومي\nترميز الصورة 0.5 ث · قراءة رموزها 0.2 ث · الكتابة 0.2 ث (6 رمز)\nأول قراءة مع تحميل النموذج وتهيئته 6.3 ث، وتحدث مرة واحدة في كل مهمة",
+                    "HardSub OCR 3.0.48 · nubia NX809J · Android 17\nmodel: Nuqta OCR · accelerator: gpu · device: GPUOpenCL · threads: 8\n— llama.cpp —\nggml_opencl: perf hint high (cl_qcom_perf_hint)\nload_tensors: offloaded 25/25 layers to GPU"
+                )
+            )
+        }, scrollTo = "▼ عرض التفاصيل التقنية") {
+            rule.onNodeWithText("▼ عرض التفاصيل التقنية").assertExists()
+        }
+
+    /** 3.0.47: the model's process ended during the test (the words the app gives, from Android's record). */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_99b_local_process_ended() =
+        localShot("phone_99b_local_process_ended", {
+            it.preview(listOf(nuqtaModel, paddleModel), paddleModel.id, accelFailed = true,
+                test = LocalModelsUi.Test(false, "✖ توقفت عملية النموذج المحلي أثناء قراءة الصورة: أغلقها النظام لأن الذاكرة لم تكفِ (ذاكرة الجوال 16.0 غ.ب). جرّب نموذجًا أصغر أو حجم صورة أصغر.\nالتطبيق نفسه لم يتوقف."))
+        }, scrollTo = "التطبيق نفسه لم يتوقف", scrollToPart = true)
+
+    /** A phone without 64-bit ARM: the panel says so and reads through a server. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_98_local_no_arm64() {
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = false
+        shot("phone_98_local_no_arm64", Tab.EXTRACT, setup = { vm ->
+            vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LOCAL)
+            vm.local.preview(runtime = com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER)
+        }) {
+            if (rule.onAllNodesWithText("مكان التشغيل").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("محرك القراءة").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onAllNodesWithText("مكان التشغيل").onFirst().performScrollTo()
+            rule.mainClock.advanceTimeBy(800)
+        }
+        com.abdulrahman.hardsubocr.core.LlmNative.previewAvailable = null
+    }
 }

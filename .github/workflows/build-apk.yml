@@ -13,7 +13,8 @@ jobs:
   build:
     # the branch "ocr-bench" carries work in progress for the live OCR bench: never built or released
     # "ui-shots" carries screen work in progress for the screenshot workflow: never built or released either
-    if: github.ref_name != 'ocr-bench' && github.ref_name != 'ui-shots'
+    # "vk-test" carries GPU work in progress for the Vulkan test workflow: never built or released either
+    if: github.ref_name != 'ocr-bench' && github.ref_name != 'ui-shots' && github.ref_name != 'vk-test'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -48,6 +49,30 @@ jobs:
       - name: Test the Vulkan shader against the CPU (Mesa lavapipe)
         continue-on-error: true
         run: bash native/test_lavapipe.sh
+
+      # 3.0.34: the letters engine's per-frame stage in Rust (NEON on arm64); its tests compare it with a
+      # line-by-line port of the Kotlin code first (the full check against the app's Kotlin: rust-check.yml)
+      - name: Rust letters engine (tests, then the NDK build for all ABIs, 16 KB pages)
+        run: |
+          (cd native/rust && cargo test --release --quiet)
+          bash native/rust/build_android.sh
+
+      # 3.0.46: the local models' runtime (llama.cpp at a pinned commit + the app's reading engine). Kept in the
+      # cache: built again only when its script, its sources or the NDK change
+      - name: Cache the local models runtime
+        uses: actions/cache@v4
+        with:
+          path: native/llm/out
+          key: llm-accel-${{ hashFiles('native/llm/build_android.sh', 'native/llm/CMakeLists.txt', 'native/llm/*.cpp', 'native/llm/*.h', 'native/llm/patches/*.patch') }}
+
+      # 3.0.47: inside Qualcomm's Snapdragon toolchain image (Android NDK, Hexagon SDK, OpenCL SDK), as llama.cpp's
+      # docs/backend/snapdragon build it: the CPU variants, the Adreno GPU (OpenCL) and the Hexagon NPU backends
+      - name: Local models runtime (llama.cpp + the reading engine; CPU, Adreno GPU, Hexagon NPU; arm64-v8a, 16 KB pages)
+        run: |
+          if [ "$(cat native/llm/out/arm64-v8a/.stamp 2>/dev/null)" = "" ]; then docker pull -q ghcr.io/snapdragon-toolchain/arm64-android:v0.8; fi
+          docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace -e HOME=/tmp \
+            -e LLM_ABIS=arm64-v8a -e LLM_ACCEL=1 ghcr.io/snapdragon-toolchain/arm64-android:v0.8 bash native/llm/build_android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/
 
       - name: Build debug APK
         env:
@@ -89,6 +114,7 @@ jobs:
             echo "SubScan marker (subscan worker) found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'subscan')"
             echo "English prompt marker found: $(unzip -p "$f" 'classes*.dex' | strings | grep -c 'precise OCR engine for subtitles')"
             echo "Vulkan libraries: $(unzip -l "$f" | grep -c 'libhsocrvk.so')"
+            echo "Local models runtime: $(unzip -l "$f" | grep -cE 'lib/arm64-v8a/lib(hsocr_llm|llama|llama-common|mtmd|ggml[^ ]*)\.so') (GPU $(unzip -l "$f" | grep -c 'libggml-opencl.so'), NPU kernels $(unzip -l "$f" | grep -c 'libggml-htp-v'))"
             echo "Title font (scrambled weights): $(unzip -l "$f" | grep -c 'assets/type/t')  — plain font files: $(unzip -l "$f" | grep -ci '\.otf')"
             unzip -l "$f" | grep 'libhsocrvk.so' || true
           done
@@ -97,10 +123,30 @@ jobs:
         if: steps.release.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+        # 3.0.45: a release is named by the app's version (versionName in app/build.gradle.kts), tagged v<version>
+        # (v<version>-build<run> when that version was released before), and its notes are this version's section
+        # of README_AR.md («## الجديد في <version> …»), then how to install and what it was built from.
         run: |
           cp app/build/outputs/apk/release/*.apk HardSubOCR.apk
           cp app/build/outputs/apk/debug/*.apk HardSubOCR-debug.apk
-          gh release create "build-${{ github.run_number }}" HardSubOCR.apk HardSubOCR-debug.apk \
-            --title "HardSub OCR — build ${{ github.run_number }}" \
-            --notes "نسخة أندرويد تلقائية من الفرع ${{ github.ref_name }} (commit ${{ github.sha }}). حمّل HardSubOCR.apk وثبّته (HardSubOCR-debug.apk نسخة احتياطية)." \
+          VERSION=$(sed -n 's/^ *versionName *= *"\([^"]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          CODE=$(sed -n 's/^ *versionCode *= *\([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          [ -n "$VERSION" ] || VERSION="build-${{ github.run_number }}"
+          TAG="v$VERSION"
+          if gh api "repos/${{ github.repository }}/git/ref/tags/$TAG" >/dev/null 2>&1; then TAG="v$VERSION-build${{ github.run_number }}"; fi
+          awk -v v="$VERSION" '
+            index($0, "## الجديد في " v " ") == 1 { on = 1; print "## " substr($0, length("## الجديد في ") + 1); next }
+            on && /^## / { exit }
+            on { print }
+          ' README_AR.md > notes.md
+          {
+            echo
+            echo "---"
+            echo "**التثبيت:** حمّل HardSubOCR.apk وثبّته فوق النسخة السابقة (تبقى إعداداتك ومفاتيحك). HardSubOCR-debug.apk نسخة احتياطية للتشخيص."
+            echo
+            echo "الإصدار $VERSION (رمز $CODE) • بناء ${{ github.run_number }} • commit ${{ github.sha }}"
+          } >> notes.md
+          gh release create "$TAG" HardSubOCR.apk HardSubOCR-debug.apk \
+            --title "HardSub OCR $VERSION" \
+            --notes-file notes.md \
             --target "${{ github.sha }}" --latest

@@ -27,8 +27,11 @@ import kotlin.math.max
 
 /** The app's own icons (Material shapes, 24 × 24), so the tabs read as one set. */
 object AppIcons {
-    private fun icon(name: String, vararg paths: String): ImageVector {
-        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = false)
+    private fun icon(name: String, vararg paths: String): ImageVector = iconOf(name, false, *paths)
+
+    /** [mirror]: turned round in a right-to-left layout (undo and redo point the way time runs in the text). */
+    private fun iconOf(name: String, mirror: Boolean, vararg paths: String): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror)
         for (d in paths) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black))
         return b.build()
     }
@@ -55,9 +58,260 @@ object AppIcons {
 
     /** Stop: a square with soft corners. */
     val Stop: ImageVector = icon("stop", "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2z")
+
+    // 3.0.26: the editor (Material Symbols shapes)
+
+    /** A pen over lines of text: the editor tab. */
+    val EditNote: ImageVector = icon(
+        "editNote",
+        "M3,10h11v2H3V10zM3,8h11V6H3V8zM3,16h7v-2H3V16zM18.01,12.87l0.71,-0.71c0.39,-0.39 1.02,-0.39 1.41,0l0.71,0.71c0.39,0.39 0.39,1.02 0,1.41l-0.71,0.71L18.01,12.87zM17.3,13.58l-5.3,5.3V21h2.12l5.3,-5.3L17.3,13.58z"
+    )
+
+    val Undo: ImageVector = iconOf(
+        "undo", true,
+        "M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"
+    )
+
+    val Redo: ImageVector = iconOf(
+        "redo", true,
+        "M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z"
+    )
+
+    /** A floppy disk: save. */
+    val Save: ImageVector = icon(
+        "save",
+        "M17,3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V7l-4,-4zM12,19c-1.66,0 -3,-1.34 -3,-3s1.34,-3 3,-3 3,1.34 3,3 -1.34,3 -3,3zM15,9H5V5h10v4z"
+    )
+
+    /** Two lines becoming one: merge with the next cue. */
+    val Merge: ImageVector = icon(
+        "merge",
+        "M17,20.41L18.41,19 15,15.59 13.59,17 17,20.41zM7.5,8H11v5.59L5.59,19 7,20.41l6,-6V8h3.5L12,3.5 7.5,8z"
+    )
+
+    /** One line becoming two: split the cue. */
+    val Split: ImageVector = icon(
+        "split",
+        "M14,4l2.29,2.29 -2.88,2.88 1.42,1.42 2.88,-2.88L20,10V4h-6zM10,4H4v6l2.29,-2.29 4.71,4.7V20h2v-8.41l-5.29,-5.3L10,4z"
+    )
+
+    /** A line with a plus: insert a cue after this one. */
+    val Insert: ImageVector = icon(
+        "insert",
+        "M14,10H3v2h11V10zM14,6H3v2h11V6zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2H18zM3,16h7v-2H3V16z"
+    )
+
+    /** A magnifier in turning arrows (Material «find_replace»): several replaces at once. */
+    val FindReplace: ImageVector = icon(
+        "find_replace",
+        "M11,6c1.38,0 2.63,0.56 3.54,1.46L12,10h6V4l-2.05,2.05C14.68,4.78 12.93,4 11,4c-3.53,0 -6.43,2.61 -6.92,6H6.1c0.46,-2.28 2.48,-4 4.9,-4zM16.64,15.14c0.66,-0.9 1.12,-1.97 1.28,-3.14H15.9c-0.46,2.28 -2.48,4 -4.9,4 -1.38,0 -2.63,-0.56 -3.54,-1.46L10,12H4v6l2.05,-2.05C7.32,17.22 9.07,18 11,18c1.55,0 2.98,-0.51 4.14,-1.36L20,21.49 21.49,20l-4.85,-4.86z"
+    )
+
+    /** Ticked lines (Material «checklist»): pick lines by hand. */
+    val SelectLines: ImageVector = icon(
+        "select_lines",
+        "M22,7h-9v2h9V7zM22,15h-9v2h9V15zM5.54,11L2,7.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,11zM5.54,19L2,15.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,19z"
+    )
+
+    /** A dashed frame round a square (Material «select_all»): every line. */
+    val SelectAll: ImageVector = icon(
+        "select_all",
+        "M3,5h2L5,3c-1.1,0 -2,0.9 -2,2zM3,13h2v-2L3,11v2zM7,21h2v-2L7,19v2zM3,9h2L5,7L3,7v2zM13,3h-2v2h2L13,3zM19,3v2h2c0,-1.1 -0.9,-2 -2,-2zM5,21v-2L3,19c0,1.1 0.9,2 2,2zM3,17h2v-2L3,15v2zM9,3L7,3v2h2L9,3zM11,21h2v-2h-2v2zM19,13h2v-2h-2v2zM19,21c1.1,0 2,-0.9 2,-2h-2v2zM19,9h2L21,7h-2v2zM19,17h2v-2h-2v2zM15,21h2v-2h-2v2zM15,5h2L17,3h-2v2zM7,17h10L17,7L7,7v10zM9,9h6v6L9,15L9,9z"
+    )
+
+    /** A clock with an arrow round it (Material «history»): the searches made before. */
+    val History: ImageVector = icon(
+        "history",
+        "M13,3c-4.97,0 -9,4.03 -9,9L1,12l3.89,3.89 0.07,0.14L9,12L6,12c0,-3.87 3.13,-7 7,-7s7,3.13 7,7 -3.13,7 -7,7c-1.93,0 -3.68,-0.79 -4.94,-2.06l-1.42,1.42C8.27,19.99 10.51,21 13,21c4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9zM12,8v5l4.28,2.54 0.72,-1.21 -3.5,-2.08L13.5,8L12,8z"
+    )
+
+    /** A letter in a box (Material «font_download»): the file's encoding. */
+    val Encoding: ImageVector = icon(
+        "encoding",
+        "M9.93,13.5h4.14L12,7.98zM20,2H4c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zM15.95,18.5l-1.14,-3H9.17l-1.12,3H5.96l5.11,-13h1.86l5.11,13h-2.09z"
+    )
+
+    /** Arrows both ways: the direction of a right-to-left line. */
+    val Direction: ImageVector = icon(
+        "direction",
+        "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"
+    )
+
+    /** A picture: the subtitle images. */
+    val Image: ImageVector = icon(
+        "image",
+        "M21,19V5c0,-1.1 -0.9,-2 -2,-2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2zM8.5,13.5l2.5,3.01L14.5,12l4.5,6H5l3.5,-4.5z"
+    )
+
+    /** A file with a fold: open a subtitle file. */
+    val FileOpen: ImageVector = icon(
+        "fileOpen",
+        "M15,22H6c-1.1,0 -2,-0.9 -2,-2V4c0,-1.1 0.9,-2 2,-2h8l6,6v6h-2V9h-5V4H6v16h9V22zM19,21.66v-2.24l2.95,2.95 1.41,-1.41L20.41,18h2.24v-2H17v5.66H19z"
+    )
+
+    /** A clock with an arrow: match the times to the picture. */
+    val Sync: ImageVector = icon(
+        "sync",
+        "M12,4V1L8,5l4,4V6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z"
+    )
+
+    // 3.0.27: the extraction tab's own marks, in place of emoji
+
+    /** A page in a scanner's corners: the reading engine. */
+    val Scan: ImageVector = icon(
+        "scan",
+        "M7,3H4v3H2V1h5V3zM22,6V1h-5v2h3v3H22zM7,21H4v-3H2v5h5V21zM20,18v3h-3v2h5v-5H20zM17,6H7v12h10V6zM19,18c0,1.1 -0.9,2 -2,2H7c-1.1,0 -2,-0.9 -2,-2V6c0,-1.1 0.9,-2 2,-2h10c1.1,0 2,0.9 2,2V18zM15,8H9v2h6V8zM15,11H9v2h6V11zM15,14H9v2h6V14z"
+    )
+
+    /** A folder: a folder of pictures. */
+    val Folder: ImageVector = icon(
+        "folder",
+        "M10,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V8c0,-1.1 -0.9,-2 -2,-2h-8l-2,-2z"
+    )
+
+    /** A folder in front of another: many folders (whole episodes). */
+    val Folders: ImageVector = icon(
+        "folders",
+        "M3,4h4.5l2,2H17v1.5H9c-1.1,0 -2,0.9 -2,2V17H4c-0.55,0 -1,-0.45 -1,-1V4z",
+        "M10,9h3.5l2,2H21c0.55,0 1,0.45 1,1v7c0,0.55 -0.45,1 -1,1H10c-0.55,0 -1,-0.45 -1,-1v-9c0,-0.55 0.45,-1 1,-1z"
+    )
+
+    /** A clapperboard: a video. */
+    val Movie: ImageVector = icon(
+        "movie",
+        "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
+    )
+
+    /** A tray with an arrow into it: where the subtitles are saved. */
+    val SaveTo: ImageVector = icon(
+        "saveTo",
+        "M19,12v7H5v-7H3v7c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2zM13,12.67l2.59,-2.58L17,11.5l-5,5 -5,-5 1.41,-1.41L11,12.67V3h2z"
+    )
+
+    /** A picture under a magnifier: Google Lens (a generic mark, not Google's logo). */
+    val ImageSearch: ImageVector = icon(
+        "imageSearch",
+        "M18,13v7H4V6h5.02c0.05,-0.71 0.22,-1.38 0.48,-2H4c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2v-5l-2,-2zM16.5,18h-11l2.75,-3.53 1.96,2.36 2.75,-3.54zM19.3,8.89c0.44,-0.7 0.7,-1.51 0.7,-2.39C20,4.01 17.99,2 15.5,2S11,4.01 11,6.5s2.01,4.5 4.49,4.5c0.88,0 1.7,-0.26 2.39,-0.7L21,13.42 22.42,12 19.3,8.89zM15.5,9C14.12,9 13,7.88 13,6.5S14.12,4 15.5,4 18,5.12 18,6.5 16.88,9 15.5,9z"
+    )
+
+    /** An eye: Google Vision. */
+    val Eye: ImageVector = icon(
+        "eye",
+        "M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z"
+    )
+
+    /** Sparkles: Gemini. */
+    val Sparkle: ImageVector = icon(
+        "sparkle",
+        "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
+    )
+
+    /**
+     * 3.0.29: the reading engines as the app's own marks, in two tones (the softer part at 45 %), drawn
+     * for this app — no company's logo: reading text in a frame (Lens), an eye on a cloud (Cloud Vision),
+     * sparkles (a model that writes: Gemini).
+     */
+    private fun duo(name: String, solid: List<String>, soft: List<String>, evenOdd: Boolean = false): ImageVector {
+        val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+        val type = if (evenOdd) androidx.compose.ui.graphics.PathFillType.EvenOdd else androidx.compose.ui.graphics.PathFillType.NonZero
+        for (d in soft) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), fillAlpha = 0.45f, pathFillType = type)
+        for (d in solid) b.addPath(addPathNodes(d), fill = SolidColor(Color.Black), pathFillType = type)
+        return b.build()
+    }
+
+    val EngineLens: ImageVector = duo(
+        "engineLens",
+        solid = listOf(
+            "M3,8V5c0,-1.1 0.9,-2 2,-2h3v2H5v3H3z", "M16,3h3c1.1,0 2,0.9 2,2v3h-2V5h-3V3z",
+            "M3,16h2v3h3v2H5c-1.1,0 -2,-0.9 -2,-2v-3z", "M19,16h2v3c0,1.1 -0.9,2 -2,2h-3v-2h3v-3z",
+            "M8,9.25h8c0.55,0 1,0.45 1,1s-0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1z"
+        ),
+        soft = listOf("M8,12.75h5c0.55,0 1,0.45 1,1s-0.45,1 -1,1H8c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1z")
+    )
+
+    val EngineVision: ImageVector = duo(
+        "engineVision",
+        solid = listOf(
+            "M6.6,14.2C7.9,12.1 9.8,11 12,11s4.1,1.1 5.4,3.2C16.1,16.3 14.2,17.4 12,17.4s-4.1,-1.1 -5.4,-3.2zM10.3,14.2a1.7,1.7 0 1,0 3.4,0a1.7,1.7 0 1,0 -3.4,0z"
+        ),
+        soft = listOf(
+            "M19.35,10.04C18.67,6.59 15.64,4 12,4 9.11,4 6.6,5.64 5.35,8.04 2.34,8.36 0,10.91 0,14c0,3.31 2.69,6 6,6h13c2.76,0 5,-2.24 5,-5 0,-2.64 -2.05,-4.78 -4.65,-4.96z"
+        ),
+        evenOdd = true
+    )
+
+    val EngineAi: ImageVector = duo(
+        "engineAi",
+        solid = listOf("M11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5z"),
+        soft = listOf(
+            "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9z",
+            "M19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
+        )
+    )
+
+    /**
+     * 3.0.46: a chip — a model that reads on the phone itself (the «محلي» engine). Drawn for this app: its body
+     * with the core cut out, the pins in the softer tone.
+     */
+    val EngineLocal: ImageVector = duo(
+        "engineLocal",
+        solid = listOf(
+            "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2zM10,10v4h4v-4h-4z"
+        ),
+        soft = listOf(
+            "M8.75,2.5h1.5v3h-1.5zM13.75,2.5h1.5v3h-1.5z",
+            "M8.75,18.5h1.5v3h-1.5zM13.75,18.5h1.5v3h-1.5z",
+            "M2.5,8.75h3v1.5h-3zM2.5,13.75h3v1.5h-3z",
+            "M18.5,8.75h3v1.5h-3zM18.5,13.75h3v1.5h-3z"
+        ),
+        evenOdd = true
+    )
+
+    /** A globe: OpenRouter's many models. */
+    val Globe: ImageVector = icon(
+        "globe",
+        "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2zM11,19.93c-3.95,-0.49 -7,-3.85 -7,-7.93 0,-0.62 0.08,-1.21 0.21,-1.79L9,15v1c0,1.1 0.9,2 2,2v1.93zM17.9,17.39c-0.26,-0.81 -1,-1.39 -1.9,-1.39h-1v-3c0,-0.55 -0.45,-1 -1,-1H8v-2h2c0.55,0 1,-0.45 1,-1V7h2c1.1,0 2,-0.9 2,-2v-0.41c2.93,1.19 5,4.06 5,7.41 0,2.08 -0.8,3.97 -2.1,5.39z"
+    )
+
+    /** A key: an API key to enter. */
+    val Key: ImageVector = icon(
+        "key",
+        "M12.65,10C11.83,7.67 9.61,6 7,6c-3.31,0 -6,2.69 -6,6s2.69,6 6,6c2.61,0 4.83,-1.67 5.65,-4H17v4h4v-4h2v-4H12.65zM7,14c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2z"
+    )
+
+    /** 3.0.29: the player — to the line before / after, a frame back / forward, the whole screen and back. */
+    val LineBack: ImageVector = icon("lineBack", "M6,6h2v12H6zM9.5,12l8.5,6V6z")
+    val LineNext: ImageVector = icon("lineNext", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
+    val FrameBack: ImageVector = icon("frameBack", "M15.41,16.59L10.83,12l4.58,-4.59L14,6l-6,6 6,6 1.41,-1.41z")
+    val FrameNext: ImageVector = icon("frameNext", "M8.59,16.59L13.17,12 8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41z")
+    val Fullscreen: ImageVector = icon("fullscreen", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z")
+    val FullscreenExit: ImageVector = icon("fullscreenExit", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,5v3h3v2h-5V5h2z")
+    /** A line's start and end set at the video's place: an edge with an arrow into it. */
+    val SetStart: ImageVector = icon("setStart", "M4,5h2v14H4zM20,11H11.83l3.58,-3.59L14,6l-6,6 6,6 1.41,-1.41L11.83,13H20z")
+    val SetEnd: ImageVector = icon("setEnd", "M18,5h2v14h-2zM4,11h8.17L8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41L12.17,13H4z")
+
+    /** Two bars: pause. */
+    val Pause: ImageVector = icon("pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")
+
+    /** A clapperboard with a link: a video for the editor. */
+    val VideoLink: ImageVector = icon(
+        "videoLink",
+        "M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z"
+    )
+
+    /** A tick: everything is ready. */
+    val Done: ImageVector = icon(
+        "done",
+        "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"
+    )
 }
 
 // ============================================================================ entrance
+
+/** Whether the app's first screen has risen in (see [reveal]). */
+object RevealGate {
+    @Volatile var passed = false
+}
 
 /**
  * Entrance of a card or a row: it rises 24 dp, fades in and settles from 97 % on a soft spring, one
@@ -66,12 +320,18 @@ object AppIcons {
  */
 @Composable
 fun Modifier.reveal(index: Int, key: Any? = Unit): Modifier {
+    // 3.0.27: only the app's first screen rises card by card. A tab or page opened later already
+    // moves as a whole (fade-through, shared axis); a second motion on every card of it made each
+    // switch long and uneven.
+    val skip = remember(key) { RevealGate.passed && key == Unit }
+    if (skip) return this
     val a = remember(key) { Animatable(0f) }
     LaunchedEffect(key) {
-        delay(45L * index.coerceIn(0, 8))
-        a.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 240f))
+        delay(30L * index.coerceIn(0, 8))
+        a.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 500f))
+        RevealGate.passed = true
     }
-    val rise = with(LocalDensity.current) { 24.dp.toPx() }
+    val rise = with(LocalDensity.current) { 16.dp.toPx() }
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
@@ -92,16 +352,26 @@ fun Modifier.reveal(index: Int, key: Any? = Unit): Modifier {
 fun AppBackground(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    val teal = scheme.primary.copy(alpha = if (dark) 0.16f else 0.12f)
-    val amber = scheme.secondary.copy(alpha = if (dark) 0.07f else 0.08f)
+    // 3.0.39: the glow behind the pages is chosen in Appearance: none, soft (as before), or vivid — three
+    // glows of the look's colours (its primary, secondary and tertiary) that the glass of the bar bends
+    val aura = com.abdulrahman.hardsubocr.ui.theme.Appearance.aura
+    val vivid = aura == com.abdulrahman.hardsubocr.ui.theme.Aura.VIVID
+    val teal = scheme.primary.copy(alpha = if (vivid) (if (dark) 0.30f else 0.22f) else if (dark) 0.16f else 0.12f)
+    val amber = scheme.secondary.copy(alpha = if (vivid) (if (dark) 0.16f else 0.16f) else if (dark) 0.07f else 0.08f)
+    val third = scheme.tertiary.copy(alpha = if (dark) 0.18f else 0.14f)
     Box(
         modifier
             .fillMaxSize()
             .background(scheme.background)
             .drawBehind {
+                if (aura == com.abdulrahman.hardsubocr.ui.theme.Aura.NONE) return@drawBehind
                 val r = max(size.width, size.height)
                 drawCircle(Brush.radialGradient(listOf(teal, Color.Transparent), Offset(size.width * 0.85f, 0f), r * 0.65f), r * 0.65f, Offset(size.width * 0.85f, 0f))
                 drawCircle(Brush.radialGradient(listOf(amber, Color.Transparent), Offset(size.width * 0.1f, size.height * 0.92f), r * 0.55f), r * 0.55f, Offset(size.width * 0.1f, size.height * 0.92f))
+                if (vivid) {
+                    val c = Offset(size.width * 0.08f, size.height * 0.38f)
+                    drawCircle(Brush.radialGradient(listOf(third, Color.Transparent), c, r * 0.45f), r * 0.45f, c)
+                }
             }
     )
 }

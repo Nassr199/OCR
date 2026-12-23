@@ -151,6 +151,9 @@ object Arbiter {
     /** Two lines this close (a frame and a little) touch. */
     private const val TOUCH_US = 50_000L
 
+    /** 3.0.19: the longest hole one line may have between two of its pieces (the detector's bridge, Arabic). */
+    const val HOLE_US = 440_000L
+
     private const val NONE = 0
     private const val EMPTY = 1      // evidence read nothing here (outside a base line)
     private const val EMPTY_IN = 2   // evidence read nothing here, inside base line [b]
@@ -167,15 +170,15 @@ object Arbiter {
      * [needed] said so, null elsewhere). [minFrames]: shortest line that may be created or kept
      * as a separate piece by the evidence.
      */
-    fun resolve(base: List<Piece>, alts: List<List<Piece>>, frameUs: Long, minFrames: Int): List<Line> =
-        joinUnbrokenLines(resolvePieces(base, alts, frameUs, minFrames), base)
+    fun resolve(base: List<Piece>, alts: List<List<Piece>>, frameUs: Long, minFrames: Int, holeUs: Long = HOLE_US): List<Line> =
+        joinUnbrokenLines(resolvePieces(base, alts, frameUs, minFrames), base, holeUs)
 
     /**
      * After [resolve]: consecutive lines that come from 2.1 pieces chained by the detector's proof
      * ([Piece.continues] on every piece from the first to the last) and read the same text are one line.
      * Everything the reading decided stays as it was; only the holes of one unbroken line are closed.
      */
-    private fun joinUnbrokenLines(lines: List<Line>, base: List<Piece>): List<Line> {
+    private fun joinUnbrokenLines(lines: List<Line>, base: List<Piece>, holeUs: Long): List<Line> {
         if (base.none { it.continues }) return lines
         val out = ArrayList<Line>(lines.size)
         var lastRef = -1
@@ -188,6 +191,16 @@ object Arbiter {
                 l.startUs >= last.startUs && l.startUs <= last.endUs + TOUCH_US && sameLine(last.text, l.text)
             ) {
                 out[out.size - 1] = Line(last.startUs, maxOf(last.endUs, l.endUs), last.text, -1, last.ref, last.note)
+                continue
+            }
+            // 3.0.19: what another engine read for a moment (no longer than the hole one line may have) between
+            // two pieces of one unbroken line — the next piece continues it: its letters stayed on screen — is
+            // that line, whatever it read there: «جدان» or «ن» from the blurred frames of a scene cut cut the
+            // line into three entries
+            if (last != null && last.engine == -1 && l.engine != -1 && lastRef + 1 < base.size && base[lastRef + 1].continues &&
+                l.startUs >= last.endUs - TOUCH_US && l.endUs <= base[lastRef + 1].endUs && l.endUs - l.startUs <= holeUs
+            ) {
+                out[out.size - 1] = Line(last.startUs, maxOf(last.endUs, minOf(l.endUs, base[lastRef + 1].startUs)), last.text, -1, last.ref, last.note)
                 continue
             }
             if (last != null && last.engine == -1 && l.engine == -1 && l.ref > lastRef && l.startUs >= last.endUs &&

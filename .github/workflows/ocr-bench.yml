@@ -1,74 +1,64 @@
-name: OCR bench (live Google Lens / Vision)
+name: Rows of subtitles to teach the reader with (tools/letters)
 
-# Reads the synthetic subtitle crops in bench/images with the app's own Lens/Vision code, live.
-# Vision runs only if the repository has a VISION_API_KEY secret (never printed); Gemini / OpenRouter only
-# with GEMINI_API_KEY / OPENROUTER_API_KEY secrets and "[bench-ai]" in the commit message (they cost money).
-# The report is committed to the orphan branch "ocr-bench-results" (no APK is built or released).
+# The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
 on:
   push:
-    branches: [ "android-app", "ocr-bench" ]
-    paths: [ "bench/**", ".github/workflows/ocr-bench.yml", "app/src/main/java/com/abdulrahman/hardsubocr/core/**" ]
-  workflow_dispatch:
+    branches: [ "ocr-bench" ]
+    paths: [ ".github/workflows/ocr-bench.yml" ]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  bench:
+  rows:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Kotlin compiler and libraries
+      - name: Fonts and Python
         run: |
-          curl -sSfL -o kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip
-          unzip -q kc.zip
-          mkdir libs
-          M=https://repo1.maven.org/maven2/org/jetbrains/kotlinx
-          curl -sSfL -o libs/coroutines.jar $M/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar
-          curl -sSfL -o libs/ser-core.jar $M/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
-          curl -sSfL -o libs/ser-json.jar $M/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
-
-      - name: Compile the app's core + bench
-        run: |
-          kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar \
-            app/src/main/java/com/abdulrahman/hardsubocr/core/*.kt bench/Bench.kt -d out
-
-      - name: Run (live)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-kacst fonts-kacst-one fonts-arabeyes fonts-farsiweb fonts-dejavu fonts-noto-cjk libfribidi0 libraqm0 > /dev/null
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          /tmp/py/bin/python -c "from PIL import features; print('raqm', features.check('raqm')); assert features.check('raqm')"
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Open fonts, pictures and sentences
         env:
-          VISION_API_KEY: ${{ secrets.VISION_API_KEY }}
-          # the AI engines cost per image: read only when the push says so
-          GEMINI_API_KEY: ${{ contains(github.event.head_commit.message, '[bench-ai]') && secrets.GEMINI_API_KEY || '' }}
-          OPENROUTER_API_KEY: ${{ contains(github.event.head_commit.message, '[bench-ai]') && secrets.OPENROUTER_API_KEY || '' }}
-          # "[ai-only]": skip Lens/Vision, read only the AI engines' frames
-          BENCH_AI_ONLY: ${{ contains(github.event.head_commit.message, '[ai-only]') && '1' || '' }}
-          # the model of the user's reports (Gemini 3.5 Flash-Lite, as in the app's list)
-          BENCH_GEMINI_MODEL: gemini-3.5-flash-lite
-          BENCH_OPENROUTER_MODEL: google/gemini-3.5-flash-lite
+          LETTERS: /tmp/l
+          PART: ${{ matrix.part }}
         run: |
-          java -Dstdout.encoding=UTF-8 -cp out:libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar:kotlinc/lib/kotlin-stdlib.jar \
-            com.abdulrahman.hardsubocr.bench.BenchKt bench/images bench-out/report.md
-
-      - name: Publish the report (branch ocr-bench-results)
-        if: always()
+          mkdir -p /tmp/l && cd tools/letters
+          /tmp/py/bin/python - <<'E'
+          import os, concurrent.futures as cf, sources as s
+          k = int(os.environ['PART'])
+          with cf.ThreadPoolExecutor(8) as ex: list(ex.map(s.family, s.FAMILIES))
+          s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * k)
+          s.hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 18, first=18 * (k % 8))
+          open(s.HOME + '/ar_50k.txt', 'wb').write(s.get('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt', 900))
+          print(len(os.listdir(s.HOME + '/fonts')), 'fonts', len(os.listdir(s.HOME + '/bg')), 'pictures')
+          E
+          curl -s -r 0-110000000 https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ar.txt.gz | zcat 2>/dev/null | /tmp/py/bin/python lines.py || true
+          wc -l /tmp/l/lines.txt
+      - name: Rows
+        env:
+          LETTERS: /tmp/l
+          CLOSER: ${{ github.workspace }}/app/src/main/assets/nets/closer.bin
+          PART: ${{ matrix.part }}
         run: |
-          test -f bench-out/report.md || exit 0
-          git config user.name "ocr-bench"
-          git config user.email "ocr-bench@users.noreply.github.com"
-          if git ls-remote --exit-code origin ocr-bench-results >/dev/null; then
-            git fetch --depth 1 origin ocr-bench-results
-            git worktree add /tmp/r FETCH_HEAD
-            cd /tmp/r && git checkout -b ocr-bench-results
-          else
-            git worktree add --detach /tmp/r
-            cd /tmp/r && git checkout --orphan ocr-bench-results && git rm -rfq .
-          fi
-          cp "$GITHUB_WORKSPACE/bench-out/report.md" "/tmp/r/${GITHUB_SHA}.md"
-          cp "$GITHUB_WORKSPACE/bench-out/report.md" /tmp/r/latest.md
-          git add -A && git commit -qm "bench ${GITHUB_SHA}" && git push -q origin HEAD:ocr-bench-results
+          mkdir -p /tmp/out && cd tools/letters
+          export PATH=/tmp/py/bin:$PATH
+          for p in 0 1 2 3; do ( for q in 0 1; do n=$((PART * 8 + p * 2 + q)); python rows3.py /tmp/out/r_$n.pkl 2500 $((50000 + n)); done ) & done
+          wait
+          ls -la /tmp/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rows-${{ matrix.part }}
+          path: /tmp/out/*.pkl
+          retention-days: 1
+          compression-level: 0

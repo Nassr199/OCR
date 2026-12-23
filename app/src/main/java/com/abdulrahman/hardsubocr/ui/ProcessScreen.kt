@@ -101,7 +101,8 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
                         onShare = { uri -> shareSrt(context, uri) }, onSave = onSave,
                         onClose = { vm.dismissResult() }, diag = null, modifier = cardPad.reveal(1),
                         offerImages = vm.imagesAfter != com.abdulrahman.hardsubocr.data.ImagesAfter.KEEP,
-                        deleting = vm.deletingImages, onDeleteImages = { vm.deleteImages(it) }
+                        deleting = vm.deletingImages, onDeleteImages = { vm.deleteImages(it) },
+                        onReadImages = { vm.readSavedImages(it); onGoExtract() }
                     )
                     is JobState.Error -> ResultCard(
                         title = st.message, good = false, elapsed = null, details = st.details,
@@ -136,8 +137,11 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            FoldsBar(list)
             LazyColumn(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
+                state = list,
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) { header(); main(); logs() }
         }
@@ -170,6 +174,6 @@ private fun EmptyJob(onGoExtract: () -> Unit, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
-        FilledTonalButton(onClick = onGoExtract) { Text("الذهاب إلى الاستخراج") }
+        LiquidButton(onClick = onGoExtract, material = GlassMaterial.Tinted) { Text("الذهاب إلى الاستخراج") }
     }
 }

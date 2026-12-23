@@ -73,7 +73,9 @@ object LensProtocol {
     data class Result(
         val paragraphs: List<Paragraph>, val language: String, val serverError: Int?,
         /** Words Lens gave a second time for the same place, left out of their line ([withoutRepeats]). */
-        val repeats: List<String> = emptyList()
+        val repeats: List<String> = emptyList(),
+        /** 3.0.52: how sure the reader is of its words, where it says so (Google Vision); 0: it does not. */
+        val confidence: Double = 0.0
     ) {
         val lines: List<Line> get() = paragraphs.flatMap { it.lines }
 
@@ -106,17 +108,24 @@ object LensProtocol {
         /**
          * 3.0.15: what Lens read in a band of a picture made of two views one above the other (from [y0]
          * to [y1], fractions of its height), as if Lens had read that view alone: its lines, with their
-         * boxes as fractions of the band.
+         * boxes as fractions of the band. [across] (3.0.52): of the picture's width, what the view takes, from its left.
          */
-        fun part(y0: Float, y1: Float): Result {
+        fun part(y0: Float, y1: Float, across: Float = 1f): Result {
             val span = (y1 - y0).coerceAtLeast(1e-6f)
             fun inside(b: Box?) = b != null && b.cy >= y0 && b.cy < y1
-            fun moved(b: Box?) = b?.let { Box(it.cx, (it.cy - y0) / span, it.w, it.h / span, it.rotation) }
+            fun moved(b: Box?) = b?.let { Box(it.cx / across, (it.cy - y0) / span, it.w / across, it.h / span, it.rotation) }
             val ps = paragraphs.mapNotNull { pg ->
                 val ls = pg.lines.filter { inside(it.box) }.map { l -> Line(l.text, moved(l.box), l.words.map { w -> Word(w.text, w.sep, moved(w.box)) }) }
                 if (ls.isEmpty()) null else Paragraph(ls, moved(pg.box))
             }
             return Result(ps, language, serverError, repeats)
+        }
+
+        /** 3.0.52: the other way: what was read of a band of a picture (from [y0] to [y1], fractions of its height), in the picture's own places. */
+        fun within(y0: Float, y1: Float): Result {
+            val span = y1 - y0
+            fun moved(b: Box?) = b?.let { Box(it.cx, y0 + it.cy * span, it.w, it.h * span, it.rotation) }
+            return copy(paragraphs = paragraphs.map { pg -> Paragraph(pg.lines.map { l -> Line(l.text, moved(l.box), l.words.map { w -> Word(w.text, w.sep, moved(w.box)) }) }, moved(pg.box)) })
         }
 
         /** Lines [readingText] drops as fragments of the background (see [withoutStrays]). */
@@ -129,15 +138,17 @@ object LensProtocol {
         /**
          * 3.0.13: pixel boxes (x0, y0, x1, y1) of the Arabic words alone — a line's Latin neighbours left
          * out («tay حسنًا» over a credit) — or of the line when Lens gave no word boxes. Where a short
-         * reading lies, for the closer look that confirms it (ClassicViews.focus).
+         * reading lies, for the closer look that confirms it (ClassicViews.focus). 3.0.51: and how many Arabic letters
+         * each has, fifth.
          */
         fun arabicWordBoxes(width: Int, height: Int): List<IntArray> = withoutStrays(lines, width, height).flatMap { l ->
-            val words = l.words.mapNotNull { w -> w.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(w.text) > 0 } }
-            val boxes = words.ifEmpty { listOfNotNull(l.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(l.text) >= 2 }) }
-            boxes.map { b ->
+            val words = l.words.mapNotNull { w -> w.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(w.text) > 0 }?.let { it to w.text } }
+            val boxes = words.ifEmpty { listOfNotNull(l.box?.takeIf { it.w > 0f && it.h > 0f && ClassicViews.arabicLetters(l.text) >= 2 }?.let { it to l.text }) }
+            boxes.map { (b, t) ->
                 intArrayOf(
                     Math.round((b.cx - b.w / 2) * width), Math.round((b.cy - b.h / 2) * height),
-                    Math.round((b.cx + b.w / 2) * width), Math.round((b.cy + b.h / 2) * height)
+                    Math.round((b.cx + b.w / 2) * width), Math.round((b.cy + b.h / 2) * height),
+                    ClassicViews.arabicLetters(t)
                 )
             }
         }

@@ -13,6 +13,7 @@ TC="$NDK/toolchains/llvm/prebuilt/$HOST/bin"
 GLSLC="$NDK/shader-tools/$HOST/glslc"
 "$GLSLC" --version | head -2
 "$GLSLC" -fshader-stage=compute --target-env=vulkan1.0 -O -mfmt=num -o native/classify.spv.inc native/classify.comp
+"$GLSLC" -fshader-stage=compute --target-env=vulkan1.0 -O -mfmt=num -o native/letters.spv.inc native/letters.comp
 echo "SPIR-V words: $(tr ',' '\n' < native/classify.spv.inc | grep -c 0x)"
 OUT=app/src/main/jniLibs
 for pair in "arm64-v8a aarch64-linux-android26" "armeabi-v7a armv7a-linux-androideabi26" "x86_64 x86_64-linux-android26" "x86 i686-linux-android26"; do

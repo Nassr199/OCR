@@ -18,7 +18,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -98,31 +105,56 @@ private fun LogFilter.keep(line: String): Boolean = when (this) {
     LogFilter.TEXT -> line.startsWith("✓") || line.startsWith("♻")
 }
 
+private val LogConsoleBg = Color(0xFF07100F)
+
 /**
  * The live log as list items of the screen itself: the whole page scrolls as one, new lines appear
  * at the top without moving what you are reading (items are keyed), and nothing is cut to 10 lines.
+ * No LazyColumn animateItem() springs (which caused gray fade-in flashes, white horizontal tearing
+ * gaps, and sliced rows during fast streaming); inner edges overdraw by 1 px to seal sub-pixel seams.
  */
 fun LazyListScope.logSection(lines: List<LogLine>, filter: LogFilter, onFilter: (LogFilter) -> Unit) {
     val shown = lines.filter { filter.keep(it.text) }
     item(key = "logHeader") {
         LogHeader(lines, shown.size, filter, onFilter)
     }
+    val firstId = shown.firstOrNull()?.id
+    val lastId = shown.lastOrNull()?.id
     items(shown, key = { it.id }) { line ->
-        val first = line.id == shown.first().id
-        val last = line.id == shown.last().id
+        val first = line.id == firstId
+        val last = line.id == lastId
         Text(
             line.text,
             modifier = Modifier
-                .animateItem()
                 .padding(horizontal = 16.dp)
                 .fillMaxWidth()
-                .background(
-                    Color(0xFF07100F),
-                    RoundedCornerShape(
-                        topStart = if (first) 16.dp else 0.dp, topEnd = if (first) 16.dp else 0.dp,
-                        bottomStart = if (last) 16.dp else 0.dp, bottomEnd = if (last) 16.dp else 0.dp
-                    )
-                )
+                .drawBehind {
+                    val topBleed = if (first) 0f else 1f
+                    val botBleed = if (last) 0f else 1f
+                    val r = 16.dp.toPx()
+                    if (!first && !last) {
+                        drawRect(
+                            color = LogConsoleBg,
+                            topLeft = Offset(0f, -topBleed),
+                            size = Size(size.width, size.height + topBleed + botBleed)
+                        )
+                    } else {
+                        val topR = if (first) CornerRadius(r, r) else CornerRadius.Zero
+                        val botR = if (last) CornerRadius(r, r) else CornerRadius.Zero
+                        val path = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    rect = Rect(0f, -topBleed, size.width, size.height + botBleed),
+                                    topLeft = topR,
+                                    topRight = topR,
+                                    bottomRight = botR,
+                                    bottomLeft = botR
+                                )
+                            )
+                        }
+                        drawPath(path, LogConsoleBg)
+                    }
+                }
                 .padding(horizontal = 12.dp, vertical = 3.dp)
                 .padding(top = if (first) 8.dp else 0.dp, bottom = if (last) 8.dp else 0.dp),
             fontSize = 11.sp,

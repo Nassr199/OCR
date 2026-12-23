@@ -107,6 +107,18 @@ object JvmResampler : com.abdulrahman.hardsubocr.core.ImageResampler {
         return com.abdulrahman.hardsubocr.core.PreparedImage(j, "image/jpeg", p.w, p.h, image.name)
     }
 
+    /** 3.0.51, as AndroidResampler: the pixels, and pixels as a JPEG (the subtitle's page). */
+    override fun pixels(image: com.abdulrahman.hardsubocr.core.PreparedImage): com.abdulrahman.hardsubocr.core.Pixels? {
+        val img = ImageIO.read(image.bytes.inputStream()) ?: return null
+        return com.abdulrahman.hardsubocr.core.Pixels(img.getRGB(0, 0, img.width, img.height, null, 0, img.width), img.width, img.height)
+    }
+    override fun jpeg(p: com.abdulrahman.hardsubocr.core.Pixels, quality: Int, name: String): com.abdulrahman.hardsubocr.core.PreparedImage {
+        val b = java.awt.image.BufferedImage(p.w, p.h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        b.setRGB(0, 0, p.w, p.h, p.argb, 0, p.w)
+        val png = java.io.ByteArrayOutputStream().also { ImageIO.write(b, "png", it) }.toByteArray()
+        return com.abdulrahman.hardsubocr.core.PreparedImage(toJpegBytes(png, quality), "image/jpeg", p.w, p.h, name)
+    }
+
     /** As AndroidResampler.isolate: the letters alone (ClassicViews.isolate), scaled bilinear, PNG. */
     override fun isolate(image: com.abdulrahman.hardsubocr.core.PreparedImage, scale: Float, withPicture: Boolean): com.abdulrahman.hardsubocr.core.Isolated? {
         val (p, trusted) = isolated(image.bytes, scale.toDouble()) ?: return null

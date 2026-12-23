@@ -10,6 +10,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -23,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -30,6 +39,9 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +89,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -90,6 +105,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,10 +114,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -120,15 +140,33 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 // ============================================================================ motion
 
-/** One motion language for the whole app: short, calm, no bounce on content. */
+/**
+ * One motion language for the whole app: short, calm, no bounce on content. 3.0.27: on the springs of
+ * Material 3's motion scheme — spatial springs move and resize (damping 0.9), effects springs fade —
+ * and every size has one animation only: a card that grows does not also chase its content's growth.
+ */
 object Motion {
     const val FAST = 160
     const val NORMAL = 240
     /** Page to page (Material shared axis): 300 ms, 30 dp. */
     const val PAGE = 300
     val AXIS_DISTANCE = 30.dp
-    fun <T> soft() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    /** Moves and resizes: between Material's default (700) and slow (300) spatial springs. */
+    fun <T> soft() = spring<T>(dampingRatio = 0.9f, stiffness = 500f)
     fun <T> quick() = tween<T>(NORMAL, easing = FastOutSlowInEasing)
+    /** Sizes: [soft] settling on whole pixels, so a card stops growing when it looks stopped. */
+    val size = spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = IntSize.VisibilityThreshold)
+
+    /**
+     * Content that opens under a header: the space opens on [size], clipping the content, which fades
+     * in as the space reaches it; closing, the space folds on the same spring while the content fades.
+     * The container around it must not animate its own size as well.
+     */
+    fun expandIn(): EnterTransition =
+        expandVertically(size, expandFrom = Alignment.Top) + fadeIn(tween(200, easing = LinearOutSlowInEasing))
+
+    fun collapseOut(): ExitTransition =
+        shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(tween(180, easing = FastOutLinearInEasing))
 
     /**
      * Material shared-axis X between a page and the page it opens. Forward moves along the reading
@@ -139,10 +177,13 @@ object Motion {
      * Material fade-through between tabs and between the states of a card: the old content fades out
      * in 90 ms, the new one fades in and grows from 94 %.
      */
-    fun fadeThrough(): ContentTransform =
-        (fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
-            scaleIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.94f)) togetherWith
-            fadeOut(tween(90, easing = FastOutLinearInEasing))
+    fun fadeThrough(): ContentTransform = ContentTransform(
+        fadeIn(tween(220, delayMillis = 90, easing = LinearOutSlowInEasing)) +
+            scaleIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing), initialScale = 0.94f),
+        fadeOut(tween(90, easing = FastOutLinearInEasing)),
+        // the space changes on the same spring as every size in the app
+        sizeTransform = SizeTransform { _, _ -> size }
+    )
 
     fun sharedAxisX(forward: Boolean, rtl: Boolean, distancePx: Int): ContentTransform {
         val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
@@ -151,6 +192,53 @@ object Motion {
         val exit = slideOutHorizontally(tween(PAGE, easing = FastOutSlowInEasing)) { -sign * distancePx } +
             fadeOut(tween(90, easing = FastOutLinearInEasing))
         return enter togetherWith exit
+    }
+}
+
+/**
+ * 3.0.26: the system's predictive back gesture on a page. While the gesture is held the page follows it
+ * — it shrinks toward 90 %, slides a little toward the edge it is pulled from, its corners round — so
+ * what back will do is seen before letting go; let go, [onBack]; cancelled, it springs back.
+ */
+@Stable
+class BackGesture {
+    internal val progress = Animatable(0f)
+    internal var fromLeft by mutableStateOf(false)
+}
+
+@Composable
+fun rememberBackGesture(enabled: Boolean, onBack: () -> Unit): BackGesture {
+    val g = remember { BackGesture() }
+    val current by rememberUpdatedState(onBack)
+    androidx.activity.compose.PredictiveBackHandler(enabled) { events ->
+        try {
+            events.collect { e ->
+                g.fromLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
+                g.progress.snapTo(e.progress)
+            }
+            current()
+            g.progress.snapTo(0f)
+        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+            g.progress.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium))
+            throw c
+        }
+    }
+    return g
+}
+
+@Composable
+fun Modifier.backGesture(g: BackGesture): Modifier {
+    val shift = with(LocalDensity.current) { 16.dp.toPx() }
+    val corner = with(LocalDensity.current) { 28.dp.toPx() }
+    return this.graphicsLayer {
+        val p = androidx.compose.animation.core.FastOutSlowInEasing.transform(g.progress.value)
+        val s = 1f - 0.1f * p
+        scaleX = s; scaleY = s
+        translationX = (if (g.fromLeft) 1f else -1f) * shift * p
+        if (p > 0f) {
+            shape = RoundedCornerShape(corner * p)
+            clip = true
+        }
     }
 }
 
@@ -165,27 +253,139 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
 // ============================================================================ surfaces
 
 /**
- * A card as a slab of glass over the app's background: a translucent fill that lets the background's
- * glow through, a faint sheen at the top, and a hairline rim lit from above.
+ * A card as a slab of liquid glass (glass-card.tsx): translucent tinted surface over the app's
+ * ambient aura with a luminous top reflection sheen, subtle inner edge depth, crisp hairline
+ * border, and directional Glisse specular bezel shine on upper-left and lower-right corners.
+ * Drawn directly on Canvas (zero nested GraphicsLayer / RenderEffect inside the shell backdrop)
+ * so every screen renders immediately on frame 1 at full frame rate.
  */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    val fill = scheme.surfaceContainer.copy(alpha = if (dark) 0.80f else 0.78f)
-    val sheen = Color.White.copy(alpha = if (dark) 0.045f else 0.32f)
-    val rimTop = Color.White.copy(alpha = if (dark) 0.15f else 0.85f)
-    val rimBottom = Color.White.copy(alpha = if (dark) 0.03f else 0.25f)
+    val cardColor = scheme.surfaceContainer
+    val fill = cardColor.copy(alpha = if (dark) 0.78f else 0.74f)
+    val topSheen = Color.White.copy(alpha = if (dark) 0.065f else 0.42f)
+    val bottomShade = Color.Black.copy(alpha = if (dark) 0.14f else 0.03f)
+    val borderCol = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.82f)
+    val outerEdge = if (dark) Color.Black.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.05f)
+    val shineHigh = Color.White.copy(alpha = if (dark) 0.28f else 0.78f)
+    val shineLow = Color.White.copy(alpha = if (dark) 0.02f else 0.08f)
+    val shineEcho = Color.White.copy(alpha = if (dark) 0.15f else 0.44f)
     return this
         .clip(shape)
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
             drawOutline(outline, fill)
-            drawOutline(outline, Brush.verticalGradient(listOf(sheen, Color.Transparent), 0f, size.height * 0.45f))
-            drawOutline(outline, Brush.verticalGradient(listOf(rimTop, rimBottom)), style = Stroke(1.dp.toPx()))
+            // Luminous top glass sheen fading cleanly into the translucent body.
+            drawOutline(outline, Brush.verticalGradient(listOf(topSheen, Color.Transparent), 0f, size.height * 0.42f))
+            // Subtle lower inner edge depth for physical slab thickness.
+            drawOutline(outline, Brush.verticalGradient(listOf(Color.Transparent, bottomShade), size.height * 0.65f, size.height))
+            // Crisp outer hairline + inner frosted border + directional Glisse specular rim along the exact outline.
+            drawOutline(outline, outerEdge, style = Stroke(1.35.dp.toPx()))
+            drawOutline(outline, borderCol, style = Stroke(0.95.dp.toPx()))
+            drawOutline(
+                outline,
+                Brush.linearGradient(
+                    listOf(shineHigh, shineLow, shineEcho),
+                    Offset.Zero,
+                    Offset(size.width, size.height)
+                ),
+                style = Stroke(1.15.dp.toPx())
+            )
         }
 }
 
+/**
+ * A card's place in a [Deck]: whether it is the open one, what it is set to (shown under its title),
+ * whether that is ready, how to open or close it, its shape in the deck and its mark. A [SectionCard]
+ * under one becomes a card of the deck; the cards inside it are not.
+ */
+class DeckSlot(
+    val open: Boolean,
+    val summary: String,
+    val ok: Boolean?,
+    val onToggle: () -> Unit,
+    val shape: Shape = RoundedCornerShape(24.dp),
+    val icon: ImageVector? = null
+)
+
+val LocalDeckSlot = androidx.compose.runtime.compositionLocalOf<DeckSlot?> { null }
+
+/**
+ * 3.0.27: cards joined into one group, as Material 3 Expressive groups a list: 3 dp apart, round
+ * outside (24 dp) and nearly square where they meet (6 dp). The open card steps out of the group —
+ * the gaps on both sides of it widen to 14 dp and its corners round — while its content opens; the
+ * one closing steps back in. Gaps, corners and sizes all move on the same spring. Opening a card
+ * brings it into view.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Deck(
+    open: Int,
+    count: Int,
+    summaries: List<String>,
+    ready: List<Boolean?>,
+    icons: List<ImageVector?>,
+    onToggle: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    card: @Composable (Int) -> Unit
+) {
+    val big = 24.dp
+    val small = 6.dp
+    val requesters = remember(count) { List(count) { BringIntoViewRequester() } }
+    var shown by remember { mutableStateOf(open) }
+    LaunchedEffect(open) {
+        // only when a card is opened by hand, not when the tab first shows the deck
+        if (open != shown && open in 0 until count) requesters[open].bringIntoView()
+        shown = open
+    }
+    Column(modifier.fillMaxWidth()) {
+        for (k in 0 until count) {
+            if (k > 0) {
+                val gap by animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
+                Spacer(Modifier.height(gap))
+            }
+            val top by animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
+            val bottom by animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            Box(Modifier.bringIntoViewRequester(requesters[k])) {
+                CompositionLocalProvider(
+                    LocalDeckSlot provides DeckSlot(
+                        open == k, summaries[k], ready[k], { onToggle(k) },
+                        RoundedCornerShape(top, top, bottom, bottom), icons[k]
+                    )
+                ) { card(k) }
+            }
+        }
+    }
+}
+
+/** The mark at the start of a card's title: an icon on a tinted tile, or (older cards) an emoji. */
+@Composable
+fun CardMark(icon: ImageVector?, emoji: String, size: Dp = 40.dp) {
+    val scheme = MaterialTheme.colorScheme
+    if (icon != null) {
+        Box(
+            Modifier
+                .size(size)
+                .background(scheme.primary.copy(alpha = if (isDarkScheme()) 0.18f else 0.12f), RoundedCornerShape(size * 0.32f)),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, Modifier.size(size * 0.55f), tint = scheme.primary) }
+    } else {
+        Box(
+            Modifier
+                .size(36.dp)
+                .background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Text(emoji, fontSize = 17.sp) }
+    }
+}
+
+/**
+ * A card with a title row and its content. 3.0.27: the title row spans the card from edge to edge, so
+ * a touch lights the card itself, inside its own rounded shape (closed, the whole card); the content
+ * opens and closes on one animation ([Motion.expandIn]) with nothing else resizing the card.
+ */
 @Composable
 fun SectionCard(
     title: String,
@@ -194,53 +394,56 @@ fun SectionCard(
     trailing: (@Composable () -> Unit)? = null,
     collapsible: Boolean = false,
     subtitle: String? = null,
+    icon: ImageVector? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    var open by rememberSaveable(title) { mutableStateOf(true) }
-    val arrow by animateFloatAsState(if (open) 0f else -90f, Motion.quick(), label = "arrow")
-    Column(
-        modifier
-            .fillMaxWidth()
-            .glassCard()
-            .animateContentSize(Motion.soft())
-            .padding(16.dp)
-    ) {
+    val slot = LocalDeckSlot.current
+    var ownOpen by rememberSaveable(title) { mutableStateOf(true) }
+    val open = slot?.open ?: ownOpen
+    val folds = collapsible || slot != null
+    val chevron by animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
+    val shape = slot?.shape ?: RoundedCornerShape(24.dp)
+    Column(modifier.fillMaxWidth().glassCard(shape)) {
         Row(
-            (if (collapsible) Modifier.clickable { open = !open } else Modifier).fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .then(
+                    if (folds) Modifier.clickable(onClickLabel = if (open) "طي" else "فتح") {
+                        if (slot != null) slot.onToggle() else ownOpen = !ownOpen
+                    } else Modifier
+                )
+                .heightIn(min = if (slot != null) 72.dp else 0.dp)
+                .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = if (folds) 14.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                Modifier
-                    .size(36.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.secondaryContainer)
-                        ),
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) { Text(emoji, fontSize = 17.sp) }
-            Spacer(Modifier.width(10.dp))
+            CardMark(icon ?: slot?.icon, emoji)
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (subtitle != null) Hint(subtitle, maxLines = 1)
+                Text(
+                    swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                    maxLines = if (slot != null) 1 else 2, overflow = TextOverflow.Ellipsis
+                )
+                val sub = slot?.summary ?: subtitle
+                if (sub != null) Hint(sub, maxLines = 1)
             }
             trailing?.invoke()
-            if (collapsible) {
+            val ok = slot?.ok
+            if (ok != null) {
+                val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "deckMark")
+                Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(20.dp), tint = c)
+                Spacer(Modifier.width(4.dp))
+            }
+            if (folds) {
                 Icon(
-                    Icons.Filled.KeyboardArrowDown, if (open) "طي" else "فتح",
-                    Modifier.rotate(arrow), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icons.Filled.KeyboardArrowDown, null,
+                    Modifier.size(28.dp).rotate(chevron), tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        AnimatedVisibility(
-            visible = open || !collapsible,
-            enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-            exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
-        ) {
-            Column {
-                Spacer(Modifier.height(12.dp))
-                content()
+        AnimatedVisibility(visible = open || !folds, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (folds) 2.dp else 0.dp)) {
+                // the cards inside a deck card are cards of their own
+                CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
         }
     }
@@ -355,14 +558,7 @@ fun AppHeader(statusText: String, statusColor: Color, onSettings: () -> Unit, bu
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(52.dp)
-                    .background(Color(0xFF0B3D3C), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
-            }
+            AppMark(52.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("HardSub OCR", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -412,6 +608,8 @@ fun SelectTile(
     modifier: Modifier = Modifier,
     badge: String? = null,
     ringed: Boolean = false,
+    icon: ImageVector? = null,
+    mark: Pair<Color, Color>? = null,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -434,7 +632,23 @@ fun SelectTile(
             .padding(horizontal = 10.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
+        if (icon != null && mark != null) {
+            // its own tile, lit from above, the glyph in white; a little larger when chosen
+            val lift by animateFloatAsState(if (selected) 1f else 0f, Motion.soft(), label = "tileMark")
+            Box(
+                Modifier
+                    .padding(2.dp)
+                    .size(42.dp)
+                    .graphicsLayer { val k = 1f + 0.06f * lift; scaleX = k; scaleY = k }
+                    .shadow((2 + 4 * lift).dp, RoundedCornerShape(13.dp), ambientColor = mark.second, spotColor = mark.second)
+                    .background(Brush.verticalGradient(listOf(mark.first, mark.second)), RoundedCornerShape(13.dp))
+                    .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.05f))), RoundedCornerShape(13.dp)),
+                contentAlignment = Alignment.Center
+            ) { Icon(icon, null, Modifier.size(25.dp), tint = Color.White) }
+        } else if (icon != null) {
+            val tint by animateColorAsState(if (selected) scheme.primary else scheme.onSurfaceVariant, Motion.quick(), label = "tileIcon")
+            Icon(icon, null, Modifier.padding(4.dp).size(28.dp), tint = tint)
+        } else Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
         Spacer(Modifier.height(4.dp))
         Text(
             swashTitle(title), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -463,6 +677,19 @@ fun CheckLine(text: String, color: Color = Good) {
         Icon(Icons.Filled.CheckCircle, null, tint = color, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** 3.0.51: a point about how something works: its name, and what it does in a sentence. */
+@Composable
+fun PointLine(title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Box(Modifier.padding(top = 8.dp).size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(swashTitle(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Hint(text)
+        }
     }
 }
 
@@ -566,13 +793,31 @@ fun PathChip(text: String, modifier: Modifier = Modifier, empty: Boolean = false
     )
 }
 
+/**
+ * The element reaches [by] past both sides of the space it is given, its content staying where it
+ * was: a row's touch glow can then round past its text into the card's margin.
+ */
+fun Modifier.bleed(by: Dp): Modifier = this.layout { m, c ->
+    if (!c.hasBoundedWidth) {
+        val pl = m.measure(c)
+        return@layout layout(pl.width, pl.height) { pl.place(0, 0) }
+    }
+    val p = by.roundToPx()
+    val w = c.maxWidth + 2 * p
+    val pl = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(c.maxWidth, pl.height) { pl.place(-p, 0) }
+}
+
+/** 3.0.27: a touch lights the whole row as a rounded slab reaching into the card's margin. */
 @Composable
 fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .bleed(10.dp)
+            .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = enabled) { onChange(!checked) }
-            .padding(vertical = 6.dp),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -601,7 +846,7 @@ fun SliderRow(
             Text(swashTitle(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(valueLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-        Slider(
+        LiquidSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
@@ -646,8 +891,8 @@ fun ResultLine(text: String?, ok: Boolean) {
     var hidden by rememberSaveable(text) { mutableStateOf(false) }
     AnimatedVisibility(
         visible = text != null,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         val c = if (ok) Good else MaterialTheme.colorScheme.error
         AnimatedContent(
@@ -714,7 +959,6 @@ fun <T> Segmented(
         corner = 12.dp,
         growX = 0.05f,
         growY = 0.22f,
-        base = scheme.surfaceContainer,
         background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
     ) {
         val g = glass
@@ -772,8 +1016,7 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
         holdToDrag = true,
         corner = 14.dp,
         growX = 0.02f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, it ->
@@ -802,7 +1045,8 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
 }
 
 /** One choice of a [LiquidTiles] grid. */
-class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null)
+/** [mark]: 3.0.29 — the icon on a tile of its own colours (top to bottom), as an app's icon is. */
+class TileSpec(val emoji: String, val title: String, val subtitle: String, val badge: String? = null, val icon: ImageVector? = null, val mark: Pair<Color, Color>? = null)
 
 /**
  * Big choice tiles (engine, source) in a grid. The chosen tile is ringed by the liquid lens, which
@@ -815,6 +1059,8 @@ fun LiquidTiles(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     columns: Int = 2,
+    /** 3.0.46: a last row with fewer tiles spreads them over the whole row (five engines in two columns). */
+    spanLast: Boolean = false,
     onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -829,20 +1075,20 @@ fun LiquidTiles(
         holdToDrag = true,
         corner = 20.dp,
         growX = 0.05f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.chunked(columns).forEachIndexed { row, chunk ->
+            val rows = tiles.chunked(columns)
+            rows.forEachIndexed { row, chunk ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunk.forEachIndexed { col, t ->
                         val i = row * columns + col
                         SelectTile(
                             t.emoji, t.title, t.subtitle, i == selected, enabled,
-                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true
+                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
                         ) { onSelect(i) }
                     }
-                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    if (!spanLast || row != rows.lastIndex) repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -863,8 +1109,8 @@ fun ErrorDetails(details: String, startExpanded: Boolean = false) {
     }
     AnimatedVisibility(
         visible = open,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Box(
             Modifier

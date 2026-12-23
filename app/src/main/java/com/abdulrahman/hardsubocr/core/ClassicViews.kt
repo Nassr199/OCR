@@ -225,7 +225,10 @@ object ClassicViews {
         var kept = true
     }
 
-    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK): Letters? {
+    /** The tallest a letter is: a subtitle area (wide) holds a line or two; in a whole frame a line is about an eighth of its height. */
+    fun tallestIn(w: Int, h: Int) = if (w >= 3 * h) h * 45 / 100 else h / 8
+
+    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK, valley: Int = 0, reach: Int = 1, anyRow: Boolean = false, tallest: Int = tallestIn(w, h)): Letters? {
         val n = w * h
         if (w < 16 || h < 16 || argb.size < n) return null
         val lum = ByteArray(n)
@@ -234,8 +237,7 @@ object ClassicViews {
             lum[i] = ((299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000).toByte()
         }
         fun l(i: Int) = lum[i].toInt() and 255
-        // a subtitle area (wide) holds a line or two; in a whole frame a line is about an eighth of its height
-        val tallest = if (w >= 3 * h) h * 45 / 100 else h / 8
+        val dark = outlineOf(lum, w, h, outline, valley, reach)
         val largest = tallest * tallest * 4
         val seen = BooleanArray(n)
         var queue = IntArray(4096)
@@ -246,7 +248,7 @@ object ClassicViews {
         // closed patches of letter shape that are no letter by light: too dark (a dark-coloured name?)
         val dim = ArrayList<Patch>()
         for (s0 in 0 until n) {
-            if (seen[s0] || l(s0) <= outline) continue
+            if (seen[s0] || dark[s0]) continue
             var qh = 0; var qt = 0
             queue[qt++] = s0; seen[s0] = true
             var edge = false; var top = h; var bottom = -1; var left = w; var right = -1; var sum = 0L
@@ -260,7 +262,7 @@ object ClassicViews {
                 if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
                 for (d in 0 until 4) {
                     val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
-                    if (j < 0 || seen[j] || l(j) <= outline) continue
+                    if (j < 0 || seen[j] || dark[j]) continue
                     seen[j] = true
                     if (qt == queue.size) queue = queue.copyOf(queue.size * 2)
                     queue[qt++] = j
@@ -308,15 +310,8 @@ object ClassicViews {
         // hamzas lie just above or below them, marks of the scene further away
         val kept = patches.filter { it.kept }
         if (kept.sumOf { it.size } < MIN_INK) return null
-        val tallestLetter = kept.maxOf { it.bottom - it.top + 1 }
-        val spans = kept.filter { (it.bottom - it.top + 1) * 10 >= tallestLetter * 4 }
-            .map { intArrayOf(it.top, it.bottom) }.sortedBy { it[0] }
-        val bands = ArrayList<IntArray>()
-        for (sp in spans) {
-            val last = bands.lastOrNull()
-            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
-        }
-        fun inBand(p: Patch, grow: Float): Boolean = bands.any { b ->
+        val bands = bandsOf(kept.map { intArrayOf(it.top, it.bottom, it.left, it.right) })
+        fun inBand(p: Patch, grow: Float): Boolean = anyRow || bands.any { b ->
             val g = ((b[1] - b[0] + 1) * grow).toInt()
             p.bottom >= b[0] - g && p.top <= b[1] + g
         }
@@ -352,6 +347,155 @@ object ClassicViews {
             boxed = all > 0 && dark * 100 >= all * 85
         }
         return Letters(mask, boxed, incomplete, bands.size)
+    }
+
+    /**
+     * The rows of the subtitle's lines among letter shapes (top, bottom, left, right): the vertical spans of its
+     * tall letters (alef, lam, kaf…), merged; dots and hamzas lie just above or below them.
+     * - Tall: at least 40 % of the tallest shape.
+     * - 3.0.23: or at least 40 % of the tallest shape on its own rows, with another such beside it (less than
+     *   one and a half of its height away): a line of letters. Over an anime classroom the desks' legs were the
+     *   tallest shapes, and «أنت مسرعة !» — under them, letters half their height — was no line at all.
+     */
+    /**
+     * 3.0.25: the outline: pixels no brighter than [outline], and those (no brighter than [VALLEY_CAP]) [valley] or
+     * more darker than the scene on both sides of them, 1 or 2 px away, across, down or on a diagonal — a thin
+     * line darker than what it parts. At 720×400 a subtitle's grey outline is 45–60 at its core but one pixel
+     * wide; where it steps diagonally or runs over a pink scene its pixels are 88 to 140, and the white letters ran
+     * out through them into the scene: no line over a light scene of a Lucky Star episode was seen. A wide grey
+     * area (a red stripe on a sleeve, 117) parts nothing: it stays what it was. 0: [outline] only.
+     * 3.0.51: up to [reach] times as far as well, on a picture enlarged so much: its outlines are as much wider.
+     */
+    fun outlineOf(lum: ByteArray, w: Int, h: Int, outline: Int, valley: Int, reach: Int = 1): BooleanArray {
+        val n = w * h
+        val dark = BooleanArray(n)
+        for (i in 0 until n) dark[i] = (lum[i].toInt() and 255) <= outline
+        if (valley <= 0) return dark
+        fun l(x: Int, y: Int) = lum[y.coerceIn(0, h - 1) * w + x.coerceIn(0, w - 1)].toInt() and 255
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            if (dark[i]) continue
+            val v = lum[i].toInt() and 255
+            if (v > VALLEY_CAP) continue
+            val need = v + valley
+            var hit = false
+            for (e in 0 until 4 * reach) {
+                val d = e % 4; val r = e / 4 + 1
+                val dx = r * when (d) { 0 -> 1; 1 -> 0; 2 -> 1; else -> 1 }
+                val dy = r * when (d) { 0 -> 0; 1 -> 1; 2 -> 1; else -> -1 }
+                val a = maxOf(l(x + dx, y + dy), l(x + 2 * dx, y + 2 * dy))
+                if (a < need) continue
+                val b = maxOf(l(x - dx, y - dy), l(x - 2 * dx, y - 2 * dy))
+                if (b >= need) { hit = true; break }
+            }
+            if (hit) dark[i] = true
+        }
+        return dark
+    }
+
+    /** 3.0.25: the letters engine's view of one frame: [letters] (byColour = false) with its own outline; the GPU's equal. */
+    fun engineLetters(argb: IntArray, w: Int, h: Int): IntArray? =
+        letters(argb, w, h, byColour = false, outline = LETTERS_OUTLINE, valley = LETTERS_VALLEY)?.mask
+
+    fun bandsOf(shapes: List<IntArray>): List<IntArray> {
+        if (shapes.isEmpty()) return emptyList()
+        fun ht(s: IntArray) = s[1] - s[0] + 1
+        val tallestLetter = shapes.maxOf { ht(it) }
+        val spans = ArrayList<IntArray>()
+        for (s in shapes) if (ht(s) * 10 >= tallestLetter * 4) spans.add(intArrayOf(s[0], s[1]))
+        val local = shapes.filter { s ->
+            ht(s) * 10 < tallestLetter * 4 && ht(s) >= 6 &&
+                ht(s) * 10 >= shapes.filter { o -> o[1] >= s[0] && o[0] <= s[1] }.maxOf { ht(it) } * 4
+        }
+        for (s in local) {
+            val gap = ht(s) * 3 / 2
+            if (local.any { o -> o !== s && o[1] >= s[0] && o[0] <= s[1] && o[2] <= s[3] + gap && o[3] >= s[2] - gap }) spans.add(intArrayOf(s[0], s[1]))
+        }
+        spans.sortBy { it[0] }
+        val bands = ArrayList<IntArray>()
+        for (sp in spans) {
+            val last = bands.lastOrNull()
+            if (last != null && sp[0] <= last[1] + 2) last[1] = maxOf(last[1], sp[1]) else bands.add(intArrayOf(sp[0], sp[1]))
+        }
+        return bands
+    }
+
+    /**
+     * 3.0.22: the numbers of [letters]' first stage for a [w]×[h] area, as the GPU takes them (native/letters.comp):
+     * outline, fill, speck, tallest, largest, valley, valley cap ([outlineOf]; 3.0.25), 0.
+     */
+    fun lettersParams(w: Int, h: Int): IntArray {
+        val tallest = tallestIn(w, h)
+        return intArrayOf(LETTERS_OUTLINE, FILL, SPECK, tallest, tallest * tallest * 4, LETTERS_VALLEY, VALLEY_CAP, 0)
+    }
+
+    /**
+     * 3.0.22: [letters]' first stage on the CPU, as the GPU gives it: per pixel the smallest pixel index of its
+     * 4-connected shape of pixels brighter than the outline when that shape is letter-sized, enclosed and
+     * light, else -1 (for tests: the scanner compares the GPU with [letters] itself).
+     */
+    fun letterRoots(argb: IntArray, w: Int, h: Int): IntArray {
+        val n = w * h
+        val prm = lettersParams(w, h)
+        val lum = IntArray(n) { val c = argb[it]; (299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000 }
+        val dark = outlineOf(ByteArray(n) { lum[it].toByte() }, w, h, prm[0], prm[5])
+        val out = IntArray(n) { -2 }
+        val queue = IntArray(n)
+        for (s0 in 0 until n) {
+            if (out[s0] != -2) continue
+            if (dark[s0]) { out[s0] = -1; continue }
+            var qh = 0; var qt = 0; var edge = false; var top = h; var bottom = -1; var minIdx = s0; var sum = 0L
+            queue[qt++] = s0; out[s0] = -3
+            while (qh < qt) {
+                val i = queue[qh++]; val x = i % w; val y = i / w
+                sum += lum[i]
+                if (y < top) top = y
+                if (y > bottom) bottom = y
+                if (i < minIdx) minIdx = i
+                if (x == 0 || y == 0 || x == w - 1 || y == h - 1) edge = true
+                for (d in 0 until 4) {
+                    val j = when (d) { 0 -> if (x > 0) i - 1 else -1; 1 -> if (x < w - 1) i + 1 else -1; 2 -> if (y > 0) i - w else -1; else -> if (y < h - 1) i + w else -1 }
+                    if (j < 0 || out[j] != -2 || dark[j]) continue
+                    out[j] = -3; queue[qt++] = j
+                }
+            }
+            val keep = !edge && qt >= prm[2] && qt <= prm[4] && bottom - top + 1 <= prm[3] && sum / qt >= prm[1]
+            for (k in 0 until qt) out[queue[k]] = if (keep) minIdx else -1
+        }
+        return out
+    }
+
+    /**
+     * 3.0.22: the mask of [letters] (byColour = false) from its first stage's [roots] (see [letterRoots]; the GPU
+     * makes them): the shapes on the lines of the tallest letters, as [letters] keeps them.
+     */
+    fun lettersFromRoots(roots: IntArray, w: Int, h: Int): IntArray? {
+        val n = w * h
+        // each shape: its size and rows, indexed by root
+        val size = HashMap<Int, IntArray>() // root → size, top, bottom, left, right
+        for (i in 0 until n) {
+            val r = roots[i]
+            if (r < 0) continue
+            val y = i / w; val x = i % w
+            val s = size.getOrPut(r) { intArrayOf(0, y, y, x, x) }
+            s[0]++
+            if (y < s[1]) s[1] = y
+            if (y > s[2]) s[2] = y
+            if (x < s[3]) s[3] = x
+            if (x > s[4]) s[4] = x
+        }
+        if (size.values.sumOf { it[0] } < MIN_INK) return null
+        val bands = bandsOf(size.values.map { intArrayOf(it[1], it[2], it[3], it[4]) })
+        val inLine = HashSet<Int>()
+        var ink = 0
+        for ((r, s) in size) {
+            val inBand = bands.any { b -> val g = ((b[1] - b[0] + 1) * 0.35f).toInt(); s[2] >= b[0] - g && s[1] <= b[1] + g }
+            if (inBand) { inLine.add(r); ink += s[0] }
+        }
+        if (ink < MIN_INK) return null
+        val mask = IntArray(n) { -1 }
+        for (i in 0 until n) { val r = roots[i]; if (r >= 0 && r in inLine) mask[i] = 0xFF000000.toInt() }
+        return mask
     }
 
     /**
@@ -498,6 +642,19 @@ object ClassicViews {
     }
 
     /**
+     * 3.0.48: the letters' view is trusted only when it read the whole subtitle the picture read: at least
+     * 90 % of its Arabic letters, and nothing where the picture read nothing. Measured on the user's
+     * episodes: on a decorated fansub font (Lucky Star, 200 pictures) the isolated letters were a part of
+     * the line («تد / الوقت؟» for «ماذا عن تناولها وتدويرها كهذا في نفس الوقت؟») and the translator's logo
+     * («ترجمة»): 107 lines right against 142 with one look; on an outlined font (A-Channel) they help.
+     */
+    fun lettersComplete(letters: String, picture: String): Boolean {
+        val l = arabicLetters(key(letters)); val p = arabicLetters(key(picture))
+        if (p == 0) return false
+        return l * 10 >= p * 9
+    }
+
+    /**
      * 3.0.15: one reading of the subtitle from the two views Lens read in one request — [picture] (the
      * picture as it is: Lens reads its punctuation, «..» «!» «؟», and sees the whole line) and [letters]
      * (the letters alone: no stroke of the scene becomes a letter, «ارون» → «رون»). The two are aligned
@@ -603,6 +760,13 @@ object ClassicViews {
      * shaded fill: 118–210; its outline: 0–25; the pink anime fill: 207 on 22).
      */
     private const val OUTLINE = 70
+    /**
+     * 3.0.25: the letters engine's outline: up to 90 (the grey outline of a 720×400 fansub's song lyrics is 75 to 90:
+     * not one lyric of its opening was seen at 70), and thin lines 60 darker than both sides ([outlineOf]).
+     */
+    const val LETTERS_OUTLINE = 90
+    const val LETTERS_VALLEY = 60
+    const val VALLEY_CAP = 170
     private const val FILL = 110
     /** Most a letter's hue may stray from the letters' own (r − g and g − b differences, summed). */
     private const val HUE = 40

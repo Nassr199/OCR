@@ -1,0 +1,99 @@
+# Licence / الترخيص
+
+HardSub OCR (Android) is distributed under the **GNU General Public License v3.0** (see `LICENSE`),
+because, from 3.0.28, it ships the libmpv-android binaries (dev.jdtech.mpv:libmpv), whose effective
+licence is GPL-3.0-or-later.
+
+يُوزَّع التطبيق بترخيص **GNU GPL-3.0** (ملف `LICENSE`) منذ 3.0.28، لأنه يضم ملفات libmpv-android المبنية،
+وترخيصها الفعلي GPL-3.0 أو أحدث.
+
+## Third-party components / مكونات من أطراف أخرى
+
+| Component | Licence |
+| --- | --- |
+| libmpv-android 1.0.0 (MPVLib JNI) | MIT (binaries: GPL-3.0-or-later as a whole) |
+| mpv 0.41.0 | GPL-2.0-or-later |
+| FFmpeg 8.1 | GPL-3.0-or-later (as built there) |
+| libplacebo | LGPL-2.1-or-later |
+| libass | ISC |
+| HarfBuzz | Old MIT |
+| FriBidi | LGPL-2.1-or-later |
+| FreeType | FTL or GPL-2.0-or-later |
+| fontconfig | fontconfig licence (permissive) |
+| dav1d | BSD-2-Clause |
+| libxml2 | MIT |
+| mbedTLS | Apache-2.0 |
+| lua 5.2 | MIT |
+| libunibreak | Zlib |
+| liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1) | MIT |
+| llama.cpp / ggml (The ggml authors; commit 60b2c97), the local models' runtime (`native/llm`, built in CI) | MIT |
+| KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
+
+The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the knob
+of every switch — is a port of Bilal Abdullah Gürşen's liquid-glass kit
+(github.com/bilalgursen/liquid-glass, liquidglass.onemorethink.dev; MIT License, © 2026 Bilal Abdullah
+Gürşen): its WebGL2 shader rewritten in AGSL for Android's renderer, with the kit's design units, optics,
+lighting, springs and press light (app/src/main/java/com/abdulrahman/hardsubocr/ui/GlassEngine.kt,
+GlassBar.kt, Liquid.kt). The kit's MIT notice: Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation files (the "Software"), to deal in the
+Software without restriction, including without limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions: The above copyright notice and this
+permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE
+IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+The right-to-left tools, the multiple replace, the find & replace, the Advanced Sub Station Alpha and
+WebVTT formats, the synchronization tools and the text encodings (detection, manually chosen encoding,
+saving in an encoding) are ports of Subtitle Edit (Nikolaj Olsson): its 4.x line is GPL-3.0, its 5.x line MIT.
+
+3.0.46: the «محلي» engine runs local models with llama.cpp (github.com/ggml-org/llama.cpp; MIT License,
+© 2023-2026 The ggml authors), built from source at a pinned commit by `native/llm/build_android.sh`; the
+app's reading engine around it (`native/llm/llm_engine.cpp`, `llm_jni.cpp`) is the app's own. llama.cpp's
+MIT notice: Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following
+conditions: The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+3.0.47: llama.cpp's own GPU (OpenCL, for Adreno) and NPU (Hexagon) backends are built from the same MIT
+sources, in Qualcomm's public Snapdragon toolchain image (ghcr.io/snapdragon-toolchain/arm64-android), as
+llama.cpp's own releases build them, with the app's three small patches to llama.cpp (`native/llm/patches`: the
+stop button inside the vision encoder, Qwen-VL pictures kept in proportion, a NEON path for BF16 dot products); the NPU's code (`libggml-htp-v*.so`) runs on the phone's Hexagon DSP
+through the phone's own FastRPC library (`libcdsprpc.so`), and the GPU's through the phone's own OpenCL
+driver (`libOpenCL.so`); neither of the phone's libraries is shipped in the APK. llama.cpp's chat templates
+(`common/`, MIT, with its own Jinja engine and the vendored nlohmann/json, MIT) render each model's own prompt format.
+
+No model is shipped in the APK. The known models offered for download keep their authors' licences and are
+downloaded by the user from their own pages: Nuqta-Arabic-OCR 0.8B (Salah AlHaismawi, Mohamed Saleh Tulib,
+Ahmed ElSayed Mohamed Ibrahim; huggingface.co/SalahALHaismawi), Apache-2.0, whose instructions (two
+sentences) are used as its authors publish them; and PaddleOCR-VL 1.8 (PaddlePaddle / Baidu;
+huggingface.co/PaddlePaddle), Apache-2.0, given its published task prompt «OCR:». Any other model a user
+brings in keeps its own licence.
+
+3.0.52: the three small networks that tell a subtitle's letters from the scene and read them (`app/src/main/assets/nets`)
+are the app's own: they were trained from nothing with `tools/letters`, on lines of Arabic text drawn by a program over
+open pictures. No subtitle, frame or picture of a user's was used. None of the material below is itself shipped; it was:
+
+- the typefaces the lines were drawn in: the Arabic families of Google Fonts (SIL Open Font License 1.1), and the KACST,
+  Arabeyes, FarsiWeb and DejaVu fonts packaged by Debian;
+- the pictures behind them: GPT_Storybook_Anime_Style_Images and GPT_Watercolor_Anime_Style_Images (neonforestmist, on
+  Hugging Face; Apache-2.0); Pepper&Carrot by David Revoy (www.peppercarrot.com; CC BY 4.0); and frames of the Blender
+  Foundation's open films Elephants Dream, Sintel, Tears of Steel and Caminandes (CC BY);
+- the words: the Arabic list of FrequencyWords (Hermit Dave, github.com/hermitdave/FrequencyWords; CC BY-SA 4.0), made from
+  the OpenSubtitles corpus, together with words made up at random.
+
+`words.bin`, beside them, tells whether a word is one that subtitles are written with: two Bloom filters made from the same
+FrequencyWords list by `tools/letters/words.py`. No word can be read out of it. As an adaptation of that list it is under
+CC BY-SA 4.0 too, which may be used in works under the GPL-3.0.
+
+## Not covered by the GPL / خارج ترخيص GPL
+
+The Thmanyah Sans font (© Thmanyah) is used under its own licence and is not part of the GPL-licensed
+work; it is shipped only encrypted (`fonts/thmanyah.enc`) and is not to be redistributed.
+
+خط «ثمانية سانس» (© ثمانية) مستخدم وفق ترخيصه الخاص، وليس جزءًا من العمل المرخّص بـ GPL، ويُضمَّن مشفّرًا فقط ولا يجوز إعادة توزيعه.

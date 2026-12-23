@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,11 +51,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +68,11 @@ import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.ModelInfo
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
+import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
+import com.abdulrahman.hardsubocr.core.VisionEngine
+import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 fun engineName(e: EngineKind) = when (e) {
@@ -73,6 +80,7 @@ fun engineName(e: EngineKind) = when (e) {
     EngineKind.VISION -> "Google Vision"
     EngineKind.GEMINI -> "Gemini"
     EngineKind.OPENROUTER -> "OpenRouter"
+    EngineKind.LOCAL -> "النموذج المحلي"
 }
 
 // ============================================================================ engine card
@@ -80,16 +88,20 @@ fun engineName(e: EngineKind) = when (e) {
 @Composable
 fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifier) {
     SectionCard("محرك القراءة", "🔎", modifier) {
-        val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER)
+        val engines = listOf(EngineKind.LENS, EngineKind.VISION, EngineKind.GEMINI, EngineKind.OPENROUTER, EngineKind.LOCAL)
         LiquidTiles(
             listOf(
-                TileSpec("⚡", "Google Lens", "بلا مفتاح"),
-                TileSpec("👁", "Google Vision", "Cloud Vision API"),
-                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4"),
-                TileSpec("🌐", "OpenRouter", "نماذج متعددة")
+                // 3.0.29: each engine on a tile of its own colours (the app's marks, not the services' logos)
+                TileSpec("⚡", "Google Lens", "دون مفتاح", icon = AppIcons.EngineLens, mark = Color(0xFFFFB547) to Color(0xFFF2663B)),
+                TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.EngineVision, mark = Color(0xFF4CC3F7) to Color(0xFF3F51D9)),
+                TileSpec("✨", "Gemini", "Google AI Studio", badge = "Gemini 4", icon = AppIcons.EngineAi, mark = Color(0xFFB18CFF) to Color(0xFFE0458F)),
+                TileSpec("🌐", "OpenRouter", "نماذج من شركات عدة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658)),
+                // 3.0.46: a model the user brings in, read on the phone (or a server of theirs)
+                TileSpec("🧠", "محلي", "نموذج يعمل على جهازك", icon = AppIcons.EngineLocal, mark = Color(0xFF4FD1A5) to Color(0xFF13806A))
             ),
             selected = engines.indexOf(vm.engine),
-            enabled = enabled
+            enabled = enabled,
+            spanLast = true
         ) { vm.chooseEngine(engines[it]) }
         Spacer(Modifier.height(14.dp))
         AnimatedContent(
@@ -103,31 +115,43 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
             Column(Modifier.fillMaxWidth()) {
                 when (e) {
                     EngineKind.LENS -> {
-                        CheckLine("بلا مفتاح API ولا حساب")
-                        CheckLine("اتصال مباشر بخدمة Google Lens")
-                        CheckLine("يقرأ عدة صور في الوقت نفسه")
-                        CheckLine("يقرأ الصورة كما هي ويحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم")
-                        Spacer(Modifier.height(6.dp))
-                        SwitchRow(
-                            "إعادة القراءة عند الشك",
-                            "إذا لم تُقرأ الترجمة، أو قُرئت كلمة قصيرة، أو ظهرت حروف من الخلفية، تُقرأ الصورة نفسها مرة أخرى مكبّرة ومن حول الترجمة، ويُعتمد ما تتفق عليه القراءات. يلتقط الكلمات القصيرة التي تضيع بين أسماء الطاقم.",
-                            vm.lensMultiView,
-                            enabled
-                        ) { vm.chooseLensMultiView(it) }
-                        SwitchRow(
-                            "قراءة الحروف وحدها",
-                            "قبل الإرسال تُعزل حروف الترجمة المحددة بإطار داكن أسود على أبيض، ويُحذف المشهد خلفها، فيقرؤها Lens بلا خطوط تُقرأ حروفًا وبلا تخمين. طلب واحد كما كان. الترجمة في صندوق أسود أو فيها كلمة ملوّنة تُرسل صورتها كما هي.",
-                            vm.lensLetters,
-                            enabled
-                        ) { vm.chooseLensLetters(it) }
+                        CheckLine("لا يحتاج إلى مفتاح API أو حساب")
+                        CheckLine("اتصال مباشر بخدمة Google Lens، مع قراءة عدة صور في الوقت نفسه")
+                        CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
+                        PictureChoice(vm, enabled, EngineKind.LENS)
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)
                     EngineKind.OPENROUTER -> AiPanel(vm, enabled, gemini = false)
+                    EngineKind.LOCAL -> LocalPanel(vm, enabled)
                 }
             }
         }
     }
+}
+
+/**
+ * 3.0.52: what the engine is given of an Arabic subtitle: its letters, told from the scene on the phone
+ * ([com.abdulrahman.hardsubocr.core.PageReader]), or the picture as it is.
+ */
+@Composable
+private fun PictureChoice(vm: MainViewModel, enabled: Boolean, e: EngineKind) {
+    if (vm.subLang != SubLang.ARABIC) return
+    val classic = e.isClassicOcr
+    val way = if (classic) vm.readingClassic else vm.readingAi
+    Spacer(Modifier.height(12.dp))
+    SectionLabel("معالجة الصورة")
+    val letters = ReadingWay.LETTERS to "عزل النص"; val picture = ReadingWay.PICTURE to "الصورة الأصلية"
+    Segmented(if (classic) listOf(letters, picture) else listOf(picture, letters), way, enabled) { vm.chooseReading(classic, it) }
+    Hint(
+        when {
+            way == ReadingWay.PICTURE -> "تُرسل الصورة كما هي، بلا معالجة، وطلب واحد لكل صورة. للترجمة الواضحة العالية الدقة."
+            classic -> "تُفصل حروف الترجمة عن المشهد على جهازك بطريقتين مستقلتين، وتُرسل سوداء على أبيض، عدة أسطر في الطلب الواحد، ثم تُقارن القراءتان. للخلفيات المزدحمة والخطوط الملوّنة." +
+                (if (e == EngineKind.VISION) " بلغت الطلبات في القياس من 40 إلى 60 طلبًا لكل 100 صورة، وتزيد نسبتها في المجلد الصغير." else "")
+            else -> "تُفصل حروف الترجمة عن المشهد على جهازك، وتُرسل إلى النموذج صورةً ثانية مع الصورة الأصلية. للخلفيات المزدحمة والخطوط الملوّنة، ويزيد معها عدد الرموز المحتسبة لكل صورة."
+        },
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+    )
 }
 
 // ============================================================================ Google Vision
@@ -149,36 +173,38 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         testable = true
     )
     Spacer(Modifier.height(12.dp))
-    Text("نوع القراءة", style = MaterialTheme.typography.labelLarge)
+    Text("نوع الكشف", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
-        listOf(true to "مفصّلة — الأدق", false to "سريعة"),
+        listOf(true to "نص كامل", false to "نص متفرق"),
         vm.visionDocument,
         enabled = enabled
     ) { vm.chooseVisionDocument(it) }
     Hint(
-        if (vm.visionDocument) "تفحص الصورة كلها بتفصيل وتعطي درجة ثقة لكل كلمة. السعر نفسه."
-        else "مصممة للنص القليل داخل الصور، وقد تفوّت بعض الأسطر.",
+        if (vm.visionDocument) "DOCUMENT_TEXT_DETECTION: يعطي درجة ثقة لكل كلمة، وهو المناسب للترجمة. السعر نفسه."
+        else "TEXT_DETECTION: مصمَّم للنص القليل داخل الصور، وقد تفوته بعض الأسطر.",
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(12.dp))
     Text("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
-        listOf("" to "المعتاد", "builtin/weekly" to "الأحدث"),
+        listOf(VisionEngine.NEWEST to "الأحدث", "" to "المستقر"),
         vm.visionModel,
         enabled = enabled
     ) { vm.chooseVisionModel(it) }
     Hint(
-        if (vm.visionModel.isEmpty()) "نموذج القراءة الذي تستخدمه Google افتراضيًا."
-        else "آخر تحديث تنشره Google لنموذج القراءة كل أسبوع. إن لم يتوفر لحسابك يكمل التطبيق بالمعتاد تلقائيًا ويذكر ذلك في التقرير.",
+        if (vm.visionModel.isEmpty()) "النموذج الذي تستخدمه Google افتراضيًا (builtin/stable)."
+        else "نموذج تحدّثه Google أسبوعيًا (builtin/weekly)، وكان الأدق في القياس. إن لم يتوفر لحسابك أكمل التطبيق بالمستقر وذكر ذلك في التقرير.",
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(10.dp))
-    CheckLine("يقرأ الصورة كما هي ويحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم")
-    CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قرأه من كل صورة")
+    CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
+    CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قُرئ من كل صورة")
+    PictureChoice(vm, enabled, EngineKind.VISION)
+    Spacer(Modifier.height(6.dp))
     Hint(
-        "التسعير من Google: أول 1000 صورة كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 صورة.",
+        "التسعير من Google: أول 1000 طلب كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 طلب.",
         Modifier.padding(top = 4.dp, start = 4.dp)
     )
 }
@@ -202,9 +228,8 @@ private fun thinkingHint(t: ThinkingLevel): String = when (t) {
 }
 
 /**
- * Gemini and OpenRouter: one panel — key, model, thinking level, the cross-check. Both read the
- * same way (AiRecipe): the subtitle band, enlarged and sharpened as in ocr_windows_v2.6.py, with its
- * instructions. Only the key and the model list differ.
+ * Gemini and OpenRouter: one panel — key, model, thinking level, what they are given to read ([PictureChoice]). Both read
+ * the same way (AiRecipe); only the key and the model list differ.
  */
 @Composable
 private fun AiPanel(vm: MainViewModel, enabled: Boolean, gemini: Boolean) {
@@ -247,14 +272,7 @@ private fun AiPanel(vm: MainViewModel, enabled: Boolean, gemini: Boolean) {
     SectionLabel("مستوى التفكير")
     Segmented(thinkingOptions, vm.thinking, enabled) { vm.chooseThinking(it) }
     Hint(thinkingHint(vm.thinking), Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
-
-    Spacer(Modifier.height(8.dp))
-    SwitchRow(
-        "التحقق المزدوج",
-        "يقرأ النموذج كل صورة مرتين بنظرتين مختلفتين: الصورة الأصلية، ونسخة محسّنة منها. إن اتفقت القراءتان قُبلت، وإن اختلفتا حسمت قراءة ثالثة للترجمة وحدها. أدق، وتكلفته قرابة الضعف.",
-        vm.aiCrossCheck,
-        enabled
-    ) { vm.chooseAiCrossCheck(it) }
+    PictureChoice(vm, enabled, if (gemini) EngineKind.GEMINI else EngineKind.OPENROUTER)
 }
 
 // ============================================================================ API key
@@ -330,15 +348,17 @@ private fun KeyPanel(
                 )
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
-                    OutlinedButton(
+                    LiquidButton(
                         onClick = {
                             val t = clipboard.getText()?.text?.trim().orEmpty()
                             if (t.isEmpty()) vm.message = "الحافظة لا تحتوي على نص." else vm.setKey(e, t)
                         },
                         enabled = enabled,
+                        material = GlassMaterial.Clear,
+                        minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
                     ) { Text("📋 لصق") }
-                    FilledTonalButton(
+                    LiquidButton(
                         onClick = {
                             if (key.isBlank()) vm.message = "الصق المفتاح أولاً"
                             else {
@@ -347,6 +367,8 @@ private fun KeyPanel(
                             }
                         },
                         enabled = enabled,
+                        material = GlassMaterial.Tinted,
+                        minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
                     ) { Text("💾 حفظ") }
                     if (saved.isNotBlank()) TextButton(onClick = { vm.setKey(e, saved); editing = false }) { Text("إلغاء") }
@@ -381,8 +403,8 @@ private fun KeyPanel(
     }
     AnimatedVisibility(
         visible = showGuide,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp)) {
             for ((i, s) in steps.withIndex()) {
@@ -396,12 +418,14 @@ private fun KeyPanel(
     }
 
     if (confirmDelete) {
-        AlertDialog(
+        LiquidDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(swashTitle("حذف المفتاح؟")) },
-            text = { Text("سيُحذف مفتاح ${engineName(e)} من هذا الجهاز. يمكنك لصقه مرة أخرى في أي وقت.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.deleteKey(e) }) { Text("حذف") } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("إلغاء") } }
+            title = swashTitle("حذف المفتاح؟"),
+            description = "سيُحذف مفتاح ${engineName(e)} من هذا الجهاز. يمكنك لصقه مرة أخرى في أي وقت.",
+            actions = listOf(
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmDelete = false },
+                LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirmDelete = false; vm.deleteKey(e) }
+            )
         )
     }
 }
@@ -439,6 +463,7 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
         Row(
             Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
                 .background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
                 .clickable(enabled = enabled) { open = !open }
                 .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -460,8 +485,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
 
     AnimatedVisibility(
         visible = open,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             var family = ""
@@ -482,8 +507,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                 }
                 AnimatedVisibility(
                     visible = showExtras,
-                    enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                    exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                    enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+                    exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
                 ) {
                     Column {
                         if (extras.size > 20) {
@@ -503,8 +528,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
             TextButton(onClick = { custom = !custom }) { Text((if (custom) "▾ " else "▸ ") + "كتابة اسم نموذج") }
             AnimatedVisibility(
                 visible = custom,
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
             ) {
                 OutlinedTextField(
                     value = selected,
@@ -530,6 +555,7 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
         Modifier
             .fillMaxWidth()
             .padding(vertical = 1.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(bg, RoundedCornerShape(14.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 4.dp, horizontal = 2.dp),
@@ -544,6 +570,70 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
                     Text(id, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
                 }
             }
+        }
+    }
+}
+
+/**
+ * 3.0.30: the key of [e] entered right in the next-step card: the field (hidden, shown on demand), paste
+ * and save. Saved, the card moves on to the next step by itself (and Vision's key is tested). The card's
+ * button only opened the engine card before, open already, so it seemed to do nothing.
+ */
+@Composable
+internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onCancel: () -> Unit) {
+    val clipboard = LocalClipboardManager.current
+    var key by remember(e) { mutableStateOf(vm.keyOf(e).trim()) }
+    var show by remember { mutableStateOf(false) }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.compose.runtime.LaunchedEffect(e) { runCatching { focus.requestFocus() } }
+    val save = {
+        if (key.isBlank()) vm.message = "الصق المفتاح أولاً"
+        else {
+            vm.setKey(e, key)
+            vm.saveKeys()
+            if (e == EngineKind.VISION) vm.testKey()
+        }
+    }
+    Column(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = key,
+            onValueChange = { key = it.trim() },
+            label = { Text("مفتاح ${engineName(e)}") },
+            placeholder = { Text(if (e == EngineKind.OPENROUTER) "sk-or-…" else "AIza…") },
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+            trailingIcon = {
+                IconButton(onClick = { show = !show }) { Icon(Icons.Filled.Lock, contentDescription = if (show) "إخفاء" else "إظهار") }
+            },
+            modifier = Modifier.fillMaxWidth().focusRequester(focus)
+        )
+        Spacer(Modifier.height(10.dp))
+        RowSpaced {
+            LiquidButton(
+                onClick = {
+                    val c = clipboard.getText()?.text?.trim().orEmpty()
+                    if (c.isEmpty()) vm.message = "الحافظة لا تحتوي على نص." else key = c
+                },
+                material = GlassMaterial.Clear,
+                minHeight = 48.dp,
+                shapeRadius = 14.dp,
+                modifier = Modifier.weight(1f)
+            ) { Text("لصق") }
+            LiquidButton(
+                onClick = save,
+                enabled = key.isNotBlank(),
+                material = GlassMaterial.Tinted,
+                minHeight = 48.dp,
+                shapeRadius = 14.dp,
+                modifier = Modifier.weight(1f)
+            ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+        }
+        RowSpaced {
+            TextButton(onClick = onGuide, modifier = Modifier.weight(1f)) { Text("طريقة الحصول عليه") }
+            TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("إلغاء") }
         }
     }
 }

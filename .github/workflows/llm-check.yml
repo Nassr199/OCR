@@ -1,0 +1,275 @@
+name: llm check
+
+# 3.0.47: the local models' engine checked where the phone's emulator cannot:
+#  - "arm": a real ARM64 CPU (GitHub's ubuntu-24.04-arm) runs the app's reading engine (llm_read, the same code as the
+#    phone's) with three real models — Nuqta-Arabic-OCR 0.8B, PaddleOCR-VL 1.8, Gemma 4 E4B — on the subtitles of a
+#    real clip (Big Buck Bunny, CC BY 3.0) burnt in by libass from the project's own lines (bench/rust/subs.ass);
+#  - "accel": the Android runtime with the Adreno GPU (OpenCL) and Hexagon NPU backends, built in Qualcomm's
+#    Snapdragon toolchain image as release builds will be.
+# Runs on "ui-shots" (never released) when the commit message asks for it with "[llm]". Results: branch llm-check-results.
+on:
+  push:
+    branches: [ "ui-shots" ]
+  workflow_dispatch:
+
+jobs:
+  arm:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[llm]')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get -qq update > /dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core ninja-build cmake g++ > /dev/null
+
+      - name: The engine, with the phone's own CPU code (the APK's armv8.6 variant, KleidiAI)
+        run: |
+          LLM_HOST_ARM_ARCH=armv8.6-a+dotprod+fp16+i8mm bash native/llm/build_host.sh
+          grep -m3 -iE "ARM feature|KLEIDIAI|Adding CPU backend variant|GGML_CPU" native/llm/build/host.configure.log || true
+
+      - name: Models (pinned revisions, checked by SHA-256)
+        run: |
+          mkdir -p models
+          get() { [ -s "models/$2" ] || curl -fsSL --retry 3 -o "models/$2" "https://huggingface.co/$1/resolve/$3/$2"; }
+          get SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF nuqta-ocr-0.8b-Q4_K_M.gguf 65f1372ac46f891145b453606af0659fd87e5913
+          get SalahALHaismawi/Nuqta-Arabic-OCR-0.8B-GGUF nuqta-ocr-0.8b-mmproj-f16.gguf 65f1372ac46f891145b453606af0659fd87e5913
+          get PaddlePaddle/PaddleOCR-VL-1.8-GGUF PaddleOCR-VL-1.8-GGUF.gguf 160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2
+          get PaddlePaddle/PaddleOCR-VL-1.8-GGUF PaddleOCR-VL-1.8-GGUF-mmproj.gguf 160d75aebaf1c56c6bd3b8b195e14d2a2b9b52a2
+          get ggml-org/gemma-4-E4B-it-GGUF gemma-4-E4B-it-Q4_0.gguf 8903cb408c7df39cde2ed15fac397e6d7be92951
+          get ggml-org/gemma-4-E4B-it-GGUF mmproj-gemma-4-E4B-it-BF16.gguf 8903cb408c7df39cde2ed15fac397e6d7be92951
+          cat > models.sha256 <<'SUMS'
+          e68f6da1531330fa499e30f4b8d240936299ee6e1e2865dd01aa8ec482960f07  models/nuqta-ocr-0.8b-Q4_K_M.gguf
+          ca24aaf3a572147676411ba661f754eeadb66aa1daf8d133dc001e556370ed41  models/nuqta-ocr-0.8b-mmproj-f16.gguf
+          01583c92c074f87c87b6b79f40097848fdc79c752eb312dd77dfed4af61414ac  models/PaddleOCR-VL-1.8-GGUF.gguf
+          7562bdda11508e21e988791409a01b2e65a7e7dd97d8ecd5baec475ec76ab567  models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf
+          a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2  models/gemma-4-E4B-it-Q4_0.gguf
+          fc1c6a1b566041bf41268b388bf59f0431ab86b3f4a7e34e996c0b4772509e37  models/mmproj-gemma-4-E4B-it-BF16.gguf
+          SUMS
+          sed -i 's/^ *//' models.sha256
+          sha256sum -c models.sha256
+
+      - name: Subtitle pictures (a real clip, the project's own lines burnt in by libass)
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ffmpeg -v error -y -stream_loop 5 -i clip.mp4 -t 50.5 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          mkdir -p pics
+          # one picture in the middle of each line: the bottom 30 % of the frame, as the app's region does
+          grep '^Dialogue:' bench/rust/subs.ass | while IFS=, read -r _ start end _rest; do
+            s=$(python3 -c "h,m,x='$start'.split(':'); print(int(h)*3600+int(m)*60+float(x))")
+            e=$(python3 -c "h,m,x='$end'.split(':'); print(int(h)*3600+int(m)*60+float(x))")
+            t=$(python3 -c "print(round(($s+$e)/2,2))")
+            ffmpeg -v error -y -ss "$t" -i clip_subs.mp4 -frames:v 1 -vf "crop=iw:ih*0.3:0:ih*0.7" -q:v 2 "pics/$(printf '%05.1f' "$t").jpg"
+          done
+          # and one picture without a subtitle (before the first line): nothing should be written for it
+          ffmpeg -v error -y -ss 0.5 -i clip_subs.mp4 -frames:v 1 -vf "crop=iw:ih*0.3:0:ih*0.7" -q:v 2 "pics/000.5.jpg"
+          ls pics
+          python3 - <<'PY' > truth.txt
+          import re
+          print('(no subtitle)')
+          for l in open('bench/rust/subs.ass', encoding='utf-8'):
+              if l.startswith('Dialogue:'):
+                  f = l.rstrip('\n').split(',', 9)
+                  print(re.sub(r'\{[^}]*\}', '', f[9]).replace('\\N', ' ⏎ '))
+          PY
+          sed -i 's/^ *//' truth.txt
+          cat truth.txt
+
+      - name: Read them with each model, as the app reads (its prompts and picture sizes)
+        run: |
+          T=$(find native/llm/build/host -name llm_read -type f | head -1)
+          printf '%s' "Transcribe the Arabic text in this image exactly as written. Include only the diacritics (tashkeel) that are visible in the image." > p_nuqta.txt
+          printf '%s' "OCR:" > p_paddle.txt
+          python3 - <<'PY'
+          import re
+          src = open('app/src/main/java/com/abdulrahman/hardsubocr/core/Prompts.kt', encoding='utf-8').read()
+          m = re.search(r'const val SUBTITLE_PROMPT: String =(.*?)\n\n', src, re.S)
+          parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+          open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
+          PY
+          lscpu | grep -iE "model name|flags" | head -2 > arm.txt
+          # every model reads every picture; a model slower than 25 minutes for them all is stopped there
+          runp() { echo "== $1" >> arm.txt; shift; (set +e; /usr/bin/time -v timeout 1500 "$@" >> arm.txt 2> err.txt; echo "exit $?" >> arm.txt;
+                   grep -E "arch=|Maximum resident|Elapsed" err.txt >> arm.txt; grep -iE "error|abort|assert" err.txt | head -5 >> arm.txt); }
+          runp "Nuqta 0.8B (Q4_K_M), its instruction, 400–1536 tokens" env THREADS=4 MAXTOK=1536 $T models/nuqta-ocr-0.8b-Q4_K_M.gguf models/nuqta-ocr-0.8b-mmproj-f16.gguf p_nuqta.txt 400 pics/*.jpg
+          runp "PaddleOCR-VL 1.8, OCR:, its own size" env THREADS=4 $T models/PaddleOCR-VL-1.8-GGUF.gguf models/PaddleOCR-VL-1.8-GGUF-mmproj.gguf p_paddle.txt 0 pics/*.jpg
+          runp "Gemma 4 E4B (Q4_0, mmproj BF16), the AI section's instruction, its own size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0 pics/*.jpg
+          cat arm.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm
+          path: |
+            arm.txt
+            truth.txt
+            native/llm/build/host.configure.log
+          if-no-files-found: ignore
+
+  # 3.0.47: Gemma 4 E4B read the way it reads best? Its largest picture (1120 tokens) against its default (at most 280),
+  # Q8_0 against Q4_0, a short instruction against the AI section's. Runs with "[gemma]".
+  gemma:
+    if: contains(github.event.head_commit.message, '[gemma]')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get -qq update > /dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core ninja-build cmake g++ > /dev/null
+          df -h . | tail -1
+      - name: The engine, with the phone's own CPU code
+        run: LLM_HOST_ARM_ARCH=armv8.6-a+dotprod+fp16+i8mm bash native/llm/build_host.sh
+      - name: Subtitle pictures (a real clip, the project's own lines burnt in by libass)
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ffmpeg -v error -y -stream_loop 5 -i clip.mp4 -t 50.5 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          mkdir -p pics
+          for t in 0.5 2.6 25.2 29.4 34.0 42.2 47.2; do
+            ffmpeg -v error -y -ss "$t" -i clip_subs.mp4 -frames:v 1 -vf "crop=iw:ih*0.3:0:ih*0.7" -q:v 2 "pics/$(printf '%05.1f' "$t").jpg"
+          done
+          ls pics
+      - name: Read them
+        run: |
+          T=$(find native/llm/build/host -name llm_read -type f | head -1)
+          python3 - <<'PY'
+          import re
+          src = open('app/src/main/java/com/abdulrahman/hardsubocr/core/Prompts.kt', encoding='utf-8').read()
+          m = re.search(r'const val SUBTITLE_PROMPT: String =(.*?)\n\n', src, re.S)
+          parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+          open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
+          PY
+          printf '%s' "Transcribe the Arabic text in this image exactly as written." > p_short.txt
+          mkdir -p models
+          get() { curl -fsSL --retry 3 -o "models/$1" "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/8903cb408c7df39cde2ed15fac397e6d7be92951/$1"; echo "$2  models/$1" | sha256sum -c; }
+          runp() { echo "== $1" >> gemma.txt; shift; (set +e; /usr/bin/time -v timeout 1800 "$@" pics/*.jpg >> gemma.txt 2> err.txt; echo "exit $?" >> gemma.txt;
+                   grep -E "arch=|Maximum resident|Elapsed" err.txt >> gemma.txt; grep -iE "error|abort|assert" err.txt | head -5 >> gemma.txt); }
+          get mmproj-gemma-4-E4B-it-BF16.gguf fc1c6a1b566041bf41268b388bf59f0431ab86b3f4a7e34e996c0b4772509e37
+          get gemma-4-E4B-it-Q4_0.gguf a555b900214b477d8880e7832e0b8925e139b0159640036b09fe472b6f2097f2
+          runp "Q4_0, AI instruction, 1120 tokens (Gemma's largest)" env THREADS=4 MAXTOK=1120 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 1120
+          runp "Q4_0, short instruction, its default size" env THREADS=4 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_short.txt 0
+          runp "Q4_0, short instruction, 1120 tokens" env THREADS=4 MAXTOK=1120 $T models/gemma-4-E4B-it-Q4_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_short.txt 1120
+          rm -f models/gemma-4-E4B-it-Q4_0.gguf
+          get gemma-4-E4B-it-Q8_0.gguf 49008e7cc7edadf154c8748904a89ee86eb6905d220aac568f6b7b92ca6aa0c6
+          runp "Q8_0, AI instruction, 1120 tokens" env THREADS=4 MAXTOK=1120 $T models/gemma-4-E4B-it-Q8_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 1120
+          runp "Q8_0, AI instruction, its default size" env THREADS=4 $T models/gemma-4-E4B-it-Q8_0.gguf models/mmproj-gemma-4-E4B-it-BF16.gguf p_ai.txt 0
+          cat gemma.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gemma
+          path: gemma.txt
+          if-no-files-found: ignore
+
+  gemma12:
+    if: contains(github.event.head_commit.message, '[gemma12]')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get -qq update > /dev/null
+          sudo apt-get -qq install -y ffmpeg fonts-noto-core ninja-build cmake g++ > /dev/null
+          df -h . | tail -1
+      - name: The engine, with the phone's own CPU code
+        run: LLM_HOST_ARM_ARCH=armv8.6-a+dotprod+fp16+i8mm bash native/llm/build_host.sh
+      - name: Subtitle pictures (a real clip, the project's own lines burnt in by libass)
+        run: |
+          for u in \
+            https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v \
+            https://download.blender.org/peach/bigbuckbunny_movies/big_buck_bunny_480p_h264.mov \
+            https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4 \
+            https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; do
+            if curl -fsSL --max-time 300 -o clip.mp4 "$u"; then echo "clip: $u"; break; fi
+          done
+          ffmpeg -v error -y -stream_loop 5 -i clip.mp4 -t 50.5 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_subs.mp4
+          mkdir -p pics
+          for t in 0.5 2.6 25.2 29.4 34.0 42.2 47.2; do
+            ffmpeg -v error -y -ss "$t" -i clip_subs.mp4 -frames:v 1 -vf "crop=iw:ih*0.3:0:ih*0.7" -q:v 2 "pics/$(printf '%05.1f' "$t").jpg"
+          done
+          ls pics
+      - name: Read them
+        run: |
+          T=$(find native/llm/build/host -name llm_read -type f | head -1)
+          python3 - <<'PY'
+          import re
+          src = open('app/src/main/java/com/abdulrahman/hardsubocr/core/Prompts.kt', encoding='utf-8').read()
+          m = re.search(r'const val SUBTITLE_PROMPT: String =(.*?)\n\n', src, re.S)
+          parts = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
+          open('p_ai.txt', 'w', encoding='utf-8').write(''.join(parts).encode().decode('unicode_escape').encode('latin-1').decode('utf-8'))
+          PY
+          printf '%s' "Transcribe the Arabic text in this image exactly as written." > p_short.txt
+          mkdir -p models
+          get() { curl -fsSL --retry 3 -o "models/$1" "https://huggingface.co/ggml-org/gemma-4-12B-it-GGUF/resolve/501d13dba70e3c02b1b12c78fd9e6b08ad413960/$1"; echo "$2  models/$1" | sha256sum -c; }
+          runp() { echo "== $1" >> gemma.txt; shift; (set +e; /usr/bin/time -v timeout 1800 "$@" pics/*.jpg >> gemma.txt 2> err.txt; echo "exit $?" >> gemma.txt;
+                   grep -E "arch=|Maximum resident|Elapsed" err.txt >> gemma.txt; grep -iE "error|abort|assert" err.txt | head -5 >> gemma.txt); }
+          get mmproj-gemma-4-12B-it-BF16.gguf b9d4500e269ea3ad8a83b1fc55f553ed8c6b9ed35309b86c2fe9c4d8b47f9440
+          get gemma-4-12B-it-Q4_0.gguf 3712b9bd32cae83a22f67ee7a4466d8d7a4f21646ac8a07d19bf9418e8767a70
+          runp "Gemma 4 12B Q4_0, AI instruction, its default size" env THREADS=4 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_ai.txt 0
+          runp "Gemma 4 12B Q4_0, AI instruction, 1120 tokens" env THREADS=4 MAXTOK=1120 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_ai.txt 1120
+          runp "Gemma 4 12B Q4_0, short instruction, its default size" env THREADS=4 $T models/gemma-4-12B-it-Q4_0.gguf models/mmproj-gemma-4-12B-it-BF16.gguf p_short.txt 0
+          cat gemma.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gemma12
+          path: gemma.txt
+          if-no-files-found: ignore
+
+  accel:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[llm]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Android runtime with the GPU and NPU backends (Qualcomm's Snapdragon toolchain image)
+        run: |
+          set -o pipefail
+          docker pull -q ghcr.io/snapdragon-toolchain/arm64-android:v0.8
+          (docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/workspace" -w /workspace -e HOME=/tmp \
+            -e LLM_ABIS=arm64-v8a -e LLM_ACCEL=1 ghcr.io/snapdragon-toolchain/arm64-android:v0.8 bash native/llm/build_android.sh 2>&1; echo "exit $?") | tee accel.txt
+          ls -l native/llm/out/arm64-v8a >> accel.txt 2>&1 || true
+          (cd native/llm/out/arm64-v8a && zip -q -9 /tmp/all.zip *.so && echo "compressed in the APK about $(stat -c%s /tmp/all.zip) bytes") >> accel.txt 2>&1 || true
+          tail -5 native/llm/build/arm64-v8a.configure.log >> accel.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accel
+          path: accel.txt
+          if-no-files-found: ignore
+
+  publish:
+    needs: [ arm, accel, gemma, gemma12 ]
+    if: always() && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[llm]'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+      - name: Publish (branch llm-check-results)
+        run: |
+          cd out
+          echo "${GITHUB_SHA}" > commit.txt
+          git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b llm-check-results
+          git add -A
+          git commit -q -m "llm check ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" llm-check-results

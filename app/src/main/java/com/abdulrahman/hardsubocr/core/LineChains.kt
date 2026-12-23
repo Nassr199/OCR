@@ -19,7 +19,18 @@ object LineChains {
      * A piece: its time, what was read (blank: nothing), whether it is linked to the piece before, and
      * (3.0.18) whether the two show the same letters and nothing else beside them ([ClassicViews.sameLetters]).
      */
-    class Piece(val startUs: Long, val endUs: Long, val text: String?, val linked: Boolean, val twin: Boolean = false)
+    class Piece(
+        val startUs: Long, val endUs: Long, val text: String?, val linked: Boolean, val twin: Boolean = false,
+        /**
+         * 3.0.19: pieces farther back than the one before ([Back.n] ≥ 2) whose letters stayed on screen
+         * into this one across a short hole: the pieces between them were cut out of that hole (a scene
+         * cut, a blurred frame) and are the line too, whatever was read from them.
+         */
+        val back: List<Back> = emptyList()
+    )
+
+    /** A link [n] pieces back; [twin] as [Piece.twin]. */
+    class Back(val n: Int, val twin: Boolean)
 
     /** One line: pieces [from]..[to] (inclusive, at least two), and the reading they agree on. */
     class Line(val from: Int, val to: Int, val text: String, val readings: List<String>)
@@ -31,13 +42,20 @@ object LineChains {
         while (k < pieces.size) {
             if (pieces[k].text.isNullOrBlank()) { k++; continue }
             val members = arrayListOf(k)
-            var last = k
+            var last = k  // the last piece read as the line
+            var reach = k // the last piece linked into it (one read as nothing too: the next may link to it)
             var j = k + 1
-            while (j < pieces.size && pieces[j].linked) {
+            // 3.0.19: a piece that is not linked into the line, or reads something else, does not end it while a
+            // later piece may still link back over it ([Piece.back]): the line is known by its letters
+            while (j < pieces.size && pieces[j].startUs - pieces[reach].endUs <= LOOK_US) {
+                val twin = linkInto(pieces, j, k, reach)
                 val t = pieces[j].text
-                if (t.isNullOrBlank()) { j++; continue } // kept only if a reading of the same line follows
-                if (members.none { alike(pieces[it].text!!, t, pieces[j].twin) }) break
-                members.add(j); last = j; j++
+                when {
+                    twin == null -> {}
+                    t.isNullOrBlank() -> reach = j // kept only if a reading of the same line follows
+                    members.any { alike(pieces[it].text!!, t, twin) } -> { members.add(j); last = j; reach = j }
+                }
+                j++
             }
             // 3.0.18: a piece Lens read nothing from at the line's start or end (short words: often),
             // showing the same letters and nothing beside them, is the line too
@@ -50,6 +68,16 @@ object LineChains {
         }
         return out
     }
+
+    /** Links of piece [j] into pieces [lo]..[hi]: null when none, else whether the two show the same letters alone. */
+    private fun linkInto(pieces: List<Piece>, j: Int, lo: Int, hi: Int): Boolean? {
+        val p = pieces[j]
+        if (p.linked && j - 1 in lo..hi) return p.twin
+        return p.back.filter { j - it.n in lo..hi }.minByOrNull { it.n }?.twin
+    }
+
+    /** No link reaches farther than this past the line's last piece (they span a short hole only). */
+    private const val LOOK_US = 2_000_000L
 
     /**
      * A misread of the same sentence: as many lines, and the letters 80 % alike (punctuation and tashkeel

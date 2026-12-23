@@ -75,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,7 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
@@ -112,6 +114,7 @@ import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import java.util.Locale
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.Appearance
 
 fun shareSrt(context: Context, uri: Uri) {
     val i = Intent(Intent.ACTION_SEND).apply {
@@ -147,20 +150,30 @@ fun ExtractTab(
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
 
+    // 3.0.27: one card says what to do next and does it; under it the engine, the source and the output
+    // are one group of cards, one open at a time (at first the first that is not ready)
+    val readiness = readiness(vm)
+    var deckOpen by rememberSaveable { mutableStateOf(readiness.indexOfFirst { !it }) }
+    // 3.0.30: the key typed right in the next-step card
+    var keyEntry by remember { mutableStateOf(false) }
+    LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
+    val acts = StepActs(
+        openCard = { deckOpen = it },
+        enterKey = { keyEntry = true },
+        keyEntry = keyEntry,
+        closeKey = { keyEntry = false },
+        pickImage = { pickImage.launch(arrayOf("image/*")) },
+        pickFolder = { pickFolder.launch(null) },
+        pickParent = { pickParent.launch(null) },
+        pickVideo = { pickVideo.launch(arrayOf("video/*")) },
+        pickOutput = { pickOutput.launch(null) }
+    )
     val header: LazyListScope.() -> Unit = {
         item(key = "header") {
-            TabHeader(
-                "HardSub OCR", "استخراج الترجمة العربية المدمجة",
-                status = if (running) "يعمل الآن" to Amber else if (vm.canStart() == null) "جاهز" to Good else null,
-                logo = true, modifier = Modifier.reveal(0)
-            )
+            TabHeader("HardSub OCR", "استخراج الترجمة العربية المدمجة", logo = true, modifier = Modifier.reveal(0))
         }
         item(key = "crash") {
-            AnimatedVisibility(
-                visible = vm.lastErrorReport != null,
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
-            ) {
+            AnimatedVisibility(visible = vm.lastErrorReport != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
                 CrashBanner(vm.lastErrorReport ?: "", diag, onDismiss = { vm.dismissErrorReport() }, modifier = cardPad)
             }
         }
@@ -175,59 +188,84 @@ fun ExtractTab(
             LaunchedEffect(running) { if (!running) vm.refreshBackground() }
             AnimatedVisibility(
                 visible = !vm.backgroundCardOff && (!bg.ready || vm.backgroundStall != null),
-                enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-                exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+                enter = Motion.expandIn(), exit = Motion.collapseOut()
             ) {
                 BackgroundCard(vm, bg, modifier = cardPad.reveal(1))
             }
         }
-        item(key = "ready") {
-            AnimatedContent(running, transitionSpec = { Motion.fadeThrough() }, label = "ready") { busy ->
+        item(key = "next") {
+            AnimatedContent(
+                running,
+                transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
+                label = "next"
+            ) { busy ->
                 if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
-                else ReadyCard(vm, cardPad.reveal(1))
+                else NextStepCard(vm, readiness, acts, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp).reveal(1))
             }
         }
     }
-    val source: LazyListScope.(Int) -> Unit = { i ->
-        item(key = "source") {
-            SourceCard(
-                vm, enabled = !running,
-                onPickImage = { pickImage.launch(arrayOf("image/*")) },
-                onPickFolder = { pickFolder.launch(null) },
-                onPickParent = { pickParent.launch(null) },
-                onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
-                onOpenRoi = onOpenRoi,
-                modifier = cardPad.reveal(i)
+    val deck: LazyListScope.() -> Unit = {
+        item(key = "deckTitle") { GroupTitle("إعداد الاستخراج") }
+        item(key = "deck") {
+            val summaries = listOf(
+                engineName(vm.engine) + when (vm.engine) {
+                    EngineKind.GEMINI -> " • " + vm.geminiModel
+                    EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
+                    EngineKind.LOCAL -> vm.local.effective?.let { " • " + it.name } ?: ""
+                    else -> ""
+                },
+                sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
+                vm.output?.name?.let { iso(it) } ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
             )
+            Deck(
+                deckOpen, 3, summaries, readiness,
+                icons = listOf(AppIcons.Scan, sourceIcon(vm.sourceMode), AppIcons.SaveTo),
+                onToggle = { k -> deckOpen = if (deckOpen == k) -1 else k },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).reveal(2)
+            ) { k ->
+                when (k) {
+                    0 -> EngineCard(vm, enabled = !running)
+                    1 -> SourceCard(
+                        vm, enabled = !running,
+                        onPickImage = acts.pickImage,
+                        onPickFolder = acts.pickFolder,
+                        onPickParent = acts.pickParent,
+                        onPickVideo = acts.pickVideo,
+                        onOpenRoi = onOpenRoi
+                    )
+                    else -> OutputCard(vm, enabled = !running, onPick = acts.pickOutput)
+                }
+            }
         }
-        item(key = "output") { OutputCard(vm, enabled = !running, onPick = { pickOutput.launch(null) }, modifier = cardPad.reveal(i + 1)) }
-    }
-    val engine: LazyListScope.(Int) -> Unit = { i ->
-        item(key = "engine") { EngineCard(vm, enabled = !running, modifier = cardPad.reveal(i)) }
     }
 
     if (chrome.twoPane) {
+        // wide: what to do next on one side, the cards on the other
         Row(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
-                header(); source(2)
+                header()
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)
             ) {
-                engine(2)
+                deck()
             }
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            FoldsBar(list)
             LazyColumn(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().imePadding(),
+                state = list,
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
-                header(); engine(2); source(3)
+                header()
+                deck()
             }
         }
     }
@@ -261,18 +299,11 @@ fun TabHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (logo) {
-            Box(
-                Modifier
-                    .size(50.dp)
-                    .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = scheme.primary, spotColor = scheme.primary)
-                    .background(Brush.linearGradient(listOf(Color(0xFF0B4F4A), Color(0xFF07201E))), RoundedCornerShape(16.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                androidx.compose.foundation.Image(
-                    androidx.compose.ui.res.painterResource(com.abdulrahman.hardsubocr.R.drawable.ic_launcher_foreground), null,
-                    Modifier.fillMaxSize()
-                )
-            }
+            // 3.0.31: the app's new mark (AppMark.kt)
+            AppMark(
+                52.dp,
+                Modifier.shadow(12.dp, RoundedCornerShape(15.dp), ambientColor = scheme.primary, spotColor = scheme.primary)
+            )
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -288,11 +319,17 @@ fun TabHeader(
 }
 
 private fun sourceSummary(vm: MainViewModel): String = when (vm.sourceMode) {
-    SourceMode.IMAGE -> vm.image?.name ?: "لم تُختر صورة"
-    SourceMode.FOLDER -> vm.folder?.let { f -> f.name + (vm.folderImages?.let { " • $it صورة" } ?: "") } ?: "لم يُختر مجلد"
+    SourceMode.IMAGE -> vm.image?.name?.let { iso(it) } ?: "لم تُختر صورة"
+    SourceMode.FOLDER -> vm.folder?.let { f -> iso(f.name) + (vm.folderImages?.let { " • $it صورة" } ?: "") } ?: "لم يُختر مجلد"
     SourceMode.MULTI -> if (vm.multi.isEmpty()) "لا توجد مجلدات" else "${vm.multi.size} مجلد • ${vm.multi.sumOf { it.images.coerceAtLeast(0) }} صورة"
-    SourceMode.VIDEO -> vm.video?.name ?: "لم يُختر فيديو"
+    SourceMode.VIDEO -> vm.video?.name?.let { iso(it) } ?: "لم يُختر فيديو"
 }
+
+/**
+ * A file or folder name inside Arabic text, isolated (FSI…PDI) so its own direction does not pull the
+ * text around it: «الحلقة 12_RGBImages • 612 صورة» stays in that order.
+ */
+internal fun iso(name: String): String = "\u2068$name\u2069"
 
 private fun sourceKind(m: SourceMode): String = when (m) {
     SourceMode.IMAGE -> "صورة"
@@ -305,21 +342,14 @@ private fun sourceKind(m: SourceMode): String = when (m) {
 fun startLabel(vm: MainViewModel): String =
     if (vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY) "حفظ الصور" else "استخراج"
 
-/**
- * Is everything set for a job: the engine (and its key), the source, the output folder — each on a
- * line with a green or amber mark, and what is still missing in the title.
- */
-@Composable
-private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val problem = vm.canStart()
+/** Whether the engine (and its key), the source and the output are set, in that order. */
+private fun readiness(vm: MainViewModel): List<Boolean> {
     val imagesOnly = vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY
-    val keyOk = imagesOnly || when (vm.engine) {
-        EngineKind.GEMINI -> vm.geminiKey.isNotBlank()
-        EngineKind.OPENROUTER -> vm.openRouterKey.isNotBlank()
-        EngineKind.VISION -> vm.visionKey.isNotBlank()
-        EngineKind.LENS -> true
-    }
+    // 3.0.30: a key counts once saved (a key half typed in the field flipped the card at each letter).
+    // Each engine has its own key: Gemini's saved key says nothing of Vision's; Lens needs none.
+    val keyOk = imagesOnly || vm.engine == EngineKind.LENS ||
+        // 3.0.46: a local model needs no key: a model chosen, and where it runs set up
+        (if (vm.engine == EngineKind.LOCAL) vm.local.ready else vm.keyVersion >= 0 && vm.savedKey(vm.engine).isNotBlank())
     val sourceOk = when (vm.sourceMode) {
         SourceMode.IMAGE -> vm.image != null
         SourceMode.FOLDER -> vm.folder != null
@@ -327,52 +357,211 @@ private fun ReadyCard(vm: MainViewModel, modifier: Modifier = Modifier) {
         SourceMode.VIDEO -> vm.video != null
     }
     val outputOk = vm.output != null || vm.sourceMode != SourceMode.VIDEO
-    val model = when (vm.engine) {
-        EngineKind.GEMINI -> " • " + vm.geminiModel
-        EngineKind.OPENROUTER -> " • " + vm.openRouterModel.substringAfter('/')
-        EngineKind.LENS, EngineKind.VISION -> ""
+    return listOf(keyOk, sourceOk, outputOk)
+}
+
+/** The source kind's mark. */
+internal fun sourceIcon(m: SourceMode): androidx.compose.ui.graphics.vector.ImageVector = when (m) {
+    SourceMode.IMAGE -> AppIcons.Image
+    SourceMode.FOLDER -> AppIcons.Folder
+    SourceMode.MULTI -> AppIcons.Folders
+    SourceMode.VIDEO -> AppIcons.Movie
+}
+
+/** What the next-step card can do: open a card of the group, or ask for a file or a folder. */
+private class StepActs(
+    val openCard: (Int) -> Unit,
+    val enterKey: () -> Unit,
+    val keyEntry: Boolean,
+    val closeKey: () -> Unit,
+    val pickImage: () -> Unit,
+    val pickFolder: () -> Unit,
+    val pickParent: () -> Unit,
+    val pickVideo: () -> Unit,
+    val pickOutput: () -> Unit
+)
+
+/** One next step: its mark, what it says, and its button (none when all is set). */
+private class Step(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val title: String,
+    val note: String,
+    val action: String? = null,
+    val act: (() -> Unit)? = null,
+    val other: String? = null,
+    val onOther: (() -> Unit)? = null
+)
+
+private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (todo) {
+    0 -> if (vm.engine == EngineKind.LOCAL) Step(
+        AppIcons.EngineLocal,
+        if (vm.local.runtime == com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) "أدخل عنوان الخادم" else "أضِف نموذجًا محليًا",
+        if (vm.local.runtime == com.abdulrahman.hardsubocr.core.LocalRuntime.SERVER) "يقرأ النموذج على جهاز آخر في شبكتك أو في Termux. اكتب عنوان خادمه في قسم «محلي»."
+        else "النماذج المحلية تقرأ على جوالك بلا إنترنت ولا مفتاح. نزّل نموذجًا جاهزًا أو أضِف ملفات GGUF من جوالك.",
+        "فتح «محلي»", { acts.openCard(0) }
+    ) else Step(
+        AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
+        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens لا يحتاج إلى مفتاح.",
+        "إدخال المفتاح", acts.enterKey, "طريقة الحصول عليه", { acts.openCard(0) }
+    )
+    1 -> when (vm.sourceMode) {
+        SourceMode.IMAGE -> Step(
+            AppIcons.Image, "اختر صورة", "صورة ترجمة واحدة تُقرأ، ويُكتب ملف SRT إن حمل اسمها التوقيت.",
+            "اختيار صورة", acts.pickImage, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.FOLDER -> Step(
+            AppIcons.Folder, "اختر مجلد الصور", "صور بأسماء تحمل التوقيت، كالتي يحفظها VideoSubFinder أو هذا التطبيق.",
+            "اختيار مجلد", acts.pickFolder, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.MULTI -> Step(
+            AppIcons.Folders, "أضف مجلدات الحلقات", "اختر المجلد الذي يضم مجلدات الحلقات، ولكل حلقة ملف SRT باسمها.",
+            "إضافة مجلدات", acts.pickParent, "مصدر آخر", { acts.openCard(1) }
+        )
+        SourceMode.VIDEO -> Step(
+            AppIcons.Movie, "اختر فيديو", "تُكتشف الترجمة في الفيديو تلقائيًا، ثم تُقرأ ويُكتب ملف SRT للحلقة.",
+            "اختيار فيديو", acts.pickVideo, "مصدر آخر", { acts.openCard(1) }
+        )
     }
-    val accent by animateColorAsState(if (problem == null) Good else Amber, Motion.quick(), label = "readyAccent")
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(scheme.primaryContainer.copy(alpha = if (isDarkScheme()) 0.55f else 0.7f), scheme.surfaceContainer)
-                )
-            )
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(26.dp))
-            .padding(18.dp)
-            .animateContentSize(Motion.soft())
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).background(accent, CircleShape))
-            Spacer(Modifier.width(10.dp))
-            Text(
-                swashTitle(if (problem == null) "جاهز للاستخراج" else problem.removeSuffix(".")),
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), modifier = Modifier.weight(1f)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        ReadyLine("المحرك", engineName(vm.engine) + model, keyOk)
-        ReadyLine(sourceKind(vm.sourceMode), sourceSummary(vm), sourceOk)
-        ReadyLine(
-            "الحفظ",
-            vm.output?.name ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور",
-            outputOk
+    2 -> Step(
+        AppIcons.SaveTo, "اختر مكان الحفظ", "في وضع الفيديو تُحفظ صور الترجمة وملف SRT في مجلد تختاره.",
+        "اختيار مجلد", acts.pickOutput
+    )
+    else -> {
+        val imagesOnly = vm.sourceMode == SourceMode.VIDEO && vm.videoMode == VideoMode.FRAMES_ONLY
+        Step(
+            AppIcons.Done,
+            if (imagesOnly) "جاهز لحفظ الصور" else "جاهز للاستخراج",
+            listOfNotNull(
+                sourceSummary(vm),
+                if (imagesOnly) null else engineName(vm.engine)
+            ).joinToString(" • ") + "\nابدأ بزر ▶ في الشريط."
         )
     }
 }
 
+/**
+ * The head of the extraction tab: the one thing to do now, said plainly, with the button that does it
+ * (a picker opens straight from here); all set, what will run and how to start it.
+ *
+ * 3.0.31, drawn anew on the deck's own lines: the same glass card (24 dp, 16 dp in), a 48 dp mark, the
+ * title on one line. The mark is a ring of three arcs — engine, source, place to save — each lit once
+ * set, the step's icon inside; above the title, which step of the three this is. The buttons side by
+ * side, 48 dp high.
+ */
 @Composable
-private fun ReadyLine(label: String, value: String, ok: Boolean) {
-    val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "readyLine")
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(18.dp), tint = c)
-        Spacer(Modifier.width(10.dp))
-        Text(swashTitle(label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val todo = ready.indexOfFirst { !it }
+    val accent by animateColorAsState(if (todo < 0) Good else scheme.primary, Motion.quick(), label = "stepAccent")
+    Box(
+        modifier
+            .fillMaxWidth()
+            .glassCard(RoundedCornerShape(24.dp))
+            .drawBehind {
+                // a breath of the accent from the card's top, toward the ring
+                drawRect(Brush.verticalGradient(listOf(accent.copy(alpha = if (dark) 0.10f else 0.07f), Color.Transparent), 0f, size.height * 0.6f))
+            }
+    ) {
+        AnimatedContent(
+            targetState = Triple(todo, vm.sourceMode, todo == 0 && acts.keyEntry),
+            transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
+            label = "step"
+        ) { (t, _, entry) ->
+            val step = stepOf(vm, t, acts)
+            val tone = if (t < 0) Good else scheme.primary
+            Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StepRing(ready, t, step.icon, tone)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (t < 0) "كل شيء جاهز" else "الخطوة ${t + 1} من ${ready.size}",
+                            style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            swashTitle(step.title), style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(step.note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                if (t == 0 && entry) {
+                    // 3.0.30: the key entered here, the card moves on once it is saved
+                    Spacer(Modifier.height(14.dp))
+                    KeyEntry(vm, vm.engine, onGuide = { acts.closeKey(); acts.openCard(0) }, onCancel = acts.closeKey)
+                } else if (step.action != null && step.act != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LiquidButton(
+                            onClick = step.act,
+                            material = GlassMaterial.Tinted,
+                            minHeight = 48.dp,
+                            shapeRadius = 16.dp,
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(step.icon, null, Modifier.size(20.dp))
+                            Text(step.action, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (step.other != null && step.onOther != null) {
+                            LiquidButton(
+                                onClick = step.onOther,
+                                material = GlassMaterial.Clear,
+                                minHeight = 48.dp,
+                                shapeRadius = 16.dp,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                            ) { Text(step.other, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The step card's mark: three arcs round the step's icon — engine, source, place to save, from the
+ * top and on round the way the reading goes — each lit (in [tone]) once set; the arc of this step
+ * a little brighter while it waits.
+ */
+@Composable
+internal fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui.graphics.vector.ImageVector, tone: Color) {
+    val scheme = MaterialTheme.colorScheme
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val track = scheme.outlineVariant.copy(alpha = 0.45f)
+    val lit = ready.mapIndexed { k, ok ->
+        animateColorAsState(
+            when {
+                ok -> tone
+                k == todo -> tone.copy(alpha = 0.35f)
+                else -> track
+            },
+            Motion.quick(), label = "ring$k"
+        ).value
+    }
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val sw = 3.5.dp.toPx()
+            val inset = sw / 2
+            val arc = androidx.compose.ui.geometry.Size(size.width - sw, size.height - sw)
+            val n = lit.size
+            val gap = 14f
+            val sweep = 360f / n - gap
+            lit.forEachIndexed { k, c ->
+                // clockwise from the top in left-to-right reading, the other way round in Arabic
+                val start = if (rtl) -90f - gap / 2 - (k + 1) * (360f / n) + gap else -90f + gap / 2 + k * (360f / n)
+                drawArc(
+                    c, start, sweep, false, androidx.compose.ui.geometry.Offset(inset, inset), arc,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
+            }
+        }
+        Box(
+            Modifier.size(34.dp).background(tone.copy(alpha = if (isDarkScheme()) 0.18f else 0.12f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, null, Modifier.size(19.dp), tint = tone) }
     }
 }
 
@@ -414,8 +603,8 @@ class DiagActions(val save: () -> Unit, val share: () -> Unit)
 internal fun DiagButtons(diag: DiagActions) {
     Hint("ملف التشخيص يحتوي خطوات المعالجة والأخطاء ومعلومات الجهاز، بدون أي مفتاح API.", Modifier.padding(top = 4.dp))
     RowSpaced {
-        OutlinedButton(onClick = diag.save, modifier = Modifier.weight(1f)) { Text("💾 حفظ ملف التشخيص") }
-        OutlinedButton(onClick = diag.share, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
+        LiquidButton(onClick = diag.save, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ ملف التشخيص") }
+        LiquidButton(onClick = diag.share, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
     }
 }
 
@@ -463,17 +652,17 @@ private fun SourceCard(
             enabled
         ) { vm.chooseLang(it) }
         Hint(
-            if (vm.subLang == SubLang.ARABIC) "مضبوط للعربية: الحروف المتصلة، النقاط والتشكيل، ومنع انقسام السطر الواحد."
-            else "مضبوط للإنجليزية: كشف الحروف اللاتينية وقراءتها وتنظيفها.",
+            if (vm.subLang == SubLang.ARABIC) "كشف وقراءة مضبوطان للخط العربي: الحروف المتصلة والنقاط والتشكيل."
+            else "كشف وقراءة مضبوطان للحروف اللاتينية.",
             Modifier.padding(top = 4.dp, bottom = 10.dp, start = 4.dp)
         )
         val modes = listOf(SourceMode.IMAGE, SourceMode.FOLDER, SourceMode.MULTI, SourceMode.VIDEO)
         LiquidTiles(
             listOf(
-                TileSpec("🖼", "صورة", "صورة واحدة"),
-                TileSpec("📁", "مجلد صور", "صور بتوقيت في الاسم"),
-                TileSpec("🗂", "مجلدات متعددة", "حلقات كاملة دفعة واحدة"),
-                TileSpec("🎬", "فيديو", "اكتشاف تلقائي للترجمة")
+                TileSpec("🖼", "صورة", "صورة واحدة", icon = AppIcons.Image),
+                TileSpec("📁", "مجلد صور", "صور بتوقيت في الاسم", icon = AppIcons.Folder),
+                TileSpec("🗂", "مجلدات متعددة", "حلقات كاملة دفعة واحدة", icon = AppIcons.Folders),
+                TileSpec("🎬", "فيديو", "اكتشاف تلقائي للترجمة", icon = AppIcons.Movie)
             ),
             selected = modes.indexOf(vm.sourceMode),
             enabled = enabled
@@ -483,24 +672,24 @@ private fun SourceCard(
             SourceMode.IMAGE -> {
                 PathChip(vm.image?.name ?: "لم يتم اختيار صورة", empty = vm.image == null)
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = onPickImage, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
+                LiquidButton(onClick = onPickImage, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
                 Hint("إذا كان اسم الصورة يحمل التوقيت (مثل 0_00_10_000__0_00_12_000.png، صيغة VideoSubFinder) يُنشأ ملف SRT، وإلا يُعرض النص فقط.", Modifier.padding(top = 4.dp))
             }
             SourceMode.FOLDER -> {
                 val f = vm.folder
                 PathChip(
-                    if (f == null) "لم يتم اختيار مجلد" else "📁 ${f.name}" + (vm.folderImages?.let { "  •  $it صورة" } ?: ""),
+                    if (f == null) "لم يتم اختيار مجلد" else "📁 ${iso(f.name)}" + (vm.folderImages?.let { "  •  $it صورة" } ?: ""),
                     empty = f == null
                 )
                 Spacer(Modifier.height(8.dp))
-                FilledTonalButton(onClick = onPickFolder, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("📁 اختيار مجلد الصور") }
+                LiquidButton(onClick = onPickFolder, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("📁 اختيار مجلد الصور") }
                 Hint("أسماء الصور تحمل التوقيت، مثل 0_00_10_000__0_00_12_000.png (الصيغة التي يستخدمها VideoSubFinder وهذا التطبيق).", Modifier.padding(top = 4.dp))
             }
             SourceMode.MULTI -> {
                 RowSpaced {
-                    FilledTonalButton(onClick = onPickParent, enabled = enabled, modifier = Modifier.weight(1f)) { Text("📁 إضافة مجلدات") }
+                    LiquidButton(onClick = onPickParent, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 إضافة مجلدات") }
                     if (vm.multi.isNotEmpty()) {
-                        OutlinedButton(onClick = { vm.clearMulti() }, enabled = enabled) { Text("مسح الكل") }
+                        LiquidButton(onClick = { vm.clearMulti() }, enabled = enabled, material = GlassMaterial.Clear) { Text("مسح الكل") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -533,15 +722,22 @@ private fun SourceCard(
                 vm.videoInfo?.let { Hint(it.label, Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
-                    FilledTonalButton(onClick = onPickVideo, enabled = enabled, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
-                    OutlinedButton(onClick = onOpenRoi, enabled = enabled && v != null, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
+                    LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
+                    LiquidButton(onClick = onOpenRoi, enabled = enabled && v != null, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
                 }
-                val r = vm.roi.normalized()
+                val rs = vm.regions.map { it.normalized() }
+                val r = rs[0]
                 Hint(
-                    String.format(
+                    if (rs.size == 1) String.format(
                         Locale.US, "المنطقة: %d%%–%d%% أفقيًا، %d%%–%d%% عموديًا",
                         (r.left * 100).toInt(), (r.right * 100).toInt(), (r.top * 100).toInt(), (r.bottom * 100).toInt()
-                    ),
+                    ) else {
+                        // 3.0.51: several regions, each by its place
+                        val spans = rs.map { it.span() }
+                        (if (rs.size == 2) "منطقتان: " else "${rs.size} مناطق: ") + rs.indices.joinToString("، ") { n ->
+                            regionName(spans, n) + String.format(Locale.US, " %d%%–%d%%", (rs[n].top * 100).toInt(), (rs[n].bottom * 100).toInt())
+                        }
+                    },
                     Modifier.padding(top = 4.dp)
                 )
                 Spacer(Modifier.height(10.dp))
@@ -553,7 +749,8 @@ private fun SourceCard(
                 ) { vm.chooseVideoMode(it) }
                 Hint(
                     if (vm.videoMode == VideoMode.FRAMES_ONLY)
-                        "تُحفظ صورة لكل ترجمة في مجلد «اسم الفيديو_RGBImages» بأسماء تحمل التوقيت (كما يحفظها VideoSubFinder) ثم ينتهي. لاستخراج النص لاحقًا اختر «مجلد صور» وحدد ذلك المجلد. لا يحتاج مفتاح API الآن."
+                        "تُحفظ صورة لكل ترجمة في مجلد «اسم الفيديو_RGBImages» بأسماء تحمل التوقيت (كما يحفظها VideoSubFinder) ثم ينتهي. " +
+                            "لاستخراج النص لاحقًا اختر «مجلد صور» وحدد ذلك المجلد، فتُقرأ صوره كما تُقرأ في الاستخراج الكامل. أبقِ أسماء الصور كما هي، ففيها التوقيت ومكان السطر. لا يحتاج مفتاح API الآن."
                     else
                         "على مرحلتين: الأولى تستخرج صور الترجمات كلها في مجلد «اسم الفيديو_RGBImages» تمامًا كما في «حفظ الصور فقط»، " +
                             "والثانية تقرؤها تلقائيًا بـ ${engineName(vm.engine)} ثم تكتب ملف SRT. " +
@@ -576,8 +773,8 @@ private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, 
         )
         Spacer(Modifier.height(8.dp))
         RowSpaced {
-            FilledTonalButton(onClick = onPick, enabled = enabled, modifier = Modifier.weight(1f)) { Text("📁 اختيار مجلد") }
-            if (o != null) OutlinedButton(onClick = { vm.clearOutput() }, enabled = enabled) { Text("إزالة") }
+            LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 اختيار مجلد") }
+            if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Text("إزالة") }
         }
     }
 }
@@ -600,7 +797,8 @@ internal fun ResultCard(
     /** 3.0.14: offer to delete each output's subtitle images («اسألني» or images the setting had to keep). */
     offerImages: Boolean = false,
     deleting: List<Int> = emptyList(),
-    onDeleteImages: (Int) -> Unit = {}
+    onDeleteImages: (Int) -> Unit = {},
+    onReadImages: (Int) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     SectionCard(
@@ -663,19 +861,24 @@ internal fun ResultCard(
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
                     ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
                 }
+                // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
+                if (o.savedImages != null && o.imagesSaved > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LiquidButton(onClick = { onReadImages(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.fillMaxWidth()) { Text("قراءة النص من هذه الصور") }
+                }
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     RowSpaced {
-                        FilledTonalButton(onClick = { onEdit(i) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("عرض وتعديل")
+                        LiquidButton(onClick = { onEdit(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Text("عرض وتعديل")
                         }
                         val uri = o.uri
                         if (uri != null) {
-                            OutlinedButton(onClick = { onShare(uri) }, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("مشاركة")
+                            LiquidButton(onClick = { onShare(uri) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Text("مشاركة")
                             }
                         } else {
-                            OutlinedButton(onClick = { onSave(i, o.name) }, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
+                            LiquidButton(onClick = { onSave(i, o.name) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
                         }
                     }
                 }
@@ -696,8 +899,8 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
     val danger = MaterialTheme.colorScheme.error
     AnimatedVisibility(
         visible = !kept,
-        enter = fadeIn(Motion.quick()) + expandVertically(Motion.soft()),
-        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.soft())
+        enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
+        exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
         Box(
             Modifier
@@ -706,7 +909,6 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                 .clip(RoundedCornerShape(16.dp))
                 .background(danger.copy(alpha = if (confirm) 0.14f else 0.07f))
                 .border(1.dp, danger.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
-                .animateContentSize(Motion.soft())
         ) {
             AnimatedContent(
                 targetState = if (deleting) 2 else if (confirm) 1 else 0,
@@ -733,11 +935,14 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         if (failures > 0) Hint("$failures صورة لم تُقرأ: بعد الحذف لا تمكن إعادة قراءتها.", Modifier.padding(top = 2.dp))
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalButton(
+                            LiquidButton(
                                 onClick = onDelete,
-                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = danger.copy(alpha = 0.22f), contentColor = danger)
+                                material = GlassMaterial.Tinted,
+                                tint = danger,
+                                contentColor = Color.White,
+                                minHeight = 40.dp
                             ) {
-                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("حذف")
+                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Text("حذف")
                             }
                             TextButton(onClick = { confirm = false; kept = true }) { Text("إبقاء") }
                         }
@@ -765,35 +970,42 @@ private fun FolderPickerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    LiquidDialog(
         onDismissRequest = onDismiss,
-        title = { Text(swashTitle("اختيار مجلدات الحلقات")) },
-        text = {
-            Column {
-                if (loading) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp)); Text("جاري البحث عن المجلدات…")
-                    }
-                } else {
-                    Row {
-                        TextButton(onClick = { onAll(true) }) { Text("تحديد الكل") }
-                        TextButton(onClick = { onAll(false) }) { Text("إلغاء التحديد") }
-                        TextButton(onClick = onOther) { Text("مجلد آخر") }
-                    }
-                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
-                        itemsIndexed(choices) { i, c ->
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Checkbox(checked = c.checked, onCheckedChange = { onToggle(i) })
-                                Text("📁 ${c.folder.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${c.images} صورة", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
+        title = swashTitle("اختيار مجلدات الحلقات"),
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = onDismiss),
+            LiquidDialogAction("إضافة المحدد", DialogActionStyle.Solid, enabled = !loading, onClick = onConfirm)
+        )
+    ) {
+        if (loading) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp)); Text("جاري البحث عن المجلدات…")
+            }
+        } else {
+            Row {
+                TextButton(onClick = { onAll(true) }) { Text("تحديد الكل") }
+                TextButton(onClick = { onAll(false) }) { Text("إلغاء التحديد") }
+                TextButton(onClick = onOther) { Text("مجلد آخر") }
+            }
+            LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(choices) { i, c ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onToggle(i) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        LiquidCheckbox(checked = c.checked, onCheckedChange = { onToggle(i) })
+                        Spacer(Modifier.width(12.dp))
+                        Text("📁 ${c.folder.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${c.images} صورة", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onConfirm, enabled = !loading) { Text("إضافة المحدد") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
-    )
+        }
+    }
 }
