@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        part: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
     steps:
       - uses: actions/checkout@v4
       - name: Fonts and Python
@@ -38,7 +38,7 @@ jobs:
           import os, concurrent.futures as cf, sources as s
           k = int(os.environ['PART'])
           with cf.ThreadPoolExecutor(8) as ex: list(ex.map(s.family, s.FAMILIES))
-          s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * k)
+          s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * (k % 16))
           s.hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 18, first=18 * (k % 8))
           open(s.HOME + '/ar_50k.txt', 'wb').write(s.get('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt', 900))
           print(len(os.listdir(s.HOME + '/fonts')), 'fonts', len(os.listdir(s.HOME + '/bg')), 'pictures')
