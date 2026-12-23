@@ -26,11 +26,11 @@ class PageReader(
     private val eyes: LetterEyes? = null
 ) {
     /**
-     * [text]: the reading. [sure]: a page was read so; otherwise it is the picture's alone. [first], [again]: what the first
-     * page read, and what was kept after more looks (null: none were needed). [picture]: what was read of the picture, where
-     * it was shown. [confidence]: the reader's own, of the first look (0: it gives none).
+     * [text]: the reading. [sure]: a page was read so; otherwise it is the picture's alone. [witnesses]: all that was read of
+     * the line, where the first look was not enough: by whom or of what, and the text. [picture]: what was read of the
+     * picture, where it was shown. [confidence]: the reader's own, of the first look (0: it gives none).
      */
-    class Reading(val text: String, val sure: Boolean, val first: String, val again: String?, val picture: LensProtocol.Result?, val confidence: Double)
+    class Reading(val text: String, val sure: Boolean, val witnesses: List<Pair<String, String>>, val picture: LensProtocol.Result?, val confidence: Double)
 
     /** A page made of a picture, and the picture it lies over, of the same size; [byEyes]: made by the networks; [colour]: of most of its letters (r, g, b). */
     class Sheet(val page: SubtitlePage.Page, val picture: Pixels, val byEyes: Boolean, val colour: IntArray? = null)
@@ -127,17 +127,21 @@ class PageReader(
             else -> got?.text ?: ""
         }
         val text = if (!m.found && !same && PageReading.stroke(chosen, all) { speech?.let { s -> check.lettersOf(chosen).let { s.score(it) / (it.size + 2) } } ?: 0.0 }) "" else PageReading.whole(chosen, all.map { it.text })
-        if (!same) tell(name, all, speech, less, text)
+        val said = if (same) emptyList() else witnesses(all, speech)
+        if (!same) tell(name, said, less, text)
         val any = PageReading.letters(text).isNotEmpty()
         if (m.seen != null && any && !less) letters?.add(VideoLetters.Line(name, m.seen, all, text, got!!.by >= SURE, same, m.colour))
         val sure = any && !less && (speech != null || all.any { it.of != Sheaf.PICTURE && PageReading.same(it.text, text) })
         val whole = picture?.within(m.pictureFrom.toFloat() / m.pictureOf, (m.pictureFrom + m.picture.h).toFloat() / m.pictureOf)
-        return Reading(text, sure, first, if (same) null else chosen, whole, confidence)
+        return Reading(text, sure, said, whole, confidence)
     }
 
-    private fun tell(name: String, looks: List<LetterCheck.Look>, speech: LetterCheck.Speech?, lost: Boolean, kept: String) {
-        val names = arrayOf("النص بالشكل", "النص بالشكل", "النص باللون", "النص باللون", "الصورة")
-        val line = looks.joinToString(" | ") { "${names[it.of]} «${short(it.text)}»" } + (speech?.let { " | قارئ التطبيق «${short(it.heard.firstOrNull() ?: "")}»" } ?: "") + (if (lost) " (ناقص)" else "") + " → «${short(kept)}»"
+    /** All that was read of a line: by whom or of what, and the text. */
+    private fun witnesses(looks: List<LetterCheck.Look>, speech: LetterCheck.Speech?): List<Pair<String, String>> =
+        looks.map { SOURCES[it.of] to it.text } + listOfNotNull(speech?.let { "قارئ التطبيق" to (it.heard.firstOrNull() ?: "") })
+
+    private fun tell(name: String, said: List<Pair<String, String>>, lost: Boolean, kept: String) {
+        val line = said.joinToString(" | ") { (of, t) -> "$of «${short(t)}»" } + (if (lost) " (ناقص)" else "") + " → «${short(kept)}»"
         DiagLog.i(tag, "$name views: $line")
         this.looks?.invoke(line)
     }
@@ -148,6 +152,8 @@ class PageReader(
     private fun short(t: String) = t.replace("\n", " ⏎ ").take(80)
 
     companion object {
+        /** What each kind of look is of ([Sheaf]), as the log and the report name it. */
+        private val SOURCES = arrayOf("النص بالشكل", "النص بالشكل بلا تشكيل", "النص باللون", "النص باللون بلا تشكيل", "الصورة")
         private val NO_CHECK = LetterCheck(0L, "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيپچڤگ0123456789٠١٢٣٤٥٦٧٨٩ .,،؛:؟!-\"()«»…~*/%L")
         /** Nothing else comes near a text for which this much more speaks. */
         private const val SURE = 1.5

@@ -5,11 +5,17 @@ class W:
     def step(s, kind, a, b=0, *convs):
         s.o.append(struct.pack('<HHH', kind, a, b) + b''.join(convs)); s.n += 1; return s.n
     def bytes(s, also=()): return b'HSN1' + struct.pack('<HH', s.n, len(also)) + struct.pack('<%dH' % len(also), *also) + b''.join(s.o)
+SMALL = False
+def weights(w, act):
+    """The activation's number, and the weights: in half precision; or in a byte each (the reader's: it is the largest), by what each plane that comes out has its own multiplied by."""
+    w = np.asarray(w, np.float64)
+    if not SMALL: return act, w.astype(np.float16).tobytes()
+    q = w.reshape(w.shape[0], -1); f = np.maximum(np.abs(q).max(1), 1e-9) / 127; return act | 16, f.astype(np.float32).tobytes() + np.clip(np.rint(q / f[:, None]), -127, 127).astype(np.int8).tobytes()
 def conv(c, n=None, act=0):
     w = c.weight.detach().double(); b = c.bias.detach().double() if c.bias is not None else torch.zeros(w.shape[0], dtype=torch.double)
     if n is not None: g = n.weight.detach().double() / (n.running_var.double() + n.eps).sqrt(); w = w * g[:, None, None, None]; b = b * g + n.bias.detach().double() - n.running_mean.double() * g
     apart = c.groups > 1; assert not apart or c.groups == c.in_channels == c.out_channels
-    return struct.pack('<12H', c.in_channels, c.out_channels, *c.kernel_size, *c.stride, *c.padding, *c.dilation, int(apart), int(act)) + w.numpy().astype(np.float16).tobytes() + b.numpy().astype(np.float16).tobytes()
+    act, w = weights(w.numpy(), int(act)); return struct.pack('<12H', c.in_channels, c.out_channels, *c.kernel_size, *c.stride, *c.padding, *c.dilation, int(apart), act) + w + b.numpy().astype(np.float16).tobytes()
 def cb(m): return conv(m.c, m.n, m.act)
 def letters(n):
     w = W(); C = lambda m, a: w.step(1, a, 0, cb(m))
@@ -27,10 +33,11 @@ def reader(n, letters):
     return b'HSR1' + struct.pack('<III', len(a), len(net), t) + a + net + n.h.weight.detach().numpy()[:, :, 0, 0].astype(np.float16).tobytes() + n.h.bias.detach().numpy().astype(np.float16).tobytes()
 def flat(l, act=0):
     """A linear step: a convolution that looks at one place."""
-    w = l.weight.detach().numpy().astype(np.float16); return struct.pack('<12H', l.in_features, l.out_features, 1, 1, 1, 1, 0, 0, 1, 1, 0, act) + w.tobytes() + l.bias.detach().numpy().astype(np.float16).tobytes()
+    act, w = weights(l.weight.detach().numpy(), act); return struct.pack('<12H', l.in_features, l.out_features, 1, 1, 1, 1, 0, 0, 1, 1, 0, act) + w + l.bias.detach().numpy().astype(np.float16).tobytes()
 def even(l): a = lambda t: t.detach().numpy().astype(np.float16).tobytes(); return struct.pack('<H', l.weight.numel()) + a(l.weight) + a(l.bias)
 def reader3(n, letters):
     """The reader of three views (nets.Reader3): its letters, the network up to its last step, and the last step by itself."""
+    global SMALL; SMALL = os.environ.get('HALF') != '1'
     w = W(); x = w.step(5, 0); C = lambda m, a: w.step(1, a, 0, cb(m)); beside = lambda m, a: w.step(1, a, 0, conv(m.c, m.n, m.act))
     def res(m, a): return w.step(8, w.step(2, a, C(m.b, C(m.a, a))))
     x = res(n.r1, C(n.s3, C(n.s2, C(n.s1, x)))); x = res(n.r3, res(n.r2, C(n.s4, x))); x = w.step(1, x, 0, conv(n.f, n.fn, 1)); x = w.step(2, x, beside(n.pos, x))

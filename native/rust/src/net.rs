@@ -86,16 +86,27 @@ impl Read<'_> {
         self.at += n * 2;
         Some(v.chunks_exact(2).map(|q| half(u16::from_le_bytes([q[0], q[1]]))).collect())
     }
+    /// [n] weights of a byte each, for [by] planes; before them the factor of each plane's.
+    fn bytes(&mut self, n: usize, by: usize) -> Option<Vec<f32>> {
+        let f = self.b.get(self.at..self.at + 4 * by)?;
+        let v = self.b.get(self.at + 4 * by..self.at + 4 * by + n)?;
+        self.at += 4 * by + n;
+        let each = n / by;
+        Some(v.iter().enumerate().map(|(i, &q)| q as i8 as f32 * f32::from_le_bytes(f[i / each * 4..i / each * 4 + 4].try_into().unwrap())).collect())
+    }
     fn conv(&mut self) -> Option<Conv> {
         let mut v = [0usize; 12];
         for x in v.iter_mut() {
             *x = self.u16()?;
         }
         let [ci, co, kh, kw, sh, sw, ph, pw, dh, dw, apart, act] = v;
+        // a weight in one byte, with what it is to be multiplied by for each plane that comes out
+        let (act, small) = (act & 15, act & 16 != 0);
         if act > 2 || ci == 0 || co == 0 || ci > 1024 || co > 1024 || kh * kw == 0 || kh * kw > 64 || !(1..=2).contains(&sh) || !(1..=2).contains(&sw) || dh == 0 || dw == 0 || (apart == 1 && ci != co) {
             return None;
         }
-        let w = self.halves(co * kh * kw * if apart == 1 { 1 } else { ci })?;
+        let n = co * kh * kw * if apart == 1 { 1 } else { ci };
+        let w = if small { self.bytes(n, co)? } else { self.halves(n)? };
         let b = self.halves(co)?;
         Some(Conv { ci, co, k: [kh, kw], s: [sh, sw], p: [ph, pw], d: [dh, dw], apart: apart == 1, act, w, b })
     }
