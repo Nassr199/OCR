@@ -1,7 +1,8 @@
-//! The reader of a subtitle's rows (3.0.53). A row is shown to it three times over, one look upon another: the picture in
-//! its own colours, the page the closer made of it, and the page of its closed shapes ([Reader::see]); so what one of them
+//! The reader of a subtitle's rows (3.0.53). A row is shown to it as three pictures, one upon another: the picture in
+//! its own colours, the page the closer made of it, and the page of its closed shapes ([rows]); so what one of them
 //! lost or never had — a dot, an outline that runs into the scene — is there in the others. It says of every place of the
-//! row, right to left, which letter ends there; and what it says is learned further from the work's own lines (`letters_of.rs`).
+//! row, right to left, which letter ends there ([Reader::see]); a row in doubt is looked at again, its letters leant to the
+//! other side or upright. What it says is learned further from the work's own lines (`letters_of.rs`).
 
 use crate::letters_of::Top;
 use crate::net::{half, Net, Planes};
@@ -74,13 +75,14 @@ impl Reader {
         Some(Reader { net, top: Top { classes, traits, w: w.to_vec(), b: bias.to_vec() }, letters })
     }
 
-    /// What it sees of a line: its `picture`, and one page of it or two. `tall`: the height of the tallest letters on the
-    /// first page there is. None when no row of text is on it.
-    pub fn see(&self, picture: Picture, net: Option<Page>, shapes: Option<Page>, tall: f32) -> Option<Seen> {
+    /// What it sees of a line's rows, their letters leant by `lean` (their height times that, to the left at the top) and made
+    /// `wide` times as wide. None when none of them is of the subtitle.
+    pub fn see(&self, rows: &[Row], lean: f32, wide: f32) -> Option<Seen> {
         let f = self.top.traits;
         let mut all: Vec<f32> = Vec::new();
         let mut places = Vec::new();
-        for (w, d) in rows(picture, net, shapes, tall) {
+        for r in rows {
+            let (w, d) = leant(r, lean, wide)?;
             let p = self.net.run(Planes { c: 5, h: HIGH, w: w.div_ceil(4) * 4, d })?.into_iter().next()?;
             if p.h != 1 || p.c != f {
                 return None;
@@ -125,8 +127,16 @@ impl Reader {
     }
 }
 
-/// The rows of a line as the network takes them ([row]).
-pub fn rows(picture: Picture, net: Option<Page>, shapes: Option<Page>, tall: f32) -> Vec<(usize, Vec<f32>)> {
+/// A row of a line, cut out to be read: `w` wide and [HIGH] high, a byte for each of its five planes (blue, green, red of the
+/// picture, and the two pages) at each place, plane after plane.
+pub struct Row {
+    pub w: usize,
+    pub px: Vec<u8>,
+}
+
+/// The rows of a line — its `picture`, and one page of it or two —, from the top down. `tall`: the height of the tallest
+/// letters on the first page there is.
+pub fn rows(picture: Picture, net: Option<Page>, shapes: Option<Page>, tall: f32) -> Vec<Row> {
     let (first, other) = match (net, shapes) {
         (Some(n), s) => (n, s),
         (None, Some(s)) => (s, None),
@@ -254,34 +264,57 @@ fn shapes(p: Page) -> Vec<Shape> {
     out
 }
 
-/// A row as the network takes it: its width, and its five planes (blue, green, red, the two pages) of [HIGH] rows, each as
-/// wide as that made whole fours. A page that is missing is paper.
-fn row(picture: Picture, net: Option<Page>, shapes: Option<Page>, first: Page, b: Band, tall: f32) -> (usize, Vec<f32>) {
+/// The row `b` of the page `first`, letters [TALL] high and a quarter wider than they are. A page that is missing is paper.
+fn row(picture: Picture, net: Option<Page>, shapes: Option<Page>, first: Page, b: Band, tall: f32) -> Row {
     let z = TALL / tall;
     let w = (((b.x1 - b.x0) * z * WIDER).round() as usize).clamp(8, MOST);
-    let pw = w.div_ceil(4) * 4;
-    let mut d = vec![0f32; 5 * HIGH * pw];
-    // where the first page's pixels lie in another one that shows the same
-    let place = |pw: usize, ph: usize| (pw as f32 / first.w as f32, ph as f32 / first.h as f32);
-    let mut plane = |k: usize, w0: usize, h0: usize, beyond: Option<f32>, at: &dyn Fn(usize) -> f32| {
-        let (kx, ky) = place(w0, h0);
-        let q = shown([b.x0 * kx, b.mid * ky], [z * WIDER / kx, z / ky], w, w0, h0, beyond, at);
-        for y in 0..HIGH {
-            for x in 0..w {
-                d[(k * HIGH + y) * pw + x] = q[y * w + x] * (1.0 / 127.5) - 1.0;
-            }
-        }
+    let mut px = Vec::with_capacity(5 * HIGH * w);
+    let mut plane = |w0: usize, h0: usize, beyond: Option<f32>, at: &dyn Fn(usize) -> f32| {
+        // where the first page's pixels lie in this one, that shows the same
+        let (kx, ky) = (w0 as f32 / first.w as f32, h0 as f32 / first.h as f32);
+        px.extend(shown([b.x0 * kx, b.mid * ky], [z * WIDER / kx, z / ky], w, w0, h0, beyond, at).iter().map(|v| (v + 0.5).clamp(0.0, 255.0) as u8));
     };
     for k in 0..3 {
-        plane(k, picture.w, picture.h, None, &|i| ((picture.px[i] >> (8 * k)) & 255) as f32);
+        plane(picture.w, picture.h, None, &|i| ((picture.px[i] >> (8 * k)) & 255) as f32);
     }
-    for (k, p) in [(3, net), (4, shapes)] {
+    for p in [net, shapes] {
         match p {
-            Some(p) => plane(k, p.w, p.h, Some(255.0), &|i| p.px[i] as f32),
-            None => plane(k, 1, 1, Some(255.0), &|_| 255.0),
+            Some(p) => plane(p.w, p.h, Some(255.0), &|i| p.px[i] as f32),
+            None => plane(1, 1, Some(255.0), &|_| 255.0),
         }
     }
-    (w, d)
+    Row { w, px }
+}
+
+/// A row as the network takes it: its width, and its planes, each as wide as that made whole fours; `lean` and `wide`: [Reader::see].
+fn leant(r: &Row, lean: f32, wide: f32) -> Option<(usize, Vec<f32>)> {
+    if r.w == 0 || r.px.len() != 5 * HIGH * r.w || !(0.5..=2.0).contains(&wide) || lean.abs() > 1.0 {
+        return None;
+    }
+    let half = (HIGH / 2) as f32;
+    let more = if lean == 0.0 { 0 } else { (lean.abs() * half) as usize + 1 };
+    let w = (((r.w + 2 * more) as f32 * wide).round() as usize).max(8);
+    let pw = w.div_ceil(4) * 4;
+    let mut d = vec![0f32; 5 * HIGH * pw];
+    for k in 0..5 {
+        for y in 0..HIGH {
+            let from = &r.px[(k * HIGH + y) * r.w..(k * HIGH + y + 1) * r.w];
+            // beyond the row's ends the picture is as it is there, and a page is paper
+            let at = |i: isize| -> f32 {
+                if k < 3 { from[i.clamp(0, r.w as isize - 1) as usize] as f32 } else { from.get(i as usize).map_or(255.0, |&v| v as f32) }
+            };
+            let to = &mut d[(k * HIGH + y) * pw..][..w];
+            let begin = (half - y as f32) * lean - more as f32;
+            for (x, o) in to.iter_mut().enumerate() {
+                let sx = x as f32 / wide + begin;
+                let i = sx.floor();
+                let f = sx - i;
+                let v = if f == 0.0 { at(i as isize) } else { at(i as isize) * (1.0 - f) + at(i as isize + 1) * f };
+                *o = v * (1.0 / 127.5) - 1.0;
+            }
+        }
+    }
+    Some((w, d))
 }
 
 /// [HIGH] rows of `w` pixels of a plane of w0 × h0: from the column `from[0]`, around the row `from[1]`, `by` times its size.
@@ -396,8 +429,10 @@ mod tests {
         let first = Page { px: &p, w, h };
         let b = bands(first, None, 24.0)[0];
         assert!((b.x0 + 4.4).abs() < 1e-3 && (b.x1 - 100.4).abs() < 1e-3 && b.mid == 24.0);
-        let (rw, d) = row(Picture { px: &argb, w, h }, Some(first), None, first, b, 24.0);
-        assert_eq!(rw, (104.8f32 * 1.25).round() as usize);
+        let r = row(Picture { px: &argb, w, h }, Some(first), None, first, b, 24.0);
+        assert_eq!(r.w, (104.8f32 * 1.25).round() as usize);
+        let (rw, d) = leant(&r, 0.0, 1.0).unwrap();
+        assert_eq!(rw, r.w);
         let pw = rw.div_ceil(4) * 4;
         let at = |k: usize, x: usize, y: usize| d[(k * HIGH + y) * pw + x];
         // left of the middle no blue, half the green, all the red; right of it blue alone
@@ -407,6 +442,30 @@ mod tests {
         assert!((at(3, 60, 24) + 1.0).abs() < 1e-5 && (at(3, 60, 5) - 1.0).abs() < 1e-5 && (at(3, 2, 24) - 1.0).abs() < 1e-5 && (at(4, 60, 24) - 1.0).abs() < 1e-5);
         // beyond the row's end there is nothing
         assert_eq!(at(3, pw - 1, 24), 0.0);
+    }
+
+    #[test]
+    fn a_row_that_leans_is_put_upright() {
+        // a stroke that leans to the right at the top by a quarter of its height, on one page; the other is paper
+        let w = 60;
+        let mut px = vec![255u8; 5 * HIGH * w];
+        for y in 0..HIGH {
+            let x = (30.0 + (24.0 - y as f32) * 0.25).round() as usize;
+            for q in x - 2..=x + 2 {
+                px[(3 * HIGH + y) * w + q] = 0;
+            }
+        }
+        let r = Row { w, px };
+        let (rw, d) = leant(&r, 0.25, 1.0).unwrap();
+        let pw = rw.div_ceil(4) * 4;
+        assert_eq!(rw, w + 2 * 7);
+        // seven more places on either side, and the stroke over the same place from top to foot
+        assert!((2..HIGH - 2).all(|y| d[(3 * HIGH + y) * pw + 37] < -0.9 && d[(3 * HIGH + y) * pw + 32] > 0.9 && d[(3 * HIGH + y) * pw + 42] > 0.9));
+        assert!((0..HIGH).all(|y| d[(4 * HIGH + y) * pw + 3] > 0.99 && d[(HIGH + y) * pw + 3] > 0.99));
+        // twice as wide
+        let (rw, d) = leant(&r, 0.0, 2.0).unwrap();
+        assert!(rw == 2 * w && d[(3 * HIGH + 24) * rw + 60] < -0.9 && d[(3 * HIGH + 24) * rw + 50] > 0.9);
+        assert!(leant(&Row { w: 3, px: vec![0; 5] }, 0.0, 1.0).is_none());
     }
 
     /// Timing only: a row of the app's own reader (cargo test --release -- --ignored --nocapture timing), of the usual length.
@@ -422,7 +481,7 @@ mod tests {
         let mut best = (f64::MAX, vec![]);
         for _ in 0..5 {
             let t = std::time::Instant::now();
-            let s = r.see(Picture { px: &argb, w, h }, Some(p), Some(p), 40.0).unwrap();
+            let s = r.see(&rows(Picture { px: &argb, w, h }, Some(p), Some(p), 40.0), 0.1, 1.0).unwrap();
             let ms = t.elapsed().as_secs_f64() * 1000.0;
             if ms < best.0 {
                 best = (ms, s.rows.clone());

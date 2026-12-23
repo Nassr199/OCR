@@ -3,9 +3,9 @@ package com.abdulrahman.hardsubocr.core
 /**
  * 3.0.52: small networks run on the phone's processor (native/rust: net.rs, reader.rs, letters_of.rs, language.rs, in the
  * letters engine's library): no service, and no library of anyone's. One tells a subtitle's letters from the scene ([shares]);
- * one reads the line, by its picture and the pages made of its letters ([see], [speak]), and gets used to the letters of the
- * work at hand ([learn]); one knows which letters follow which in subtitles ([likely]). Null or 0 whenever the library or a
- * network is not there: the caller then goes on without it.
+ * one reads the line, by its picture and the pages made of its letters ([rows], [see], [speak]), and gets used to the letters
+ * of the work at hand ([learn]); one knows which letters follow which in subtitles ([likely]). Null or 0 whenever the library
+ * or a network is not there: the caller then goes on without it.
  */
 object RustNet {
     /** How much of each pixel of a picture ([w]×[h]) is a letter, tashkeel, the letters' outline: 0 to 255 each. */
@@ -28,17 +28,23 @@ object RustNet {
     fun letters(reader: Long): String = if (reader == 0L) "" else runCatching { nativeLetters(reader) }.getOrDefault("")
 
     /**
-     * What the reader sees at the places of a line — its [picture], and the pages made of its letters, either of which may be
-     * missing; [tall]: how high the letters are on the first there is —, in a form of its own; null: no row of text.
+     * A line's rows, cut out to be read: its [picture], and the pages made of its letters, either of which may be missing;
+     * [tall]: how high the letters are on the first there is. In a form of its own; null: no row of text.
      */
-    fun see(reader: Long, picture: Pixels, net: SubtitlePage.Page?, shapes: SubtitlePage.Page?, tall: Float): ByteArray? {
-        if (reader == 0L || net == null && shapes == null) return null
+    fun rows(picture: Pixels, net: SubtitlePage.Page?, shapes: SubtitlePage.Page?, tall: Float): ByteArray? {
+        if (net == null && shapes == null || !RustLetters.usable) return null
         fun ink(p: SubtitlePage.Page?) = p?.let { q -> ByteArray(q.w * q.h) { (q.argb[it] and 255).toByte() } }
-        return one { nativeSee(reader, picture.argb, picture.w, picture.h, ink(net), net?.w ?: 0, net?.h ?: 0, ink(shapes), shapes?.w ?: 0, shapes?.h ?: 0, tall) }
+        return one { nativeRows(picture.argb, picture.w, picture.h, ink(net), net?.w ?: 0, net?.h ?: 0, ink(shapes), shapes?.w ?: 0, shapes?.h ?: 0, tall) }
     }
 
+    /**
+     * What the reader sees at the places of a line's [rows], its letters leant to the left at the top by [lean] of their height
+     * and [wide] times as wide; in a form of its own; null: none of them is of the subtitle.
+     */
+    fun see(reader: Long, rows: ByteArray, lean: Float, wide: Float): ByteArray? = if (reader == 0L) null else one { nativeSee(reader, rows, lean, wide) }
+
     /** How many places each row of what was [seen] has. */
-    fun rows(seen: ByteArray): IntArray {
+    fun places(seen: ByteArray): IntArray {
         fun u(i: Int) = (seen[4 * i].toInt() and 255) or ((seen[4 * i + 1].toInt() and 255) shl 8) or ((seen[4 * i + 2].toInt() and 255) shl 16) or ((seen[4 * i + 3].toInt() and 255) shl 24)
         if (seen.size < 8) return IntArray(0)
         val n = u(0); return if (n !in 1..64 || seen.size < 8 + 4 * n) IntArray(0) else IntArray(n) { u(it + 1) }
@@ -69,7 +75,8 @@ object RustNet {
     @JvmStatic external fun nativeShares(net: Long, argb: IntArray, w: Int, h: Int, letters: ByteArray, marks: ByteArray, outline: ByteArray): Int
     @JvmStatic external fun nativeReader(bytes: ByteArray): Long
     @JvmStatic external fun nativeLetters(reader: Long): String
-    @JvmStatic external fun nativeSee(reader: Long, argb: IntArray, w: Int, h: Int, net: ByteArray?, nw: Int, nh: Int, shapes: ByteArray?, sw: Int, sh: Int, tall: Float): ByteArray?
+    @JvmStatic external fun nativeRows(argb: IntArray, w: Int, h: Int, net: ByteArray?, nw: Int, nh: Int, shapes: ByteArray?, sw: Int, sh: Int, tall: Float): ByteArray?
+    @JvmStatic external fun nativeSee(reader: Long, rows: ByteArray, lean: Float, wide: Float): ByteArray?
     @JvmStatic external fun nativeLanguage(bytes: ByteArray): Long
     @JvmStatic external fun nativeLikely(language: Long, letters: ByteArray, lengths: IntArray): FloatArray?
     @JvmStatic external fun nativeSpeak(reader: Long, top: Long, seen: ByteArray): FloatArray?

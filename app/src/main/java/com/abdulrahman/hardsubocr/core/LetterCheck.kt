@@ -28,20 +28,46 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
     val usable: Boolean get() = reader != 0L && classes > 1
 
-    /** What the network sees of a line — its [picture], and either page of it or both —, in a form of its own (to be kept until the work's letters are known); null: no row of text. */
-    fun see(picture: Pixels, net: SubtitlePage.Page?, shapes: SubtitlePage.Page?): ByteArray? {
+    /** A line's rows — of its [picture], and of either page of it or both —, cut out to be looked at (to be kept while it is in question); null: no row of text. */
+    fun rows(picture: Pixels, net: SubtitlePage.Page?, shapes: SubtitlePage.Page?): ByteArray? {
         val first = net ?: shapes ?: return null
-        return if (usable) RustNet.see(reader, picture, net, shapes, first.tall.toFloat()) else null
+        return if (usable) RustNet.rows(picture, net, shapes, first.tall.toFloat()) else null
     }
 
-    /** What the network's places say of a line: by the network as it is, or by what it learned of the work ([top]). */
-    fun speech(seen: ByteArray, top: Long = 0L): Speech? {
-        val rows = RustNet.rows(seen); val q = RustNet.speak(reader, top, seen) ?: return null
-        return if (rows.isEmpty() || rows.sum() * classes != q.size) null else Speech(DoubleArray(q.size) { q[it].toDouble() }, rows)
+    /**
+     * What the network sees of a line's [rows] at the [look]th look ([LOOKS]), in a form of its own (to be kept until the
+     * work's letters are known); null: no row of the subtitle's.
+     */
+    fun see(rows: ByteArray, look: Int = 0): ByteArray? = if (usable) RustNet.see(reader, rows, LOOKS[look][0], LOOKS[look][1]) else null
+
+    /** What the network's places say of a line, in all the looks it took at it: by the network as it is, or by what it learned of the work ([top]). */
+    fun speech(seen: List<ByteArray>, top: Long = 0L): Speech? = seen.mapNotNull { v ->
+        val rows = RustNet.places(v); val q = RustNet.speak(reader, top, v)
+        if (q == null || rows.isEmpty() || rows.sum() * classes != q.size) null else Heard(DoubleArray(q.size) { q[it].toDouble() }, rows)
+    }.takeIf { it.isNotEmpty() }?.let { Speech(it) }
+
+    /**
+     * What the app's reader makes of a line. It looks at it once, or three times over, its letters upright and leaning: what it
+     * takes for another letter at one look it seldom does at all of them.
+     */
+    inner class Speech internal constructor(private val looks: List<Heard>) {
+        private val known = HashMap<List<Int>, Double>()
+
+        /** How likely it is that the shapes are the letters [y] (natural logarithm), over all the looks. */
+        fun score(y: IntArray): Double = known.getOrPut(y.asList()) {
+            val v = looks.map { it.likely(y) }; val m = v.max()
+            m + Math.log(v.sumOf { Math.exp(it - m) } / v.size)
+        }
+
+        /** What the reader itself reads there, the likeliest first: each look's best reading, and its next best ones. */
+        val heard: List<String> by lazy {
+            if (looks.size == 1) looks[0].heard
+            else looks.flatMap { it.heard }.distinctBy { lettersOf(it).asList() }.sortedByDescending { score(lettersOf(it)) }.take(READINGS * looks.size)
+        }
     }
 
-    /** The places of a line, right to left, row after row ([rows]: how many each has): every class's probability at each. */
-    inner class Speech internal constructor(private val p: DoubleArray, private val rows: IntArray) {
+    /** The places of a line at one look, right to left, row after row ([rows]: how many each has): every class's probability at each. */
+    inner class Heard internal constructor(private val p: DoubleArray, private val rows: IntArray) {
         /** Spaces and stops as nothing, and no probability of nothing at all. */
         private val folded = DoubleArray(p.size).also { o ->
             for (at in p.indices step classes) {
@@ -50,15 +76,12 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
                 o[at] = none.coerceAtLeast(FLOOR)
             }
         }
-        private val known = HashMap<List<Int>, Double>()
 
         /**
          * How likely it is that the shapes are the letters [y] (natural logarithm): every way of laying them along the places.
          * A row may be another text of the picture: it is passed over, at a price that is the same for all ([OTHER_ROW]).
          */
-        fun score(y: IntArray): Double = known.getOrPut(y.asList()) { likely(y) }
-
-        private fun likely(y: IntArray): Double {
+        fun likely(y: IntArray): Double {
             val s = 2 * y.size + 1; var a = DoubleArray(s); var b = DoubleArray(s); var sum = 0.0; var from = 0
             a[0] = 1.0
             for (n in rows) {
@@ -141,8 +164,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         }
     }
 
-    /** What the places of a line speak for, given as they are ([rows]: how many places each row has). */
-    internal fun speechOf(p: DoubleArray, vararg rows: Int) = Speech(p, rows)
+    /** What the places of a line speak for, given as they are ([rows]: how many places each row has), one look or several. */
+    internal fun speechOf(p: DoubleArray, vararg rows: Int) = Speech(listOf(Heard(p, rows)))
+    internal fun speechOf(vararg looks: Pair<DoubleArray, IntArray>) = Speech(looks.map { Heard(it.first, it.second) })
 
     /** A row's classes, as they are seen from the right, as the text they are: numbers and foreign words run the other way. */
     private fun textOf(y: List<Int>): String {
@@ -307,6 +331,12 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     }
 
     companion object {
+        /**
+         * The reader's looks at a row: how far its letters are leant to the left at the top, and how much wider they are made.
+         * The first is the one it reads best by itself; the others are taken where Google reads something else.
+         */
+        private val LOOKS = arrayOf(floatArrayOf(0.1f, 1.12f), floatArrayOf(0f, 1f), floatArrayOf(0.2f, 1f))
+        val looks: Int get() = LOOKS.size
         /** What a row costs that is taken for another text of the picture (natural logarithm). */
         @JvmField var OTHER_ROW = -9.0
         /** What the shapes' word is worth, and the language's, beside that of what was read. */
@@ -389,22 +419,22 @@ class Language(private val net: Long) {
  */
 class VideoLetters(private val reader: Long, internal val check: LetterCheck = LetterCheck(reader), private val store: SeenStore? = null) : java.io.Closeable {
     /**
-     * A line read: what the network has [seen] of it, what each look at it read, the [text] kept so far; [sure]: nothing else
+     * A line read: what the network has [seen] of it, at one look or more, what each of Google's looks at it read, the [text] kept so far; [sure]: nothing else
      * came near it, and it can teach; [settled]: all that was read and seen of it is that; [colour]: its letters' (r, g, b).
      */
-    class Line(val key: String, val seen: ByteArray, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val settled: Boolean, val colour: IntArray? = null)
+    class Line(val key: String, val seen: List<ByteArray>, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val settled: Boolean, val colour: IntArray? = null)
 
-    /** A line as it is kept: what was seen of it here, or in the [store] ([at]: where). */
-    private class Kept(val seen: ByteArray?, val at: LongArray?, val key: String, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val settled: Boolean, val colour: IntArray?)
+    /** A line as it is kept: what was seen of it, look by look, here or in the [store] ([at]: where). */
+    private class Kept(val seen: List<ByteArray>?, val at: List<LongArray>?, val key: String, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val settled: Boolean, val colour: IntArray?)
     private val lines = java.util.Collections.synchronizedMap(LinkedHashMap<String, Kept>())
     val size: Int get() = lines.size
 
     fun add(line: Line) {
-        val at = store?.let { s -> runCatching { s.put(line.seen) }.getOrNull() }
+        val at = store?.let { s -> runCatching { line.seen.map { s.put(it) } }.getOrNull() }
         lines[line.key] = Kept(if (at == null) line.seen else null, at, line.key, line.looks, line.text, line.sure, line.settled, line.colour)
     }
 
-    private fun seenOf(k: Kept): ByteArray? = k.seen ?: runCatching { k.at?.let { store!!.get(it) } }.getOrNull()
+    private fun seenOf(k: Kept): List<ByteArray>? = k.seen ?: runCatching { k.at?.map { store!!.get(it) } }.getOrNull()
 
     /** A line's reading now, and what it was. */
     class Revised(val key: String, val text: String, val was: String)
@@ -424,7 +454,7 @@ class VideoLetters(private val reader: Long, internal val check: LetterCheck = L
         if (teach.size >= ENOUGH) for (h in 0..1) {
             val part = teach.filterIndexed { i, _ -> i % 2 != h }.let { p -> if (p.size <= MOST) p else List(MOST) { p[it * p.size / MOST] } }
             val seen = ArrayList<ByteArray>(); val letters = ArrayList<ShortArray>()
-            for (i in part) { val y = check.classesOf(all[i].text); if (y.isNotEmpty()) seenOf(all[i])?.let { seen.add(it); letters.add(y) } }
+            for (i in part) { val y = check.classesOf(all[i].text); if (y.isNotEmpty()) seenOf(all[i])?.firstOrNull()?.let { seen.add(it); letters.add(y) } }
             tops[h] = RustNet.learn(reader, seen.toTypedArray(), letters.toTypedArray(), STEPS, BATCH, RATE, KEEP)
         }
         try {
