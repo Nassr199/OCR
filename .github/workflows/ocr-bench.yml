@@ -1,6 +1,6 @@
 name: Rows of subtitles to teach the reader with (tools/letters)
 
-# The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
+# (2) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
 on:
   push:
     branches: [ "ocr-bench" ]
@@ -53,7 +53,7 @@ jobs:
         run: |
           mkdir -p /tmp/out && cd tools/letters
           export PATH=/tmp/py/bin:$PATH
-          for p in 0 1 2 3; do ( for q in 0 1; do n=$((PART * 8 + p * 2 + q)); python rows3.py /tmp/out/r_$n.pkl 2500 $((50000 + n)); done ) & done
+          for p in 0 1 2 3; do ( for q in 0 1 2; do n=$((PART * 12 + p * 3 + q)); python rows3.py /tmp/out/r_$n.pkl 2500 $((50000 + n)); done ) & done
           wait
           ls -la /tmp/out
       - uses: actions/upload-artifact@v4

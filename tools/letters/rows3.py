@@ -4,7 +4,7 @@ the sentences are subtitles' own ($LETTERS/lines.txt, by lines.py), made-up word
 import sys, os, json, time, re, mmap, struct, pickle, inspect, numpy as np, cv2, torch
 import gen, gen2, recgen; from gen import R; from recreal import groups; from nets import Net3
 torch.set_num_threads(1); cv2.setNumThreads(1); HALF = 'avx512_bf16' in open('/proc/cpuinfo').read()       # half precision where the processor has it
- IDX = recgen.IDX; HT, TALL, SX, D2T = 48, 24, 1.25, 31
+IDX = recgen.IDX; HT, TALL, SX, D2T = 48, 24, 1.25, 31
 def closer(path):
     """The closer as the app has it (native/rust/src/net.rs): its steps in the order export.py wrote them."""
     b = open(path, 'rb').read(); at = 4; n, also = struct.unpack_from('<HH', b, at); at += 4 + 2 * also; got = []
