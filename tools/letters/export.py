@@ -39,9 +39,14 @@ def reader3(n, letters):
         x = w.step(2, x, w.step(1, w.step(1, w.step(9, x, 0, even(b.n2)), 0, flat(b.f1, 2)), 0, flat(b.f2)))
     w.step(9, x, 0, even(n.ln)); net = w.bytes(); a = letters.encode(); t = n.head.weight.shape[1]
     return b'HSR3' + struct.pack('<III', len(a), len(net), t) + a + net + n.head.weight.detach().numpy().astype(np.float16).tobytes() + n.head.bias.detach().numpy().astype(np.float16).tobytes()
+def language(c):
+    """The network of subtitles' language (words3.LM): native/rust/src/language.rs."""
+    w = c['w']; a = lambda k: w[k].float().numpy().astype(np.float16).tobytes(); n, e = w['e.weight'].shape
+    return b'HSL1' + struct.pack('<4I', n, e, c['h'], w['p.weight'].shape[0]) + b''.join(a(k) for k in ('e.weight', 'r.weight_ih_l0', 'r.weight_hh_l0', 'r.bias_ih_l0', 'r.bias_hh_l0', 'p.weight', 'p.bias', 'o.weight', 'o.bias'))
 if __name__ == '__main__':
     c = torch.load(f"{os.environ.get('LETTERS', '.')}/{sys.argv[1]}.pt")
-    if 'cfg' in c:
+    if 'h' in c: b = language(c)
+    elif 'cfg' in c:
         import recgen; from train3 import load; b = reader3(load(f"{os.environ.get('LETTERS', '.')}/{sys.argv[1]}.pt").eval(), recgen.CH)
     elif 't' in c:
         import recgen; from nets import Rec; n = Rec(len(recgen.CH) + 1, c['c'], c['t']); n.load_state_dict(c['w']); n.eval(); b = reader(n, recgen.CH)

@@ -7,6 +7,7 @@
 //! first difference ([jni] and VideoScanner).
 
 pub mod jni;
+pub mod language;
 pub mod letters;
 pub mod letters_of;
 pub mod net;

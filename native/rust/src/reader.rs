@@ -22,9 +22,10 @@ pub struct Reader {
     pub letters: String,
 }
 
-/// What was seen at the places of a line, right to left, a row after a row: `traits` bytes each, less 128, times `by`.
+/// What was seen at the places of a line, right to left, a row after a row (`rows`: how many places each has): `traits` bytes
+/// each, less 128, times `by`.
 pub struct Seen {
-    pub places: usize,
+    pub rows: Vec<usize>,
     pub by: f32,
     pub seen: Vec<u8>,
 }
@@ -78,6 +79,7 @@ impl Reader {
     pub fn see(&self, picture: Picture, net: Option<Page>, shapes: Option<Page>, tall: f32) -> Option<Seen> {
         let f = self.top.traits;
         let mut all: Vec<f32> = Vec::new();
+        let mut places = Vec::new();
         for (w, d) in rows(picture, net, shapes, tall) {
             let p = self.net.run(Planes { c: 5, h: HIGH, w: w.div_ceil(4) * 4, d })?.into_iter().next()?;
             if p.h != 1 || p.c != f {
@@ -90,13 +92,15 @@ impl Reader {
             // a row of foreign letters — the credits a subtitle lies over — is no part of the subtitle
             if self.foreign(&all[from..]) {
                 all.truncate(from);
+            } else {
+                places.push((all.len() - from) / f);
             }
         }
         if all.is_empty() {
             return None;
         }
         let most = all.iter().fold(1e-6f32, |a, v| a.max(v.abs()));
-        Some(Seen { places: all.len() / f, by: most / 127.0, seen: all.iter().map(|v| ((v / most * 127.0).round() + 128.0) as u8).collect() })
+        Some(Seen { rows: places, by: most / 127.0, seen: all.iter().map(|v| ((v / most * 127.0).round() + 128.0) as u8).collect() })
     }
 
     /// Whether most letters of what was seen are Latin ones (the class «L»: three or more, and twice as many as all others).
@@ -157,8 +161,9 @@ pub fn bands(page: Page, other: Option<Page>, tall: f32) -> Vec<Band> {
         y0: f32,
         y1: f32,
         ink: usize,
-        // its letters' own bounds
+        // its letters' own bounds, and the middle of each times its ink
         b: [f32; 4],
+        at: f32,
     }
     let mut big = letters(page, tall);
     big.sort_by_key(|s| std::cmp::Reverse(s.n));
@@ -171,9 +176,25 @@ pub fn bands(page: Page, other: Option<Page>, tall: f32) -> Vec<Band> {
                 r.y0 = r.y0.min(y0.max(r.y0 - tall / 4.0));
                 r.y1 = r.y1.max(y1.min(r.y1 + tall / 4.0));
                 r.ink += s.n;
+                r.at += s.n as f32 * (y0 + y1) / 2.0;
                 r.b = [r.b[0].min(x0), r.b[1].min(y0), r.b[2].max(x1), r.b[3].max(y1)];
             }
-            _ => rows.push(Row { y0, y1, ink: s.n, b: [x0, y0, x1, y1] }),
+            _ => rows.push(Row { y0, y1, ink: s.n, b: [x0, y0, x1, y1], at: s.n as f32 * (y0 + y1) / 2.0 }),
+        }
+    }
+    // letters that hang low stand beside no other: they are of the row whose middle is near theirs — two rows' are farther apart than a letter is high
+    rows.sort_by_key(|r| std::cmp::Reverse(r.ink));
+    let mut k = 1;
+    while k < rows.len() {
+        let mid = |r: &Row| r.at / r.ink as f32;
+        match (0..k).find(|&j| (mid(&rows[j]) - mid(&rows[k])).abs() < tall * 0.7) {
+            Some(j) => {
+                let q = rows.remove(k);
+                let r = &mut rows[j];
+                (r.y0, r.y1, r.ink, r.at) = (r.y0.min(q.y0), r.y1.max(q.y1), r.ink + q.ink, r.at + q.at);
+                r.b = [r.b[0].min(q.b[0]), r.b[1].min(q.b[1]), r.b[2].max(q.b[2]), r.b[3].max(q.b[3])];
+            }
+            None => k += 1,
         }
     }
     let most = rows.iter().map(|r| r.ink).max().unwrap_or(0);
@@ -347,6 +368,9 @@ mod tests {
         let r = bands(Page { px: &p, w: 200, h: 120 }, None, 30.0);
         assert_eq!(r, vec![Band { x0: 20.0 - 18.0, x1: 98.0 + 18.0, mid: 36.0 }, Band { x0: 30.0 - 18.0, x1: 110.0 + 18.0, mid: 85.0 }]);
         assert!(bands(Page { px: &page(50, 40, &[]), w: 50, h: 40 }, None, 20.0).is_empty());
+        // «ضي»: a word that hangs under its row's others is of that row
+        let p = page(200, 80, &[[20, 20, 80, 44], [84, 20, 92, 44], [100, 34, 150, 62]]);
+        assert_eq!(bands(Page { px: &p, w: 200, h: 80 }, None, 28.0).len(), 1);
     }
 
     #[test]
