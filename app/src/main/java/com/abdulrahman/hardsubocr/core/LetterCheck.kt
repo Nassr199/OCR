@@ -53,9 +53,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
          */
         internal fun more(z: IntArray, y: IntArray, worth: DoubleArray): Double {
             val letters = z.size - y.size; val shapes = shapely(z) - shapely(y); var v = 0.0
-            val part = letters != 0 && maxOf(z.size, y.size) <= SHORT && (if (letters > 0) within(y, z) else within(z, y))
+            val part = partOf(z, y)
             for ((i, p) in pages.withIndex()) if (worth[i] > 0) {
-                val lost = lacks[i] || part; val by = if (lost) letters else shapes; val little = if (lost) 0.0 else LOST
+                val by = if (part != 0) part else if (lacks[i]) letters else shapes; val little = if (part != 0 || lacks[i]) 0.0 else LOST
                 v += worth[i] * (p.score(z) - p.score(y)).coerceIn(if (by > 0) -little else -MOST, if (by < 0) little else MOST)
             }
             return v
@@ -266,6 +266,15 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
     private fun strange(text: String): Double = words?.let { Lexicon.strange(text, it) } ?: 0.0
 
+    /**
+     * Of two readings of a short line, the one is the other with letters lost: 1, [z] is the whole, -1, [y] is; 0: neither.
+     * (Foreign words beside it — the names of a film's makers in the same colour — are another text.)
+     */
+    private fun partOf(z: IntArray, y: IntArray): Int {
+        val a = z.filter { charOf[it] != 'L' }.toIntArray(); val b = y.filter { charOf[it] != 'L' }.toIntArray()
+        return if (a.size == b.size || maxOf(a.size, b.size) > SHORT) 0 else if (a.size > b.size) (if (within(b, a)) 1 else 0) else if (within(a, b)) -1 else 0
+    }
+
     /** The letters [a], but for their dots, are some of [b]'s, in their order. */
     private fun within(a: IntArray, b: IntArray): Boolean {
         var j = 0
@@ -285,10 +294,16 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
      */
     private fun backed(looks: List<Look>): Double = looks.groupBy { it.of }.entries.sumOf { (of, l) -> (when (of) { Look.NET -> BY_NET; Look.SHAPES -> BY_SHAPES; else -> BY_PICTURE }) + AGAIN * (l.size - 1) }
 
-    /** Where a look read [l], what it has at the place [b] of [y]: 1 the letters [new], -1 those of [y], 0 others. */
-    private fun stands(l: IntArray, y: IntArray, b: IntArray, new: IntArray): Int {
-        for (d in apart(y, l)) if (d[0] <= b[1] && d[1] >= b[0]) return if (d[0] == b[0] && d[1] == b[1] && l.copyOfRange(d[2], d[3]).contentEquals(new)) 1 else 0
-        return -1
+    /**
+     * Where a look read [l], what it has at the place [b] of [y]: 1 the letters [new], -1 those of [y], 0 others. Where a
+     * word would be left out, a look that has another there speaks for a word all the same.
+     */
+    internal fun stands(l: IntArray, y: IntArray, b: IntArray, new: IntArray): Int {
+        val differ = apart(y, l).filter { it[0] <= b[1] && it[1] >= b[0] }; val d = differ.firstOrNull() ?: return -1
+        if (d[0] == b[0] && d[1] == b[1] && l.copyOfRange(d[2], d[3]).contentEquals(new)) return 1
+        if (new.isNotEmpty() || b[1] - b[0] < 3) return 0
+        val none = differ.sumOf { q -> val over = minOf(q[1], b[1]) - maxOf(q[0], b[0]); if (over > 0) maxOf(0, over - (q[3] - q[2])) else 0 }
+        return if (none * 2 <= b[1] - b[0]) -1 else 0
     }
 
     /** What one look at a line read: its [text], and [of] what. */

@@ -78,6 +78,18 @@ class LetterCheckTest {
     }
 
     /** What the network alone sees is not taken: a letter no reader read is not in the line. */
+    /** «هو عن بوني»: read «هو من» by one look, «هو عن . ني» by another, and left out by the picture's alone. */
+    @Test fun a_word_is_left_out_by_those_who_saw_none() {
+        val y = ids("هوعنبونيشو"); val word = intArrayOf(0, 4, 0, 0); val none = IntArray(0)
+        assertEquals(1, check.stands(ids("بونيشو"), y, word, none))
+        assertEquals(-1, check.stands(y, y, word, none))
+        assertEquals(-1, check.stands(ids("هومنبونيشو"), y, word, none))
+        assertEquals(-1, check.stands(ids("هوعننيشو"), y, word, none))
+        assertEquals("one letter of it speaks for neither", 0, check.stands(ids("هبونيشو"), y, word, none))
+        // one letter for another is no word
+        val z = ids("نعم"); assertEquals(1, check.stands(ids("عم"), z, intArrayOf(0, 1, 0, 0), none)); assertEquals(0, check.stands(ids("لعم"), z, intArrayOf(0, 1, 0, 0), none))
+    }
+
     @Test fun letters_nobody_read_are_not_taken() {
         val r = check.agreed(listOf(net("أدعوها"), shapes("أدعوها")), page("ألعوها"))!!
         assertEquals("أدعوها", r.text); assertTrue(r.changes.isEmpty())
