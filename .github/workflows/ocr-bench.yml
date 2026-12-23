@@ -44,6 +44,7 @@ jobs:
         with: { name: w0, path: /tmp/out/w.pt, retention-days: 3 }
   round1:
     needs: begin
+    if: always() && needs.begin.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -79,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "r1-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
   mean1:
-    needs: round1
+    needs: [begin, round1]
     if: always() && needs.begin.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -113,6 +114,7 @@ jobs:
         with: { name: w1, path: /tmp/out/w.pt, retention-days: 3 }
   round2:
     needs: mean1
+    if: always() && needs.mean1.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -148,7 +150,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "r2-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
   mean2:
-    needs: round2
+    needs: [mean1, round2]
     if: always() && needs.mean1.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -182,6 +184,7 @@ jobs:
         with: { name: w2, path: /tmp/out/w.pt, retention-days: 3 }
   round3:
     needs: mean2
+    if: always() && needs.mean2.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -217,7 +220,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "r3-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
   mean3:
-    needs: round3
+    needs: [mean2, round3]
     if: always() && needs.mean2.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -251,6 +254,7 @@ jobs:
         with: { name: w3, path: /tmp/out/w.pt, retention-days: 3 }
   round4:
     needs: mean3
+    if: always() && needs.mean3.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -286,7 +290,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "r4-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
   mean4:
-    needs: round4
+    needs: [mean3, round4]
     if: always() && needs.mean3.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -320,6 +324,7 @@ jobs:
         with: { name: w4, path: /tmp/out/w.pt, retention-days: 3 }
   round5:
     needs: mean4
+    if: always() && needs.mean4.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -355,7 +360,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "r5-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
   mean5:
-    needs: round5
+    needs: [mean4, round5]
     if: always() && needs.mean4.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
