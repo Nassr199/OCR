@@ -114,10 +114,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -249,24 +253,46 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
 // ============================================================================ surfaces
 
 /**
- * A card as a slab of glass over the app's background: a translucent fill that lets the background's
- * glow through, a faint sheen at the top, and a hairline rim lit from above.
+ * A card as a slab of liquid glass (glass-card.tsx): translucent tinted surface over the app's
+ * ambient aura with a luminous top reflection sheen, subtle inner edge depth, crisp hairline
+ * border, and directional Glisse specular bezel shine on upper-left and lower-right corners.
+ * Drawn directly on Canvas (zero nested GraphicsLayer / RenderEffect inside the shell backdrop)
+ * so every screen renders immediately on frame 1 at full frame rate.
  */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
-    val fill = scheme.surfaceContainer.copy(alpha = if (dark) 0.80f else 0.78f)
-    val sheen = Color.White.copy(alpha = if (dark) 0.045f else 0.32f)
-    val rimTop = Color.White.copy(alpha = if (dark) 0.15f else 0.85f)
-    val rimBottom = Color.White.copy(alpha = if (dark) 0.03f else 0.25f)
+    val cardColor = scheme.surfaceContainer
+    val fill = cardColor.copy(alpha = if (dark) 0.78f else 0.74f)
+    val topSheen = Color.White.copy(alpha = if (dark) 0.065f else 0.42f)
+    val bottomShade = Color.Black.copy(alpha = if (dark) 0.14f else 0.03f)
+    val borderCol = if (dark) Color.White.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.82f)
+    val outerEdge = if (dark) Color.Black.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.05f)
+    val shineHigh = Color.White.copy(alpha = if (dark) 0.28f else 0.78f)
+    val shineLow = Color.White.copy(alpha = if (dark) 0.02f else 0.08f)
+    val shineEcho = Color.White.copy(alpha = if (dark) 0.15f else 0.44f)
     return this
         .clip(shape)
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
             drawOutline(outline, fill)
-            drawOutline(outline, Brush.verticalGradient(listOf(sheen, Color.Transparent), 0f, size.height * 0.45f))
-            drawOutline(outline, Brush.verticalGradient(listOf(rimTop, rimBottom)), style = Stroke(1.dp.toPx()))
+            // Luminous top glass sheen fading cleanly into the translucent body.
+            drawOutline(outline, Brush.verticalGradient(listOf(topSheen, Color.Transparent), 0f, size.height * 0.42f))
+            // Subtle lower inner edge depth for physical slab thickness.
+            drawOutline(outline, Brush.verticalGradient(listOf(Color.Transparent, bottomShade), size.height * 0.65f, size.height))
+            // Crisp outer hairline + inner frosted border + directional Glisse specular rim along the exact outline.
+            drawOutline(outline, outerEdge, style = Stroke(1.35.dp.toPx()))
+            drawOutline(outline, borderCol, style = Stroke(0.95.dp.toPx()))
+            drawOutline(
+                outline,
+                Brush.linearGradient(
+                    listOf(shineHigh, shineLow, shineEcho),
+                    Offset.Zero,
+                    Offset(size.width, size.height)
+                ),
+                style = Stroke(1.15.dp.toPx())
+            )
         }
 }
 
@@ -654,6 +680,19 @@ fun CheckLine(text: String, color: Color = Good) {
     }
 }
 
+/** 3.0.51: a point about how something works: its name, and what it does in a sentence. */
+@Composable
+fun PointLine(title: String, text: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+        Box(Modifier.padding(top = 8.dp).size(7.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(swashTitle(title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Hint(text)
+        }
+    }
+}
+
 /** Counter tile; a changed value slides in. */
 @Composable
 fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
@@ -807,7 +846,7 @@ fun SliderRow(
             Text(swashTitle(title), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Text(valueLabel, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-        Slider(
+        LiquidSlider(
             value = value,
             onValueChange = onChange,
             valueRange = range,
@@ -920,7 +959,6 @@ fun <T> Segmented(
         corner = 12.dp,
         growX = 0.05f,
         growY = 0.22f,
-        base = scheme.surfaceContainer,
         background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
     ) {
         val g = glass
@@ -978,8 +1016,7 @@ fun <T> ChoiceList(items: List<ChoiceItem<T>>, selected: T, enabled: Boolean = t
         holdToDrag = true,
         corner = 14.dp,
         growX = 0.02f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth()) {
             items.forEachIndexed { i, it ->
@@ -1022,6 +1059,8 @@ fun LiquidTiles(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     columns: Int = 2,
+    /** 3.0.46: a last row with fewer tiles spreads them over the whole row (five engines in two columns). */
+    spanLast: Boolean = false,
     onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -1036,11 +1075,11 @@ fun LiquidTiles(
         holdToDrag = true,
         corner = 20.dp,
         growX = 0.05f,
-        growY = 0.06f,
-        base = scheme.surfaceContainer
+        growY = 0.06f
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            tiles.chunked(columns).forEachIndexed { row, chunk ->
+            val rows = tiles.chunked(columns)
+            rows.forEachIndexed { row, chunk ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     chunk.forEachIndexed { col, t ->
                         val i = row * columns + col
@@ -1049,7 +1088,7 @@ fun LiquidTiles(
                             Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
                         ) { onSelect(i) }
                     }
-                    repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                    if (!spanLast || row != rows.lastIndex) repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

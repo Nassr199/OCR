@@ -40,7 +40,10 @@ sealed class OcrError(message: String) : Exception(message) {
     class Cut(message: String, val partial: String) : OcrError(message)
 }
 
-enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION }
+enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION, LOCAL }
+// 3.0.46: LOCAL — a vision model the user brought in (LocalModels.kt), on the phone or on a server of theirs. It is
+// not classic OCR: it follows the AI engines' rules (the original picture, the AI cleaning and merging, the
+// diacritics guard, the cross-check, an unfinished answer never written as the subtitle).
 
 /**
  * Classic OCR (Google Lens, Google Cloud Vision): no prompt, the text exactly as recognised. Both get
@@ -49,12 +52,21 @@ enum class EngineKind { LENS, GEMINI, OPENROUTER, VISION }
 val EngineKind.isClassicOcr: Boolean get() = this == EngineKind.LENS || this == EngineKind.VISION
 
 /**
+ * 3.0.52: what an engine is given to read of an Arabic subtitle: its letters told from the scene first, on the phone
+ * ([PageReader]), or the picture as it is, in one request.
+ */
+enum class ReadingWay { LETTERS, PICTURE }
+
+/** 3.0.48: engines whose answer to the same picture can change (Gemini, OpenRouter): an empty one is read again. */
+val EngineKind.rereadsEmpty: Boolean get() = this == EngineKind.GEMINI || this == EngineKind.OPENROUTER
+
+/**
  * Version of the classic-OCR reading (Lens/Vision request, text assembly, cleaning). Part of their
  * resume-memory identity: bump it whenever any of that changes, so a re-run never replays a reading
  * made by an older version (before 2.7.6 Lens's identity never changed, and every re-run of the same
  * video got its first reading back instantly).
  */
-const val CLASSIC_OCR_VERSION = 8
+const val CLASSIC_OCR_VERSION = 9  // 9 = 3.0.48: tatweel kept, Persian forms mapped, letters trusted only when complete
 
 class PreparedImage(
     val bytes: ByteArray,
@@ -62,8 +74,15 @@ class PreparedImage(
     val width: Int,
     val height: Int,
     /** Image name, only for the diagnostic file. */
-    val name: String = ""
+    val name: String = "",
+    /** 3.0.51: how its subtitle is drawn, where the video engine learned it ([LetterTrack.Line.inks], in this picture's pixels). */
+    val inks: List<IntArray> = emptyList(),
+    /** 3.0.52: for an AI engine asked to read by the letters: the same subtitle's letters alone, black on white, a second picture of the request. */
+    val letters: PreparedImage? = null
 )
+
+/** 3.0.51: a picture's pixels (ARGB). */
+class Pixels(val argb: IntArray, val w: Int, val h: Int)
 
 /** Decoding / scaling / re-encoding lives on the platform side (Bitmap on Android). */
 fun interface ImagePreparer {
@@ -91,6 +110,10 @@ fun interface ImageResampler {
      * (3.0.15): also both views in one picture ([Isolated.both]).
      */
     fun isolate(image: PreparedImage, scale: Float, withPicture: Boolean = false): Isolated? = null
+
+    /** 3.0.51: the picture's pixels, and pixels as a JPEG, for the views made in pure code ([SubtitlePage]). Null: not here. */
+    fun pixels(image: PreparedImage): Pixels? = null
+    fun jpeg(p: Pixels, quality: Int, name: String): PreparedImage? = null
 }
 
 /**

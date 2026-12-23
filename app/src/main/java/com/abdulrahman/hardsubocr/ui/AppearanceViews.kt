@@ -42,6 +42,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -92,9 +96,14 @@ internal fun AppearancePage(s: Settings) {
         if (Appearance.black) Hint("الليلي أسود حقيقي: الخلفية سوداء تمامًا (تُطفأ نقاطها في شاشات OLED) والبطاقات أعلى منها بدرجة، بألوان التصميم نفسها.", Modifier.padding(top = 6.dp, start = 4.dp))
     }
     SettingsCard("التصميم") {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Design.entries.forEach { d ->
-                DesignOrb(d, d == Appearance.design, inUseDark) { Appearance.design = d; s.design = d }
+        // 3.0.36: the orbs sized to the row: on a narrow screen (or a large display size) the five did not
+        // fit, the last was squeezed, and its round ring drawn on a narrow box came out as a capsule
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            val slot = minOf(66.dp, maxWidth / Design.entries.size)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                Design.entries.forEach { d ->
+                    DesignOrb(d, d == Appearance.design, inUseDark, slot) { Appearance.design = d; s.design = d }
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -103,7 +112,161 @@ internal fun AppearancePage(s: Settings) {
         ) { (d, dark, black) -> LookPreview(d, dark, black) }
         Hint("ألوان الحالة (جاهز، يعمل، خطأ) واحدة في كل التصاميم لأنها تحمل معنى.", Modifier.padding(top = 10.dp, start = 4.dp))
     }
+    // 3.0.39: the liquid glass, live: the bar's glass over the look's colours, to touch; how clear it is;
+    // whether a touch lets light in; and the glow behind the pages that the glass bends
+    SettingsCard("الزجاج السائل") {
+        GlassStage(Modifier.fillMaxWidth().padding(top = 4.dp))
+        Spacer(Modifier.height(12.dp))
+        Segmented(
+            com.abdulrahman.hardsubocr.ui.theme.GlassClarity.entries.map { it to it.title },
+            Appearance.clarity
+        ) { Appearance.clarity = it; s.glassClarity = it }
+        Hint(Appearance.clarity.note, Modifier.padding(top = 6.dp, start = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        SwitchRow("ضوء اللمس", "يدخل الضوء إلى الزجاج من حيث تلمسه، ثم يخبو وينتشر", Appearance.touchLight) {
+            Appearance.touchLight = it; s.glassTouchLight = it
+        }
+    }
+    SettingsCard("هالة الخلفية") {
+        Segmented(
+            com.abdulrahman.hardsubocr.ui.theme.Aura.entries.map { it to it.title },
+            Appearance.aura
+        ) { Appearance.aura = it; s.aura = it }
+        Hint(
+            when (Appearance.aura) {
+                com.abdulrahman.hardsubocr.ui.theme.Aura.NONE -> "خلفية بلون واحد، بلا توهج."
+                com.abdulrahman.hardsubocr.ui.theme.Aura.SOFT -> "توهّج خفيف بلوني التصميم في زاويتين."
+                com.abdulrahman.hardsubocr.ui.theme.Aura.VIVID -> "ثلاثة توهّجات بألوان التصميم الثلاثة، يحنيها زجاج الشريط حين تمر تحته."
+            },
+            Modifier.padding(top = 6.dp, start = 4.dp)
+        )
+    }
 }
+
+/**
+ * 3.0.39: the bar's glass, live, over a page in the look's colours: the kit's clear glass of the tabs
+ * and its tinted main button, as clear as chosen; a touch lights them where it lands, the button swells.
+ */
+@Composable
+private fun GlassStage(modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val bar = remember { GlassTouch() }
+    val button = remember { GlassTouch() }
+    GlassTouchClock(bar, small = false)
+    GlassTouchClock(button, small = true)
+    val barParts = rememberGlassParts()
+    val buttonParts = rememberGlassParts(needsSoft = false, needsWide = false)
+    val clarity = Appearance.clarity
+    val page = scheme.background
+    val colours = listOf(scheme.primary, scheme.secondary, scheme.tertiary, scheme.primaryContainer, scheme.secondaryContainer)
+    val ink = scheme.onSurface.copy(alpha = if (dark) 0.42f else 0.34f)
+    val stage: androidx.compose.ui.graphics.drawscope.DrawScope.() -> Unit = {
+        drawRect(page)
+        // the look's colours in slanted bands, and lines of text over them, as a page under the bar
+        rotate(-16f, Offset(size.width / 2f, size.height / 2f)) {
+            val band = size.width * 0.13f
+            for (i in -2..9) {
+                drawRect(colours[((i % colours.size) + colours.size) % colours.size].copy(alpha = 0.9f), Offset(i * band * 1.55f, -size.height), Size(band, size.height * 3f))
+            }
+        }
+        val line = 7.dp.toPx()
+        val gap = 15.dp.toPx()
+        var y = 16.dp.toPx()
+        var k = 0
+        while (y < size.height - 8.dp.toPx()) {
+            val w = size.width * (0.42f + 0.38f * ((k * 37) % 10) / 10f)
+            drawRoundRect(ink, Offset(size.width - 18.dp.toPx() - w, y), Size(w, line), CornerRadius(line / 2f))
+            y += gap
+            k++
+        }
+    }
+    BoxWithConstraints(
+        modifier
+            .height(150.dp)
+            .clip(RoundedCornerShape(22.dp))
+    ) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val barH = 56.dp
+        val gapW = 10.dp
+        val barW = minOf(maxWidth - 40.dp - barH - gapW, 250.dp)
+        val groupW = barW + gapW + barH
+        val wPx = with(density) { maxWidth.toPx() }
+        val hPx = with(density) { maxHeight.toPx() }
+        val barHPx = with(density) { barH.toPx() }
+        val barWPx = with(density) { barW.toPx() }
+        val gapPx = with(density) { gapW.toPx() }
+        val groupPx = barWPx + gapPx + barHPx
+        // the bar at the start (the right in Arabic), the button after it, both in the middle
+        val startX = (wPx - groupPx) / 2f
+        val barC = Offset(if (rtl) wPx - startX - barWPx / 2f else startX + barWPx / 2f, hPx / 2f)
+        val btnC = Offset(if (rtl) startX + barHPx / 2f else wPx - startX - barHPx / 2f, hPx / 2f)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    stage()
+                    drawKitGlass(barParts, barC, Size(barWPx / 2f, barHPx / 2f), barHPx / DESIGN_HEIGHT,
+                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = bar) { stage() }
+                    // Resting tab highlight pill inside the preview bar (matches the live bottom bar).
+                    val pillW = (barWPx - 12.dp.toPx()) / 3f
+                    val pillH = barHPx - 8.dp.toPx()
+                    val firstTabX = if (rtl) barC.x + barWPx / 2f - 6.dp.toPx() - pillW / 2f
+                    else barC.x - barWPx / 2f + 6.dp.toPx() + pillW / 2f
+                    drawRoundRect(
+                        GlassTokens.highlight(dark),
+                        Offset(firstTabX - pillW / 2f, barC.y - pillH / 2f),
+                        Size(pillW, pillH),
+                        CornerRadius(pillH / 2f)
+                    )
+                    val k = 1f + 0.08f * button.press
+                    val kr = barHPx / 2f * 1.08f * 1.15f
+                    drawKitGlass(buttonParts, btnC, Size(barHPx / 2f * k, barHPx / 2f * k), barHPx / DESIGN_HEIGHT,
+                        tintedGlass(button.press, scheme.primary), page, dark, touch = button, small = true,
+                        room = androidx.compose.ui.geometry.Rect(btnC.x - kr, btnC.y - kr, btnC.x + kr, btnC.y + kr),
+                        roomOptics = tintedGlass(1f, scheme.primary))
+                }
+                .stageTouch(barC, barWPx, barHPx, btnC, bar, button)
+        )
+        // the bar's icons over its glass, and the button's
+        Row(
+            Modifier.align(Alignment.Center).width(groupW).height(barH),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(Modifier.width(barW), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                listOf(AppIcons.Subtitles, AppIcons.EditNote, AppIcons.Tune).forEachIndexed { i, icon ->
+                    Icon(icon, null, Modifier.size(24.dp), tint = if (i == 0) scheme.primary else scheme.onSurface)
+                }
+            }
+            Spacer(Modifier.width(gapW))
+            Box(Modifier.size(barH), contentAlignment = Alignment.Center) {
+                Icon(AppIcons.Play, null, Modifier.size(24.dp), tint = scheme.onPrimary)
+            }
+        }
+    }
+}
+
+/** The stage's touch: surface LIGHT on the bar, button GLOW + LIGHT on the button, fixed where the press lands. */
+private fun Modifier.stageTouch(barC: Offset, barW: Float, barH: Float, btnC: Offset, bar: GlassTouch, button: GlassTouch): Modifier =
+    this.pointerInput(barC, btnC, barW, barH) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val onButton = (down.position - btnC).getDistance() <= barH / 2f + 4f
+            val onBar = kotlin.math.abs(down.position.x - barC.x) <= barW / 2f && kotlin.math.abs(down.position.y - barC.y) <= barH / 2f
+            val t = when { onButton -> button; onBar -> bar; else -> null } ?: return@awaitEachGesture
+            val c = if (onButton) btnC else barC
+            if (onButton) t.buttonDown(down.position - c) else t.surfaceDown(down.position - c)
+            try {
+                while (true) {
+                    val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!ch.pressed) break
+                }
+            } finally {
+                t.up()
+            }
+        }
+    }
 
 /** A phone in the look, light or dark, its name and a round mark under it (ticked when in use). */
 @Composable
@@ -149,27 +312,29 @@ private fun PhoneChoice(design: Design, dark: Boolean, black: Boolean, label: St
 
 /** A look as a colour orb (its primary over its secondary and tertiary), its name under it. */
 @Composable
-private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, onClick: () -> Unit) {
+private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, slot: androidx.compose.ui.unit.Dp = 66.dp, onClick: () -> Unit) {
+    // every size in proportion to the slot (66 dp when there is room): the ring stays round at any width
+    val k = slot / 66.dp
     val c = remember(d, dark) { d.scheme(dark) }
     val app = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val lift by animateFloatAsState(if (selected) 1f else 0f, Motion.soft(), label = "orbLift")
     Column(
         Modifier
-            .width(66.dp)
+            .width(slot)
             .pressScale(src)
             .selectable(selected = selected, interactionSource = src, indication = null, role = Role.RadioButton, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.size(58.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(58.dp * k), contentAlignment = Alignment.Center) {
             Box(
                 Modifier
-                    .size(58.dp)
+                    .size(58.dp * k)
                     .border(2.5.dp, app.primary.copy(alpha = lift), CircleShape)
             )
             Box(
                 Modifier
-                    .size(46.dp - 4.dp * lift)
+                    .size((46.dp - 4.dp * lift) * k)
                     .clip(CircleShape)
                     .drawBehind {
                         val r = size.minDimension / 2
@@ -185,11 +350,11 @@ private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, onClick: () -
                 if (selected) {
                     Box(
                         Modifier
-                            .size(22.dp)
+                            .size(22.dp * k)
                             .graphicsLayer { scaleX = lift; scaleY = lift; alpha = lift }
                             .background(c.onPrimary.copy(alpha = 0.92f), CircleShape),
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Filled.Check, null, Modifier.size(15.dp), tint = c.primary) }
+                    ) { Icon(Icons.Filled.Check, null, Modifier.size(15.dp * k), tint = c.primary) }
                 }
             }
         }

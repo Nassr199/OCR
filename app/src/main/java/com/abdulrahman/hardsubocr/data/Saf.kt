@@ -121,6 +121,14 @@ object Saf {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw FileNotFoundException("تعذر فتح $uri")
 
+    /** The first [n] bytes of a file (all of it when it is shorter). */
+    fun readHead(context: Context, uri: Uri, n: Int): ByteArray =
+        context.contentResolver.openInputStream(uri)?.use { s ->
+            val b = ByteArray(n); var at = 0
+            while (at < n) { val k = s.read(b, at, n - at); if (k < 0) break; at += k }
+            b.copyOf(at)
+        } ?: throw FileNotFoundException("تعذر فتح $uri")
+
     /** Writes a file into [folder]. Existing file with the same name is replaced or a new name is picked. */
     fun writeFile(context: Context, folder: FolderRef, name: String, mime: String, data: ByteArray, overwrite: Boolean): Uri {
         val cr = context.contentResolver

@@ -1,6 +1,7 @@
 package com.abdulrahman.hardsubocr.core
 
-data class SubEntry(val startMs: Long, val endMs: Long, val text: String)
+/** A subtitle line: its times and text; [info] (3.0.36) what its file format carries beyond them, kept for saving. */
+data class SubEntry(val startMs: Long, val endMs: Long, val text: String, val info: CueInfo? = null)
 
 /**
  * PRO    = merge repeats: neighbours within 350 ms whose texts are >= 90 % similar.

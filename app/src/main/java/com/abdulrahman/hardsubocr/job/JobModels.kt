@@ -18,7 +18,8 @@ sealed class Source {
     data class Image(val uri: Uri, val name: String) : Source()
     data class Folder(val folder: FolderRef) : Source()
     data class Multi(val folders: List<FolderRef>) : Source()
-    data class Video(val uri: Uri, val name: String, val roi: RoiRect) : Source()
+    /** [more]: 3.0.51, further regions of the picture, each followed, read and merged on its own. */
+    data class Video(val uri: Uri, val name: String, val roi: RoiRect, val more: List<RoiRect> = emptyList()) : Source()
 }
 
 data class JobRequest(
@@ -30,10 +31,6 @@ data class JobRequest(
     val visionKey: String,
     /** Google Vision: DOCUMENT_TEXT_DETECTION (true) or TEXT_DETECTION. */
     val visionDocument: Boolean = true,
-    /** Google Lens: extra looks at suspicious pictures. */
-    val lensMultiView: Boolean = true,
-    /** Google Lens: also read the subtitle's letters alone (3.0.14). */
-    val lensLetters: Boolean = true,
     /** Google Vision OCR model ("" = builtin/stable). */
     val visionModel: String = "",
     val geminiModel: String,
@@ -56,6 +53,8 @@ data class JobRequest(
     val analyzeEvery: Int,
     val videoMode: VideoMode,
     val videoEngine: VideoEngine,
+    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there. */
+    val topAtTop: Boolean = true,
     val gpu: Boolean,
     /** 3.0.34: the letters engine's per-frame stage in Rust, checked against Kotlin while it scans. */
     val rust: Boolean = true,
@@ -65,10 +64,18 @@ data class JobRequest(
     val lang: SubLang,
     val profile: AiProfile?,
     val enhance: Boolean,
+    /** 3.0.52: the subtitle's letters told from the scene first, or the picture as it is. */
+    val reading: com.abdulrahman.hardsubocr.core.ReadingWay = com.abdulrahman.hardsubocr.core.ReadingWay.PICTURE,
     val mediaHigh: Boolean,
     val stabilize: Boolean,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */
-    val aiCrossCheck: Boolean = true
+    val aiCrossCheck: Boolean = false,
+    /** 3.0.46: the local model chosen, where it runs and, on a server, where the server is (its key is never logged). */
+    val localModel: com.abdulrahman.hardsubocr.core.LocalModel? = null,
+    val localRuntime: com.abdulrahman.hardsubocr.core.LocalRuntime = com.abdulrahman.hardsubocr.core.LocalRuntime.DEVICE,
+    val localServerUrl: String = "",
+    val localServerModel: String = "",
+    val localServerKey: String = ""
 )
 
 /** One line of the live log; [id] keeps the list smooth when new lines arrive. */
@@ -124,6 +131,8 @@ data class JobOutput(
     val info: String? = null,
     /** Video "images only" mode: number of subtitle images written. */
     val imagesSaved: Int = 0,
+    /** 3.0.52: the folder those images are in, to be read next from the result. */
+    val savedImages: FolderRef? = null,
     /** 3.0.14: «استخراج كامل»: its subtitle images (RGBImages, TXTImages), offered for deleting on the result. */
     val images: List<FolderRef> = emptyList(),
     val imageCount: Int = 0,

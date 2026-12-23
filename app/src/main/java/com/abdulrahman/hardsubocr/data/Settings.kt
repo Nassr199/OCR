@@ -5,8 +5,15 @@ import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.CleanMode
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
+import com.abdulrahman.hardsubocr.core.LlmNative
+import com.abdulrahman.hardsubocr.core.LocalAccel
+import com.abdulrahman.hardsubocr.core.LocalModel
+import com.abdulrahman.hardsubocr.core.LocalPromptMode
+import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
@@ -33,6 +40,8 @@ data class RoiRect(val left: Float, val top: Float, val right: Float, val bottom
         val b = maxOf(top, bottom).coerceIn(0f, 1f)
         return if (r - l < 0.02f || b - t < 0.02f) DEFAULT else RoiRect(l, t, r, b)
     }
+
+    fun span() = Regions.Span(top, bottom)
 
     companion object {
         val DEFAULT = RoiRect(0.02f, 0.70f, 0.98f, 0.98f)
@@ -99,27 +108,97 @@ class Settings(context: Context) {
         set(v) = putBool("vision_document", v)
 
     /**
-     * Google Lens / Vision text shape: false (default) = as on screen (lines, dialogue dashes,
-     * punctuation); true = one line without tashkeel (the PRO program's cleaning).
+     * 3.0.52: what the engine is given: the subtitle's letters told from the scene first, or the picture as it is. One choice
+     * for Google Lens and Vision (their reading gains by it), one for the AI engines (the picture, unless chosen).
+     */
+    var readingClassic: ReadingWay
+        get() = enumOf("reading_classic", ReadingWay.LETTERS)
+        set(v) = put("reading_classic", v.name)
+    var readingAi: ReadingWay
+        get() = enumOf("reading_ai", ReadingWay.PICTURE)
+        set(v) = put("reading_ai", v.name)
+    fun readingFor(kind: EngineKind): ReadingWay = when {
+        subLang != SubLang.ARABIC || kind == EngineKind.LOCAL -> ReadingWay.PICTURE
+        kind.isClassicOcr -> readingClassic
+        else -> readingAi
+    }
+
+    /**
+     * Google Lens / Vision text shape: as on screen (lines, dialogue dashes, punctuation, tashkeel). 3.0.48: the
+     * one-line choice without tashkeel (the PRO program's cleaning) is gone — the text is kept as it is drawn.
      */
     var classicOneLine: Boolean
-        get() = sp.getBoolean("classic_one_line", false)
-        set(v) = putBool("classic_one_line", v)
-
-    /** Google Lens: extra looks at a picture whose first reading is suspicious (ClassicViews). */
-    var lensMultiView: Boolean
-        get() = sp.getBoolean("lens_multiview", true)
-        set(v) = putBool("lens_multiview", v)
-
-    /** 3.0.14: Google Lens also reads each picture's subtitle letters alone (a second request). */
-    var lensLetters: Boolean
-        get() = sp.getBoolean("lens_letters", true)
-        set(v) = putBool("lens_letters", v)
+        get() = false
+        @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
     /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
     var visionModel: String
         get() = str("vision_model", "")
         set(v) = put("vision_model", v.trim())
+
+    // 3.0.46: local models (core/LocalModels.kt) — the models brought in (their files are in the app's models
+    // folder, LocalModelStore), the one chosen, and where it runs
+    var localModels: List<LocalModel>
+        get() = LocalModel.listFromJson(sp.getString("local_models", null))
+        set(v) = put("local_models", LocalModel.listToJson(v))
+
+    var localModelId: String
+        get() = str("local_model", "")
+        set(v) = put("local_model", v)
+
+    /** The chosen model, if it is still there. */
+    val localModel: LocalModel?
+        get() = localModelId.let { id -> localModels.firstOrNull { it.id == id } }
+
+    var localRuntime: LocalRuntime
+        get() = enumOf("local_runtime", if (LlmNative.available) LocalRuntime.DEVICE else LocalRuntime.SERVER)
+        set(v) = put("local_runtime", v.name)
+
+    /** A server of the user's: its address (http://192.168.1.5:8080), the model's name there, an optional key. */
+    /** 3.0.47: where the phone's model computes (LocalAccel). */
+    var localAccel: LocalAccel
+        get() = enumOf("local_accel", LocalAccel.AUTO)
+        set(v) = put("local_accel", v.name)
+
+    /** 3.0.47: the GPU or NPU ended the model's process once: AUTO keeps to the CPU until the user picks a device again. */
+    var localAccelFailed: Boolean
+        get() = sp.getBoolean("local_accel_failed", false)
+        set(v) = putBool("local_accel_failed", v)
+
+    /** A model download handed to the system's download manager (LocalModelStore.Download), until it is in. */
+    var localDownload: String?
+        get() = sp.getString("local_download", null)
+        set(v) = put("local_download", v)
+
+    /** Local models' «التحقق المزدوج»: withdrawn with the AI engines' in 3.0.47 (always off). */
+    var localCrossCheck: Boolean
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
+
+    var localServerUrl: String
+        get() = str("local_server_url", "")
+        set(v) = put("local_server_url", v.trim())
+
+    var localServerModel: String
+        get() = str("local_server_model", "")
+        set(v) = put("local_server_model", v.trim())
+
+    var localServerKey: String
+        get() = SecureStore.decrypt(sp.getString("local_server_key", null))
+        set(v) = put("local_server_key", SecureStore.encrypt(v.trim()))
+
+    /** On a server: which known model it is (its own instructions), or "" for another model (the AI engines' instruction). */
+    var localServerPreset: String
+        get() = str("local_server_preset", "")
+        set(v) = put("local_server_preset", v)
+
+    var localServerPrompt: LocalPromptMode
+        get() = enumOf("local_server_prompt", LocalPromptMode.AS_WRITTEN)
+        set(v) = put("local_server_prompt", v.name)
+
+    var localServerCustom: String
+        get() = str("local_server_custom", "")
+        set(v) = put("local_server_custom", v)
 
     var geminiModel: String
         get() = str("gemini_model", GeminiEngine.DEFAULT_MODEL).ifBlank { GeminiEngine.DEFAULT_MODEL }
@@ -172,9 +251,10 @@ class Settings(context: Context) {
         get() = sp.getString("last_error_report", null)
         set(v) = put("last_error_report", v)
 
+    /** 3.0.48: removing every mark from the subtitle is gone — the text is kept as it is drawn. */
     var stripDiacritics: Boolean
-        get() = sp.getBoolean("strip_diacritics", false)
-        set(v) = putBool("strip_diacritics", v)
+        get() = false
+        @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
     var bom: Boolean
         get() = sp.getBoolean("bom", true)
@@ -201,15 +281,88 @@ class Settings(context: Context) {
         get() = enumOf("theme_design", com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE)
         set(v) = put("theme_design", v.name)
 
+    /** 3.0.39: the glass of the bar ([com.abdulrahman.hardsubocr.ui.theme.GlassClarity]), the light of a touch, the glow behind the pages. */
+    var glassClarity: com.abdulrahman.hardsubocr.ui.theme.GlassClarity
+        get() = enumOf("glass_clarity", com.abdulrahman.hardsubocr.ui.theme.GlassClarity.BALANCED)
+        set(v) = put("glass_clarity", v.name)
+
+    var glassTouchLight: Boolean
+        get() = sp.getBoolean("glass_touch_light", true)
+        set(v) = putBool("glass_touch_light", v)
+
+    var aura: com.abdulrahman.hardsubocr.ui.theme.Aura
+        get() = enumOf("theme_aura", com.abdulrahman.hardsubocr.ui.theme.Aura.SOFT)
+        set(v) = put("theme_aura", v.name)
+
+    /** 3.0.45: the guided setup was seen (finished or put off): it no longer opens by itself. */
+    var setupDone: Boolean
+        get() = sp.getBoolean("setup_done", false)
+        set(v) = putBool("setup_done", v)
+
     /** 3.0.29: the dark is the night's true black (OLED). */
     var themeBlack: Boolean
         get() = sp.getBoolean("theme_black", false)
         set(v) = putBool("theme_black", v)
 
-    var rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
-        get() = if (!sp.contains("srt_rtl_mode") && sp.getBoolean("srt_rtl", false)) com.abdulrahman.hardsubocr.core.Rtl.Mode.UNICODE
-        else enumOf("srt_rtl_mode", com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE)
-        set(v) = put("srt_rtl_mode", v.name)
+    /**
+     * 3.0.36: no right-to-left fix is written into an extraction's file any more: Subtitle Edit's tools
+     * are used by hand in the editor (on the lines chosen), as Subtitle Edit does. The old choice is not
+     * applied (its key is left as it was).
+     */
+    val rtlMode: com.abdulrahman.hardsubocr.core.Rtl.Mode
+        get() = com.abdulrahman.hardsubocr.core.Rtl.Mode.NONE
+
+    /**
+     * 3.0.36: Subtitle Edit's «Right-to-left mode» in the editor (Se.Settings.Appearance.RightToLeft):
+     * on, the lines and the video show a line with right-to-left letters as a right-to-left reader sees
+     * it (the video's subtitle through FixRtlViaUnicodeChars, as Subtitle Edit's player); off, as a
+     * left-to-right layout lays it out. On by default here, the app being Arabic first.
+     */
+    /**
+     * 3.0.38: the editor's «Right-to-left mode» (Subtitle Edit's), off by default: off, every line laid out
+     * as players lay it out (from the left) — the file as it will be seen; on, an Arabic line laid out for
+     * an Arabic reader, in the list and on the video. A key of its own: 3.0.36's (on by default) is not read.
+     */
+    var editorRtl: Boolean
+        get() = sp.getBoolean("editor_rtl_view", false)
+        set(v) = putBool("editor_rtl_view", v)
+
+    /**
+     * 3.0.36: Subtitle Edit's «Auto convert to UTF-8 on open»: a subtitle file in an old encoding (such as
+     * 1256: Arabic (Windows)) is read in it and saved as UTF-8, with or without its BOM by [bom]. On by
+     * default (Subtitle Edit: off), as the editor always saved UTF-8; off: saved in its own encoding.
+     */
+    var autoConvertToUtf8: Boolean
+        get() = sp.getBoolean("auto_convert_utf8", true)
+        set(v) = putBool("auto_convert_utf8", v)
+
+    /** 3.0.36: Subtitle Edit's find settings (Se.Settings.Edit.Find): whole word, the kind of match, the last 10 searches. */
+    var findWholeWord: Boolean
+        get() = sp.getBoolean("find_whole_word", false)
+        set(v) = putBool("find_whole_word", v)
+    var findMode: com.abdulrahman.hardsubocr.core.FindReplace.Mode
+        get() = enumOf("find_mode", com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseInsensitive)
+        set(v) = put("find_mode", v.name)
+    var findHistory: List<String>
+        get() = sp.getString("find_history", null)?.split('\u001F')?.filter { it.isNotEmpty() } ?: emptyList()
+        set(v) = put("find_history", v.joinToString("\u001F"))
+
+    /** 3.0.36: Subtitle Edit's synchronization settings (SeSync), with its defaults. */
+    var syncAdjustMs: Int
+        get() = sp.getInt("sync_adjust_ms", 100)
+        set(v) = putInt("sync_adjust_ms", v)
+    var syncScope: com.abdulrahman.hardsubocr.core.SyncTools.Scope
+        get() = enumOf("sync_scope", com.abdulrahman.hardsubocr.core.SyncTools.Scope.ALL)
+        set(v) = put("sync_scope", v.name)
+    var syncSpeedPercent: Float
+        get() = sp.getFloat("sync_speed", 100f)
+        set(v) = putFloat("sync_speed", v)
+    var syncFrameFrom: Float
+        get() = sp.getFloat("sync_frame_from", 23.976f)
+        set(v) = putFloat("sync_frame_from", v)
+    var syncFrameTo: Float
+        get() = sp.getFloat("sync_frame_to", 25f)
+        set(v) = putFloat("sync_frame_to", v)
 
     var resume: Boolean
         get() = sp.getBoolean("resume", true)
@@ -273,6 +426,19 @@ class Settings(context: Context) {
         set(v) {
             putFloat("roi_l", v.left); putFloat("roi_t", v.top); putFloat("roi_r", v.right); putFloat("roi_b", v.bottom)
         }
+
+    /** 3.0.51: the regions beside [roi], in their order ("l,t,r,b;l,t,r,b"): empty = the one region, as always. */
+    var moreRois: List<RoiRect>
+        get() = str("roi_more", "").split(';').mapNotNull { one ->
+            val v = one.split(',').mapNotNull { it.toFloatOrNull() }
+            if (v.size == 4) RoiRect(v[0], v[1], v[2], v[3]).normalized() else null
+        }.take(Regions.MAX - 1)
+        set(v) = put("roi_more", v.joinToString(";") { "${it.left},${it.top},${it.right},${it.bottom}" })
+
+    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there. */
+    var topAtTop: Boolean
+        get() = sp.getBoolean("roi_top_at_top", true)
+        set(v) = putBool("roi_top_at_top", v)
 
     var subLang: SubLang
         get() = enumOf("sub_lang", SubLang.ARABIC)
@@ -362,7 +528,8 @@ class Settings(context: Context) {
      * text-form choice of 2.7.8–2.7.9 is gone; a value saved then ("ai_style") is no longer read.
      */
     fun profileFor(kind: EngineKind): AiProfile? = when (kind) {
-        EngineKind.GEMINI, EngineKind.OPENROUTER -> AiProfile.V26
+        // 3.0.46: a local model reads as the AI engines do (the original picture, their cleaning and merging)
+        EngineKind.GEMINI, EngineKind.OPENROUTER, EngineKind.LOCAL -> AiProfile.V26
         EngineKind.LENS, EngineKind.VISION -> null
     }
 
@@ -392,16 +559,25 @@ class Settings(context: Context) {
      */
     fun enhanceFor(kind: EngineKind): Boolean = !kind.isClassicOcr
 
-    /** Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus). */
+    /**
+     * Gemini/OpenRouter: each image read from two pictures, a third deciding when they differ (AiConsensus).
+     * 3.0.47: withdrawn — the user found it spoiled readings that one reading of the picture got right. Always off;
+     * a saved value is no longer read.
+     */
     var aiCrossCheck: Boolean
-        get() = sp.getBoolean("ai_cross_check", true)
-        set(v) = putBool("ai_cross_check", v)
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 
     fun stabilizeFor(kind: EngineKind): Boolean = !kind.isClassicOcr && subLang == SubLang.ARABIC && cleanModeFor(kind) != CleanMode.PRO &&
         (profileFor(kind)?.stabilize ?: false)
 
     /** Lens and Vision share the "classic OCR" setting. */
-    fun workersFor(kind: EngineKind): Int = if (kind.isClassicOcr) workersLens else workersAi
+    fun workersFor(kind: EngineKind): Int = when {
+        kind.isClassicOcr -> workersLens
+        // on the phone one model reads one picture at a time (more workers would only wait for it)
+        kind == EngineKind.LOCAL && localRuntime == LocalRuntime.DEVICE -> 1
+        else -> workersAi
+    }
 
     /** Detailed on-device diagnostic log (sent by the user when something goes wrong). */
     var diagnostics: Boolean

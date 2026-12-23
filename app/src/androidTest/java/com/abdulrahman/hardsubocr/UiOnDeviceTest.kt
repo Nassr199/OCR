@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -55,7 +56,11 @@ class UiOnDeviceTest {
 
     private fun shot(name: String) {
         Thread.sleep(400)
-        val b: Bitmap? = inst.uiAutomation.takeScreenshot()
+        var b: Bitmap? = inst.uiAutomation.takeScreenshot()
+        if (b == null) {
+            Thread.sleep(700)
+            b = inst.uiAutomation.takeScreenshot()
+        }
         if (b != null) File(inst.targetContext.filesDir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
         report.append("shot ").append(name).append(": ").append(b != null).append('\n')
         File(inst.targetContext.filesDir, "ui_result.txt").writeText(report.toString())
@@ -121,6 +126,22 @@ class UiOnDeviceTest {
      * The activity on screen now. Not ActivityScenario.onActivity after the start: it waits for the main
      * thread to be idle first, and a screen with a video on it need not ever be.
      */
+    /**
+     * 3.0.45: the activity made anew after a change of the screen's density (the test's activity is recreated; the
+     * app's own is not): waits for one other than [before] to be resumed — on the emulator a new activity can take
+     * more than the few seconds this test slept, and content set on the old one left the new one blank.
+     */
+    private fun awaitNew(before: ComponentActivity?, ms: Long = 20_000): ComponentActivity? {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            val a = current()
+            if (a != null && a !== before) return a
+            Thread.sleep(300)
+        }
+        note("no new activity in $ms ms")
+        return current()
+    }
+
     private fun current(): ComponentActivity? {
         var a: ComponentActivity? = null
         inst.runOnMainSync {
@@ -149,10 +170,13 @@ class UiOnDeviceTest {
         val a = current() ?: return
         var n = 0
         val l = android.view.ViewTreeObserver.OnDrawListener { n++ }
+        val f0 = com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames
+        val g0 = com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws
+        val e0 = com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.addOnDrawListener(l) }
         Thread.sleep(ms)
         inst.runOnMainSync { a.window.decorView.viewTreeObserver.removeOnDrawListener(l) }
-        note("draws while still ($label, ${ms} ms): $n")
+        note("draws while still ($label, ${ms} ms): $n; glass spring frames ${com.abdulrahman.hardsubocr.ui.GlassDebug.springFrames - f0}, glass drawn ${com.abdulrahman.hardsubocr.ui.GlassDebug.glassDraws - g0}, effects made ${com.abdulrahman.hardsubocr.ui.GlassDebug.effectsMade - e0}")
     }
 
     /** Frames the app has drawn so far, all its windows (a dialog's too), as `dumpsys gfxinfo` counts them. */
@@ -179,6 +203,8 @@ class UiOnDeviceTest {
      */
     private fun send(e: MotionEvent) { inst.uiAutomation.injectInputEvent(e, true); e.recycle() }
 
+    private var lastTapRect = ""
+
     /** A quick tap (down, up 40 ms later) at the middle of the lowest text on screen that reads [label] (the bar's). */
     private fun tapText(label: String): Boolean {
         val r = android.graphics.Rect()
@@ -193,14 +219,38 @@ class UiOnDeviceTest {
         }
         walk(inst.uiAutomation.rootInActiveWindow, 0)
         val node = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
-            ?: return false.also { note("no «$label» among: ${seen.joinToString(" | ")}") }
+            ?: return false.also { lastTapRect = ""; note("no «$label» among: ${seen.joinToString(" | ")}") }
         node.getBoundsInScreen(r)
+        lastTapRect = "[${r.left},${r.top}-${r.right},${r.bottom}]"
         val p = r.exactCenterX() to r.exactCenterY()
         val down = SystemClock.uptimeMillis()
         send(touch(MotionEvent.ACTION_DOWN, down, listOf(p)))
         Thread.sleep(40)
         send(touch(MotionEvent.ACTION_UP, down, listOf(p)))
         return true
+    }
+
+    /** Whether some text on screen reads [label]. */
+    private fun hasText(label: String): Boolean {
+        var found = false
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60 || found) return
+            if (n.text?.toString() == label || n.contentDescription?.toString() == label) found = true
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        return found
+    }
+
+    /** 3.0.39: waits (up to [ms]) for text reading [label] to come on screen (a sheet slides in at its own pace). */
+    private fun waitText(label: String, ms: Long = 12_000): Boolean {
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            if (hasText(label)) return true
+            Thread.sleep(300)
+        }
+        note("«$label» did not come in $ms ms")
+        return false
     }
 
     /** One finger from [from] to [to] in [steps] moves. */
@@ -236,16 +286,25 @@ class UiOnDeviceTest {
         assertTrue("no clip pushed", clip.exists())
         var tab by mutableStateOf(Tab.EXTRACT)
         var roi by mutableStateOf(false)
+        // 3.0.45: the guided setup over the shell, at this step (-1: closed)
+        var setup by mutableStateOf(-1)
         var vm: MainViewModel? = null
         val scenario = ActivityScenario.launch(ComponentActivity::class.java)
         val show: (ComponentActivity) -> Unit = { act ->
             val model = ViewModelProvider(act)[MainViewModel::class.java]
             vm = model
+            // 3.0.45: edge to edge, as MainActivity draws (the bars over the app, not black bands beside it)
+            act.enableEdgeToEdge()
             act.setContent {
+                // 3.0.45: the window at the screen's full rate, as MainActivity asks for it
+                com.abdulrahman.hardsubocr.ui.ScreenRateEffect()
                 AppTheme {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                         if (roi) RoiScreen(model, onBack = {})
                         else Shell(model, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {})
+                        if (setup >= 0) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            com.abdulrahman.hardsubocr.ui.SetupFlow(model, onClose = { setup = -1 }, startStep = setup)
+                        }
                     }
                 }
             }
@@ -256,13 +315,26 @@ class UiOnDeviceTest {
             Thread.sleep(6000)
             shot("dev_1_home")
             drawsWhileStill("home")
+            // 3.0.39: the same with each part of the glass taken away, to see which keeps the screen drawing
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "no glass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "no tabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b },
+                "no button" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b }
+            )) {
+                inst.runOnMainSync { set(true) }
+                Thread.sleep(2500)
+                drawsWhileStill("home, $label")
+                inst.runOnMainSync { set(false) }
+                Thread.sleep(1500)
+            }
+            drawsWhileStill("home again")
             // 3.0.30: quick taps on the bar's tabs choose them (3.0.29 moved only with a swipe)
             for ((label, want) in listOf("المعالجة" to Tab.PROCESS, "الإعدادات" to Tab.SETTINGS, "الاستخراج" to Tab.EXTRACT)) {
                 val found = tapText(label)
-                Thread.sleep(1200)
+                Thread.sleep(1500)
                 var now: Tab? = null
                 inst.runOnMainSync { now = tab }
-                note("tap $label: found=$found tab=$now ok=${now == want}")
+                note("tap $label: found=$found tab=$now ok=${now == want} at=$lastTapRect")
             }
             // 3.0.30: Vision with no key: the step card's button opens the key dialog; nothing redraws under it
             inst.runOnMainSync { vm!!.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
@@ -320,9 +392,56 @@ class UiOnDeviceTest {
                 send(touch(MotionEvent.ACTION_UP, down, listOf(to)))
                 Thread.sleep(1200)
                 shot("dev_1f_page_gone")
+                // 3.0.39: Appearance's liquid glass card (the bar's glass live over the look's colours)
+                if (tapText("المظهر")) {
+                    Thread.sleep(2500)
+                    repeat(2) {
+                        val x = dm.widthPixels * 0.5f
+                        val t0 = SystemClock.uptimeMillis()
+                        send(touch(MotionEvent.ACTION_DOWN, t0, listOf(x to dm.heightPixels * 0.8f)))
+                        for (k in 1..12) {
+                            send(touch(MotionEvent.ACTION_MOVE, t0, listOf(x to dm.heightPixels * (0.8f - 0.5f * k / 12f))))
+                            Thread.sleep(16)
+                        }
+                        send(touch(MotionEvent.ACTION_UP, t0, listOf(x to dm.heightPixels * 0.3f)))
+                        Thread.sleep(900)
+                    }
+                    Thread.sleep(1500)
+                    shot("dev_1g_appearance_glass")
+                    inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    Thread.sleep(1200)
+                }
                 inst.runOnMainSync { tab = Tab.EXTRACT }
                 Thread.sleep(800)
             }
+            // 3.0.45 (early: the end of this test is past the step's time on the emulator): the settings list scrolled
+            // to its end — it runs on under the navigation bar, edge to edge — then the guided setup, two steps
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(1500)
+            run {
+                val dm = inst.targetContext.resources.displayMetrics
+                val x = dm.widthPixels * 0.5f
+                repeat(3) {
+                    drag(x to dm.heightPixels * 0.75f, x to dm.heightPixels * 0.25f)
+                    Thread.sleep(700)
+                }
+                Thread.sleep(1500)
+                shot("dev_9a_settings_bottom")
+            }
+            inst.runOnMainSync { tab = Tab.EXTRACT; setup = 0 }
+            waitText("اختبار المعالج الرسومي")
+            Thread.sleep(2000)
+            shot("dev_9b_setup_processing")
+            // the second step opened as it would be after «التالي» (the tree of the screen is read late on the
+            // emulator, so the button is not looked for by its text): the setup closed and opened at that step
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(600)
+            inst.runOnMainSync { setup = 1 }
+            Thread.sleep(3500)
+            shot("dev_9c_setup_merge")
+            note("setup: shown")
+            inst.runOnMainSync { setup = -1 }
+            Thread.sleep(800)
             // the editor with the clip linked, a line open at 12 s
             inst.runOnMainSync {
                 val m = vm!!
@@ -401,7 +520,47 @@ class UiOnDeviceTest {
             Thread.sleep(1500)
             report.append("playhead: ").append(vm!!.editor.playheadMs).append(" playing line: ").append(vm!!.editor.playing).append('\n')
             shot("dev_2_editor_video")
+            // 3.0.39: the paused picture after a seek, with each part of the glass taken away (on the emulator
+            // a grid crossed the picture with the glass on): which part, if any, has to do with it
+            for ((label, set) in listOf<Pair<String, (Boolean) -> Unit>>(
+                "noglass" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = b },
+                "notabs" to { b -> com.abdulrahman.hardsubocr.ui.PerfProbe.noTabs = b; com.abdulrahman.hardsubocr.ui.PerfProbe.noAction = b },
+                "glass" to { _ -> }
+            )) {
+                inst.runOnMainSync { set(true); vm!!.editor.selected = 1 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 2_600..4_700 }
+                Thread.sleep(2500)
+                shot("dev_2s_seek_$label")
+                inst.runOnMainSync { set(false); vm!!.editor.selected = 2 }
+                waitFor(10_000) { (vm!!.editor.playheadMs ?: 0) in 4_800..7_100 }
+                Thread.sleep(1500)
+            }
             drawsWhileStill("editor, video paused")
+
+            // 3.0.36: a subtitle longer than the video: lines past its end are said under the bar, not drawn past it
+            inst.runOnMainSync { val e = vm!!.editor; e.insertAt(300_000); e.insertAt(600_000); e.insertAt(900_000); e.selected = 2 }
+            Thread.sleep(1200)
+            shot("dev_2b_editor_lines_after_end")
+            inst.runOnMainSync { val e = vm!!.editor; e.undo(); e.undo(); e.undo(); e.selected = 2 }
+            Thread.sleep(800)
+
+            // 3.0.42/43: custom live-refracting Liquid Glass playback speed selector (replaces Material DropdownMenu)
+            if (tapText("1×")) {
+                note("tap 1× at=$lastTapRect")
+                if (waitText("1.5×")) {
+                    Thread.sleep(700)
+                    shot("dev_2c_speed_sheet")
+                    tapText("1.5×")
+                    if (waitText("1.5×")) {
+                        Thread.sleep(500)
+                        if (tapText("1.5×") && waitText("سرعة التشغيل")) {
+                            tapText("1×")
+                            waitText("1×")
+                            Thread.sleep(500)
+                        }
+                    }
+                }
+            }
 
             // a finger moves the subtitle up a third of the picture
             val r = videoRect()
@@ -428,6 +587,58 @@ class UiOnDeviceTest {
             inst.runOnMainSync { vm!!.editor.fullscreen = false }
             Thread.sleep(1200)
 
+            // 3.0.36/43: no line open; Tools sheet stays open when returning from any tool opened via Tools
+            inst.runOnMainSync { vm!!.editor.selected = null }
+            Thread.sleep(1000)
+            shot("dev_5a_editor_no_line")
+            if (tapText("المزيد")) {
+                waitText("التحرير"); waitText("تحديد الكل"); Thread.sleep(800)
+                shot("dev_5b_editor_menu")
+                if (tapText("اتجاه النص")) {
+                    waitText("إغلاق"); Thread.sleep(800); shot("dev_5c_editor_direction")
+                    tapText("إغلاق")
+                    val backToToolsRtl = waitText("تحديد الكل")
+                    note("return-to-tools after rtl: $backToToolsRtl")
+                    Thread.sleep(700)
+                }
+                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) {
+                    waitText("إلغاء"); Thread.sleep(800); shot("dev_5d_editor_save_as")
+                    tapText("إلغاء")
+                    val backToToolsSave = waitText("تحديد الكل")
+                    note("return-to-tools after saveAs: $backToToolsSave")
+                    Thread.sleep(700)
+                }
+                val madeBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.made
+                val openedBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened
+                if (tapText("مزامنة التوقيت")) {
+                    waitText("رجوع"); Thread.sleep(1200)
+                    shot("dev_5e_editor_sync")
+                    tapText("رجوع")
+                    val backToToolsSync = waitText("تحديد الكل")
+                    note("return-to-tools after sync: $backToToolsSync")
+                    Thread.sleep(700)
+                }
+                if (tapText("مزامنة بالنقاط")) {
+                    waitText("عبر ترجمة أخرى"); Thread.sleep(1000)
+                    shot("dev_5e2_point_sync")
+                    if (tapText("كم أصبحت جميلة يا فتاة")) {
+                        waitText("حفظ النقطة"); Thread.sleep(800)
+                        shot("dev_5e3_set_sync_point")
+                        tapText("إلغاء"); Thread.sleep(600)
+                    }
+                    tapText("رجوع")
+                    val backToToolsPt = waitText("تحديد الكل")
+                    note("return-to-tools after pointSync: $backToToolsPt")
+                    Thread.sleep(600)
+                }
+                // Dismiss Tools sheet back to editor
+                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                waitText("المزيد"); Thread.sleep(600)
+                note("sync+pointsync mpv reuse: made=${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - madeBeforeSync} opened=${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - openedBeforeSync} playhead=${vm!!.editor.playheadMs}")
+            }
+            if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
+            waitFor(30_000) { vm!!.editor.playheadMs != null }
+
             // a phone on its side: the lines beside the video
             note("to landscape")
             current().let { a -> inst.runOnMainSync { a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE } }
@@ -435,7 +646,53 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             waitFor(30_000) { vm!!.editor.playheadMs != null }
             Thread.sleep(2500)
+            val landRectNoLine = videoRect()
+            note("land video rect (no line): " + landRectNoLine?.joinToString())
             shot("dev_6_editor_land")
+            // 3.0.36/42/43: Tools command palette + landscape Save As dialog (bounded width, all 3 formats visible)
+            uiFrames("editor tools land open") {
+                if (tapText("المزيد")) waitText("تحديد الكل")
+            }
+            Thread.sleep(600)
+            shot("dev_6a_editor_tools_land")
+            if (tapText("حفظ باسم") || tapText("حفظ في ملف")) {
+                waitText("إلغاء"); Thread.sleep(800)
+                shot("dev_6h_save_as_land")
+                tapText("إلغاء")
+                waitText("تحديد الكل")
+                Thread.sleep(600)
+            }
+            uiFrames("editor tools land close") {
+                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            }
+            waitText("المزيد")
+            Thread.sleep(800)
+            // 3.0.42: opening a line in landscape MUST NOT shrink or resize the video (constant-height LineStrip)
+            inst.runOnMainSync { vm!!.editor.selected = 2 }
+            Thread.sleep(1800)
+            val landRectLineOpen = videoRect()
+            note("land video rect (line open): " + landRectLineOpen?.joinToString() + " same=" + landRectNoLine.contentEquals(landRectLineOpen))
+            shot("dev_6e_editor_land_line")
+            inst.runOnMainSync { vm!!.editor.selected = null }
+            waitText("المزيد")
+            Thread.sleep(700)
+            // 3.0.42/43: Point Sync via Other Subtitle in landscape (verify CTA button full height & return to Tools)
+            if (tapText("المزيد") && waitText("مزامنة بالنقاط")) {
+                Thread.sleep(400)
+                if (tapText("مزامنة بالنقاط") && waitText("عبر ترجمة أخرى")) {
+                    Thread.sleep(600)
+                    tapText("عبر ترجمة أخرى")
+                    waitText("اختيار ملف ترجمة مرجعي")
+                    Thread.sleep(700)
+                    shot("dev_6f_point_sync_other_land")
+                    tapText("رجوع")
+                    waitText("تحديد الكل")
+                    Thread.sleep(500)
+                    inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    waitText("المزيد")
+                    Thread.sleep(700)
+                }
+            }
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }
             Thread.sleep(2000)
@@ -443,19 +700,38 @@ class UiOnDeviceTest {
             run {
                 val px = inst.targetContext.resources.displayMetrics.widthPixels.coerceAtLeast(inst.targetContext.resources.displayMetrics.heightPixels)
                 val dpi = (px * 160f / 834f).toInt()
+                val before = current()
                 inst.uiAutomation.executeShellCommand("wm density $dpi").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
+                Thread.sleep(1500)
+                awaitNew(before)?.let { a -> inst.runOnMainSync { show(a) } }
                 Thread.sleep(2500)
                 note("834 dp wide: density $dpi for $px px")
                 shot("dev_6c_extract_land_834")
+                // 3.0.42: standalone SRT in landscape twoPane shows smart EditorOverviewPane (no illogical link-images CTA)
+                inst.runOnMainSync {
+                    vm!!.editor.unlinkVideo()
+                    vm!!.editor.selected = null
+                    tab = Tab.EDITOR
+                }
+                waitText("فتح فيديو للمعاينة")
+                Thread.sleep(900)
+                shot("dev_6g_editor_overview_land")
+                // 3.0.44: standalone SRT in landscape twoPane with cue open: action dock unclipped down to bottom edge
+                inst.runOnMainSync { vm!!.editor.selected = 2 }
+                waitText("دمج")
+                Thread.sleep(800)
+                shot("dev_6i_editor_two_pane_line_land")
                 inst.runOnMainSync { tab = Tab.SETTINGS }
                 Thread.sleep(1500)
                 shot("dev_6d_settings_land_834")
+                val at834 = current()
                 inst.uiAutomation.executeShellCommand("wm density reset").close()
-                Thread.sleep(3500)
-                current()?.let { a -> inst.runOnMainSync { show(a) } }
-                inst.runOnMainSync { tab = Tab.EDITOR }
+                Thread.sleep(1500)
+                awaitNew(at834)?.let { a -> inst.runOnMainSync { show(a) } }
+                inst.runOnMainSync {
+                    vm!!.editor.linkVideo(Uri.fromFile(clip), "clip.mp4")
+                    tab = Tab.EDITOR
+                }
                 Thread.sleep(2500)
             }
 
@@ -467,6 +743,65 @@ class UiOnDeviceTest {
             current()?.let { a -> inst.runOnMainSync { show(a) } }
             Thread.sleep(7000)
             shot("dev_7_region")
+            // 3.0.39: the glass in the dark: black-tinted clear glass over a dark page
+            inst.runOnMainSync { roi = false; com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK }
+            Thread.sleep(2500)
+            inst.runOnMainSync { tab = Tab.EXTRACT }
+            Thread.sleep(3000)
+            shot("dev_8_dark_home")
+            // Real finger held on the selected tab in OLED Night mode (exact scenario of the reported touch-light bug).
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = true }
+            Thread.sleep(1800)
+            run {
+                val r = android.graphics.Rect()
+                var targetPoint: Pair<Float, Float>? = null
+                repeat(4) {
+                    if (targetPoint != null) return@repeat
+                    val nodes = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+                    fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+                        if (n == null || depth > 60) return
+                        if (n.text?.toString() == "الاستخراج") nodes += n
+                        for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+                    }
+                    walk(inst.uiAutomation.rootInActiveWindow, 0)
+                    val target = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
+                    if (target != null) {
+                        target.getBoundsInScreen(r)
+                        targetPoint = r.exactCenterX() to r.exactCenterY()
+                    } else {
+                        Thread.sleep(400)
+                    }
+                }
+                val dm = inst.targetContext.resources.displayMetrics
+                val p = targetPoint ?: (dm.widthPixels * 0.80f to dm.heightPixels - 58f * dm.density)
+                note("dark tab press at: ${p.first.toInt()},${p.second.toInt()} foundNode=${targetPoint != null}")
+                val downAt = SystemClock.uptimeMillis()
+                send(touch(MotionEvent.ACTION_DOWN, downAt, listOf(p)))
+                Thread.sleep(320)
+                shot("dev_8d_dark_tab_pressed")
+                send(touch(MotionEvent.ACTION_UP, downAt, listOf(p)))
+                Thread.sleep(1500)
+            }
+            inst.runOnMainSync {
+                com.abdulrahman.hardsubocr.ui.theme.Appearance.black = true
+                vm!!.editor.selected = 2
+                tab = Tab.EDITOR
+            }
+            waitText("المزيد")
+            Thread.sleep(1200)
+            shot("dev_8b_dark_editor")
+            // 3.0.42: OLED dark-mode live-refracting Liquid Glass EditorToolsSheet
+            if (tapText("المزيد") && waitText("تحديد الكل")) {
+                Thread.sleep(900)
+                shot("dev_8e_dark_tools")
+                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                Thread.sleep(900)
+            }
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false }
+            inst.runOnMainSync { tab = Tab.SETTINGS }
+            Thread.sleep(3000)
+            shot("dev_8c_dark_settings")
+            inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM }
         } finally {
             File(ctx.filesDir, "ui_result.txt").writeText(report.toString())
             current().let { a -> inst.runOnMainSync { a?.finish() } }

@@ -20,6 +20,8 @@ import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.data.VideoMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Srt
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
@@ -79,11 +81,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ engine
     var engine by mutableStateOf(s.engine)
         private set
+
+    /** 3.0.46: the «محلي» engine — local models (LocalModelsUi). */
+    val local = LocalModelsUi(app, s, viewModelScope) { message = it }
     var geminiKey by mutableStateOf(s.geminiKey)
     var openRouterKey by mutableStateOf(s.openRouterKey)
     var visionKey by mutableStateOf(s.visionKey)
     var visionDocument by mutableStateOf(s.visionDocument)
         private set
+
+    /** 3.0.52: what the engine is given to read ([ReadingWay]): one choice for Lens and Vision, one for Gemini and OpenRouter. */
+    var readingClassic by mutableStateOf(s.readingClassic)
+        private set
+    var readingAi by mutableStateOf(s.readingAi)
+        private set
+
+    fun chooseReading(classic: Boolean, way: ReadingWay) {
+        if (classic) { readingClassic = way; s.readingClassic = way } else { readingAi = way; s.readingAi = way }
+    }
 
     fun chooseVisionDocument(v: Boolean) {
         visionDocument = v; s.visionDocument = v
@@ -91,20 +106,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var visionModel by mutableStateOf(s.visionModel)
         private set
-
-    var lensMultiView by mutableStateOf(s.lensMultiView)
-        private set
-
-    fun chooseLensMultiView(v: Boolean) {
-        lensMultiView = v; s.lensMultiView = v
-    }
-
-    var lensLetters by mutableStateOf(s.lensLetters)
-        private set
-
-    fun chooseLensLetters(v: Boolean) {
-        lensLetters = v; s.lensLetters = v
-    }
 
     fun chooseVisionModel(v: String) {
         visionModel = v; s.visionModel = v
@@ -158,7 +159,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var output by mutableStateOf(FolderRef.parse(s.outputFolder))
         private set
-    var roi by mutableStateOf(s.roi)
+    /** The regions read, in their order: the subtitles' own and (3.0.51) any beside it, such as a second speaker's at the top. */
+    var regions by mutableStateOf(listOf(s.roi) + s.moreRois)
+        private set
+    /** The one being set on the region screen. */
+    var regionAt by mutableStateOf(0)
+        private set
+    val roi: RoiRect get() = regions[regionAt.coerceIn(regions.indices)]
+    var topAtTop by mutableStateOf(s.topAtTop)
         private set
 
     // multi-folder picker dialog
@@ -208,6 +216,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     fun bumpSettings() { settingsVersion++ }
 
+    // 3.0.45: the guided setup (SetupFlow.kt): how videos are processed, how pieces are merged, what becomes of
+    // the subtitle images. Opens by itself once (the first start, and the first start after updating to 3.0.45),
+    // and again from Settings whenever asked.
+    var setupOpen by mutableStateOf(!s.setupDone)
+        private set
+    /** Bumped when the setup saves its choices: the settings pages read them anew. */
+    var setupVersion by mutableStateOf(0)
+        private set
+    fun openSetup() { setupOpen = true }
+    /** Closed, saved or not («لاحقًا» saves nothing): it does not open by itself again. */
+    fun closeSetup() { s.setupDone = true; setupOpen = false }
+    /** The setup's choices, saved as the settings pages save them. Each job reads them when it starts. */
+    fun applySetup(rust: Boolean, gpu: Boolean, merge: Choice, images: com.abdulrahman.hardsubocr.data.ImagesAfter) {
+        s.rust = rust
+        s.gpu = gpu
+        s.mergeChoice = merge
+        chooseImagesAfter(images)
+        setupVersion++
+    }
+
     init {
         s.lastMulti?.split('\u001E')?.mapNotNull { FolderRef.parse(it) }?.forEach { multi.add(MultiRow(it, -1)) }
         folder?.let { refreshFolderCount(it) }
@@ -245,7 +273,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         EngineKind.GEMINI -> geminiKey
         EngineKind.OPENROUTER -> openRouterKey
         EngineKind.VISION -> visionKey
-        EngineKind.LENS -> ""
+        EngineKind.LENS, EngineKind.LOCAL -> ""
     }
 
     fun setKey(e: EngineKind, v: String) {
@@ -253,7 +281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             EngineKind.GEMINI -> geminiKey = v
             EngineKind.OPENROUTER -> openRouterKey = v
             EngineKind.VISION -> visionKey = v
-            EngineKind.LENS -> Unit
+            EngineKind.LENS, EngineKind.LOCAL -> Unit
         }
         if (keyTest?.engine == e) keyTest = null
     }
@@ -262,7 +290,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         EngineKind.GEMINI -> s.geminiKey
         EngineKind.OPENROUTER -> s.openRouterKey
         EngineKind.VISION -> s.visionKey
-        EngineKind.LENS -> ""
+        EngineKind.LENS, EngineKind.LOCAL -> ""
     }
 
     fun deleteKey(e: EngineKind) {
@@ -271,7 +299,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             EngineKind.GEMINI -> { s.geminiKey = ""; fetchedGemini = emptyList() }
             EngineKind.OPENROUTER -> s.openRouterKey = ""
             EngineKind.VISION -> s.visionKey = ""
-            EngineKind.LENS -> Unit
+            EngineKind.LENS, EngineKind.LOCAL -> Unit
         }
         keyTest = null
         keyVersion++
@@ -373,7 +401,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun modelSuggestions(): List<String> = when (engine) {
         EngineKind.GEMINI -> (GeminiEngine.SUGGESTED_MODELS + fetchedGemini).distinct()
         EngineKind.OPENROUTER -> (OpenRouterEngine.SUGGESTED_MODELS + fetchedOpenRouter).distinct()
-        EngineKind.LENS, EngineKind.VISION -> emptyList()
+        EngineKind.LENS, EngineKind.VISION, EngineKind.LOCAL -> emptyList()
     }
 
     fun dismissErrorReport() {
@@ -388,19 +416,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 when (engine) {
                     EngineKind.GEMINI -> {
                         if (geminiKey.isBlank()) {
-                            message = "أدخل Gemini API Key أولاً"; return@launch
+                            message = "أدخل مفتاح Gemini أولاً"; return@launch
                         }
                         fetchedGemini = GeminiEngine.listModels(Net.transport, geminiKey.trim())
-                        message = "✓ تم جلب ${fetchedGemini.size} موديل"
+                        message = "✓ حُدّثت قائمة النماذج (${fetchedGemini.size})"
                     }
                     EngineKind.OPENROUTER -> {
                         fetchedOpenRouter = OpenRouterEngine.listModels(Net.transport)
-                        message = "✓ تم جلب ${fetchedOpenRouter.size} موديل يدعم الصور"
+                        message = "✓ حُدّثت قائمة النماذج التي تقرأ الصور (${fetchedOpenRouter.size})"
                     }
-                    EngineKind.LENS, EngineKind.VISION -> Unit
+                    EngineKind.LENS, EngineKind.VISION, EngineKind.LOCAL -> Unit
                 }
             } catch (e: Exception) {
-                message = "تعذر جلب الموديلات: ${e.message}"
+                message = "تعذّر تحديث قائمة النماذج: ${e.message}"
             } finally {
                 loadingModels = false
             }
@@ -425,6 +453,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val f = Saf.folderFromTree(ctx, uri)
         folder = f; s.lastFolder = f.serialize()
         refreshFolderCount(f)
+    }
+
+    /** 3.0.52: the pictures a job has just saved («حفظ الصور فقط») are the next source, to be read with the engine chosen. */
+    fun readSavedImages(index: Int) {
+        val f = outputs().getOrNull(index)?.savedImages ?: return
+        folder = f; s.lastFolder = f.serialize()
+        refreshFolderCount(f)
+        chooseSource(SourceMode.FOLDER)
     }
 
     private fun refreshFolderCount(f: FolderRef) {
@@ -591,10 +627,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setRoi(r: RoiRect, persist: Boolean) {
-        roi = r
-        if (persist) {
-            s.roi = r.normalized(); recomputeMask()
-        }
+        regions = regions.toMutableList().also { it[regionAt.coerceIn(it.indices)] = r }
+        if (persist) keepRegions()
+    }
+
+    private fun keepRegions() {
+        s.roi = regions[0].normalized()
+        s.moreRois = regions.drop(1).map { it.normalized() }
+        recomputeMask()
+    }
+
+    fun selectRegion(n: Int) {
+        if (n !in regions.indices || n == regionAt) return
+        regionAt = n
+        recomputeMask()
+    }
+
+    /** 3.0.51: one more region, where the picture is still free (the top first), and it is the one being set. */
+    fun addRegion() {
+        if (regions.size >= Regions.MAX) return
+        val at = Regions.place(regions.map { it.normalized().span() })
+        regions = regions + RoiRect(RoiRect.DEFAULT.left, at.top, RoiRect.DEFAULT.right, at.bottom)
+        regionAt = regions.lastIndex
+        keepRegions()
+    }
+
+    fun removeRegion(n: Int) {
+        if (regions.size < 2 || n !in regions.indices) return
+        regions = regions.filterIndexed { k, _ -> k != n }
+        regionAt = regionAt.coerceIn(regions.indices)
+        keepRegions()
+    }
+
+    fun chooseTopAtTop(on: Boolean) {
+        topAtTop = on; s.topAtTop = on
     }
 
     fun chooseLang(l: SubLang) {
@@ -685,9 +751,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (JobManager.isRunning) return "يوجد استخراج قيد التشغيل"
         val imagesOnly = sourceMode == SourceMode.VIDEO && videoMode == VideoMode.FRAMES_ONLY
         if (!imagesOnly) when (engine) {
-            EngineKind.GEMINI -> if (geminiKey.isBlank()) return "أدخل Gemini API Key أولاً"
-            EngineKind.OPENROUTER -> if (openRouterKey.isBlank()) return "أدخل OpenRouter API Key أولاً"
+            EngineKind.GEMINI -> if (geminiKey.isBlank()) return "أدخل مفتاح Gemini أولاً"
+            EngineKind.OPENROUTER -> if (openRouterKey.isBlank()) return "أدخل مفتاح OpenRouter أولاً"
             EngineKind.VISION -> if (visionKey.isBlank()) return "أدخل مفتاح Google Cloud Vision أولاً"
+            EngineKind.LOCAL -> local.notReady()?.let { return it }
             EngineKind.LENS -> Unit
         }
         return when (sourceMode) {
@@ -714,7 +781,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             SourceMode.IMAGE -> image!!.let { Source.Image(it.uri, it.name) }
             SourceMode.FOLDER -> Source.Folder(folder!!)
             SourceMode.MULTI -> Source.Multi(multi.map { it.folder })
-            SourceMode.VIDEO -> video!!.let { Source.Video(it.uri, it.name, roi.normalized()) }
+            SourceMode.VIDEO -> video!!.let { Source.Video(it.uri, it.name, regions[0].normalized(), regions.drop(1).map { m -> m.normalized() }) }
         }
         val e = engine
         val req = JobRequest(
@@ -726,8 +793,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             visionKey = visionKey.trim(),
             visionDocument = visionDocument,
             visionModel = visionModel,
-            lensMultiView = lensMultiView,
-            lensLetters = lensLetters,
             geminiModel = geminiModel.trim(),
             openRouterModel = openRouterModel.trim(),
             thinking = thinking,
@@ -747,6 +812,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             analyzeEvery = s.analyzeEvery,
             videoMode = s.videoMode,
             videoEngine = s.videoEngine,
+            topAtTop = topAtTop,
             gpu = s.gpu,
             rust = s.rust,
             saveClean = s.saveClean,
@@ -754,9 +820,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             lang = s.subLang,
             profile = s.profileFor(e),
             enhance = s.enhanceFor(e),
+            reading = s.readingFor(e),
             mediaHigh = true,
             stabilize = s.stabilizeFor(e),
-            aiCrossCheck = aiCrossCheck
+            // a local model has its own cross-check switch (off by default: LocalModels.kt)
+            aiCrossCheck = if (e == EngineKind.LOCAL) local.crossCheck else aiCrossCheck,
+            localModel = if (e == EngineKind.LOCAL) local.effective else null,
+            localRuntime = local.runtime,
+            localServerUrl = local.serverUrl.trim(),
+            localServerModel = local.serverModel.trim(),
+            localServerKey = if (e == EngineKind.LOCAL) local.serverKey.trim() else ""
         )
         JobManager.start(ctx, req)
     }
@@ -935,9 +1008,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mergeLabel(c: Choice): String = when (c) {
         Choice.AUTO -> "تلقائي (حسب المحرك)"
-        Choice.PRO -> "دمج التكرار الذكي"
-        Choice.STRICT_OR_PRECISE -> "دمج الانقسام فقط (آمن)"
-        Choice.NONE -> "بدون دمج إطلاقًا"
+        Choice.PRO -> "دمج التكرار"
+        Choice.STRICT_OR_PRECISE -> "دمج الانقسام فقط"
+        Choice.NONE -> "بلا دمج"
     }
 
 }

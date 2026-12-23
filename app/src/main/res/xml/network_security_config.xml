@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  3.0.46: a local model on a server of the user's own — llama-server in Termux (http://127.0.0.1:8080) or LM Studio /
+  Ollama on a computer in their network (http://192.168.x.x:port) — is reached over plain http, which Android refuses by
+  default. Addresses inside a home network cannot be listed ahead, so plain http is allowed; every address the app
+  itself uses (Google Lens, Gemini, OpenRouter, Cloud Vision, Hugging Face) is https in its code and stays so.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -58,12 +60,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -81,6 +87,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.RoiRect
 import com.abdulrahman.hardsubocr.ui.theme.Amber
@@ -95,7 +102,8 @@ import kotlin.math.roundToInt
 // Where the subtitles are in the video: the picture with the region on it, a timeline to find a frame
 // that has subtitles (a strip of frames across the video, and steps down to one frame), and the text
 // detector's settings. Display only: what the extraction reads is the region and the two thresholds,
-// exactly as before.
+// exactly as before. 3.0.51: more than one region (Regions.MAX), each read with times of its own; one of
+// them is being set at a time.
 
 /** Smallest region: 4 % of the height, 10 % of the width. */
 private const val MIN_H = 0.04f
@@ -130,6 +138,7 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         RegionPicture(vm, slot, maxPictureHeight = screenH * 0.62f)
+                        RegionTabs(vm)
                         RegionReadout(vm)
                         TimelineCard(vm, slot?.player)
                     }
@@ -150,6 +159,7 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
                 ) {
                     GuideHint()
                     RegionPicture(vm, slot, maxPictureHeight = screenH * 0.55f)
+                    RegionTabs(vm)
                     RegionReadout(vm)
                     Presets(vm)
                     TimelineCard(vm, slot?.player)
@@ -181,7 +191,6 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight
         else -> 16f / 9f
     }.coerceIn(0.3f, 4f)
     val haptic = LocalHapticFeedback.current
-    val roi by rememberUpdatedState(vm.roi)
     var grip by remember { mutableStateOf<Grip?>(null) }
     val measurer = rememberTextMeasurer()
     val overlay = vm.maskOverlay
@@ -213,13 +222,27 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight
                                 val down = awaitFirstDown()
                                 val sw = size.width.toFloat().coerceAtLeast(1f)
                                 val sh = size.height.toFloat().coerceAtLeast(1f)
-                                val start = roi.normalized()
-                                val g = hit(down.position, start, sw, sh, 26.dp.toPx())
+                                var start = vm.roi.normalized()
+                                var g = hit(down.position, start, sw, sh, 26.dp.toPx())
+                                // 3.0.51: outside the region being set, on another one: that one
+                                val other = if (g != Grip.NEW) -1 else vm.regions.indices.indexOfFirst { n ->
+                                    n != vm.regionAt && hit(down.position, vm.regions[n].normalized(), sw, sh, 12.dp.toPx()) != Grip.NEW
+                                }
                                 val moved = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
                                 if (moved == null) {
-                                    // a tap: the video plays or stops
-                                    if (currentEvent.changes.none { it.pressed }) player?.togglePause()
+                                    if (currentEvent.changes.none { it.pressed }) {
+                                        // a tap: another region is the one being set now; elsewhere the video plays or stops
+                                        if (other >= 0) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            vm.selectRegion(other)
+                                        } else player?.togglePause()
+                                    }
                                     return@awaitEachGesture
+                                }
+                                if (other >= 0) {
+                                    vm.selectRegion(other)
+                                    start = vm.roi.normalized()
+                                    g = hit(down.position, start, sw, sh, 26.dp.toPx())
                                 }
                                 grip = g
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -236,13 +259,13 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight
                             }
                         }
                 ) {
-                    val r = roi.normalized()
-                    val box = Rect(r.left * size.width, r.top * size.height, r.right * size.width, r.bottom * size.height)
-                    val dim = Color.Black.copy(alpha = 0.5f)
-                    drawRect(dim, Offset.Zero, Size(size.width, box.top))
-                    drawRect(dim, Offset(0f, box.bottom), Size(size.width, size.height - box.bottom))
-                    drawRect(dim, Offset(0f, box.top), Size(box.left, box.height))
-                    drawRect(dim, Offset(box.right, box.top), Size(size.width - box.right, box.height))
+                    val r = vm.roi.normalized()
+                    val at = vm.regionAt
+                    fun boxOf(q: RoiRect) = Rect(q.left * size.width, q.top * size.height, q.right * size.width, q.bottom * size.height)
+                    val box = boxOf(r)
+                    val all = vm.regions.map { boxOf(it.normalized()) }
+                    // what no region reads is shaded
+                    outside(all) { drawRect(Color.Black.copy(alpha = 0.5f)) }
                     val still = player == null || (player.paused && abs((player.position * 1_000_000).toLong() - vm.previewTimeUs) < 120_000)
                     if (vm.showMask && overlayImg != null && grip == null && still) {
                         drawImage(
@@ -254,7 +277,19 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight
                             filterQuality = FilterQuality.None
                         )
                     }
+                    for ((n, b) in all.withIndex()) if (n != at) drawRect(
+                        Color.White.copy(alpha = 0.75f), b.topLeft, b.size,
+                        style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())))
+                    )
                     regionFrame(box, grip)
+                    if (all.size > 1 && grip == null) for ((n, b) in all.withIndex()) {
+                        // which one is which: its number, as on its tab
+                        val layout = measurer.measure("${n + 1}", labelStyle)
+                        val d = 20.dp.toPx()
+                        val c = Offset(b.left + 7.dp.toPx() + d / 2, b.top + 7.dp.toPx() + d / 2)
+                        drawCircle(if (n == at) Amber else Color.White.copy(alpha = 0.85f), d / 2, c)
+                        drawText(layout, topLeft = Offset(c.x - layout.size.width / 2f, c.y - layout.size.height / 2f))
+                    }
                     if (grip != null) {
                         // while dragging: where the region runs, in % of the height
                         val text = "${pct(r.top)} – ${pct(r.bottom)}"
@@ -280,6 +315,12 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, maxPictureHeight
             }
         }
     }
+}
+
+/** Draws [content] where none of [boxes] is. */
+private fun DrawScope.outside(boxes: List<Rect>, content: DrawScope.() -> Unit) {
+    val b = boxes.firstOrNull() ?: return content()
+    clipRect(b.left, b.top, b.right, b.bottom, ClipOp.Difference) { outside(boxes.drop(1), content) }
 }
 
 /** The region's outline with grips on its edges and corners; the edge being dragged is lit. */
@@ -380,6 +421,72 @@ private fun dragged(grip: Grip, start: RoiRect, from: Offset, to: Offset, w: Flo
 }
 
 private fun pct(f: Float) = String.format(java.util.Locale.US, "%.1f%%", f * 100f)
+
+// ---------------------------------------------------------------------------- several regions
+
+/** Where region [n] is on the picture, in a word; a number after it where another one has the same. */
+internal fun regionName(all: List<Regions.Span>, n: Int): String {
+    fun word(k: Int) = when {
+        all[k].middle < 0.4f -> "أعلى"
+        all[k].middle > 0.6f -> "أسفل"
+        else -> "وسط"
+    }
+    val w = word(n)
+    val before = (0 until n).count { word(it) == w }
+    return if (before == 0) w else "$w ${before + 1}"
+}
+
+/**
+ * 3.0.51: the regions of the video: the subtitles' own, and any other place that has lines of its own — a second
+ * character talking at the top while the first talks at the bottom. The one chosen here is the one being set on the
+ * picture, on the rulers and by the ready-made places.
+ */
+@Composable
+private fun RegionTabs(vm: MainViewModel) {
+    val all = vm.regions.map { it.normalized() }
+    val spans = all.map { it.span() }
+    val several = all.size > 1
+    Column(
+        Modifier.fillMaxWidth().glassCard(RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (several) Segmented(spans.indices.map { it to "${it + 1} · ${regionName(spans, it)}" }, vm.regionAt) { vm.selectRegion(it) }
+        RowSpaced {
+            if (all.size < Regions.MAX) RegionButton(Icons.Filled.Add, "إضافة منطقة", Modifier.weight(1f)) { vm.addRegion() }
+            if (several) RegionButton(Icons.Filled.Delete, "حذف المنطقة ${vm.regionAt + 1}", Modifier.weight(1f)) { vm.removeRegion(vm.regionAt) }
+        }
+        if (spans.indices.any { Regions.atTop(spans, it) }) SwitchRow(
+            "إظهار سطور الأعلى في أعلى الشاشة",
+            "يُكتب معها الرمز \u2066{\\an8}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.",
+            vm.topAtTop
+        ) { vm.chooseTopAtTop(it) }
+        val crossed = all.indices.any { a -> all.indices.any { b -> a < b && overlap(all[a], all[b]) } }
+        when {
+            crossed -> Text(
+                "منطقتان متداخلتان: أبعد إحداهما عن الأخرى، فالسطر الواقع فيهما معًا يُقرأ مرتين وقد يتكرر في الملف.",
+                style = MaterialTheme.typography.bodySmall, color = Amber
+            )
+            several && vm.darkText -> Text(
+                "مع خيار «نص داكن على خلفية فاتحة» تُقرأ المنطقة 1 وحدها.",
+                style = MaterialTheme.typography.bodySmall, color = Amber
+            )
+            several -> Hint("لكل منطقة توقيتها المستقل: سطر شخصية ثانوية في الأعلى لا يقطع سطر الشخصية الرئيسية في الأسفل، ويجتمعان في ملف واحد. وفي المنطقة الإضافية لا تُحسب الشعارات على جانبي الصورة سطورًا. اضغط على منطقة في الصورة لضبطها.")
+            else -> Hint("تظهر في بعض الحلقات سطور لشخصية ثانوية في أعلى الفيديو أثناء الترجمة الأساسية. أضف لها منطقة ليُستخرج كل منهما بتوقيته.")
+        }
+    }
+}
+
+/** Two regions share a strip of the picture (more than their edges touching). */
+private fun overlap(a: RoiRect, b: RoiRect): Boolean =
+    minOf(a.bottom, b.bottom) - maxOf(a.top, b.top) > 0.01f && minOf(a.right, b.right) - maxOf(a.left, b.left) > 0.01f
+
+@Composable
+private fun RegionButton(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
+    LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), modifier = modifier) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Text(text, maxLines = 1)
+    }
+}
 
 // ---------------------------------------------------------------------------- the region in numbers
 
@@ -551,7 +658,13 @@ private fun RoiClock(nowUs: () -> Long) {
 
 @Composable
 private fun StepPill(text: String, enabled: Boolean, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = Modifier.height(38.dp), contentPadding = PaddingValues(horizontal = 10.dp)) {
+    LiquidButton(
+        onClick = onClick,
+        enabled = enabled,
+        material = GlassMaterial.Clear,
+        minHeight = 38.dp,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+    ) {
         Text(text, fontSize = 12.sp, maxLines = 1)
     }
 }
@@ -584,10 +697,12 @@ private fun StepGroup(title: String, steps: List<Pair<String, Long>>, modifier: 
         Spacer(Modifier.height(4.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((label, delta) in steps) {
-                FilledTonalButton(
+                LiquidButton(
                     onClick = { onStep(delta) },
-                    modifier = Modifier.weight(1f).height(38.dp),
-                    contentPadding = PaddingValues(horizontal = 2.dp)
+                    material = GlassMaterial.Clear,
+                    minHeight = 38.dp,
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(1f)
                 ) { Text(label, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center) }
             }
         }
