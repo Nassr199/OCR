@@ -303,15 +303,19 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     }
 }
 
-/// How far the letters of a line's rows (as nativeRows gives them) lean to the right at the top, as a part of their height; 0: they stand upright.
+/// How far the letters of each of a line's rows (as nativeRows gives them) lean to the right at the top, in hundredths of their height; 0: they stand upright.
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLean(env: JEnv, _cls: JObj, rows: JObj) -> f32 {
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLeans(env: JEnv, _cls: JObj, rows: JObj) -> JObj {
+    let none = core::ptr::null_mut();
     if rows.is_null() {
-        return 0.0;
+        return none;
     }
     let n = array_length(env, rows) as usize;
-    let Some(v) = copied::<u8>(env, rows, n) else { return 0.0 };
-    catch_unwind(AssertUnwindSafe(|| rows_of(&v).map_or(0.0, |q| crate::reader::lean_of(&q)))).unwrap_or(0.0)
+    let Some(v) = copied::<u8>(env, rows, n) else { return none };
+    match catch_unwind(AssertUnwindSafe(|| rows_of(&v).map(|q| crate::reader::leans_of(&q).iter().map(|l| (l * 100.0).round() as i8 as u8).collect::<Vec<u8>>()))) {
+        Ok(Some(o)) => new_array(env, NEW_BYTES, &o),
+        _ => none,
+    }
 }
 
 fn rows_of(v: &[u8]) -> Option<Vec<Row>> {

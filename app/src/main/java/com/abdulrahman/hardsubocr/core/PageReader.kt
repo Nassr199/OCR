@@ -78,8 +78,8 @@ class PageReader(
     private suspend fun read(m: Made, name: String): Reading {
         val n = m.net; val c = m.shapes
         val all = ArrayList<LetterCheck.Look>(); var picture: LensProtocol.Result? = null; var confidence = 0.0; var rowLeft = false
-        // how far the line's letters lean, asked for when it is in doubt
-        val lean by lazy(LazyThreadSafetyMode.NONE) { m.rows?.let { RustNet.lean(it) } ?: 0f }
+        // how far the subtitle's letters lean, asked for when the line is in doubt
+        var lean = 0f
         /** Looks at pages and at the picture, each by itself, and what was read of each. */
         suspend fun look(of: List<Int>, alone: Set<Int> = emptySet()) {
             val strips = of.map { k -> Sheaf.Strip(SubtitlePage.fitted(when (k) {
@@ -116,6 +116,7 @@ class PageReader(
         var lost = false
         if (!same) {
             // the picture, and each page once more: its letters put upright, if they lean, or its tashkeel on it or not; a page of which nothing was read, by itself
+            lean = m.rows?.let { r -> RustNet.leans(r).getOrNull(speech?.main ?: 0) } ?: 0f
             val asked = all.map { it.of }.toSet(); val alone = HashSet<Int>(); val leans = Math.abs(lean) >= LEANS
             fun unread(vararg of: Int) = all.any { it.of in of } && all.none { it.of in of && PageReading.letters(it.text).isNotEmpty() }
             val more = LinkedHashSet<Int>()

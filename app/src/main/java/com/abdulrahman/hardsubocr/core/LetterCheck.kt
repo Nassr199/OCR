@@ -71,8 +71,14 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** How many foreign letters the reader sees on the line's rows, those rows aside that have nothing else. */
         val foreign: Int by lazy { heard.firstOrNull()?.let { t -> lettersOf(t).count { it == latin } } ?: 0 }
 
+        /** The same without the word of the rows that have foreign letters on them: any letters of the text may stand there. */
+        fun butForeign(): Speech { val o = looks[0].foreign(); return Speech(looks.map { it.but(o) }) }
+
         /** Whether the rows show the subtitle and nothing else. */
         val pure: Boolean get() = looks[0].pure
+
+        /** Which row is the subtitle's, or the longest of it: the one with the most letters, foreign ones aside. */
+        val main: Int get() = looks[0].main
 
         /** What the reader itself reads there, the likeliest first: each look's best reading, and its next best ones. */
         val heard: List<String> by lazy {
@@ -82,7 +88,12 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     }
 
     /** The places of a line at one look, right to left, row after row ([rows]: how many each has): every class's probability at each. */
-    inner class Heard internal constructor(private val p: DoubleArray, private val rows: IntArray) {
+    inner class Heard internal constructor(private val p: DoubleArray, private val rows: IntArray, private val open: BooleanArray? = null) {
+        /** The rows with three foreign letters and more. */
+        internal fun foreign(): BooleanArray { var from = 0; return BooleanArray(rows.size) { k -> lettersOf(greedy(from, rows[k])).count { it == latin }.also { from += rows[k] } >= 3 } }
+        /** The same places, with nothing said by the rows that are [open]. */
+        internal fun but(open: BooleanArray) = Heard(p, rows, open)
+
         /** Spaces and stops as nothing, and no probability of nothing at all. */
         private val folded = DoubleArray(p.size).also { o ->
             for (at in p.indices step classes) {
@@ -103,7 +114,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         fun likely(y: IntArray): Double {
             val s = 2 * y.size + 1; var a = DoubleArray(s); var b = DoubleArray(s); var sum = 0.0; var from = 0
             a[0] = 1.0
-            for (n in rows) {
+            for ((k, n) in rows.withIndex()) {
+                // a row that says nothing: any of the letters may stand on it, or none
+                if (open != null && open[k]) { for (i in 2 until s step 2) a[i] = maxOf(a[i], a[i - 2]); from += n; continue }
                 val before = a.copyOf(); val sumBefore = sum
                 for (t in from until from + n) {
                     val at = t * classes; val none = folded[at]; var z = 0.0
@@ -136,9 +149,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
          */
         val heard: List<String> by lazy {
             var from = 0; val best = ArrayList<List<String>>()
-            for (n in rows) {
+            for ((k, n) in rows.withIndex()) {
                 val shown = greedy(from, n)
-                if (ArabicText.hasArabic(shown) && !foreign(shown)) best.add((listOf(shown) + others(from, n).map { respaced(shown, it) }).distinctBy { lettersOf(it).asList() })
+                if (open?.get(k) != true && ArabicText.hasArabic(shown) && !foreign(shown)) best.add((listOf(shown) + others(from, n).map { respaced(shown, it) }).distinctBy { lettersOf(it).asList() })
                 from += n
             }
             val first = best.map { it[0] }; val out = ArrayList<String>()
@@ -152,6 +165,8 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
         /** Whether every row is the subtitle's own: such a line can teach. */
         val pure: Boolean by lazy { var from = 0; rows.all { n -> greedy(from, n).let { from += n; ArabicText.hasArabic(it) && !foreign(it) } } }
+
+        val main: Int by lazy { var from = 0; val n = rows.map { n -> greedy(from, n).let { t -> from += n; if (foreign(t)) 0 else lettersOf(t).count { it != latin } } }; n.indexOf(n.max()) }
 
         /** The class each place of a row speaks for most, spaces and stops among them, as a text. */
         private fun greedy(from: Int, n: Int): String {
@@ -339,20 +354,24 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     class Verdict(val text: String, val by: Double)
 
     /** A text a line may have, with its letters and all that speaks for it: the [shape] of its letters, what was [read], the language ([said]). */
-    private class Candidate(val text: String, val y: IntArray, val key: List<Int>) { var shape = 0.0; var read = 0.0; var said = 0.0 }
+    private inner class Candidate(val text: String, val y: IntArray, val key: List<Int>) { val ours = arabic(y); var shape = 0.0; var read = 0.0; var said = 0.0 }
+
+    /** The letters [y] but for the foreign ones: those of a film's credits stand on the subtitle's rows, and are read or not; they decide nothing. */
+    private fun arabic(y: IntArray): IntArray = if (y.none { it == latin }) y else y.filter { it != latin }.toIntArray()
 
     /** The text the line most likely has, by what was read of it ([looks]) and what the app's own reader has [seen]. Null: neither has a letter. */
     fun decide(looks: List<Look>, seen: Speech?): Verdict? {
         val read = looks.map { it to lettersOf(it.text) }.filter { it.second.isNotEmpty() }
-        // a subtitle over the names of a film's credits: their letters are on its row, and what the app's reader makes of it is no measure
-        val speech = seen?.takeIf { s -> val f = s.foreign; read.isEmpty() || f < 3 || f <= 2 * read.maxOf { r -> r.second.count { it == latin } } }
+        // a subtitle over the names of a film's credits: where they stand on one row, what the app's reader makes of it is no measure
+        val speech = seen?.let { s -> val f = s.foreign; if (f < 3 || read.isEmpty() || f <= 2 * read.maxOf { r -> r.second.count { it == latin } }) s else s.butForeign() }
+        val known = read.map { it.first to arabic(it.second) }.filter { it.second.isNotEmpty() }
         val texts = LinkedHashMap<List<Int>, Candidate>(); var clearest = Double.NEGATIVE_INFINITY
         fun of(text: String): Candidate? { val y = lettersOf(text); val k = y.asList(); return if (y.isEmpty() || k in texts) null else Candidate(text, y, k).also { texts[k] = it } }
         /** How far below the text the app's reader sees most clearly this one is. It may be quite wrong somewhere, too: beyond [MOST_SHAPES] more counts for little. */
         fun shown(c: Candidate): Double { val d = clearest - c.shape; return -BY_SHAPES * (if (d <= MOST_SHAPES) d else MOST_SHAPES + (d - MOST_SHAPES) * BEYOND) }
         fun sum(c: Candidate) = shown(c) + c.read + c.said
         fun weigh(new: List<Candidate>) {
-            for (c in new) { c.shape = speech?.score(c.y) ?: 0.0; clearest = maxOf(clearest, c.shape); c.read = explained(c.y, read) }
+            for (c in new) { c.shape = speech?.score(c.ours) ?: 0.0; clearest = maxOf(clearest, c.shape); c.read = explained(c.ours, known) }
             // the language is asked of those that are in question alone
             val most = texts.values.maxOf { shown(it) + it.read }
             val asked = new.filter { shown(it) + it.read > most - IN_QUESTION }

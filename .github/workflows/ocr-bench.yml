@@ -1,6 +1,6 @@
 name: Rows of subtitles to teach the reader with (tools/letters)
 
-# (4) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
+# (5) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
 on:
   push:
     branches: [ "ocr-bench" ]
@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83]
+        part: [84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95]
     steps:
       - uses: actions/checkout@v4
       - name: Fonts and Python
@@ -64,11 +64,11 @@ jobs:
       - name: The app's own code that finds a line's rows
         run: |
           mkdir -p /tmp/k/libs && cd /tmp/k
-          curl -sSfL -o kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip && unzip -q kc.zip
+          curl -sSfL --retry 10 --retry-delay 15 --retry-all-errors -o kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip && unzip -q kc.zip
           M=https://repo1.maven.org/maven2/org/jetbrains/kotlinx
-          curl -sSfL -o libs/coroutines.jar $M/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar
-          curl -sSfL -o libs/ser-core.jar $M/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
-          curl -sSfL -o libs/ser-json.jar $M/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
+          curl -sSfL --retry 10 --retry-delay 15 --retry-all-errors -o libs/coroutines.jar $M/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar
+          curl -sSfL --retry 10 --retry-delay 15 --retry-all-errors -o libs/ser-core.jar $M/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
+          curl -sSfL --retry 10 --retry-delay 15 --retry-all-errors -o libs/ser-json.jar $M/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
           kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar $GITHUB_WORKSPACE/app/src/main/java/com/abdulrahman/hardsubocr/core/*.kt $GITHUB_WORKSPACE/tools/letters/RowsOf.kt -d out
           cd $GITHUB_WORKSPACE/native/rust && RUSTFLAGS="-C target-cpu=native" cargo build --release --lib --examples 2>&1 | tail -2; ls -la target/release/*.so target/release/examples/rowcli
       - name: Rows
@@ -78,7 +78,9 @@ jobs:
           FINDER: ${{ github.workspace }}/app/src/main/assets/nets/finder.bin
           PART: ${{ matrix.part }}
           THREADS: 1
-          HAND: 0.6
+          HAND: 0.8
+          HANDS: 'amiri|mirza|katibeh|lateef|arefruqaa|rakkas|markazi|scheherazade|harmattan|gulzar|gandom|marhey'
+          LEFT: 0.75
         run: |
           mkdir -p /tmp/out && cd tools/letters; N=$GITHUB_WORKSPACE/native/rust/target/release
           CP=/tmp/k/out:/tmp/k/libs/coroutines.jar:/tmp/k/libs/ser-core.jar:/tmp/k/libs/ser-json.jar:/tmp/k/kotlinc/lib/kotlin-stdlib.jar
