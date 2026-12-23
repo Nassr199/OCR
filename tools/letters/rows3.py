@@ -50,7 +50,14 @@ def text(_=0):
         w=t.split(' '); i=R.randrange(len(w)); w[i]=recgen.twin(); t=' '.join(w)
     return t
 gen.words=text; gen.H,gen.W=190,960
-exec(inspect.getsource(gen.sample).replace('[6, 66, 24, 4]','[0, 34, 50, 16]').replace('np.log(24), np.log(62)','np.log(22), np.log(54)'),gen.__dict__)    # more rows in a picture
+def over(f, *by):
+    """A function of gen.py with some of its text changed."""
+    s = inspect.getsource(f)
+    for a, b in by: assert a in s, a; s = s.replace(a, b)
+    exec(s, gen.__dict__)
+over(gen.sample, ('[6, 66, 24, 4]', '[0, 34, 50, 16]'), ('np.log(24), np.log(62)', 'np.log(22), np.log(54)'))    # more rows in a picture
+over(gen.line_masks, ('if R.random() < 0.12:', 'if R.random() < 0.22:'), ('q = R.uniform(0.08, 0.25); M = np.float32([[1, q, 0], [0, 1, 0]]); nw = w + int(q * h) + 1',
+    'q = R.uniform(0.06, 0.32) * R.choice([-1, -1, 1]); M = np.float32([[1, q, 0 if q > 0 else -q * h], [0, 1, 0]]); nw = w + int(abs(q) * h) + 1'))    # leaning letters, to either side
 _pool=[]
 def bgcrop(h,w):
     """a part of an open picture; the pictures are held a while (reading one costs more than all the rest)"""

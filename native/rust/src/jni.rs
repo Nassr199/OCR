@@ -192,7 +192,7 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
 // ---- the reader of a page's letters (reader.rs) and what it learns of one video's (letters_of.rs)
 
 use crate::letters_of::{Line, Top};
-use crate::reader::{Reader, Seen};
+use crate::reader::{Page, Picture, Reader, Seen};
 
 const NEW_BYTES: usize = 176;
 const NEW_FLOATS: usize = 181;
@@ -246,17 +246,27 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativ
     f(env, s.as_ptr())
 }
 
-/// What is seen on a page of w × h (a byte a pixel, 0: ink); null when it has no row of text.
+fn page_of(p: &Option<(Vec<u8>, usize, usize)>) -> Option<Page<'_>> {
+    p.as_ref().map(|(v, w, h)| Page { px: v, w: *w, h: *h })
+}
+
+/// What is seen of a line: its picture (0xAARRGGBB, w × h) and its two pages, either of which may be missing (a byte a pixel,
+/// 0: ink), the letters of the first there is `tall` high; null when it has no row of text.
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, page: JObj, w: i32, h: i32) -> JObj {
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(
+    env: JEnv, _cls: JObj, reader: i64, argb: JObj, w: i32, h: i32, net: JObj, nw: i32, nh: i32, shapes: JObj, sw: i32, sh: i32, tall: f32,
+) -> JObj {
     let none = core::ptr::null_mut();
-    if reader == 0 || w < 1 || h < 1 || w as i64 * h as i64 > 1 << 24 {
+    let fits = |w: i32, h: i32| w > 0 && h > 0 && w as i64 * h as i64 <= 1 << 24;
+    if reader == 0 || argb.is_null() || !fits(w, h) || !net.is_null() && !fits(nw, nh) || !shapes.is_null() && !fits(sw, sh) {
         return none;
     }
     let (w, h) = (w as usize, h as usize);
-    let Some(px) = copied::<u8>(env, page, w * h) else { return none };
+    let Some(px) = copied::<i32>(env, argb, w * h) else { return none };
+    let page = |a: JObj, w: i32, h: i32| if a.is_null() { Some(None) } else { copied::<u8>(env, a, w as usize * h as usize).map(|v| Some((v, w as usize, h as usize))) };
+    let (Some(n), Some(s)) = (page(net, nw, nh), page(shapes, sw, sh)) else { return none };
     let r = &*(reader as *const Reader);
-    match catch_unwind(AssertUnwindSafe(|| r.see(&px, w, h).map(|s| packed(&s)))) {
+    match catch_unwind(AssertUnwindSafe(|| r.see(Picture { px: &px, w, h }, page_of(&n), page_of(&s), tall).map(|s| packed(&s)))) {
         Ok(Some(v)) => new_array(env, NEW_BYTES, &v),
         _ => none,
     }
