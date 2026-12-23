@@ -49,13 +49,14 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
          * By how much the pages speak for [z] more than for [y], each up to [MOST]. A page can lose letters it should show, and
          * seldom shows some that are not there: what it says only by not showing letters of a shape no scene has counts up to
          * [LOST] — and nothing, when it is known to lack some that the other page has, or when what it shows is a part of a
-         * short line («ني» of «أبي»).
+         * short line («ني» of «أبي»). So with dots: that it shows «محرح», where another reading is «محرج», counts up to [DOT].
          */
         internal fun more(z: IntArray, y: IntArray, worth: DoubleArray): Double {
             val letters = z.size - y.size; val shapes = shapely(z) - shapely(y); var v = 0.0
-            val part = partOf(z, y)
+            val part = partOf(z, y); val dots = if (part == 0) marked(z, y) else 0
             for ((i, p) in pages.withIndex()) if (worth[i] > 0) {
-                val by = if (part != 0) part else if (lacks[i]) letters else shapes; val little = if (part != 0 || lacks[i]) 0.0 else LOST
+                val by = if (part != 0) part else if (dots != 0) dots else if (lacks[i]) letters else shapes
+                val little = if (dots != 0) DOT else if (part != 0 || lacks[i]) 0.0 else LOST
                 v += worth[i] * (p.score(z) - p.score(y)).coerceIn(if (by > 0) -little else -MOST, if (by < 0) little else MOST)
             }
             return v
@@ -275,6 +276,19 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         return if (a.size == b.size || maxOf(a.size, b.size) > SHORT) 0 else if (a.size > b.size) (if (within(b, a)) 1 else 0) else if (within(a, b)) -1 else 0
     }
 
+    /** How many dots, hamzas and maddas [z] has more than [y], where the two are the same letters but for those; 0: they are not. */
+    private fun marked(z: IntArray, y: IntArray): Int {
+        if (z.size != y.size) return 0
+        var more = 0; var less = 0
+        for (i in z.indices) if (z[i] != y[i]) {
+            if (bare(charOf[z[i]]) != bare(charOf[y[i]])) return 0
+            val m = marksOn(charOf[z[i]]) - marksOn(charOf[y[i]]); if (m > 0) more += m else less -= m
+        }
+        return if (less == 0) more else if (more == 0) -less else 0
+    }
+
+    private fun marksOn(c: Char): Int = when (c) { in "ثش" -> 3; in "تقةي" -> 2; in "بجخذزضظغفنئؤأإآ" -> 1; else -> 0 }
+
     /** The letters [a], but for their dots, are some of [b]'s, in their order. */
     private fun within(a: IntArray, b: IntArray): Boolean {
         var j = 0
@@ -324,7 +338,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         @Volatile var words: Lexicon? = null
         /** How much a look that differs by a hamza or by dots alone backs a reading, next to one that is the same. */
         @JvmField var ALIKE = 0.25
-        @JvmField var LOST = 4.0
+        @JvmField var LOST = 4.0; @JvmField var DOT = 6.0
         /** A line of this many letters at the most is short: a word or two. */
         @JvmField var SHORT = 6
         private val BARE = arrayOf("ىيئبتثن", "حجخ", "دذ", "رز", "سش", "صض", "طظ", "عغ", "فق", "اأإآ", "هة", "وؤ")

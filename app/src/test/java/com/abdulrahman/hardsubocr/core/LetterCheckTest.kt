@@ -110,6 +110,20 @@ class LetterCheckTest {
         assertTrue(page("ملزمولننخسر").let { it.more(ys[0], ys[1], it.worth(ys)) } > 5)
     }
 
+    /** A dot is lost from a page more often than one is added to it: a page without it speaks a little against it, one that has it speaks for it in full. */
+    @Test fun a_dot_that_is_not_there_counts_little() {
+        val bare = ids("لأمرمحرح"); val dotted = ids("لأمرمحرج"); val ys = listOf(bare, dotted)
+        assertEquals(6.0, page("لأمرمحرح").let { it.more(bare, dotted, it.worth(ys)) }, 0.01)
+        assertTrue(page("لأمرمحرج").let { it.more(dotted, bare, it.worth(ys)) } > 12)
+        // the other page and the picture read it so, and it is a word
+        val looks = listOf(shapes("لأمر محرج"), net("لأمر محرح"), picture("لأمر محرج"))
+        LetterCheck.words = Lexicon { if (it in setOf("لأمر", "محرج")) 2 else 0 }
+        assertEquals("لأمر محرج", check.agreed(looks, page("لأمرمحرح"))!!.text)
+        // where nobody read it with a dot, or its page alone shows none and the looks are divided, it stays as it is
+        LetterCheck.words = null
+        assertEquals("لأمر محرح", check.agreed(listOf(shapes("لأمر محرح"), net("لأمر محرج")), page("لأمرمحرح"))!!.text)
+    }
+
     // ------------------------------------------------------------------ words
 
     @Test fun a_word_nobody_writes_yields_to_one_that_is() {
