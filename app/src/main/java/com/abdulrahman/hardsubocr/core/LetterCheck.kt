@@ -49,30 +49,32 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
      */
     fun see(rows: ByteArray, look: Int = 0): ByteArray? = if (usable) RustNet.see(reader, rows, look) else null
 
-    /** What the network's places say of a line, in all the looks it took at it: by the network as it is, or by what it learned of the work ([top]). */
-    fun speech(seen: List<ByteArray>, top: Long = 0L): Speech? = seen.mapNotNull { v ->
+    /** What the network's places say of a line, in all the looks it took at it: by the network as it is, and by what it learned of the work ([top]), if it did. */
+    fun speech(seen: List<ByteArray>, top: Long = 0L): Speech? = heard(seen, 0L).takeIf { it.isNotEmpty() }?.let { Speech(it, if (top == 0L) emptyList() else heard(seen, top)) }
+
+    private fun heard(seen: List<ByteArray>, top: Long): List<Heard> = seen.mapNotNull { v ->
         val rows = RustNet.places(v); val q = RustNet.speak(reader, top, v)
         if (q == null || rows.isEmpty() || rows.sum() * classes != q.size) null else Heard(DoubleArray(q.size) { q[it].toDouble() }, rows)
-    }.takeIf { it.isNotEmpty() }?.let { Speech(it) }
+    }
 
     /**
      * What the app's reader makes of a line. It looks at it once, or three times over, its letters upright and leaning: what it
-     * takes for another letter at one look it seldom does at all of them.
+     * takes for another letter at one look it seldom does at all of them. [learned]: the same looks, by what it learned of the
+     * work's letters.
      */
-    inner class Speech internal constructor(private val looks: List<Heard>) {
+    inner class Speech internal constructor(private val looks: List<Heard>, private val learned: List<Heard> = emptyList()) {
         private val known = HashMap<List<Int>, Double>()
 
-        /** How likely it is that the shapes are the letters [y] (natural logarithm), over all the looks. */
-        fun score(y: IntArray): Double = known.getOrPut(y.asList()) {
-            val v = looks.map { it.likely(y) }; val m = v.max()
-            m + Math.log(v.sumOf { Math.exp(it - m) } / v.size)
-        }
+        /** How likely it is that the shapes are the letters [y] (natural logarithm), over all the looks; the mean of what it says as it is and as it learned. */
+        fun score(y: IntArray): Double = known.getOrPut(y.asList()) { if (learned.isEmpty()) over(looks, y) else (over(looks, y) + over(learned, y)) / 2 }
+
+        private fun over(l: List<Heard>, y: IntArray): Double { val v = l.map { it.likely(y) }; val m = v.max(); return m + Math.log(v.sumOf { Math.exp(it - m) } / v.size) }
 
         /** How many foreign letters the reader sees on the line's rows, those rows aside that have nothing else. */
         val foreign: Int by lazy { heard.firstOrNull()?.let { t -> lettersOf(t).count { it == latin } } ?: 0 }
 
         /** The same without the word of the rows that have foreign letters on them: any letters of the text may stand there. */
-        fun butForeign(): Speech { val o = looks[0].foreign(); return Speech(looks.map { it.but(o) }) }
+        fun butForeign(): Speech { val o = looks[0].foreign(); return Speech(looks.map { it.but(o) }, learned.map { it.but(o) }) }
 
         /** Whether the rows show the subtitle and nothing else. */
         val pure: Boolean get() = looks[0].pure
@@ -82,8 +84,8 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
         /** What the reader itself reads there, the likeliest first: each look's best reading, and its next best ones. */
         val heard: List<String> by lazy {
-            if (looks.size == 1) looks[0].heard
-            else looks.flatMap { it.heard }.distinctBy { lettersOf(it).asList() }.sortedByDescending { score(lettersOf(it)) }.take(READINGS * looks.size)
+            if (looks.size == 1 && learned.isEmpty()) looks[0].heard
+            else (looks + learned).flatMap { it.heard }.distinctBy { lettersOf(it).asList() }.sortedByDescending { score(lettersOf(it)) }.take(READINGS * looks.size)
         }
     }
 
@@ -560,7 +562,7 @@ class VideoLetters(private val reader: Long, internal val check: LetterCheck = L
     class Revised(val key: String, val text: String, val was: String)
 
     /**
-     * The lines for which another text speaks more now than the one kept, with that text. Lines drawn in another colour — a
+     * The lines for which clearly more speaks now for another text than for the one kept, with that text. Lines drawn in another colour — a
      * song — or of another group ([groupOf]: a further region of the video) are of another font, and learned by themselves.
      */
     fun revised(groupOf: (String) -> String = { "" }): List<Revised> =
@@ -584,7 +586,8 @@ class VideoLetters(private val reader: Long, internal val check: LetterCheck = L
                 val l = all[n]; val top = tops[half[n] ?: 0]; if (top == 0L) return@mapNotNull null
                 val s = seenOf(l)?.let { check.speech(it, top) } ?: return@mapNotNull null
                 val j = check.decide(l.looks, s) ?: return@mapNotNull null
-                if (check.lettersOf(j.text).contentEquals(check.lettersOf(l.text))) null else Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), l.text)
+                // what was read is not given up for a text that is hardly the better one
+                if (j.by < CLEARLY || check.lettersOf(j.text).contentEquals(check.lettersOf(l.text))) null else Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), l.text)
             }
         } finally {
             tops.forEach { RustNet.forget(it) }
@@ -596,6 +599,8 @@ class VideoLetters(private val reader: Long, internal val check: LetterCheck = L
     companion object {
         const val ENOUGH = 16; const val MOST = 200
         const val STEPS = 60; const val BATCH = 32; const val RATE = 3e-3f; const val KEEP = 1e-2f
+        /** By how much more must speak for another text than for all others, the one kept so far among them (as [LetterCheck.Verdict.by]). */
+        private const val CLEARLY = 1.0
         private const val SAME_COLOUR = 40
 
         /** Which of the [colours] are one: a number for each, those near one another the same. */

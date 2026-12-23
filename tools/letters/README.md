@@ -34,7 +34,9 @@ The reader and the language, on some twenty machines of four cores for a few hou
 - `rows3.py OUT N SEED` makes rows quickly, as the app would find them. `frames3.py DIR N SEED` makes whole pictures, for the
   app's own code to find the rows of: `RowsOf.kt` (built with `app/src/main/java/.../core/*.kt`), then
   `native/rust/examples/rowcli.rs`, then `match3.py`, which says what is written on each. Two of three rows it learns from are
-  of these: a reader taught with the quickly made ones alone reads real episodes worse the longer it is taught.
+  of these: a reader taught with the quickly made ones alone reads real episodes worse the longer it is taught. HAND, HANDS
+  and LEFT say how many of the rows are in fonts as a hand or a brush writes them, and how many of those that lean, lean to
+  the left: songs are often set so.
 - `train3.py OUT MINUTES FROM TO INIT` teaches it on one machine. All go on from the same start, each with rows of its own;
   `mean3.py` makes one of them, and they go on from that.
 - `export.py NAME reader.bin`, `export.py NAME language.bin`.

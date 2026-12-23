@@ -81,6 +81,19 @@ def otherhand(m,s,k,tall):
     return m,s,k
 gen.otherhand=otherhand
 gen.HANDS=HANDS; gen.LEFT=float(os.environ.get('LEFT','.33'))    # how many of the rows that lean, lean to the left
+_alike=gen.alike; SPOTS=float(os.environ.get('SPOTS','.25'))
+def alike(img,base,edge,tall,at):
+    """...and spots of the scene where a letter's dots could be: as large and as bright, with an edge of their own or none"""
+    _alike(img,base,edge,tall,at); h,w=at.shape; ys,xs=np.where(at>.5)
+    if not len(ys) or R.random()>=SPOTS: return
+    near=lambda c,d:[int(np.clip(v+R.gauss(0,d),0,255)) for v in c]
+    for _ in range(R.choice([1,1,2,3,4])):
+        i=R.randrange(len(ys)); x,y=xs[i],ys[i]; up=R.random()<.62; k=y
+        while 0<=k<h and at[k,x]>.5: k+=-1 if up else 1
+        r=tall*R.uniform(.045,.13); q=(int((x+R.gauss(0,.1)*tall)*16),int((k+(-1 if up else 1)*(r+tall*R.uniform(.0,.3)))*16)); s=(max(8,int(r*16)),max(8,int(r*R.uniform(.55,1.2)*16))); g=R.randint(0,180); m=R.random()
+        if m<.6: e=max(1,tall*R.uniform(.03,.1)); cv2.ellipse(img,q,(s[0]+int(e*16),s[1]+int(e*16)),g,0,360,near(edge,30) if m<.42 else gen.colour(R.choice(['dark','black','bright'])),-1,cv2.LINE_AA,4)
+        cv2.ellipse(img,q,s,g,0,360,near(base,22),-1,cv2.LINE_AA,4)
+gen.alike=alike
 _pool=[]
 def bgcrop(h,w):
     """a part of an open picture; the pictures are held a while (reading one costs more than all the rest)"""
