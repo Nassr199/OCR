@@ -1,6 +1,6 @@
 name: Rows of subtitles to teach the reader with (tools/letters)
 
-# (2) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
+# (3) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
 on:
   push:
     branches: [ "ocr-bench" ]
