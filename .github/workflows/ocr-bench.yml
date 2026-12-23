@@ -1,6 +1,6 @@
-name: Rows of subtitles to teach the reader with (tools/letters)
+name: Teach the reader (tools/letters)
 
-# (2) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
+# How fast the reader is taught on the other kind of runner. No secret, no build, no release.
 on:
   push:
     branches: [ "ocr-bench" ]
@@ -8,79 +8,34 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  rows:
-    runs-on: ubuntu-latest
-    timeout-minutes: 70
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [56, 57, 58, 59, 60, 61, 62, 63]
+  speed:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Fonts and Python
+      - name: Python
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-kacst fonts-kacst-one fonts-arabeyes fonts-farsiweb fonts-dejavu fonts-noto-cjk libfribidi0 libraqm0 > /dev/null
-          for p in fonts-paktype fonts-nafees fonts-hosny-thabit; do sudo apt-get install -y -qq $p > /dev/null 2>&1 && echo "$p"; done
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools uharfbuzz skia-pathops
-          /tmp/py/bin/python -c "from PIL import features; print('raqm', features.check('raqm')); assert features.check('raqm')"
-          grep -m1 "model name" /proc/cpuinfo; nproc
-      - name: Open fonts, pictures and sentences
-        env:
-          LETTERS: /tmp/l
-          PART: ${{ matrix.part }}
-        run: |
-          mkdir -p /tmp/l && cd tools/letters
-          /tmp/py/bin/python - <<'E'
-          import os, concurrent.futures as cf, sources as s
-          k = int(os.environ['PART'])
-          with cf.ThreadPoolExecutor(8) as ex: list(ex.map(s.family, s.FAMILIES))
-          s.more(); os.system('find /usr/share/fonts -iname "*paktype*.ttf" -o -iname "*nafees*.ttf" -o -iname "*thabit*.ttf" -o -iname "*nafees*.TTF" | xargs -I{} cp "{}" /tmp/l/fonts/')
-          os.system('/tmp/py/bin/python lamheh.py /tmp/lh /tmp/l/fonts/*.ttf /usr/share/fonts/truetype/kacst*/*.ttf /usr/share/fonts/truetype/fonts-arabeyes/*.ttf /usr/share/fonts/truetype/farsiweb/*.ttf 2>&1 | tail -1; cp /tmp/lh/*.ttf /tmp/l/fonts/')
-          os.system(f'LH=-v /tmp/py/bin/python near.py /tmp/nr {k} /tmp/l/fonts/*.ttf /usr/share/fonts/truetype/kacst*/*.ttf /usr/share/fonts/truetype/fonts-arabeyes/*.ttf /usr/share/fonts/truetype/farsiweb/*.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf 2>&1 | grep -v subset | cut -c1-120 | tail -40; cp /tmp/nr/*.ttf /tmp/l/fonts/')
-          s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * (k % 16))
-          s.hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 18, first=18 * (k % 8))
-          open(s.HOME + '/ar_50k.txt', 'wb').write(s.get('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt', 900))
-          print(len(os.listdir(s.HOME + '/fonts')), 'fonts', len(os.listdir(s.HOME + '/bg')), 'pictures')
-          E
-          curl -s -r 0-110000000 https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ar.txt.gz | zcat 2>/dev/null | /tmp/py/bin/python lines.py || true
-          wc -l /tmp/l/lines.txt
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      - name: The app's own code that finds a line's rows
-        run: |
-          mkdir -p /tmp/k/libs && cd /tmp/k
-          curl -sSfL -o kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip && unzip -q kc.zip
-          M=https://repo1.maven.org/maven2/org/jetbrains/kotlinx
-          curl -sSfL -o libs/coroutines.jar $M/kotlinx-coroutines-core-jvm/1.9.0/kotlinx-coroutines-core-jvm-1.9.0.jar
-          curl -sSfL -o libs/ser-core.jar $M/kotlinx-serialization-core-jvm/1.7.3/kotlinx-serialization-core-jvm-1.7.3.jar
-          curl -sSfL -o libs/ser-json.jar $M/kotlinx-serialization-json-jvm/1.7.3/kotlinx-serialization-json-jvm-1.7.3.jar
-          kotlinc/bin/kotlinc -jvm-target 17 -nowarn -cp libs/coroutines.jar:libs/ser-core.jar:libs/ser-json.jar $GITHUB_WORKSPACE/app/src/main/java/com/abdulrahman/hardsubocr/core/*.kt $GITHUB_WORKSPACE/tools/letters/RowsOf.kt -d out
-          cd $GITHUB_WORKSPACE/native/rust && RUSTFLAGS="-C target-cpu=native" cargo build --release --lib --examples 2>&1 | tail -2; ls -la target/release/*.so target/release/examples/rowcli
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "Features" /proc/cpuinfo; nproc; lscpu | grep -i "model name"; /tmp/py/bin/python -c "import torch; print(torch.__version__, torch.__config__.show()[:900])"
       - name: Rows
         env:
-          LETTERS: /tmp/l
-          CLOSER: ${{ github.workspace }}/app/src/main/assets/nets/closer.bin
-          FINDER: ${{ github.workspace }}/app/src/main/assets/nets/finder.bin
-          PART: ${{ matrix.part }}
-          THREADS: 1
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/out && cd tools/letters; N=$GITHUB_WORKSPACE/native/rust/target/release
-          CP=/tmp/k/out:/tmp/k/libs/coroutines.jar:/tmp/k/libs/ser-core.jar:/tmp/k/libs/ser-json.jar:/tmp/k/kotlinc/lib/kotlin-stdlib.jar
-          end=$(( $(date +%s) + 2400 ))
-          for p in 0 1 2 3; do (
-            q=0; while [ $(date +%s) -lt $end ]; do
-              n=$((PART * 100 + p * 25 + q)); D=/tmp/w_$n; python3 -c pass
-              /tmp/py/bin/python frames3.py $D 500 $((90000 + n)) && INKS=$D/inks.tsv java -Xmx2g -Djava.library.path=$N -cp $CP RowsOfKt @$D/list 2>/tmp/e_$n | $N/examples/rowcli $D/rows.bin && /tmp/py/bin/python match3.py $D $D/rows.bin /tmp/out/x_$n.pkl
-              rm -r $D; q=$((q + 1)); done ) & done
-          wait; cat /tmp/e_* | grep -v Picked | head -5; ls /tmp/out | wc -l; du -sh /tmp/out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: real-${{ matrix.part }}
-          path: /tmp/out/*.pkl
-          retention-days: 1
-          compression-level: 0
+          for q in 51386618559:real-55 51377543795:real-36; do id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${q%%:*}/artifacts?per_page=100" --jq ".artifacts[] | select(.name==\"${q##*:}\") | .id"); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done; ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: v2, path: /tmp/w, run-id: 51386674606, github-token: "${{ github.token }}" }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          SEED: 1
+        run: |
+          cd tools/letters; cp /tmp/rows/x_*.pkl /tmp/ 2>/dev/null; f=$(ls /tmp/rows/x_* | tail -1); mv $f /tmp/rows/r_made.pkl
+          sed -i "s/HALF = 'avx512_bf16' in open('\/proc\/cpuinfo').read()/HALF = os.environ.get('HALF') == '1'/" train3.py
+          for h in 1 0; do for t in 4 3; do echo "half $h threads $t"; HALF=$h THREADS=$t FEED=1 /tmp/py/bin/python train3.py /tmp/out/w.pt 2.2 1e-4 1e-4 /tmp/w/w.pt | tail -1; done; done
