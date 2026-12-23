@@ -1,4 +1,4 @@
-//! JNI entry points for `com.abdulrahman.hardsubocr.core.RustLetters` (raw JNI, no crate).
+//! JNI entry points for `com.abdulrahman.hardsubocr.core.RustLetters` and `RustNet` (raw JNI, no crate).
 //!
 //! The Java arrays are read and written in place (Get/ReleasePrimitiveArrayCritical) for the few milliseconds
 //! of one frame, with no JNI call in between: no copy of the planes or of the picture. Every size is checked
@@ -121,4 +121,204 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustLetters_n
         .unwrap_or(PANIC);
     release_critical(env, mask, p, 0);
     r
+}
+
+// ------------------------------------------------------------------ RustNet (3.0.52): small networks, net.rs
+
+/// The bytes of a Java array, copied: a network runs for a tenth of a second or more, far too long to hold the array.
+unsafe fn copied<T: Copy>(env: JEnv, a: JObj, n: usize) -> Option<Vec<T>> {
+    if a.is_null() || array_length(env, a) as usize != n {
+        return None;
+    }
+    let p = get_critical(env, a);
+    if p.is_null() {
+        return None;
+    }
+    let v = core::slice::from_raw_parts(p as *const T, n).to_vec();
+    release_critical(env, a, p, JNI_ABORT);
+    Some(v)
+}
+
+unsafe fn written<T: Copy>(env: JEnv, a: JObj, v: &[T]) -> bool {
+    if a.is_null() || (array_length(env, a) as usize) < v.len() {
+        return false;
+    }
+    let p = get_critical(env, a);
+    if p.is_null() {
+        return false;
+    }
+    core::ptr::copy_nonoverlapping(v.as_ptr(), p as *mut T, v.len());
+    release_critical(env, a, p, 0);
+    true
+}
+
+/// A network from the bytes of its file: what the other functions take, never freed (there are two in the app); 0: not one.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLoad(env: JEnv, _cls: JObj, bytes: JObj) -> i64 {
+    if bytes.is_null() {
+        return 0;
+    }
+    let n = array_length(env, bytes) as usize;
+    let Some(b) = copied::<u8>(env, bytes, n) else { return 0 };
+    match catch_unwind(|| crate::net::Net::load(&b)) {
+        Ok(Some(net)) => Box::into_raw(Box::new(net)) as i64,
+        _ => 0,
+    }
+}
+
+/// How much of each pixel of a w × h picture is a letter, tashkeel, outline ([crate::net::shares]). 1: done, < 0: error.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeShares(
+    env: JEnv, _cls: JObj, net: i64, argb: JObj, w: i32, h: i32, letters: JObj, marks: JObj, outline: JObj,
+) -> i32 {
+    if net == 0 || w < 1 || h < 1 || w as i64 * h as i64 > 1 << 24 {
+        return BAD_ARGS;
+    }
+    let (w, h) = (w as usize, h as usize);
+    let Some(px) = copied::<i32>(env, argb, w * h) else { return BAD_ARGS };
+    let net = &*(net as *const crate::net::Net);
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        let mut o = [vec![0u8; w * h], vec![0u8; w * h], vec![0u8; w * h]];
+        let [a, b, c] = &mut o;
+        if crate::net::shares(net, &px, w, h, a, b, c) { Some(o) } else { None }
+    }));
+    match r {
+        Ok(Some([a, b, c])) => if written(env, letters, &a) && written(env, marks, &b) && written(env, outline, &c) { FOUND } else { BAD_ARGS },
+        Ok(None) => BAD_ARGS,
+        Err(_) => PANIC,
+    }
+}
+
+// ---- the reader of a page's letters (reader.rs) and what it learns of one video's (letters_of.rs)
+
+use crate::letters_of::{Line, Top};
+use crate::reader::{Reader, Seen};
+
+const NEW_BYTES: usize = 176;
+const NEW_FLOATS: usize = 181;
+const GET_OBJECT: usize = 173;
+const DELETE_LOCAL: usize = 23;
+
+unsafe fn new_array<T: Copy>(env: JEnv, kind: usize, v: &[T]) -> JObj {
+    let f: extern "system" fn(JEnv, i32) -> JObj = core::mem::transmute(fun(env, kind));
+    let a = f(env, v.len() as i32);
+    if a.is_null() || !written(env, a, v) {
+        return core::ptr::null_mut();
+    }
+    a
+}
+
+/// What [Reader::see] gives, as the app keeps it: how many places, what a byte stands for, the bytes.
+fn packed(s: &Seen) -> Vec<u8> {
+    let mut v = Vec::with_capacity(8 + s.seen.len());
+    v.extend_from_slice(&(s.places as u32).to_le_bytes());
+    v.extend_from_slice(&s.by.to_le_bytes());
+    v.extend_from_slice(&s.seen);
+    v
+}
+
+fn unpacked(v: &[u8], traits: usize) -> Option<(f32, &[u8])> {
+    let n = u32::from_le_bytes(v.get(0..4)?.try_into().ok()?) as usize;
+    let by = f32::from_le_bytes(v.get(4..8)?.try_into().ok()?);
+    let seen = &v[8..];
+    if n == 0 || seen.len() != n * traits || !by.is_finite() { None } else { Some((by, seen)) }
+}
+
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeReader(env: JEnv, _cls: JObj, bytes: JObj) -> i64 {
+    if bytes.is_null() {
+        return 0;
+    }
+    let n = array_length(env, bytes) as usize;
+    let Some(b) = copied::<u8>(env, bytes, n) else { return 0 };
+    match catch_unwind(|| Reader::load(&b)) {
+        Ok(Some(r)) => Box::into_raw(Box::new(r)) as i64,
+        _ => 0,
+    }
+}
+
+/// The letters its classes stand for, from class 1 on.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLetters(env: JEnv, _cls: JObj, reader: i64) -> JObj {
+    let s = if reader == 0 { String::new() } else { (*(reader as *const Reader)).letters.clone() };
+    let s = CString::new(s).unwrap_or_default();
+    let f: extern "system" fn(JEnv, *const c_char) -> JObj = core::mem::transmute(fun(env, NEW_STRING_UTF));
+    f(env, s.as_ptr())
+}
+
+/// What is seen on a page of w × h (a byte a pixel, 0: ink); null when it has no row of text.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSee(env: JEnv, _cls: JObj, reader: i64, page: JObj, w: i32, h: i32) -> JObj {
+    let none = core::ptr::null_mut();
+    if reader == 0 || w < 1 || h < 1 || w as i64 * h as i64 > 1 << 24 {
+        return none;
+    }
+    let (w, h) = (w as usize, h as usize);
+    let Some(px) = copied::<u8>(env, page, w * h) else { return none };
+    let r = &*(reader as *const Reader);
+    match catch_unwind(AssertUnwindSafe(|| r.see(&px, w, h).map(|s| packed(&s)))) {
+        Ok(Some(v)) => new_array(env, NEW_BYTES, &v),
+        _ => none,
+    }
+}
+
+/// The probability of every class at every place of `seen`, by what the reader learned of a video (`top`), or by the reader as it is (0).
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeSpeak(env: JEnv, _cls: JObj, reader: i64, top: i64, seen: JObj) -> JObj {
+    let none = core::ptr::null_mut();
+    if reader == 0 || seen.is_null() {
+        return none;
+    }
+    let n = array_length(env, seen) as usize;
+    let Some(v) = copied::<u8>(env, seen, n) else { return none };
+    let t = if top != 0 { &*(top as *const Top) } else { &(*(reader as *const Reader)).top };
+    match catch_unwind(AssertUnwindSafe(|| unpacked(&v, t.traits).map(|(by, s)| t.speak(s, by)))) {
+        Ok(Some(p)) => new_array(env, NEW_FLOATS, &p),
+        _ => none,
+    }
+}
+
+/// The reader's last step learned from lines: what was seen of each, and its letters (classes). 0: nothing learned.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeLearn(
+    env: JEnv, _cls: JObj, reader: i64, seen: JObj, letters: JObj, steps: i32, batch: i32, rate: f32, keep: f32,
+) -> i64 {
+    if reader == 0 || seen.is_null() || letters.is_null() || steps < 1 || batch < 1 {
+        return 0;
+    }
+    let n = array_length(env, seen);
+    if n < 1 || array_length(env, letters) != n {
+        return 0;
+    }
+    let get: extern "system" fn(JEnv, JObj, i32) -> JObj = core::mem::transmute(fun(env, GET_OBJECT));
+    let drop_ref: extern "system" fn(JEnv, JObj) = core::mem::transmute(fun(env, DELETE_LOCAL));
+    let top = &(*(reader as *const Reader)).top;
+    let mut held: Vec<(Vec<u8>, Vec<u16>)> = Vec::with_capacity(n as usize);
+    for i in 0..n {
+        let (a, b) = (get(env, seen, i), get(env, letters, i));
+        let x = if a.is_null() { None } else { copied::<u8>(env, a, array_length(env, a) as usize) };
+        let y = if b.is_null() { None } else { copied::<u16>(env, b, array_length(env, b) as usize) };
+        if !a.is_null() { drop_ref(env, a) }
+        if !b.is_null() { drop_ref(env, b) }
+        let (Some(x), Some(y)) = (x, y) else { return 0 };
+        if y.iter().all(|c| *c > 0 && (*c as usize) < top.classes) {
+            held.push((x, y));
+        }
+    }
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        let lines: Vec<Line> = held.iter().filter_map(|(x, y)| unpacked(x, top.traits).map(|(by, s)| Line { seen: s, by, letters: y })).collect();
+        if lines.is_empty() { None } else { Some(top.learn(&lines, steps as usize, batch as usize, rate, keep)) }
+    }));
+    match r {
+        Ok(Some(t)) if t.w.iter().chain(&t.b).all(|v| v.is_finite()) => Box::into_raw(Box::new(t)) as i64,
+        _ => 0,
+    }
+}
+
+/// Lets go of what [nativeLearn] gave.
+#[no_mangle]
+pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustNet_nativeForget(_env: JEnv, _cls: JObj, top: i64) {
+    if top != 0 {
+        drop(Box::from_raw(top as *mut Top));
+    }
 }

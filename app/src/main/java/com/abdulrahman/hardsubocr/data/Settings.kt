@@ -12,11 +12,13 @@ import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
+import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 
 enum class SourceMode { IMAGE, FOLDER, MULTI, VIDEO }
@@ -107,6 +109,22 @@ class Settings(context: Context) {
         set(v) = putBool("vision_document", v)
 
     /**
+     * 3.0.52: what the engine is given: the subtitle's letters told from the scene first, or the picture as it is. One choice
+     * for Google Lens and Vision (their reading gains by it), one for the AI engines (the picture, unless chosen).
+     */
+    var readingClassic: ReadingWay
+        get() = enumOf("reading_classic", ReadingWay.LETTERS)
+        set(v) = put("reading_classic", v.name)
+    var readingAi: ReadingWay
+        get() = enumOf("reading_ai", ReadingWay.PICTURE)
+        set(v) = put("reading_ai", v.name)
+    fun readingFor(kind: EngineKind): ReadingWay = when {
+        subLang != SubLang.ARABIC || kind == EngineKind.LOCAL -> ReadingWay.PICTURE
+        kind.isClassicOcr -> readingClassic
+        else -> readingAi
+    }
+
+    /**
      * Google Lens / Vision text shape: as on screen (lines, dialogue dashes, punctuation, tashkeel). 3.0.48: the
      * one-line choice without tashkeel (the PRO program's cleaning) is gone — the text is kept as it is drawn.
      */
@@ -114,9 +132,12 @@ class Settings(context: Context) {
         get() = false
         @Suppress("UNUSED_PARAMETER") set(v) = Unit
 
-    /** Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly". */
+    /**
+     * Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly" — 3.0.52: the first choice, for
+     * whoever has not chosen (795 lines of two episodes: 775 read letter for letter, 768 by the default; 7 stops missed, not 26).
+     */
     var visionModel: String
-        get() = str("vision_model", "")
+        get() = str("vision_model", VisionEngine.NEWEST)
         set(v) = put("vision_model", v.trim())
 
     // 3.0.46: local models (core/LocalModels.kt) — the models brought in (their files are in the app's models

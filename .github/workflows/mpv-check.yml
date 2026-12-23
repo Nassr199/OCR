@@ -140,7 +140,7 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
             [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
-            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LettersOnDeviceTest,com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             # 3.0.46 (each line of this script runs alone): the model's two files into the app's files, then the local model test
             [ "$REGIONS_ONLY" = 1 ] || adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
             [ "$REGIONS_ONLY" = 1 ] || for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done

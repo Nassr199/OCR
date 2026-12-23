@@ -17,6 +17,12 @@ import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.VisionReport
 import com.abdulrahman.hardsubocr.core.LensProtocol
+import com.abdulrahman.hardsubocr.core.LetterEyes
+import com.abdulrahman.hardsubocr.core.LetterNets
+import com.abdulrahman.hardsubocr.core.ReadsPages
+import com.abdulrahman.hardsubocr.core.SeenStore
+import com.abdulrahman.hardsubocr.core.Sheaf
+import com.abdulrahman.hardsubocr.core.VideoLetters
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.core.PipelineListener
 import com.abdulrahman.hardsubocr.core.RetryPolicy
@@ -56,7 +62,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.abdulrahman.hardsubocr.core.Pixels
 import com.abdulrahman.hardsubocr.core.PreparedImage
+import com.abdulrahman.hardsubocr.core.SavedPicture
 import com.abdulrahman.hardsubocr.core.SubtitlePage
+import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedDeque
@@ -72,10 +80,14 @@ class JobRunner(
     private val startedAt = System.currentTimeMillis()
     private val log = ConcurrentLinkedDeque<LogLine>()
     private val logIds = java.util.concurrent.atomic.AtomicLong(0)
+    /** 3.0.52: the subtitle's letters are told from the scene first ([ReadingWay.LETTERS], Arabic); otherwise a picture is read as it is, once. */
+    private val byLetters = req.reading == ReadingWay.LETTERS && req.lang == SubLang.ARABIC
     /** 3.0.51: Google Lens and Vision read Arabic by the subtitle's page ([PageReader]), which sizes its pictures itself. */
-    private val byPage = req.engine.isClassicOcr && req.lang == SubLang.ARABIC
-    private val imagePreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = true, own = byPage)
-    private val videoPreparer = AndroidImagePreparer(enhance = req.enhance, cropBand = false, own = byPage)
+    private val byPage = req.engine.isClassicOcr && byLetters
+    /** 3.0.52: «عزل النص» for an AI engine: it sees the letters alone too, beside the picture. */
+    private val aiLetters = byLetters && !req.engine.isClassicOcr
+    private val imagePreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = true, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null) }
+    private val videoPreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = false, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null) }
 
     // live unit state for the progress ticker
     @Volatile private var pipeline: OcrPipeline? = null
@@ -137,7 +149,7 @@ class JobRunner(
         ).append('\n')
         append("الطلبات المتزامنة ").append(req.workers).append(" • المحاولات ").append(req.retries)
             .append(" • تنظيف ").append(req.cleanMode).append(" • دمج ").append(req.mergeMode)
-            .append(" • تحسين الصور ").append(req.enhance).append(" • استئناف ").append(req.resume)
+            .append(" • الصورة ").append(if (byLetters) "عزل النص" else "كما هي").append(" • استئناف ").append(req.resume)
         if (req.source is Source.Video) {
             append('\n').append("الفيديو: ").append(req.videoEngine).append(" • ").append(req.videoMode)
                 .append(" • كل ").append(req.analyzeEvery).append(" إطار • Vulkan ").append(req.gpu).append(" • Rust ").append(req.rust)
@@ -146,8 +158,17 @@ class JobRunner(
         }
     }
 
+    /** 3.0.52: what tells the letters from the scene, for the engines that read by them (assets/nets, loaded once). */
+    private var toldSlow = false
+    private fun eyes(): LetterEyes? {
+        if (!byLetters) return null
+        LetterNets.load { name -> runCatching { context.assets.open("nets/$name").use { it.readBytes() } }.getOrNull() }
+        if (LetterNets.slow && !toldSlow) { toldSlow = true; addLog("ℹ شبكات عزل النص بطيئة على معالج هذا الجهاز، فيُعزل النص بلون السطر وحده") }
+        return LetterNets.eyes
+    }
+
     private fun buildEngine(): OcrEngine = when (req.engine) {
-        EngineKind.LENS -> LensEngine(Net.transport, req.lang.code, req.lensRegion, views = AndroidResampler)
+        EngineKind.LENS -> LensEngine(Net.transport, req.lang.code, req.lensRegion, views = if (byPage) AndroidResampler else null, eyes = eyes(), requests = req.workers)
         // Gemini and OpenRouter: the same request recipe, style and thinking level (AiRecipe)
         EngineKind.GEMINI -> GeminiEngine(
             Net.transport, req.geminiKey, req.geminiModel, req.thinking, req.profile ?: AiProfile.V26, req.mediaHigh, req.lang,
@@ -161,9 +182,12 @@ class JobRunner(
             Net.transport, req.visionKey, req.lang.code,
             document = req.visionDocument,
             model = req.visionModel,
-            cropper = AndroidImageCropper,
+            // «الصورة الأصلية»: one request, the picture as it is
+            cropper = if (byPage || req.lang != SubLang.ARABIC) AndroidImageCropper else null,
             trace = { visionTraces.add(it) },
-            views = AndroidResampler
+            views = if (byPage) AndroidResampler else null,
+            eyes = eyes(),
+            requests = req.workers
         ).also { visionEngine = it }
         // 3.0.46: a model the user brought in, on the phone or on their server (LocalJob)
         EngineKind.LOCAL -> LocalJob.engine(
@@ -191,7 +215,8 @@ class JobRunner(
      * exactly as they were. Lens/Vision never get enhanced images (their key has CLASSIC_OCR_VERSION).
      */
     private val keySuffix: String =
-        if (!req.engine.isClassicOcr && req.enhance != (req.profile?.enhanceImages ?: false)) "|enh=${req.enhance}" else ""
+        (if (!req.engine.isClassicOcr && req.enhance != (req.profile?.enhanceImages ?: false)) "|enh=${req.enhance}" else "") +
+            (if (!req.engine.isClassicOcr && byLetters) "|letters" else "")
 
     /** Before reading: say plainly how many readings come back from the resume memory. */
     private fun announceMemory(cache: FileOcrCache?, p: OcrPipeline) {
@@ -219,7 +244,8 @@ class JobRunner(
         preparer = preparer,
         cleanMode = req.cleanMode,
         stripDiacritics = req.stripDiacritics,
-        concurrency = req.workers,
+        // several lines to a request ([Sheaf]): more lines at work than requests under way
+        concurrency = if ((engine as? ReadsPages)?.byPages == true) maxOf(req.workers, Sheaf.LINES) else req.workers,
         retry = RetryPolicy(maxRetries = req.retries),
         cache = cache,
         keySuffix = keySuffix,
@@ -303,7 +329,7 @@ class JobRunner(
         val p = pipeline ?: return null
         // stopped before the engines were matched: keep 2.1's lines read so far
         p.promoteTagged("b:")
-        val merged = withRegions(p, p.mergedResult(req.mergeMode, req.stabilize)) { n -> p.entriesTagged("r:$n|") }
+        val merged = withRegions(regionsAt, List(maxOf(1, regionsAt.size)) { n -> n to if (n == 0) p.mergedResult(req.mergeMode, req.stabilize) else p.merged(p.entriesTagged("r:$n|"), req.mergeMode, req.stabilize) })
         if (merged.isEmpty() && error == null) return null
         return JobOutput(
             name = name, uri = null, entries = merged, savedIn = null, folderForSave = folder,
@@ -311,16 +337,16 @@ class JobRunner(
         )
     }
 
-    /** 3.0.51: the regions read in this unit, the first being the untagged items' own (one or none: as always). */
+    /** 3.0.51: the regions read in this unit, the first being the untagged items' own (none: not known). */
     @Volatile private var regionsAt: List<Regions.Span> = emptyList()
 
-    /** 3.0.51: [main] with the lines [read] of the further regions ([regionsAt] past the first), each merged among its own. */
-    private fun withRegions(p: OcrPipeline, main: List<SubEntry>, read: (Int) -> List<SubEntry>): List<SubEntry> {
-        val at = regionsAt
-        if (at.size < 2) return main
-        return Regions.together(at.indices.map { n ->
-            Regions.Lines(if (n == 0) main else p.merged(read(n), req.mergeMode, req.stabilize), req.topAtTop && Regions.atTop(at, n))
-        })
+    /** 3.0.51: the lines of the regions [read] (which of [all], and its lines, merged among their own) in one subtitle; those of the picture's top with their mark. */
+    private fun withRegions(all: List<Regions.Span>, read: List<Pair<Int, List<SubEntry>>>): List<SubEntry> {
+        if (all.isEmpty()) return read.firstOrNull()?.second.orEmpty()
+        val lines = read.sortedBy { it.first }.map { (n, e) -> Regions.Lines(e, req.topAtTop && Regions.atTop(all, n)) }
+        val top = lines.sumOf { if (it.top) it.entries.size else 0 }
+        if (top > 0) addLog("⬆ أسطر المنطقة العليا ($top) كُتبت بالرمز \u2066${Regions.TOP}\u2069 لتظهر في أعلى الشاشة")
+        return Regions.together(lines)
     }
 
     suspend fun run() {
@@ -425,6 +451,8 @@ class JobRunner(
             }
         } } finally {
             releaseLocal()
+            letters?.close(); letters = null
+            (engine as? ReadsPages)?.let { runCatching { it.close() } }
         }
     }
 
@@ -475,12 +503,18 @@ class JobRunner(
     /** Google Vision: what Vision read for every image of this unit, next to the SRT. */
     private val visionTraces = java.util.concurrent.ConcurrentLinkedQueue<VisionEngine.Trace>()
 
+    /** 3.0.52: the requests Google Vision answered for this unit (its bill counts them): several lines share one. */
+    @Volatile private var visionBefore = 0
+    private fun visionRequests(): Int = (visionEngine?.answered?.get() ?: 0) - visionBefore
+
     private fun writeVisionReport(folder: FolderRef, baseName: String) {
         if (req.engine != EngineKind.VISION || visionTraces.isEmpty()) return
+        addLog("📨 أُرسل إلى Google Vision ${visionRequests()} طلبًا لقراءة ${visionTraces.size} صورة")
         val text = VisionReport.build(
             baseName, req.visionDocument, req.lang.code, visionTraces.toList(),
             pipeline?.stats?.cached?.get() ?: 0,
-            visionEngine?.modelNote() ?: req.visionModel.ifEmpty { "builtin/stable" }
+            visionEngine?.modelNote() ?: req.visionModel.ifEmpty { "builtin/stable" },
+            requests = visionRequests()
         )
         val ok = runCatching {
             Saf.writeFile(context, folder, "${baseName}_vision.txt", "text/plain", text.toByteArray(Charsets.UTF_8), true)
@@ -488,14 +522,44 @@ class JobRunner(
         if (ok) addLog("📄 تقرير Vision بجانب الترجمة: ${baseName}_vision.txt (${visionTraces.size} صورة)")
     }
 
-    private fun beginUnit(title: String, total: Int, p: OcrPipeline) {
+    /** 3.0.52: what the pages of the unit being read showed of its letters ([VideoLetters]). */
+    private var letters: VideoLetters? = null
+
+    private fun beginUnit(title: String, total: Int, p: OcrPipeline, engine: OcrEngine) {
         visionTraces.clear()
+        visionBefore = visionEngine?.answered?.get() ?: 0
+        letters?.close()
+        letters = if (!byPage) null else LetterNets.video(runCatching { SeenStore(File(File(context.cacheDir, "letters").apply { mkdirs() }, "${System.nanoTime()}.bin")) }.getOrNull())
+        (engine as? ReadsPages)?.letters = letters
         unitTitle = title
         unitTotal = total
         unitStartedAt = System.currentTimeMillis()
         discoveredSegments.set(0)
         regionsAt = emptyList()
         pipeline = p
+    }
+
+    /** 3.0.52: all lines are read: each is set against what its letters look like in the others, and put right where its page speaks against it. */
+    private suspend fun checkLetters(p: OcrPipeline) {
+        val v = letters ?: return
+        try {
+            if (v.size == 0) return
+            phase = "مراجعة الحروف"
+            val from = System.currentTimeMillis()
+            // each region's letters by themselves: another font
+            val of = if (regionsAt.size > 1) { n: String -> Timestamps.parseVsfPlace(n)?.middle?.toString() ?: "" } else { _: String -> "" }
+            val r = withContext(Dispatchers.Default) { v.revised(groupOf = of) }
+            val n = p.revise(r.associate { it.key to it.text })
+            for (q in r) DiagLog.i("letters", "${q.key}: «${q.was.replace("\n", " ⏎ ")}» → «${q.text.replace("\n", " ⏎ ")}»")
+            DiagLog.i("letters", "راجعت ${v.size} سطرًا في ${System.currentTimeMillis() - from} ms")
+            if (n > 0) addLog("✎ صُحّحت حروف $n سطر بمقارنتها بشكلها في بقية الأسطر")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            DiagLog.e("letters", "مراجعة الحروف", e)
+        } finally {
+            v.close(); letters = null
+        }
     }
 
     private suspend fun runUnit(unit: Source, engine: OcrEngine): JobOutput = when (unit) {
@@ -509,13 +573,19 @@ class JobRunner(
         phase = "قراءة الصورة"
         val ts = Timestamps.parseVsfName(u.name)
         val p = newPipeline(engine, null)
-        beginUnit(u.name, 1, p)
+        beginUnit(u.name, 1, p, engine)
         val ch = Channel<OcrItem>(1)
-        ch.trySend(OcrItem("image|${u.uri}", u.name, ts?.first ?: 0L, ts?.second ?: 2000L) { Saf.readBytes(context, u.uri) })
+        var origin: SavedPicture.Origin? = null
+        ch.trySend(OcrItem("image|${u.uri}", u.name, ts?.first ?: 0L, ts?.second ?: 2000L) { Saf.readBytes(context, u.uri).also { origin = SavedPicture.origin(it) } })
         ch.close()
         p.run(ch)
+        letters?.close(); letters = null
         p.failures.firstOrNull()?.let { throw IllegalStateException(it.second) }
-        val entries = p.mergedResult(req.mergeMode, req.stabilize)
+        // 3.0.52: a picture of the video's top is a line of its top here too
+        val all = origin?.regions?.takeIf { it.isNotEmpty() }
+        val entries = p.mergedResult(req.mergeMode, req.stabilize).let {
+            if (ts == null) it else withRegions(all ?: listOfNotNull(Timestamps.parseVsfPlace(u.name)), listOf((if (all == null) 0 else origin!!.region.coerceIn(all.indices)) to it))
+        }
         val base = unitName(u)
         if (ts == null) {
             // Like the Windows build this mode needs a time code for SRT — here we still show the text.
@@ -538,7 +608,9 @@ class JobRunner(
         // where it was; the lowest is the subtitles' own, the others are read and merged each among its own. More places
         // than that are not regions (VideoSubFinder's TXTImages: every line cut to its own size): read as always
         val places = images.mapNotNull { Timestamps.parseVsfPlace(it.name) }.distinct().sortedByDescending { it.middle }
-        val at = if (places.size in 2..Regions.MAX) places else emptyList()
+        val at = if (places.size in 1..Regions.MAX) places else emptyList()
+        // 3.0.52: what the job that saved the pictures knew of them ([SavedPicture.Origin]), taken as each is read
+        val known = java.util.concurrent.ConcurrentHashMap<String, SavedPicture.Origin>()
         val items = ArrayList<OcrItem>(images.size)
         for (d in images) {
             val ts = Timestamps.parseVsfName(d.name)
@@ -548,7 +620,9 @@ class JobRunner(
             val uri = d.uri
             val region = if (at.isEmpty()) 0 else at.indexOf(Timestamps.parseVsfPlace(d.name)).coerceAtLeast(0)
             val tag = if (region > 0) "r:$region|${ts.first}-${ts.second}" else null
-            items.add(OcrItem("${folder.docId}/${d.name}/${d.size}", d.name, ts.first, ts.second, tag) { Saf.readBytes(context, uri) })
+            items.add(OcrItem("${folder.docId}/${d.name}/${d.size}", d.name, ts.first, ts.second, tag) {
+                Saf.readBytes(context, uri).also { b -> SavedPicture.origin(b)?.let { known[d.name] = it } }
+            })
         }
         if (items.isEmpty()) {
             throw IllegalStateException(
@@ -561,17 +635,36 @@ class JobRunner(
         } else null
         try {
             val p = newPipeline(engine, cache)
-            beginUnit(folder.name, items.size, p)
+            beginUnit(folder.name, items.size, p, engine)
             regionsAt = at
-            if (at.isNotEmpty()) addLog("🗂 صور ${at.size} مناطق من الفيديو: تُقرأ كل منطقة وتُدمج وحدها")
+            if (at.size > 1) addLog("🗂 صور ${at.size} مناطق من الفيديو: تُقرأ كل منطقة وتُدمج وحدها")
             announceMemory(cache, p)
             phase = "قراءة الصور (${items.size})"
             val ch = Channel<OcrItem>(Channel.UNLIMITED)
             for (item in items) ch.trySend(item)
             ch.close()
             p.run(ch)
+            checkLetters(p)
             phase = "دمج وحفظ"
-            val entries = withRegions(p, p.mergedResult(req.mergeMode, req.stabilize)) { n -> p.entriesTagged("r:$n|") }
+            // those whose reading came from the resume memory were not opened: their heads say it
+            if (p.stats.cached.get() > 0) withContext(Dispatchers.IO) {
+                for (d in images) if (!known.containsKey(d.name) && Timestamps.parseVsfName(d.name) != null) runCatching { SavedPicture.origin(Saf.readHead(context, d.uri, SavedPicture.HEAD))?.let { known[d.name] = it } }
+            }
+            // 3.0.52: from here on the folder's lines go the way its video's go
+            val regionOf = images.associate { d -> d.name to if (at.isEmpty()) 0 else at.indexOf(Timestamps.parseVsfPlace(d.name)).coerceAtLeast(0) }
+            val read = List(maxOf(1, at.size)) { n ->
+                val own = known.filterKeys { regionOf[it] == n }.values.toList()
+                val lines: MutableCollection<SubEntry> = if (n == 0) p.results else p.entriesTagged("r:$n|").toMutableList<SubEntry>()
+                if (own.isNotEmpty()) {
+                    runCatching { oneLineThroughPieces(p, lines, emptyList(), VideoEngine.LETTERS, own) }.onFailure { DiagLog.e("Job", "السطر عبر قطعه: " + stackTraceOf(it)) }
+                    dropShapes(lines, own.filter { it.byLetters }.map { it.startUs / 1000 }.toHashSet())
+                }
+                own.firstOrNull { it.regions.isNotEmpty() } to p.merged(lines.toList(), req.mergeMode, req.stabilize)
+            }
+            // the video's own regions, where a picture tells them: a folder may have the pictures of one of them only
+            val all = read.firstNotNullOfOrNull { it.first }?.regions
+            val entries = if (all == null) withRegions(at, read.mapIndexed { n, (_, e) -> n to e })
+                else withRegions(all, read.mapIndexed { n, (o, e) -> (o?.region ?: if (at.isEmpty()) 0 else Regions.nearest(all, at[n])).coerceIn(all.indices) to e })
             val target = req.output ?: folder
             val (uri, savedIn) = withContext(Dispatchers.IO) { save(target, folder.name, entries) }
             if (uri != null) forgetFinished(cache, p)
@@ -631,16 +724,15 @@ class JobRunner(
 
     /**
      * 3.0.15: one line through the pieces the detector cut it into ([LineChains]), for every engine. A piece
-     * is linked to the one before when its letters stayed on screen ([stayedFrom]) or the detector proved its
+     * is linked to the one before when its letters stayed on screen ([SavedPicture.Link]) or the detector proved its
      * text never left. With ENSEMBLE / 2.1 the agreed reading goes to each piece and the joins of [Arbiter]
-     * make them one line; with the other engines the line replaces its pieces here.
+     * make them one line; with the other engines the line replaces its pieces here. 3.0.52: [pictures] are the scan's, or
+     * those a folder of them carries.
      */
-    private fun oneLineThroughPieces(
-        p: OcrPipeline, results: MutableCollection<SubEntry>, base: List<LongArray>, engine: VideoEngine, times: List<LongArray>, stayedFrom: Map<Long, Long>,
-        twinOf: Map<Long, Long> = emptyMap(), stayedBack: Map<Long, List<LongArray>> = emptyMap()
-    ) {
-        val order = times.sortedBy { it[0] }
-        if (order.size < 2) return
+    private fun oneLineThroughPieces(p: OcrPipeline, results: MutableCollection<SubEntry>, base: List<LongArray>, engine: VideoEngine, pictures: List<SavedPicture.Origin>) {
+        val shown = pictures.sortedBy { it.startUs }
+        if (shown.size < 2) return
+        val order = shown.map { longArrayOf(it.startUs, it.endUs) }
         val at = HashMap<Long, Int>()
         for ((i, t) in order.withIndex()) at[t[0]] = i
         val baseAt = HashMap<Long, Int>()
@@ -652,9 +744,10 @@ class JobRunner(
             if (tagged) baseAt[t[0]]?.let { p.tagged["b:$it"] } else read[t[0] / 1000]?.text
         val pieces = order.mapIndexed { i, t ->
             val proven = baseAt[t[0]]?.let { base[it].getOrNull(2) == 1L } == true
-            val back = stayedBack[t[0]]?.let { l -> synchronized(l) { l.toList() } }.orEmpty()
-                .mapNotNull { b -> at[b[0]]?.let { m -> if (i - m >= 2) LineChains.Back(i - m, b[1] == 1L) else null } }
-            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (stayedFrom[t[0]] == order[i - 1][0] || proven), i > 0 && twinOf[t[0]] == order[i - 1][0], back)
+            // the picture before it, and (3.0.19) earlier ones across a short hole, whose letters stayed on screen into it
+            val before = if (i > 0) shown[i].links.firstOrNull { it.startUs == order[i - 1][0] } else null
+            val back = shown[i].links.mapNotNull { b -> at[b.startUs]?.let { m -> if (i - m >= 2) LineChains.Back(i - m, b.twin) else null } }
+            LineChains.Piece(t[0], t[1], textOf(t), i > 0 && (before != null || proven), before?.twin == true, back)
         }
         val lines = LineChains.lines(pieces)
         if (lines.isEmpty()) return
@@ -682,6 +775,20 @@ class JobRunner(
         }
         val pieceCount = lines.sumOf { it.to - it.from + 1 }
         addLog("🔗 ${lines.size} سطر جُمع من $pieceCount قطعة: حروفه بقيت على الشاشة بين القطع، والقراءة التي اتفق عليها أغلب وقته")
+    }
+
+    /**
+     * 3.0.21: the letters engine takes any outlined text in the area for a line (a logo, a credit, a phone's keys): for
+     * Arabic subtitles a reading without one Arabic letter is not a subtitle; 3.0.23: nor one of a single letter — it also
+     * takes a word of one shape («لا», «لم»), and a ring or a hook of the scene read as «ه» or «ا» is that; the shortest
+     * subtitle word has two («لا»). [of]: the lines it found, by their beginning (null: all of [read]).
+     */
+    private fun dropShapes(read: MutableCollection<SubEntry>, of: Set<Long>? = null) {
+        if (req.lang != SubLang.ARABIC) return
+        val out = read.filter { e -> (of == null || e.startMs in of) && e.text.count { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } < 2 }
+        if (out.isEmpty()) return
+        read.removeAll(out.toSet())
+        DiagLog.i("Video", "🔤 حُذفت ${out.size} قراءة بلا حرفين عربيين (شعار أو اسم أو شكل من المشهد): " + out.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
     }
 
     private fun cannotRead(name: String, why: String) =
@@ -731,28 +838,23 @@ class JobRunner(
         val sourceId = "video6|${u.uri}|${roi}${more.joinToString("") { "+$it" }}|${req.scan}|${req.analyzeEvery}|${req.videoEngine}"
         val cache = if (req.resume && !imagesOnly) withContext(Dispatchers.IO) { FileOcrCache.open(context, sourceId) } else null
         val maxCrop = if (req.engine.isClassicOcr) LensProtocol.MAX_DIMENSION else 3072
-        var saved = 0
-        var saveErrors = 0
+        val saved = AtomicInteger(0)
+        val saveErrors = AtomicInteger(0)
         var scan: VideoScanner.Result? = null
         var evidenceReport = ""
         // evidence images (ENSEMBLE): kept until the arbiter has decided which become lines
         class AltImg(val file: File, val roiX: Int, val roiY: Int, val roiW: Int, val roiH: Int, val frameW: Int, val frameH: Int)
         val altImgs = java.util.concurrent.ConcurrentHashMap<String, AltImg>()
-        // 3.0.14: a subtitle image (start, end, its letters once needed), and the pieces (by start) whose
-        // letters stayed on screen from the piece before them (by its start)
+        // 3.0.14: a subtitle image (start, end, its letters once needed)
         class Picture(val startUs: Long, val endUs: Long, val image: SubImage) {
             val letters by lazy { ClassicViews.letters(image.argb, image.width, image.height)?.mask }
         }
         class Pieces {
             // 3.0.19: the pictures a later piece may still link to — those that ended less than the hole before it
             val recent = ArrayDeque<Picture>()
-            val stayedFrom = java.util.concurrent.ConcurrentHashMap<Long, Long>()
-            // 3.0.18: ...and those that show the same letters as it with nothing else beside them
-            val twinOf = java.util.concurrent.ConcurrentHashMap<Long, Long>()
-            // 3.0.19: ...and the earlier pieces, past the one before, whose letters stayed into it: (start, twin 1/0)
-            val stayedBack = java.util.concurrent.ConcurrentHashMap<Long, MutableList<LongArray>>()
-            // 3.0.15: every subtitle piece (start, end µs), in order — the line through them (LineChains)
-            val times = java.util.Collections.synchronizedList(ArrayList<LongArray>())
+            // 3.0.15: every subtitle piece, in the order they came — the line through them (LineChains)
+            val all = java.util.Collections.synchronizedList(ArrayList<SavedPicture.Origin>())
+            fun list(): List<SavedPicture.Origin> = synchronized(all) { all.toList() }
         }
         // 3.0.51: each region's pieces on their own: a line of one is never the line of another
         val regions = List(1 + more.size) { Pieces() }
@@ -760,17 +862,17 @@ class JobRunner(
         // time it gives a line to come back after a flash), longer when only every n-th frame is looked at
         val holeUs = req.scan.bridgeMs * 1000L * req.analyzeEvery.coerceAtLeast(1)
         val sent = AtomicInteger(0)
-        // 3.0.51: Google Lens and Vision read a line of Arabic from its frames laid over one another, enlarged before the
-        // JPEG (thin coloured letters keep their colour), made beside the scan by two threads; the picture that is saved
-        // stays the line's clearest frame, and so does what the AI engines read
-        val blended = !imagesOnly && byPage && req.videoEngine == VideoEngine.LETTERS
+        // 3.0.51: a line of Arabic is read from its frames laid over one another, enlarged before the JPEG (thin coloured
+        // letters keep their colour), made beside the scan by two threads. The picture that is saved stays the line's
+        // clearest frame; 3.0.52: it carries the other one with it ([SavedPicture]), so that its folder reads as its video
+        val blended = req.lang == SubLang.ARABIC && req.videoEngine == VideoEngine.LETTERS
         val drawing = if (blended) java.util.concurrent.Executors.newFixedThreadPool(2) { r -> Thread(r, "blend").apply { isDaemon = true } } else null
         val drawRoom = java.util.concurrent.Semaphore(8)
         var scanner: VideoScanner? = null
         try {
             val p = newPipeline(engine, cache, videoPreparer)
-            beginUnit(u.name, 0, p)
-            if (more.isNotEmpty()) regionsAt = (listOf(roi) + more).map { it.span() }
+            beginUnit(u.name, 0, p, engine)
+            regionsAt = (listOf(roi) + more).map { it.span() }
             announceMemory(cache, p)
             decodeFraction = 0f
             videoFrames = 0
@@ -816,10 +918,51 @@ class JobRunner(
                                 } finally {
                                     bmp.recycle()
                                 }
-                                if (rgbFolder != null && !isAlt) {
-                                    if (runCatching { Saf.createFile(context, rgbFolder, name, "image/jpeg", jpeg) }.isSuccess) saved++
-                                    else saveErrors++
+                                val fileName = if (isAlt) "دليل_" + tag!!.substring(2).replace(':', '_') + "_" + name else name
+                                val file = if (imagesOnly) null else File(frameDir, fileName)
+                                // only pieces that ended soon before this one (a cut or a few lost frames, not a new line):
+                                // the one before it, and (3.0.19) any earlier one in that hole — a scene cut can leave a
+                                // blurred piece between two pieces that show the same letters
+                                val links = ArrayList<SavedPicture.Link>()
+                                if (!isAlt && req.videoEngine != VideoEngine.GLYPHS) runCatching {
+                                    val now = Picture(segStartUs, segEndUs, img)
+                                    for (prev in of.recent.reversed()) {
+                                        if (segStartUs - prev.endUs > holeUs) break
+                                        if (prev.image.width != img.width || prev.image.height != img.height) continue
+                                        if (!ClassicViews.stillOnScreen(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)) continue
+                                        links.add(SavedPicture.Link(prev.startUs, ClassicViews.sameLetters(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)))
+                                    }
+                                    of.recent.addLast(now)
+                                    while (of.recent.size > 1 && segStartUs - of.recent.first().endUs > holeUs) of.recent.removeFirst()
                                 }
+                                // 3.0.52: what the steps after the reading need of it, kept, and saved with its picture: a folder is read as its video is
+                                val origin = SavedPicture.Origin(req.videoEngine == VideoEngine.LETTERS, region, regionsAt, segStartUs, segEndUs, links, img.keep)
+                                if (!isAlt) of.all.add(origin)
+                                fun keep(bytes: ByteArray) {
+                                    if (rgbFolder == null || isAlt) return
+                                    if (runCatching { Saf.createFile(context, rgbFolder, name, "image/jpeg", bytes) }.isSuccess) saved.incrementAndGet()
+                                    else saveErrors.incrementAndGet()
+                                }
+                                var ready: java.util.concurrent.Future<*>? = null
+                                var inks: List<IntArray> = emptyList()
+                                if (drawing != null) {
+                                    val cut = SubtitlePage.shown(img.width, img.height, img.inks)
+                                    val colours = SubtitlePage.cut(img.inks, cut)
+                                    val px = Pixels(img.read ?: img.argb, img.width, img.height)
+                                    if (byPage) inks = colours
+                                    drawRoom.acquire()
+                                    ready = drawing.submit {
+                                        try {
+                                            val made = AndroidResampler.jpeg(SubtitlePage.cut(px, cut), 95, fileName).bytes
+                                            val both = SavedPicture.with(jpeg, SavedPicture.Reading(made, colours), origin)
+                                            // Lens and Vision read the one made to be read; an AI engine the picture, with its letters beside it
+                                            if (byLetters) file?.writeBytes(if (byPage) made else both)
+                                            keep(both)
+                                        } finally {
+                                            drawRoom.release()
+                                        }
+                                    }
+                                } else keep(SavedPicture.with(jpeg, null, origin))
                                 if (isAlt && rgbFolder != null) {
                                     val full = File(frameDir, "full_" + tag!!.replace(':', '_') + ".jpeg")
                                     if (runCatching { full.writeBytes(jpeg) }.isSuccess) {
@@ -836,47 +979,11 @@ class JobRunner(
                                     runCatching { Saf.createFile(context, txtFolder, name.substringBeforeLast('.') + ".png", "image/png", png) }
                                 }
                                 discoveredSegments.incrementAndGet()
-                                if (!imagesOnly && !isAlt && req.videoEngine != VideoEngine.GLYPHS) runCatching {
-                                    of.times.add(longArrayOf(segStartUs, segEndUs))
-                                    // only pieces that ended soon before this one (a cut or a few lost frames, not a new
-                                    // line): the one before it, and (3.0.19) any earlier one in that hole — a scene cut
-                                    // can leave a blurred piece between two pieces that show the same letters
-                                    val now = Picture(segStartUs, segEndUs, img)
-                                    for ((n, prev) in of.recent.reversed().withIndex()) {
-                                        if (segStartUs - prev.endUs > holeUs) break
-                                        if (prev.image.width != img.width || prev.image.height != img.height) continue
-                                        if (!ClassicViews.stillOnScreen(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)) continue
-                                        val twin = ClassicViews.sameLetters(prev.image.argb, prev.letters, img.argb, now.letters, img.width, img.height)
-                                        if (n == 0) {
-                                            of.stayedFrom[segStartUs] = prev.startUs
-                                            if (twin) of.twinOf[segStartUs] = prev.startUs
-                                        } else of.stayedBack.getOrPut(segStartUs) { java.util.Collections.synchronizedList(ArrayList()) }
-                                            .add(longArrayOf(prev.startUs, if (twin) 1L else 0L))
-                                    }
-                                    of.recent.addLast(now)
-                                    while (of.recent.size > 1 && segStartUs - of.recent.first().endUs > holeUs) of.recent.removeFirst()
-                                }
-                                if (!imagesOnly) {
-                                    val fileName = if (isAlt) "دليل_" + tag!!.substring(2).replace(':', '_') + "_" + name else name
-                                    val file = File(frameDir, fileName)
+                                if (file != null) {
                                     val key = if (isAlt || region > 0) "$tag|$startMs-$endMs" else "$startMs-$endMs"
-                                    var ready: java.util.concurrent.Future<*>? = null
-                                    var inks: List<IntArray> = emptyList()
-                                    if (drawing != null) {
-                                        val cut = SubtitlePage.shown(img.width, img.height, img.inks)
-                                        inks = SubtitlePage.cut(img.inks, cut)
-                                        val px = Pixels(img.read ?: img.argb, img.width, img.height)
-                                        drawRoom.acquire()
-                                        ready = drawing.submit {
-                                            try {
-                                                file.writeBytes(AndroidResampler.jpeg(SubtitlePage.cut(px, cut), 95, fileName).bytes)
-                                            } finally {
-                                                drawRoom.release()
-                                            }
-                                        }
-                                    } else file.writeBytes(if (img.width > maxCrop || img.read != null) {
+                                    if (drawing == null || !byLetters) file.writeBytes(if (img.width > maxCrop || img.keep != null) {
                                         // OCR input: Lens / Vision get <= 1500 px
-                                        val b = Bitmap.createBitmap(img.read ?: img.argb, img.width, img.height, Bitmap.Config.ARGB_8888)
+                                        val b = Bitmap.createBitmap(img.plain, img.width, img.height, Bitmap.Config.ARGB_8888)
                                         val sc = AndroidImagePreparer.scaleToFit(b, maxCrop)
                                         try {
                                             ByteArrayOutputStream().use { sc.compress(Bitmap.CompressFormat.JPEG, 95, it); it.toByteArray() }
@@ -898,14 +1005,16 @@ class JobRunner(
                         scanner = sc
                         val r = sc.run(isActive = { isActive })
                         scan = r
+                        drawing?.let { it.shutdown(); runCatching { it.awaitTermination(2, java.util.concurrent.TimeUnit.MINUTES) } }
                         for (q in regions) q.recent.clear()
                         // 3.0.14: a line the detector cut where the scene moved behind it: the next piece starts
                         // at once and its letters stayed on screen pixel for pixel — the proof the detector gives
                         // when it sees the text never left; the joins below still need both pieces to read the same
                         var stayed = 0
+                        val linked = regions[0].list().associate { it.startUs to it.links }
                         for (n in 1 until r.base.size) {
                             val a = r.base[n - 1]; val b = r.base[n]
-                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > holeUs || regions[0].stayedFrom[b[0]] != a[0]) continue
+                            if (b.size < 3 || b[2] == 1L || b[0] - a[1] > holeUs || linked[b[0]].orEmpty().none { it.startUs == a[0] }) continue
                             b[2] = 1L
                             stayed++
                         }
@@ -942,6 +1051,7 @@ class JobRunner(
                 ocr?.let {
                     phase = "المرحلة 2 من 2 · قراءة النصوص بـ ${engineLabel()}"
                     it.join()
+                    checkLetters(p)
                 }
             }
             // ENSEMBLE: the text read decides (2.1 kept unless what the other engines read proves it wrong)
@@ -949,14 +1059,12 @@ class JobRunner(
             val sc = scan
             // (the letters engine knows each line itself: its lines are not joined again)
             if (!imagesOnly && sc != null && req.videoEngine != VideoEngine.GLYPHS) runCatching {
-                val q = regions[0]
-                oneLineThroughPieces(p, p.results, sc.base, req.videoEngine, q.times.toList(), q.stayedFrom, q.twinOf, q.stayedBack)
+                oneLineThroughPieces(p, p.results, sc.base, req.videoEngine, regions[0].list())
             }.onFailure { DiagLog.e("Video", "السطر عبر قطعه: " + stackTraceOf(it)) }
             // 3.0.51: the further regions' lines, read and joined each among its own
             val moreRead = more.indices.map { k ->
                 val read = p.entriesTagged("r:${k + 1}|").toMutableList<SubEntry>()
-                val q = regions[k + 1]
-                if (!imagesOnly && sc != null) runCatching { oneLineThroughPieces(p, read, emptyList(), req.videoEngine, q.times.toList(), q.stayedFrom, q.twinOf, q.stayedBack) }
+                if (!imagesOnly && sc != null) runCatching { oneLineThroughPieces(p, read, emptyList(), req.videoEngine, regions[k + 1].list()) }
                     .onFailure { DiagLog.e("Video", "السطر عبر قطعه (المنطقة ${k + 2}): " + stackTraceOf(it)) }
                 read
             }
@@ -986,7 +1094,7 @@ class JobRunner(
                         if (l.engine < 0) continue
                         val a = altImgs["a:${l.engine}:${l.ref}"] ?: continue
                         val nm = FrameComposite.vsfFileName(l.startUs / 1000, l.endUs / 1000, a.roiX, a.roiY, a.roiW, a.roiH, a.frameW, a.frameH, "jpeg")
-                        if (runCatching { Saf.createFile(context, rgbFolder, nm, "image/jpeg", a.file.readBytes()) }.isSuccess) saved++
+                        if (runCatching { Saf.createFile(context, rgbFolder, nm, "image/jpeg", a.file.readBytes()) }.isSuccess) saved.incrementAndGet()
                     }
                 }
             }
@@ -1021,25 +1129,16 @@ class JobRunner(
                     rgbFolder!!.name, null, emptyList(), where, req.output,
                     info = "تم حفظ $saved صورة ترجمة في: $where" +
                         (if (txtFolder != null) "\nونسخ منظفة في: ${req.output?.name}/${txtFolder.name}" else "") +
-                        (if (saveErrors > 0) "\nتعذر حفظ $saveErrors صورة" else "") +
+                        (if (saveErrors.get() > 0) "\nتعذر حفظ $saveErrors صورة" else "") +
                         "\nلاستخراج النص لاحقًا: اختر «مجلد صور» وحدد هذا المجلد.",
-                    imagesSaved = saved
+                    imagesSaved = saved.get(), savedImages = rgbFolder
                 )
             }
-            // 3.0.21: the letters engine takes any outlined text in the area for a line (a logo, a credit, a
-            // phone's keys): for Arabic subtitles a reading without one Arabic letter is not a subtitle; 3.0.23:
-            // nor one of a single letter — it also takes a word of one shape («لا», «لم»), and a ring or a hook of
-            // the scene read as «ه» or «ا» is that; the shortest subtitle word has two («لا»)
-            if (req.videoEngine == VideoEngine.LETTERS && req.scan.lang == SubLang.ARABIC) for (read in listOf<MutableCollection<SubEntry>>(p.results) + moreRead) {
-                val notArabic = read.filter { e -> e.text.count { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } < 2 }
-                if (notArabic.isNotEmpty()) {
-                    read.removeAll(notArabic.toSet())
-                    DiagLog.i("Video", "🔤 حُذفت ${notArabic.size} قراءة بلا حرفين عربيين (شعار أو اسم أو شكل من المشهد): " + notArabic.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
-                }
-            }
+            // what the letters engine found that is no line ([dropShapes])
+            if (req.videoEngine == VideoEngine.LETTERS) for (read in listOf<MutableCollection<SubEntry>>(p.results) + moreRead) dropShapes(read)
             phase = "دمج وحفظ"
             val main = p.mergedResult(req.mergeMode, req.stabilize)
-            val entries = withRegions(p, main) { n -> moreRead[n - 1] }
+            val entries = withRegions(regionsAt, listOf(0 to main) + moreRead.mapIndexed { k, r -> k + 1 to p.merged(r, req.mergeMode, req.stabilize) })
             if (more.isNotEmpty()) addLog("🗂 المنطقة 1: ${main.size} سطرًا" + moreRead.indices.joinToString("") { k -> "، المنطقة ${k + 2}: ${moreRead[k].size}" })
             val (uri, savedIn) = withContext(Dispatchers.IO) { save(req.output, base, entries) }
             if (uri != null) forgetFinished(cache, p)
@@ -1063,13 +1162,13 @@ class JobRunner(
                 base, uri, entries, savedIn, req.output, p.failures.toList(),
                 info = info,
                 images = if (gone || uri == null) emptyList() else listOfNotNull(rgbFolder, txtFolder),
-                imageCount = saved,
+                imageCount = saved.get(),
                 imagesDeleted = gone
             )
         } catch (e: OcrError.Fatal) {
             // stage 2 stopped (key, credit, model): every image of stage 1 is saved — say where
             val where = rgbFolder?.let { "${req.output?.name}/${it.name}" }
-            if (stage == 2 && where != null && saved > 0) {
+            if (stage == 2 && where != null && saved.get() > 0) {
                 throw OcrError.Fatal(
                     (e.message ?: "توقفت القراءة") + "\nصور الترجمة كلها محفوظة ($saved صورة) في: $where" +
                         "\nلإكمال القراءة لاحقًا: اختر «مجلد صور» وحدد هذا المجلد."
@@ -1079,7 +1178,8 @@ class JobRunner(
         } finally {
             cache?.close()
             scanner?.close()
-            drawing?.shutdownNow()
+            // a job that is stopped still puts out the few pictures it has in hand
+            drawing?.let { it.shutdown(); runCatching { it.awaitTermination(10, java.util.concurrent.TimeUnit.SECONDS) }; it.shutdownNow() }
             frameDir.deleteRecursively()
         }
     }

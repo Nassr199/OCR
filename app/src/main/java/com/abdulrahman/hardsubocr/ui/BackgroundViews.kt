@@ -259,7 +259,7 @@ fun BackgroundPage(vm: MainViewModel) {
                 "هنا ما يقرؤه التطبيق من النظام نفسه، وكل زر يفتح صفحة النظام التي تغيّره. إذن الإنترنت يمنحه أندرويد عند التثبيت."
         )
     }
-    SettingsCard("ما يقوله النظام") {
+    SettingsCard("حالة النظام") {
         StatusRows(status, all = true)
         Spacer(Modifier.height(6.dp))
         LiquidButton(onClick = setup.start, enabled = !setup.busy && !status.ready, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
@@ -276,7 +276,7 @@ fun BackgroundPage(vm: MainViewModel) {
             }
         }
     }
-    SettingsCard("اختبار حقيقي") {
+    SettingsCard("اختبار العمل في الخلفية") {
         Hint("يقيس التطبيق بنفسه ما يحدث له: ابدأ الاختبار، أطفئ الشاشة دقيقة على الأقل، ثم أضئها. يظهر هل عمل التطبيق طوال الوقت، وإن توقف فهل نام المعالج أم جمّده النظام، وهل بقيت الشبكة متاحة.")
         Spacer(Modifier.height(8.dp))
         when (val p = probe) {
@@ -296,7 +296,7 @@ fun BackgroundPage(vm: MainViewModel) {
                     val fix = fixFor(context, v, status)
                     if (fix != null) {
                         Spacer(Modifier.height(6.dp))
-                        LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
+                        LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("فتح الإعداد المطلوب") }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -315,7 +315,7 @@ fun BackgroundPage(vm: MainViewModel) {
             val fix = fixFor(context, BackgroundWatch.verdict(r, needOff = 20_000), status)
             if (fix != null) {
                 Spacer(Modifier.height(6.dp))
-                LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("افتح ما يصلحه") }
+                LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("فتح الإعداد المطلوب") }
             }
         }
     }

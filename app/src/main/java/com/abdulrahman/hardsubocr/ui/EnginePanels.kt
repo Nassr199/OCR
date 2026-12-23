@@ -68,8 +68,11 @@ import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.ModelInfo
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
+import com.abdulrahman.hardsubocr.core.VisionEngine
+import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 fun engineName(e: EngineKind) = when (e) {
@@ -89,12 +92,12 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
         LiquidTiles(
             listOf(
                 // 3.0.29: each engine on a tile of its own colours (the app's marks, not the services' logos)
-                TileSpec("⚡", "Google Lens", "بلا مفتاح", icon = AppIcons.EngineLens, mark = Color(0xFFFFB547) to Color(0xFFF2663B)),
+                TileSpec("⚡", "Google Lens", "دون مفتاح", icon = AppIcons.EngineLens, mark = Color(0xFFFFB547) to Color(0xFFF2663B)),
                 TileSpec("👁", "Google Vision", "Cloud Vision API", icon = AppIcons.EngineVision, mark = Color(0xFF4CC3F7) to Color(0xFF3F51D9)),
-                TileSpec("✨", "Gemini", "يحفظ التشكيل", badge = "Gemini 4", icon = AppIcons.EngineAi, mark = Color(0xFFB18CFF) to Color(0xFFE0458F)),
-                TileSpec("🌐", "OpenRouter", "نماذج متعددة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658)),
+                TileSpec("✨", "Gemini", "Google AI Studio", badge = "Gemini 4", icon = AppIcons.EngineAi, mark = Color(0xFFB18CFF) to Color(0xFFE0458F)),
+                TileSpec("🌐", "OpenRouter", "نماذج من شركات عدة", icon = AppIcons.Globe, mark = Color(0xFF7D8CA3) to Color(0xFF3B4658)),
                 // 3.0.46: a model the user brings in, read on the phone (or a server of theirs)
-                TileSpec("🧠", "محلي", "نموذج تختاره، على جوالك", icon = AppIcons.EngineLocal, mark = Color(0xFF4FD1A5) to Color(0xFF13806A))
+                TileSpec("🧠", "محلي", "نموذج يعمل على جهازك", icon = AppIcons.EngineLocal, mark = Color(0xFF4FD1A5) to Color(0xFF13806A))
             ),
             selected = engines.indexOf(vm.engine),
             enabled = enabled,
@@ -112,10 +115,10 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
             Column(Modifier.fillMaxWidth()) {
                 when (e) {
                     EngineKind.LENS -> {
-                        CheckLine("بلا مفتاح API ولا حساب")
-                        CheckLine("اتصال مباشر بخدمة Google Lens، وعدة صور في الوقت نفسه")
-                        CheckLine("يحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
-                        ReadingWay(vm, vision = false)
+                        CheckLine("لا يحتاج إلى مفتاح API أو حساب")
+                        CheckLine("اتصال مباشر بخدمة Google Lens، مع قراءة عدة صور في الوقت نفسه")
+                        CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
+                        PictureChoice(vm, enabled, EngineKind.LENS)
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)
@@ -128,19 +131,26 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
 }
 
 /**
- * 3.0.51: how Google Lens and Google Vision read an Arabic subtitle ([com.abdulrahman.hardsubocr.core.PageReader]). It took
- * the place of two switches («إعادة القراءة عند الشك», «قراءة الحروف وحدها»): there is one way of reading, and nothing to set.
+ * 3.0.52: what the engine is given of an Arabic subtitle: its letters, told from the scene on the phone
+ * ([com.abdulrahman.hardsubocr.core.PageReader]), or the picture as it is.
  */
 @Composable
-private fun ReadingWay(vm: MainViewModel, vision: Boolean) {
+private fun PictureChoice(vm: MainViewModel, enabled: Boolean, e: EngineKind) {
     if (vm.subLang != SubLang.ARABIC) return
-    Spacer(Modifier.height(10.dp))
-    SectionLabel("طريقة القراءة")
-    PointLine("إطارات السطر", "في الفيديو تُدمج إطارات السطر في صورة واحدة: يبقى النص ثابتًا وتخفت الخلفية المتحركة.")
-    PointLine("النص وحده", "تُفصل حروف الترجمة عن المشهد وتُرسل أسود على أبيض مع الصورة في طلب واحد.")
-    PointLine(
-        "المطابقة",
-        "إذا اختلفت قراءة النص عن قراءة الصورة يُقرأ النص وحده مرة ثانية قبل اعتماده" + (if (vision) "، وهذا طلب ثانٍ يُحتسب في التسعير." else ".")
+    val classic = e.isClassicOcr
+    val way = if (classic) vm.readingClassic else vm.readingAi
+    Spacer(Modifier.height(12.dp))
+    SectionLabel("معالجة الصورة")
+    val letters = ReadingWay.LETTERS to "عزل النص"; val picture = ReadingWay.PICTURE to "الصورة الأصلية"
+    Segmented(if (classic) listOf(letters, picture) else listOf(picture, letters), way, enabled) { vm.chooseReading(classic, it) }
+    Hint(
+        when {
+            way == ReadingWay.PICTURE -> "تُرسل الصورة كما هي، بلا معالجة، وطلب واحد لكل صورة. للترجمة الواضحة العالية الدقة."
+            classic -> "تُفصل حروف الترجمة عن المشهد على جهازك بطريقتين مستقلتين، وتُرسل سوداء على أبيض، عدة أسطر في الطلب الواحد، ثم تُقارن القراءتان. للخلفيات المزدحمة والخطوط الملوّنة." +
+                (if (e == EngineKind.VISION) " بلغت الطلبات في القياس من 40 إلى 60 طلبًا لكل 100 صورة، وتزيد نسبتها في المجلد الصغير." else "")
+            else -> "تُفصل حروف الترجمة عن المشهد على جهازك، وتُرسل إلى النموذج صورةً ثانية مع الصورة الأصلية. للخلفيات المزدحمة والخطوط الملوّنة، ويزيد معها عدد الرموز المحتسبة لكل صورة."
+        },
+        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
     )
 }
 
@@ -163,38 +173,38 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         testable = true
     )
     Spacer(Modifier.height(12.dp))
-    Text("نوع القراءة", style = MaterialTheme.typography.labelLarge)
+    Text("نوع الكشف", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
-        listOf(true to "مفصّلة — الأدق", false to "سريعة"),
+        listOf(true to "نص كامل", false to "نص متفرق"),
         vm.visionDocument,
         enabled = enabled
     ) { vm.chooseVisionDocument(it) }
     Hint(
-        if (vm.visionDocument) "تفحص الصورة كلها بتفصيل وتعطي درجة ثقة لكل كلمة. السعر نفسه."
-        else "مصممة للنص القليل داخل الصور، وقد تفوّت بعض الأسطر.",
+        if (vm.visionDocument) "DOCUMENT_TEXT_DETECTION: يعطي درجة ثقة لكل كلمة، وهو المناسب للترجمة. السعر نفسه."
+        else "TEXT_DETECTION: مصمَّم للنص القليل داخل الصور، وقد تفوته بعض الأسطر.",
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(12.dp))
     Text("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
-        listOf("" to "المعتاد", "builtin/weekly" to "الأحدث"),
+        listOf(VisionEngine.NEWEST to "الأحدث", "" to "المستقر"),
         vm.visionModel,
         enabled = enabled
     ) { vm.chooseVisionModel(it) }
     Hint(
-        if (vm.visionModel.isEmpty()) "نموذج القراءة الذي تستخدمه Google افتراضيًا."
-        else "آخر تحديث تنشره Google لنموذج القراءة كل أسبوع. إن لم يتوفر لحسابك يكمل التطبيق بالمعتاد تلقائيًا ويذكر ذلك في التقرير.",
+        if (vm.visionModel.isEmpty()) "النموذج الذي تستخدمه Google افتراضيًا (builtin/stable)."
+        else "نموذج تحدّثه Google أسبوعيًا (builtin/weekly)، وكان الأدق في القياس. إن لم يتوفر لحسابك أكمل التطبيق بالمستقر وذكر ذلك في التقرير.",
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(10.dp))
-    CheckLine("يحافظ على شكل الترجمة: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
-    CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قرأه من كل صورة")
-    ReadingWay(vm, vision = true)
+    CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
+    CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قُرئ من كل صورة")
+    PictureChoice(vm, enabled, EngineKind.VISION)
     Spacer(Modifier.height(6.dp))
     Hint(
-        "التسعير من Google: أول 1000 صورة كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 صورة.",
+        "التسعير من Google: أول 1000 طلب كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 طلب.",
         Modifier.padding(top = 4.dp, start = 4.dp)
     )
 }
@@ -218,9 +228,8 @@ private fun thinkingHint(t: ThinkingLevel): String = when (t) {
 }
 
 /**
- * Gemini and OpenRouter: one panel — key, model, thinking level, the cross-check. Both read the
- * same way (AiRecipe): the subtitle band, enlarged and sharpened as in ocr_windows_v2.6.py, with its
- * instructions. Only the key and the model list differ.
+ * Gemini and OpenRouter: one panel — key, model, thinking level, what they are given to read ([PictureChoice]). Both read
+ * the same way (AiRecipe); only the key and the model list differ.
  */
 @Composable
 private fun AiPanel(vm: MainViewModel, enabled: Boolean, gemini: Boolean) {
@@ -263,6 +272,7 @@ private fun AiPanel(vm: MainViewModel, enabled: Boolean, gemini: Boolean) {
     SectionLabel("مستوى التفكير")
     Segmented(thinkingOptions, vm.thinking, enabled) { vm.chooseThinking(it) }
     Hint(thinkingHint(vm.thinking), Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp))
+    PictureChoice(vm, enabled, if (gemini) EngineKind.GEMINI else EngineKind.OPENROUTER)
 }
 
 // ============================================================================ API key

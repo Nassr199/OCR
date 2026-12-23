@@ -8,9 +8,14 @@ import com.abdulrahman.hardsubocr.core.ImagePreparer
 import com.abdulrahman.hardsubocr.core.ImageV26
 import com.abdulrahman.hardsubocr.core.LensProtocol
 import com.abdulrahman.hardsubocr.core.OcrError
+import com.abdulrahman.hardsubocr.core.PageReader
+import com.abdulrahman.hardsubocr.core.Pixels
 import com.abdulrahman.hardsubocr.core.PngGray
 import com.abdulrahman.hardsubocr.core.PreparedImage
+import com.abdulrahman.hardsubocr.core.Regions
+import com.abdulrahman.hardsubocr.core.SavedPicture
 import com.abdulrahman.hardsubocr.core.SubtitleFrame
+import com.abdulrahman.hardsubocr.core.SubtitlePage
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import java.io.ByteArrayOutputStream
 
@@ -28,10 +33,42 @@ class AndroidImagePreparer(
     private val enhance: Boolean = false,
     private val cropBand: Boolean = true,
     /** 3.0.51: the reader (Lens, Vision) sizes what it sends by itself: it gets the picture as it is, up to [OWN_PIXELS]. */
-    private val own: Boolean = false
+    private val own: Boolean = false,
+    /** 3.0.52: an AI engine is to see the subtitle's letters alone too, beside the picture ([PreparedImage.letters]); and what tells them from the scene. */
+    private val letters: Boolean = false,
+    private val eyes: com.abdulrahman.hardsubocr.core.LetterEyes? = null
 ) : ImagePreparer {
 
     override fun prepare(bytes: ByteArray, nameHint: String, kind: EngineKind): PreparedImage {
+        // 3.0.52: a picture this app saved from a video carries what its line is best read from (SavedPicture)
+        if (own) SavedPicture.of(bytes)?.let { r -> return prepared(r.jpeg, nameHint, kind, r.inks) }
+        val picture = shown(bytes)
+        val image = prepared(picture, nameHint, kind, emptyList())
+        return if (!letters || kind.isClassicOcr) image else PreparedImage(image.bytes, image.mime, image.width, image.height, image.name, letters = lettersOf(bytes, picture, nameHint))
+    }
+
+    /**
+     * 3.0.52: the picture itself, for an engine that reads it as it is: without what the app saved with it, and without the
+     * logos that may stand at the sides of a line of a further region, exactly as when it was read from its video.
+     */
+    private fun shown(bytes: ByteArray): ByteArray {
+        val bare = SavedPicture.bare(bytes)
+        val keep = SavedPicture.origin(bytes)?.keep ?: return bare
+        return runCatching {
+            val px = AndroidResampler.pixels(PreparedImage(bare, "image/jpeg", 0, 0)) ?: return bare
+            AndroidResampler.jpeg(Pixels(Regions.cleared(px.argb, px.w, keep), px.w, px.h), 95, "").bytes
+        }.getOrDefault(bare)
+    }
+
+    /** The letters of the subtitle alone, black on white: from what the app saved with the picture, or from the picture. */
+    private fun lettersOf(bytes: ByteArray, picture: ByteArray, name: String): PreparedImage? = runCatching {
+        val r = SavedPicture.of(bytes)
+        val px = AndroidResampler.pixels(PreparedImage(r?.jpeg ?: picture, "image/jpeg", 0, 0, name)) ?: return null
+        val page = PageReader.sheets(px, r?.inks ?: emptyList(), eyes).first.firstOrNull()?.page ?: return null
+        AndroidResampler.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 92, "$name [النص وحده]")
+    }.getOrNull()
+
+    private fun prepared(bytes: ByteArray, nameHint: String, kind: EngineKind, inks: List<IntArray>): PreparedImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val w = bounds.outWidth
@@ -47,7 +84,7 @@ class AndroidImagePreparer(
         return when {
             own && kind.isClassicOcr -> {
                 val f = Math.sqrt(OWN_PIXELS / (w.toDouble() * h))
-                if (f >= 1) PreparedImage(bytes, mime, w, h) else encodeJpeg(bytes, w, h, (longest * f).toInt())
+                if (f >= 1) PreparedImage(bytes, mime, w, h, inks = inks) else encodeJpeg(bytes, w, h, (longest * f).toInt())
             }
             // Google Lens: the JPEG as it came, or encoded once (see above)
             kind == EngineKind.LENS -> {
@@ -78,12 +115,14 @@ class AndroidImagePreparer(
     override fun views(bytes: ByteArray, nameHint: String, kind: EngineKind): List<PreparedImage> {
         if (kind.isClassicOcr) return listOf(prepare(bytes, nameHint, kind))
         val original = prepare(bytes, nameHint, kind)
+        val picture = shown(bytes)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
         val w = bounds.outWidth
         val h = bounds.outHeight
-        val v26 = if (enhance) enhanced(bytes, w, h, kind) else original
-        return listOf(original, v26, framed(bytes, w, h) ?: original)
+        // a picture the app cut from a video is its subtitle region already: its band is not cut again
+        val v26 = if (enhance) enhanced(picture, w, h, kind, cropBand && SavedPicture.origin(bytes) == null) else original
+        return listOf(original, v26, framed(picture, w, h) ?: original)
     }
 
     /** The subtitle and its margins, in the original colours, as JPEG (quality 95); null when not clear. */
@@ -118,7 +157,7 @@ class AndroidImagePreparer(
             ?: throw OcrError.Failed("تعذر فك ترميز الصورة")
     }
 
-    private fun enhanced(bytes: ByteArray, w: Int, h: Int, kind: EngineKind): PreparedImage {
+    private fun enhanced(bytes: ByteArray, w: Int, h: Int, kind: EngineKind, band: Boolean): PreparedImage {
         val bmp = decode(bytes, w, h, 4096)
         val bw = bmp.width
         val bh = bmp.height
@@ -128,7 +167,7 @@ class AndroidImagePreparer(
         val out = ImageV26.prepare(
             px, bw, bh,
             ImageV26.Options(
-                cropBand = cropBand,
+                cropBand = band,
                 maxDimension = if (kind.isClassicOcr) LensProtocol.MAX_DIMENSION else 0,
                 // the subtitle band never cuts a line of the subtitle (ImageV26.textSafeBand)
                 keepText = true,

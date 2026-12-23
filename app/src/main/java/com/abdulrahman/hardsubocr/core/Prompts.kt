@@ -7,6 +7,13 @@ package com.abdulrahman.hardsubocr.core
  */
 object Prompts {
 
+    /** 3.0.52: added to any of the instructions when the request shows the subtitle twice: its picture, and its letters alone. */
+    const val LETTERS_NOTE: String =
+        "You are given TWO images of the SAME subtitle.\n" +
+        "- Image 1 is the original video picture.\n" +
+        "- Image 2 shows only the letters that software separated from image 1, in black on white. It may miss a faint letter, dot or mark, or keep a stroke of the background.\n" +
+        "Use image 2 to see which strokes are letters, and image 1 to confirm every letter, dot and punctuation mark. Write the subtitle once, never twice.\n"
+
     /** SYSTEM_PROMPT of ocr_windows_v2.1.py ("PRESERVED EXACTLY AS ORIGINAL"). */
     const val GEMINI_SYSTEM_PROMPT: String =
         "You are performing ULTRA-PRECISE Optical Character Recognition (OCR) on Arabic subtitle images.\n" +

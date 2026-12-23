@@ -401,7 +401,7 @@ private fun stepOf(vm: MainViewModel, todo: Int, acts: StepActs): Step = when (t
         "فتح «محلي»", { acts.openCard(0) }
     ) else Step(
         AppIcons.Key, "أدخل مفتاح ${engineName(vm.engine)}",
-        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens يقرأ بلا مفتاح.",
+        "لكل محرك مفتاحه، ولا مفتاح محفوظ لـ ${engineName(vm.engine)} بعد. أدخله مرة واحدة ويُحفظ مشفّرًا. Google Lens لا يحتاج إلى مفتاح.",
         "إدخال المفتاح", acts.enterKey, "طريقة الحصول عليه", { acts.openCard(0) }
     )
     1 -> when (vm.sourceMode) {
@@ -652,8 +652,8 @@ private fun SourceCard(
             enabled
         ) { vm.chooseLang(it) }
         Hint(
-            if (vm.subLang == SubLang.ARABIC) "مضبوط للعربية: الحروف المتصلة، النقاط والتشكيل، ومنع انقسام السطر الواحد."
-            else "مضبوط للإنجليزية: كشف الحروف اللاتينية وقراءتها وتنظيفها.",
+            if (vm.subLang == SubLang.ARABIC) "كشف وقراءة مضبوطان للخط العربي: الحروف المتصلة والنقاط والتشكيل."
+            else "كشف وقراءة مضبوطان للحروف اللاتينية.",
             Modifier.padding(top = 4.dp, bottom = 10.dp, start = 4.dp)
         )
         val modes = listOf(SourceMode.IMAGE, SourceMode.FOLDER, SourceMode.MULTI, SourceMode.VIDEO)
@@ -749,7 +749,8 @@ private fun SourceCard(
                 ) { vm.chooseVideoMode(it) }
                 Hint(
                     if (vm.videoMode == VideoMode.FRAMES_ONLY)
-                        "تُحفظ صورة لكل ترجمة في مجلد «اسم الفيديو_RGBImages» بأسماء تحمل التوقيت (كما يحفظها VideoSubFinder) ثم ينتهي. لاستخراج النص لاحقًا اختر «مجلد صور» وحدد ذلك المجلد. لا يحتاج مفتاح API الآن."
+                        "تُحفظ صورة لكل ترجمة في مجلد «اسم الفيديو_RGBImages» بأسماء تحمل التوقيت (كما يحفظها VideoSubFinder) ثم ينتهي. " +
+                            "لاستخراج النص لاحقًا اختر «مجلد صور» وحدد ذلك المجلد، فتُقرأ صوره كما تُقرأ في الاستخراج الكامل. أبقِ أسماء الصور كما هي، ففيها التوقيت ومكان السطر. لا يحتاج مفتاح API الآن."
                     else
                         "على مرحلتين: الأولى تستخرج صور الترجمات كلها في مجلد «اسم الفيديو_RGBImages» تمامًا كما في «حفظ الصور فقط»، " +
                             "والثانية تقرؤها تلقائيًا بـ ${engineName(vm.engine)} ثم تكتب ملف SRT. " +
@@ -796,7 +797,8 @@ internal fun ResultCard(
     /** 3.0.14: offer to delete each output's subtitle images («اسألني» or images the setting had to keep). */
     offerImages: Boolean = false,
     deleting: List<Int> = emptyList(),
-    onDeleteImages: (Int) -> Unit = {}
+    onDeleteImages: (Int) -> Unit = {},
+    onReadImages: (Int) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     SectionCard(
@@ -858,6 +860,11 @@ internal fun ResultCard(
                 }
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
                     ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
+                }
+                // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
+                if (o.savedImages != null && o.imagesSaved > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LiquidButton(onClick = { onReadImages(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.fillMaxWidth()) { Text("قراءة النص من هذه الصور") }
                 }
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))

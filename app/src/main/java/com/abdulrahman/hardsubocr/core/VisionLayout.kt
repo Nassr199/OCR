@@ -438,6 +438,10 @@ object VisionLayout {
         }, "", null)
     }
 
+    /** 3.0.52: the words that stand in a band of the picture ([y0] until [y1]), in the band's own places. */
+    fun within(words: List<Word>, y0: Int, y1: Int): List<Word> =
+        words.filter { it.cy >= y0 && it.cy < y1 }.map { Word(it.text, it.x0, it.y0 - y0, it.x1, it.y1 - y0, it.conf, it.par) }
+
     /** Text from the word boxes; null when the answer has no usable boxes. */
     fun rebuild(words: List<Word>): String? {
         if (words.isEmpty()) return null

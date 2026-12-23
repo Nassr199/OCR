@@ -64,6 +64,8 @@ data class JobRequest(
     val lang: SubLang,
     val profile: AiProfile?,
     val enhance: Boolean,
+    /** 3.0.52: the subtitle's letters told from the scene first, or the picture as it is. */
+    val reading: com.abdulrahman.hardsubocr.core.ReadingWay = com.abdulrahman.hardsubocr.core.ReadingWay.PICTURE,
     val mediaHigh: Boolean,
     val stabilize: Boolean,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */
@@ -129,6 +131,8 @@ data class JobOutput(
     val info: String? = null,
     /** Video "images only" mode: number of subtitle images written. */
     val imagesSaved: Int = 0,
+    /** 3.0.52: the folder those images are in, to be read next from the result. */
+    val savedImages: FolderRef? = null,
     /** 3.0.14: «استخراج كامل»: its subtitle images (RGBImages, TXTImages), offered for deleting on the result. */
     val images: List<FolderRef> = emptyList(),
     val imageCount: Int = 0,

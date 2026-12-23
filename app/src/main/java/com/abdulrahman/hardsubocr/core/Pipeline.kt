@@ -213,7 +213,7 @@ class OcrPipeline(
     /** 3.0.48: pause before the failed pictures' second pass ([run]); tests pass 0. */
     private val secondPassPauseMs: Long = SECOND_PASS_PAUSE_MS
 ) {
-    private val workers = concurrency.coerceIn(1, 16)
+    private val workers = concurrency.coerceIn(1, 32)
 
     /** Requests in flight: lowered on 429 answers, raised back after calm (see [AdaptiveLimit]). */
     val limit = AdaptiveLimit(workers) { listener.onLimit(it, workers) }
@@ -234,6 +234,27 @@ class OcrPipeline(
     /** 3.0.51: what was read of the tagged items whose tag starts with [prefix] (a further region of the video), in time order. */
     fun entriesTagged(prefix: String): List<SubEntry> =
         taggedEntries.entries.filter { it.key.startsWith(prefix) && it.value.text.isNotEmpty() }.map { it.value }.sortedBy { it.startMs }
+
+    /** 3.0.52: the entry each picture's reading made (its tag, where it has one), by the picture's name: for [revise]. */
+    private val entryOf = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, SubEntry>>()
+
+    /**
+     * 3.0.52: readings put right after all were read ([VideoLetters]): the raw text of pictures, by name, cleaned as every
+     * reading is, in place of what they gave. How many changed.
+     */
+    fun revise(texts: Map<String, String>): Int {
+        var n = 0
+        for ((name, raw) in texts) {
+            val (tag, old) = entryOf[name] ?: continue
+            val text = Cleaner.clean(raw, cleanMode, stripDiacritics)
+            if (text.isEmpty() || text == old.text) continue
+            val new = SubEntry(old.startMs, old.endMs, text)
+            if (tag == null) { if (!results.remove(old)) continue; results.add(new) } else { tagged[tag] = text; taggedEntries[tag] = new }
+            entryOf[name] = tag to new
+            n++
+        }
+        return n
+    }
 
     val failures = ConcurrentLinkedQueue<Pair<String, String>>()
     val stats = PipelineStats()
@@ -308,7 +329,7 @@ class OcrPipeline(
             val bytes = withContext(Dispatchers.IO) { item.load() }
             val text = if (crossCheck && !engine.kind.isClassicOcr) {
                 val views = withContext(Dispatchers.IO) { preparer.views(bytes, item.name, engine.kind) }
-                    .map { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name) }
+                    .map { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name, letters = it.letters) }
                 val outcome = AiConsensus.read(views) { img ->
                     val raw = recognizeWithRetry(item, img)
                     Cleaner.clean(raw, cleanMode, stripDiacritics).also { logDropped(item, raw, it) }
@@ -324,7 +345,7 @@ class OcrPipeline(
                 outcome.text
             } else {
                 val prepared = preparer.prepare(bytes, item.name, engine.kind)
-                    .let { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name, item.inks) }
+                    .let { PreparedImage(it.bytes, it.mime, it.width, it.height, item.name, item.inks.ifEmpty { it.inks }, it.letters) }
                 val raw = recognizeWithRetry(item, prepared)
                 val first = Cleaner.clean(raw, cleanMode, stripDiacritics).also { logDropped(item, raw, it) }
                 // 3.0.48: an AI model sometimes answers nothing for a picture with a subtitle (measured: Gemini 4
@@ -374,10 +395,12 @@ class OcrPipeline(
         when (outcome) {
             is ItemOutcome.Text -> {
                 stats.ok.incrementAndGet()
-                if (item.tag == null) results.add(SubEntry(item.startMs, item.endMs, outcome.text))
+                val entry = SubEntry(item.startMs, item.endMs, outcome.text)
+                entryOf[item.name] = item.tag to entry
+                if (item.tag == null) results.add(entry)
                 else {
                     tagged[item.tag] = outcome.text
-                    taggedEntries[item.tag] = SubEntry(item.startMs, item.endMs, outcome.text)
+                    taggedEntries[item.tag] = entry
                 }
             }
             is ItemOutcome.Empty -> {
