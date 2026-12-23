@@ -131,6 +131,8 @@ data class JobOutput(
     val info: String? = null,
     /** Video "images only" mode: number of subtitle images written. */
     val imagesSaved: Int = 0,
+    /** 3.0.52: the folder those images are in, to be read next from the result. */
+    val savedImages: FolderRef? = null,
     /** 3.0.14: «استخراج كامل»: its subtitle images (RGBImages, TXTImages), offered for deleting on the result. */
     val images: List<FolderRef> = emptyList(),
     val imageCount: Int = 0,

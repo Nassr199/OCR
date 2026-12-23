@@ -367,9 +367,14 @@ object PageReading {
         val more = arrayOfNulls<String>(mine.size)
         for (o in others) {
             if (o.none { it in STOPS }) continue
-            val theirs = words(o)
-            for ((i, j) in shared(mine.map { it.key }, theirs.map { it.key })) {
+            val theirs = words(o); val same = shared(mine.map { it.key }, theirs.map { it.key })
+            for ((n, at) in same.withIndex()) {
+                // the word after it is the same too, or there is none: dots are also what a reader makes of a word it could not read
+                val (i, j) = at; val next = same.getOrNull(n + 1)
+                if (if (next == null) i != mine.size - 1 || j != theirs.size - 1 else next.first != i + 1 || next.second != j + 1) continue
                 val t = theirs[j].stops
+                // (a full stop inside a line is seldom one: a spot of the scene)
+                if (t.length < 3 && t.all { it == '.' } && best.substring(mine[i].end).trimStart(' ').let { it.isNotEmpty() && it[0] != '\n' }) continue
                 if (mine[i].stops.isEmpty() && t.length > (more[i]?.length ?: 0) && best.getOrNull(mine[i].end - 1)?.let { it.isLetterOrDigit() || mark(it) } == true) more[i] = t
             }
         }

@@ -797,7 +797,8 @@ internal fun ResultCard(
     /** 3.0.14: offer to delete each output's subtitle images («اسألني» or images the setting had to keep). */
     offerImages: Boolean = false,
     deleting: List<Int> = emptyList(),
-    onDeleteImages: (Int) -> Unit = {}
+    onDeleteImages: (Int) -> Unit = {},
+    onReadImages: (Int) -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     SectionCard(
@@ -859,6 +860,11 @@ internal fun ResultCard(
                 }
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
                     ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
+                }
+                // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
+                if (o.savedImages != null && o.imagesSaved > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    LiquidButton(onClick = { onReadImages(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.fillMaxWidth()) { Text("قراءة النص من هذه الصور") }
                 }
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))

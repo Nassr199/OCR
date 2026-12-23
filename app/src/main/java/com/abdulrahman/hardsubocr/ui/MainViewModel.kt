@@ -455,6 +455,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refreshFolderCount(f)
     }
 
+    /** 3.0.52: the pictures a job has just saved («حفظ الصور فقط») are the next source, to be read with the engine chosen. */
+    fun readSavedImages(index: Int) {
+        val f = outputs().getOrNull(index)?.savedImages ?: return
+        folder = f; s.lastFolder = f.serialize()
+        refreshFolderCount(f)
+        chooseSource(SourceMode.FOLDER)
+    }
+
     private fun refreshFolderCount(f: FolderRef) {
         folderImages = null
         viewModelScope.launch {

@@ -353,6 +353,9 @@ class SubtitlePageTest {
         assertEquals("its own stays", "مهلاً. هيا", s("مهلاً. هيا", "مهلاً! هيا"))
         assertEquals("after its tashkeel", "حسناً, انه نفس\nالتصرف...", s("حسناً انه نفس\nالتصرف", ".. حسناً, انه نفس التصرف ..."))
         assertEquals("another word gives none", "كيف تخون", s("كيف تخون", "كيف قون!"))
+        assertEquals("a spot of the scene", "هو عن بوني, شو؟", s("هو عن بوني, شو؟", "هو عن. بوني, شو؟"))
+        assertEquals("لنبدأ.\nهيا.", s("لنبدأ\nهيا", "لنبدأ.\nهيا."))
+        assertEquals("dots in place of a word", "من النادر أن نجتمع أربعتنا", s("من النادر أن نجتمع أربعتنا", "من النادر أن ... أربعتنا", "من النادر أن..."))
         assertEquals("نعم", s("نعم", "نعم")); assertEquals("", s("", "!"))
     }
 
