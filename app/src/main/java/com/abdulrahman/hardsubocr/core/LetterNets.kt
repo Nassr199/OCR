@@ -21,6 +21,7 @@ object LetterNets {
         finder = net("finder.bin") { RustNet.loadShares(it) }
         closer = net("closer.bin") { RustNet.loadShares(it) }
         reader = net("reader.bin") { RustNet.loadReader(it) }
+        LetterCheck.words = runCatching { open("words.bin")?.let { WordFilter(it) } }.getOrNull()
         DiagLog.i("nets", "عزل النص: ${if (eyes != null) "جاهز" else "غير متاح"} • مراجعة الحروف: ${if (reader != 0L) "جاهزة" else "غير متاحة"}")
     }
 
@@ -32,7 +33,11 @@ object LetterNets {
 }
 
 /** An engine that reads by pages ([PageReader]): what it sees of a video's letters goes to [letters], one for each video or folder. */
-interface ReadsPages { var letters: VideoLetters? }
+interface ReadsPages : java.io.Closeable {
+    var letters: VideoLetters?
+    /** Whether it reads by pages now, several lines to a request ([Sheaf]): then more lines than requests are at work at once. */
+    val byPages: Boolean
+}
 
 /**
  * What was seen of the pages of a video (some 45 KB a page: a film has thousands), kept in a file of its own until all its

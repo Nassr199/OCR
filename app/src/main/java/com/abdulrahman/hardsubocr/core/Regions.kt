@@ -23,11 +23,15 @@ object Regions {
         val middle: Float get() = (top + bottom) / 2
     }
 
-    /** Whether region [n] of [all] is the top of the picture, with another one below it. */
+    /** Whether region [n] of [all] is the top of the picture: with another one below it; or alone (3.0.52), all of it in the picture's upper half. */
     fun atTop(all: List<Span>, n: Int): Boolean {
         val mid = all[n].middle
+        if (all.size == 1) return mid < 0.4f && all[n].bottom <= 0.5f
         return mid < 0.4f && all.indices.any { it != n && all[it].middle > mid && all[it].bottom > all[n].bottom }
     }
+
+    /** Which of [all] a picture cut at [place] is of: the nearest one (a name keeps whole pixels, a region has shares). */
+    fun nearest(all: List<Span>, place: Span): Int = all.indices.minByOrNull { Math.abs(all[it].top - place.top) + Math.abs(all[it].bottom - place.bottom) } ?: 0
 
     /**
      * Where a new region goes: the top of the picture (a second character's lines are there), or the bottom, or the
@@ -57,29 +61,35 @@ object Regions {
     }
 
     /**
-     * The picture a further region's line is read from ([argb], [w] columns) with grey where a logo may stand, when it is
-     * sure that nothing of the line does. [inks]: how the line is drawn and its box ([LetterTrack.Line.inks]), among the
-     * columns [keep] it was followed by. A line is centred: one that ends well inside them does so at both sides, and
+     * The columns of a further region's picture ([argb], [w] columns) that are its line's, when it is sure that nothing of
+     * the line is beyond them; null: all of them. [inks]: how the line is drawn and its box ([LetterTrack.Line.inks]), among
+     * the columns [keep] it was followed by. A line is centred: one that ends well inside them does so at both sides, and
      * nothing beyond them is of it. One that comes near their end may go on past it: as far as its letters do, no further
      * apart than words are — believed when that is as far to the one side as to the other; if not, the picture stays whole.
      */
-    fun cleared(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntArray {
-        if (inks.isEmpty()) return argb
+    fun span(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntRange? {
+        if (inks.isEmpty()) return null
         var from = keep.first; var to = keep.last
         if (inks.any { it[4] < from + 2 * it[3] || it[6] > to - 2 * it[3] }) {
             val tall = inks.maxOf { it[3] }; val h = argb.size / w
-            val mask = ClassicViews.engineLetters(argb, w, h) ?: return argb
+            val mask = ClassicViews.engineLetters(argb, w, h) ?: return null
             val lit = BooleanArray(w)
             for (y in maxOf(0, inks.minOf { it[5] })..minOf(h - 1, inks.maxOf { it[7] })) for (x in 0 until w) if (mask[y * w + x] != -1) lit[x] = true
             val space = tall * 3 / 2
             var x0 = inks.minOf { it[4] }; var x1 = inks.maxOf { it[6] }
             while (true) x1 = (x1 + 1..minOf(w - 1, x1 + space)).lastOrNull { lit[it] } ?: break
             while (true) x0 = (maxOf(0, x0 - space) until x0).firstOrNull { lit[it] } ?: break
-            if (Math.abs(x0 + x1 - keep.first - keep.last) > tall) return argb
+            if (Math.abs(x0 + x1 - keep.first - keep.last) > tall) return null
             from = x0 - space; to = x1 + space
         }
-        return if (from <= 0 && to >= w - 1) argb else IntArray(argb.size) { if (it % w in from..to) argb[it] else GREY }
+        return if (from <= 0 && to >= w - 1) null else maxOf(0, from)..minOf(w - 1, to)
     }
+
+    /** A picture ([argb], [w] columns) with grey where a logo may stand: beyond [span]. */
+    fun cleared(argb: IntArray, w: Int, span: IntRange?): IntArray = if (span == null) argb else IntArray(argb.size) { if (it % w in span) argb[it] else GREY }
+
+    /** The picture a further region's line is read from: [span], [cleared]. */
+    fun cleared(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntArray = cleared(argb, w, span(argb, w, inks, keep))
     private const val GREY = 0xFF808080.toInt()
 
     /** A line written for the top of the picture ({\\an7}, {\\an8}, {\\an9}, alone or among other marks). */

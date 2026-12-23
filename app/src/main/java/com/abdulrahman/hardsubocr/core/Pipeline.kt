@@ -213,7 +213,7 @@ class OcrPipeline(
     /** 3.0.48: pause before the failed pictures' second pass ([run]); tests pass 0. */
     private val secondPassPauseMs: Long = SECOND_PASS_PAUSE_MS
 ) {
-    private val workers = concurrency.coerceIn(1, 16)
+    private val workers = concurrency.coerceIn(1, 32)
 
     /** Requests in flight: lowered on 429 answers, raised back after calm (see [AdaptiveLimit]). */
     val limit = AdaptiveLimit(workers) { listener.onLimit(it, workers) }

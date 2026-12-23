@@ -29,6 +29,35 @@ class SavedPictureTest {
         }
     }
 
+    private val origin = SavedPicture.Origin(
+        true, 1, listOf(Regions.Span(0.7f, 0.98f), Regions.Span(0.02f, 0.28f)), 1_351_017_000L, 1_353_728_375L,
+        listOf(SavedPicture.Link(1_349_015_000L, true), SavedPicture.Link(1_347_000_000L, false)), 217..1062
+    )
+    private fun same(a: SavedPicture.Origin, b: SavedPicture.Origin) {
+        assertEquals(a.copy(regions = emptyList()), b.copy(regions = emptyList()))
+        assertEquals(a.regions.size, b.regions.size)
+        for ((x, y) in a.regions.zip(b.regions)) { assertEquals(x.top, y.top, 1e-4f); assertEquals(x.bottom, y.bottom, 1e-4f) }
+    }
+
+    /** What the video said of the line is there with what it is read from, or alone, and the head of the file is enough to know it. */
+    @Test fun carries_what_its_video_said_of_it() {
+        val picture = jpeg(30_000); val blend = jpeg(150_000, 2)
+        val saved = SavedPicture.with(picture, SavedPicture.Reading(blend, inks), origin)
+        same(origin, SavedPicture.origin(saved)!!); same(origin, SavedPicture.origin(saved.copyOf(SavedPicture.HEAD))!!)
+        assertArrayEquals(blend, SavedPicture.of(saved)!!.jpeg); assertArrayEquals(picture, SavedPicture.bare(saved))
+        val alone = SavedPicture.with(picture, null, origin.copy(byLetters = false, region = 0, regions = emptyList(), links = emptyList(), keep = null))
+        val got = SavedPicture.origin(alone)!!
+        assertEquals(false, got.byLetters); assertNull(got.keep); assertTrue(got.regions.isEmpty() && got.links.isEmpty())
+        assertNull("nothing to read the line from but the picture", SavedPicture.of(alone)); assertArrayEquals(picture, SavedPicture.bare(alone))
+        // nothing known
+        assertNull(SavedPicture.origin(picture)); assertNull(SavedPicture.origin(ByteArray(3))); assertSame(picture, SavedPicture.with(picture, null, null))
+        assertNull(SavedPicture.origin(SavedPicture.with(picture, SavedPicture.Reading(blend, inks))))
+        assertNull(SavedPicture.origin(saved.copyOf(60)))
+        // a picture edited since is still of the same line, and is read as it is now
+        val changed = saved.copyOf(); changed[changed.size - 5] = (changed[changed.size - 5] + 1).toByte()
+        assertNull(SavedPicture.of(changed)); same(origin, SavedPicture.origin(changed)!!)
+    }
+
     @Test fun a_picture_without_it_is_as_it_is() {
         val picture = jpeg(5_000)
         assertNull(SavedPicture.of(picture)); assertSame(picture, SavedPicture.bare(picture))

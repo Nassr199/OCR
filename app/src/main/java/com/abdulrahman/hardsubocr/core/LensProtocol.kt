@@ -73,7 +73,9 @@ object LensProtocol {
     data class Result(
         val paragraphs: List<Paragraph>, val language: String, val serverError: Int?,
         /** Words Lens gave a second time for the same place, left out of their line ([withoutRepeats]). */
-        val repeats: List<String> = emptyList()
+        val repeats: List<String> = emptyList(),
+        /** 3.0.52: how sure the reader is of its words, where it says so (Google Vision); 0: it does not. */
+        val confidence: Double = 0.0
     ) {
         val lines: List<Line> get() = paragraphs.flatMap { it.lines }
 
@@ -117,6 +119,13 @@ object LensProtocol {
                 if (ls.isEmpty()) null else Paragraph(ls, moved(pg.box))
             }
             return Result(ps, language, serverError, repeats)
+        }
+
+        /** 3.0.52: the other way: what was read of a band of a picture (from [y0] to [y1], fractions of its height), in the picture's own places. */
+        fun within(y0: Float, y1: Float): Result {
+            val span = y1 - y0
+            fun moved(b: Box?) = b?.let { Box(it.cx, y0 + it.cy * span, it.w, it.h * span, it.rotation) }
+            return copy(paragraphs = paragraphs.map { pg -> Paragraph(pg.lines.map { l -> Line(l.text, moved(l.box), l.words.map { w -> Word(w.text, w.sep, moved(w.box)) }) }, moved(pg.box)) })
         }
 
         /** Lines [readingText] drops as fragments of the background (see [withoutStrays]). */

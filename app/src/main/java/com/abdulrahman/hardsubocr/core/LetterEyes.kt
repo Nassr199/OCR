@@ -16,10 +16,13 @@ package com.abdulrahman.hardsubocr.core
  */
 class LetterEyes(private val finder: Long, private val closer: Long) {
     /** The colours a part of the line is drawn in: its letters' and their outline's (r, g, b), how many pixels are drawn so, and where the first look saw them. */
-    class Ink(val letters: IntArray, val outline: IntArray, val n: Int, internal val on: BooleanArray = BooleanArray(0))
+    class Ink(val letters: IntArray, val outline: IntArray, val n: Int, internal val on: BooleanArray = BooleanArray(0), internal val box: IntArray = IntArray(4))
 
-    /** What was seen: [shares] in a picture [p] of the line; its [inks]; the height of its tallest letters in that picture. */
-    class Seen(val p: Pixels, val shares: RustNet.Shares, val inks: List<Ink>, val tall: Int)
+    /**
+     * What was seen: [shares] in a picture [p] of the line; its [inks]; the height of its tallest letters in that picture.
+     * [drawn]: the same colours as [PreparedImage.inks] has them, in the pixels of the picture that came.
+     */
+    class Seen(val p: Pixels, val shares: RustNet.Shares, val inks: List<Ink>, val tall: Int, val drawn: List<IntArray> = emptyList())
 
     val usable: Boolean get() = finder != 0L && closer != 0L
 
@@ -54,7 +57,9 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
             val s = RustNet.shares(closer, seenBy(big.argb, ink), big.w, big.h) ?: continue
             any = true; most(sum.letters, s.letters); most(sum.marks, s.marks); most(sum.outline, s.outline)
         }
-        return if (any) Seen(big, sum, got.inks, Math.round(tall * scale)) else null
+        return if (!any) null else Seen(big, sum, got.inks, Math.round(tall * scale), got.inks.take(MOST_INKS).map { i ->
+            intArrayOf(i.letters[0], i.letters[1], i.letters[2], Math.round(tall), Math.round(i.box[0] / f), Math.round(i.box[1] / f), Math.round(i.box[2] / f), Math.round(i.box[3] / f))
+        })
     }
 
     /**
@@ -139,7 +144,8 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
             if (ring.size < 10) continue
             val a = if (g.hint) g.c else middle(p.argb, sure); val b = middle(p.argb, ring)
             if ((0..2).sumOf { (a[it] - b[it]) * (a[it] - b[it]) } < 24 * 24) continue
-            inks.add(Ink(a, b, g.n, around(mine, w, h, 1)))
+            val at = g.of.flatMap { it.p.asList() }
+            inks.add(Ink(a, b, g.n, around(mine, w, h, 1), intArrayOf(at.minOf { it % w }, at.minOf { it / w }, at.maxOf { it % w }, at.maxOf { it / w })))
         }
         return Found(inks, tall, told)
     }
@@ -213,7 +219,7 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
         @JvmField var FIND_W = 720       // the first look's width, for a picture as wide as its video
         @JvmField var FIND_MIN = 11      // letters lower than this are looked for again, this high
         @JvmField var FIND_WANT = 20f
-        @JvmField var WANT = 42f         // the second look's letters
+        @JvmField var WANT = 50f         // the second look's letters
         private const val LEAST = 0.4f; private const val MOST = 3f
         private const val MOST_PIXELS = 1_200_000.0
         private const val MOST_INKS = 4

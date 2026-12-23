@@ -24,7 +24,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         if (!usable) null else RustNet.see(reader, ByteArray(page.w * page.h) { (page.argb[it] and 255).toByte() }, page.w, page.h)
 
     /** What the pages of a line speak for: each page's own ([OfPage]), for its share ([by]). A stroke of the scene on one page is seldom on another made in another way. */
-    inner class Speech internal constructor(private val pages: List<OfPage>, private val two: Boolean) {
+    inner class Speech internal constructor(private val pages: List<OfPage>, private val two: Boolean, private val lacks: BooleanArray = BooleanArray(pages.size)) {
         private val by: DoubleArray get() = if (two) doubleArrayOf(OF_NET, OF_SHAPES) else DoubleArray(pages.size) { 1 / Math.sqrt(pages.size.toDouble()) }
 
         fun score(y: IntArray): Double { val by = by; var v = 0.0; for ((i, p) in pages.withIndex()) if (by[i] > 0) v += by[i] * p.score(y); return v }
@@ -42,13 +42,17 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
             ((POOR + best / (n + 2)) / (POOR - GOOD)).coerceIn(0.0, 1.0) * by[i]
         }
 
-        /** By how much every page that is worth anything speaks for [z] more than for [y], at the least. */
-        internal fun each(z: IntArray, y: IntArray, worth: DoubleArray): Double = pages.indices.filter { worth[it] > 0 }.minOfOrNull { pages[it].score(z) - pages[it].score(y) } ?: 0.0
-
-        /** By how much the pages speak for [z] more than for [y], each up to [MOST]. */
+        /**
+         * By how much the pages speak for [z] more than for [y], each up to [MOST]. A page can lose letters it should show, and
+         * seldom shows some that are not there: what it says only by not showing letters of a shape no scene has counts up to
+         * [LOST] — and nothing, when it is known to lack some that the other page has.
+         */
         internal fun more(z: IntArray, y: IntArray, worth: DoubleArray): Double {
-            var v = 0.0
-            for ((i, p) in pages.withIndex()) if (worth[i] > 0) v += worth[i] * (p.score(z) - p.score(y)).coerceIn(-MOST, MOST)
+            val letters = z.size - y.size; val shapes = shapely(z) - shapely(y); var v = 0.0
+            for ((i, p) in pages.withIndex()) if (worth[i] > 0) {
+                val by = if (lacks[i]) letters else shapes; val little = if (lacks[i]) 0.0 else LOST
+                v += worth[i] * (p.score(z) - p.score(y)).coerceIn(if (by > 0) -little else -MOST, if (by < 0) little else MOST)
+            }
             return v
         }
     }
@@ -103,10 +107,13 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         // two pages of one picture are not two witnesses, and more than one
         seen.mapNotNull { ofPage(it, top) }.let { p -> if (p.isEmpty()) null else Speech(p, false) }
 
-    /** What a line's two pages speak for: the one the networks made and the one of closed shapes (either may be missing). */
-    fun speech(net: ByteArray?, shapes: ByteArray?, top: Long = 0L): Speech? {
+    /**
+     * What a line's two pages speak for: the one the networks made and the one of closed shapes (either may be missing).
+     * [netLacks], [shapesLack]: that page drew nothing where the other has letters ([PageReading.lacks]).
+     */
+    fun speech(net: ByteArray?, shapes: ByteArray?, top: Long = 0L, netLacks: Boolean = false, shapesLack: Boolean = false): Speech? {
         val a = net?.let { ofPage(it, top) }; val b = shapes?.let { ofPage(it, top) }
-        return if (a != null && b != null) Speech(listOf(a, b), true) else (a ?: b)?.let { Speech(listOf(it), false) }
+        return if (a != null && b != null) Speech(listOf(a, b), true, booleanArrayOf(netLacks, shapesLack)) else (a ?: b)?.let { Speech(listOf(it), false) }
     }
 
     private fun ofPage(seen: ByteArray, top: Long): OfPage? {
@@ -160,55 +167,41 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
     fun show(y: IntArray): String = String(CharArray(y.size) { charOf[y[it]] })
 
-    /** A change made to a reading: the letters that stood there, those the page shows, and by how much more it speaks for them. */
+    /** A change made to a reading: the letters that stood there, those another look read, and by how much more speaks for them. */
     class Change(val from: String, val to: String, val by: Double)
-    class Judged(val text: String, val changes: List<Change>, val from: Look? = null)
+
+    /** A line's reading put together of its looks: its [text], what was [changed] in the look it started [from]. */
+    class Agreed(val text: String, val from: Look, val changes: List<Change>)
+
+    /** Where the letter at [i] of [text] ends: its tashkeel goes with it. */
+    private fun ends(text: String, i: Int): Int { var e = i + 1; while (e < text.length && tashkeel(text[e])) e++; return e }
 
     /**
-     * [text] with the letters the page speaks for more than for its own: those another look of the same reader gave ([others]),
-     * where the page is [ofOthers] or more for them, and those the network reads itself, where it is [own] or more.
+     * [text] with other letters in place of its [marks] [b] (from, until): those of the reading [other], its [theirs] from b(2)
+     * until b(3), with the spaces and stops they have there. Tashkeel of a letter that goes, goes with it.
      */
-    fun judged(text: String, others: List<String>, speech: Speech, ofOthers: Double, own: Double): Judged {
-        var now = text; var base = Double.NaN; val changes = ArrayList<Change>()
-        fun by(theirs: IntArray, need: Double) {
-            val marks = marksOf(now).filter { !quiet[it[0]] }
-            val y = IntArray(marks.size) { marks[it][0] }
-            if (y.isEmpty() || theirs.isEmpty() || y.contentEquals(theirs)) return
-            if (base.isNaN()) base = speech.score(y)
-            var letters = y; var written = now
-            for (b in apart(y, theirs).asReversed()) {
-                val new = theirs.copyOfRange(b[2], b[3])
-                if (new.any { !charOf[it].isLetter() || charOf[it] == 'L' } || (b[0] until b[1]).any { !charOf[y[it]].isLetter() || charOf[y[it]] == 'L' }) continue
-                val z = letters.copyOfRange(0, b[0]) + new + letters.copyOfRange(b[1], letters.size)
-                val s = speech.score(z)
-                if (s - base < need) continue
-                changes.add(Change(show(y.copyOfRange(b[0], b[1])), show(new), s - base))
-                written = put(written, marks, b, show(new)); letters = z; base = s
-            }
-            now = written
+    private fun put(text: String, marks: List<IntArray>, b: IntArray, other: String, theirs: List<IntArray>): String {
+        val from = b[2]; val until = b[3]
+        val new = String(CharArray(until - from) { other[theirs[from + it][1]] })
+        if (b[1] - b[0] == new.length) return StringBuilder(text).also { o -> for (k in b[0] until b[1]) o.setCharAt(marks[k][1], new[k - b[0]]) }.toString()
+        val inner = if (new.isEmpty()) "" else other.substring(theirs[from][1], ends(other, theirs[until - 1][1]))
+        if (b[0] < b[1]) {
+            // one word for another; a word that goes leaves one space, not two
+            val a = text.substring(0, marks[b[0]][1]); val z = text.substring(ends(text, marks[b[1] - 1][1]))
+            return if (inner.isEmpty() && (a.isEmpty() || a.last().isWhitespace()) && z.firstOrNull()?.isWhitespace() == true) a + z.substring(1) else a + inner + z
         }
-        for (o in others) by(lettersOf(o), ofOthers)
-        for (h in speech.heard) by(h, own)
-        return Judged(now, changes)
-    }
-
-    /** [text] with [new] in place of its letters [b] (from, until) of [marks]: tashkeel of a letter that goes, goes with it. */
-    private fun put(text: String, marks: List<IntArray>, b: IntArray, new: String): String {
-        if (b[0] == b[1]) {
-            // letters it did not have: before the next letter of their word, or after the one before them
-            val next = marks.getOrNull(b[0])?.get(1); val last = marks.getOrNull(b[0] - 1)?.get(1)
-            val at = if (next != null && (last == null || text.substring(last + 1, next).any { it.isWhitespace() || !it.isLetterOrDigit() && !tashkeel(it) })) next
-                else { var i = (last ?: -1) + 1; while (i < text.length && tashkeel(text[i])) i++; i }
-            return text.substring(0, at) + new + text.substring(at)
+        val at = if (b[0] == 0) 0 else ends(text, marks[b[0] - 1][1]); val next = marks.getOrNull(b[0])?.get(1) ?: text.length
+        val gap = text.substring(at, next)
+        val before = if (from == 0) "" else other.substring(ends(other, theirs[from - 1][1]), theirs[from][1])
+        val after = if (until == theirs.size) "" else other.substring(ends(other, theirs[until - 1][1]), theirs[until][1])
+        val open = before.any { it.isWhitespace() }; val close = after.any { it.isWhitespace() }
+        val put = when {
+            gap.isBlank() -> if (gap.isEmpty() || open || close) before + inner + after else inner + gap
+            // stops of its own stay: after the word the letters end, or before the one they begin
+            !open && from > 0 -> inner + gap
+            else -> gap + (if (gap.last().isWhitespace() || !open) "" else " ") + inner + (if (close) " " else "")
         }
-        val out = StringBuilder(text)
-        for (k in b[1] - 1 downTo b[0]) {
-            val i = marks[k][1]; var end = i + 1
-            val keep = if (b[1] - b[0] == new.length) new.substring(k - b[0], k - b[0] + 1) else if (k == b[0]) new else ""
-            if (keep.isEmpty()) while (end < out.length && tashkeel(out[end])) end++
-            out.replace(i, end, keep)
-        }
-        return out.toString().replace(Regex(" {2,}"), " ")
+        return text.substring(0, at) + put + text.substring(next)
     }
 
     /** The reading of [looks] the pages speak for most, and by how much more than for the next one with other letters. */
@@ -219,45 +212,61 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
      * read of. Null: none of them has a letter.
      */
     fun choose(looks: List<Look>, speech: Speech?): Choice? {
-        val by = LinkedHashMap<String, MutableList<Look>>()
-        for (l in looks) { val k = PageReading.letters(l.text); if (k.isNotEmpty()) by.getOrPut(k) { ArrayList() }.add(l) }
+        // the same letters to the hamza and the dots; readings that differ in those alone back one another by half
+        val by = LinkedHashMap<List<Int>, MutableList<Look>>()
+        for (l in looks) if (PageReading.letters(l.text).isNotEmpty()) by.getOrPut(exact(l.text)) { ArrayList() }.add(l)
         if (by.isEmpty()) return null
-        val g = by.values.toList(); val ys = g.map { lettersOf(it[0].text) }
+        val g = by.values.toList(); val ys = g.map { lettersOf(it[0].text) }; val like = g.map { PageReading.letters(it[0].text) }
         val worth = speech?.worth(ys)
-        val s = g.mapIndexed { i, l -> (if (speech == null) 0.0 else speech.more(ys[i], ys[0], worth!!)) + SAME_AGAIN * l.size + (if (l.any { it.of == Look.SHAPES }) SHAPES_FIRST else 0.0) }
+        val s = g.indices.map { i ->
+            (if (speech == null) 0.0 else speech.more(ys[i], ys[0], worth!!)) - STRANGE * strange(g[i][0].text) + backed(g[i]) + ALIKE * g.indices.sumOf { if (it != i && like[it] == like[i]) backed(g[it]) else 0.0 }
+        }
         val k = s.indices.maxByOrNull { s[it] }!!
-        return Choice(g[k].maxByOrNull { it.of }!!, s[k] - (s.indices.filter { it != k }.maxOfOrNull { s[it] } ?: (s[k] - 99)))
+        return Choice(g[k].maxByOrNull { it.of }!!, s[k] - (s.indices.filter { like[it] != like[k] }.maxOfOrNull { s[it] } ?: (s[k] - 99)))
     }
+
+    /** The letters of [text] as they are, their hamza and dots with them: its classes, or without the network its own letters. */
+    internal fun exact(text: String): List<Int> = if (classes > 1) lettersOf(text).asList() else ClassicViews.key(PageReading.ours(text)).filter { it.isLetter() }.map { it.code }
 
     /**
      * The [looks] at a line put together: the one its pages speak for most ([choose]); and in it, wherever another look read
-     * other letters, those, where the pages and the looks together speak for them. [own]: how much the pages have to speak for
-     * letters no look read, for the network's own word to be taken. Null: no look has a letter.
+     * other letters, those, where the pages and the looks together speak for them. Null: no look has a letter.
      */
-    fun agreed(looks: List<Look>, speech: Speech, own: Double): Judged? {
+    fun agreed(looks: List<Look>, speech: Speech): Agreed? {
         val first = choose(looks, speech)?.look ?: return null
         val all = looks.map { lettersOf(it.text) }; val worth = speech.worth(all)
         var now = first.text; val changes = ArrayList<Change>()
-        fun by(theirs: IntArray, least: Double, voted: Boolean) {
+        for ((o, theirs) in looks.zip(all).distinctBy { it.second.toList() }) {
             val marks = marksOf(now).filter { !quiet[it[0]] }
             val y = IntArray(marks.size) { marks[it][0] }
-            if (y.isEmpty() || theirs.isEmpty() || y.contentEquals(theirs)) return
+            if (y.isEmpty() || theirs.isEmpty() || y.contentEquals(theirs)) continue
+            val at = marksOf(o.text).filter { !quiet[it[0]] }
             var letters = y; var written = now
             for (b in apart(y, theirs).asReversed()) {
                 val new = theirs.copyOfRange(b[2], b[3])
                 if (new.any { !charOf[it].isLetter() || charOf[it] == 'L' } || (b[0] until b[1]).any { !charOf[y[it]].isLetter() || charOf[y[it]] == 'L' }) continue
                 val z = letters.copyOfRange(0, b[0]) + new + letters.copyOfRange(b[1], letters.size)
-                val gain = speech.more(z, letters, worth) + if (!voted) 0.0 else SAME_AGAIN * all.sumOf { stands(it, y, b, new) }
-                if (gain < least || !voted && speech.each(z, letters, worth) < EACH) continue
+                val with = looks.indices.groupBy { stands(all[it], y, b, new) }; val next = put(written, marks, b, o.text, at)
+                val gain = speech.more(z, letters, worth) - STRANGE * (strange(next) - strange(written)) + backed(with[1].orEmpty().map { looks[it] }) - backed(with[-1].orEmpty().map { looks[it] })
+                if (gain < LEAST) continue
                 changes.add(Change(show(y.copyOfRange(b[0], b[1])), show(new), gain))
-                written = put(written, marks, b, show(new)); letters = z
+                written = next; letters = z
             }
             now = written
         }
-        for (o in all.distinctBy { it.toList() }) by(o, LEAST, true)
-        for (h in speech.heard) by(h, own, false)
-        return Judged(now, changes, first)
+        return Agreed(now, first, changes)
     }
+
+    private fun strange(text: String): Double = words?.let { Lexicon.strange(text, it) } ?: 0.0
+
+    /** How many of the letters [y] no stroke of a scene looks like: all but a bar, a hook and a drop. */
+    private fun shapely(y: IntArray): Int = y.count { charOf[it] !in "اأإآلردذزوءىه" }
+
+    /**
+     * How much the [looks] that read the same letters say for them: each thing that was looked at — a page, the other, the
+     * picture — by itself, and a little for every other look at the same one.
+     */
+    private fun backed(looks: List<Look>): Double = looks.groupBy { it.of }.entries.sumOf { (of, l) -> (when (of) { Look.NET -> BY_NET; Look.SHAPES -> BY_SHAPES; else -> BY_PICTURE }) + AGAIN * (l.size - 1) }
 
     /** Where a look read [l], what it has at the place [b] of [y]: 1 the letters [new], -1 those of [y], 0 others. */
     private fun stands(l: IntArray, y: IntArray, b: IntArray, new: IntArray): Int {
@@ -269,14 +278,21 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     class Look(val text: String, val of: Int) { companion object { const val PICTURE = 0; const val NET = 1; const val SHAPES = 2 } }
 
     companion object {
-        /** What each page's word counts for, when there are two; [SAME_AGAIN]: every look that read the same; [SHAPES_FIRST]: one of them read the closed shapes. */
-        @JvmField var OF_NET = 0.5; @JvmField var OF_SHAPES = 0.7; @JvmField var SAME_AGAIN = 4.0; @JvmField var SHAPES_FIRST = 3.0
+        /** What each page's word counts for, when there are two. */
+        @JvmField var OF_NET = 1.0; @JvmField var OF_SHAPES = 0.7
+        /** What a reading of each page, and of the picture, says for it; and every further look at the same one ([AGAIN]). */
+        @JvmField var BY_NET = 4.0; @JvmField var BY_SHAPES = 6.0; @JvmField var BY_PICTURE = 3.0; @JvmField var AGAIN = 1.0
         /** A page that explains its best reading this well a letter (natural logarithm) is worth all of its share, or none of it; [MOST]: the most it has against a reading. */
         @JvmField var GOOD = 0.5; @JvmField var POOR = 3.0; @JvmField var MOST = 40.0
         /** Letters another look read are taken in place of a reading's own when that much, or more, speaks for them. */
-        @JvmField var LEAST = 2.0
-        /** Letters no look read: every page has to speak for them this much. */
-        @JvmField var EACH = 4.0
+        @JvmField var LEAST = 1.0
+        /** What a strange word of four letters says against a reading ([Lexicon]). */
+        @JvmField var STRANGE = 5.0
+        /** The app's words ([LetterNets]); null: none, and no word is strange. */
+        @Volatile var words: Lexicon? = null
+        /** How much a look that differs by a hamza or by dots alone backs a reading, next to one that is the same. */
+        @JvmField var ALIKE = 0.25
+        @JvmField var LOST = 4.0
         private const val FLOOR = 1e-7
         private fun tashkeel(c: Char) = c in '\u064B'..'\u0652'
         private const val IMPOSSIBLE = -1e6
@@ -313,11 +329,11 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
  * in every line — and each line's reading is chosen again, and its letters weighed, by what the others taught: by two halves,
  * each judged by the other, so that no mistake in a reading can speak for itself.
  */
-class VideoLetters(reader: Long, private val check: LetterCheck = LetterCheck(reader), private val store: SeenStore? = null) : java.io.Closeable {
+class VideoLetters(reader: Long, internal val check: LetterCheck = LetterCheck(reader), private val store: SeenStore? = null) : java.io.Closeable {
     private val reader = reader
 
-    /** What the network saw of a line's pages: the one the networks made, and the one of closed shapes. */
-    class Seen(val net: ByteArray?, val shapes: ByteArray?)
+    /** What the network saw of a line's pages: the one the networks made, and the one of closed shapes; and whether either [lacks][PageReading.lacks] letters of the other. */
+    class Seen(val net: ByteArray?, val shapes: ByteArray?, val netLacks: Boolean = false, val shapesLack: Boolean = false)
 
     /**
      * A line read: its pages as they were [seen], what each look at it read, the [text] kept so far; [sure]: two of its pages
@@ -326,34 +342,38 @@ class VideoLetters(reader: Long, private val check: LetterCheck = LetterCheck(re
     class Line(val key: String, val seen: Seen, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val colour: IntArray? = null)
 
     /** A line as it is kept: what was seen of it here, or in the [store] ([net], [shapes]: where). */
-    private class Kept(val line: Line?, val key: String, val net: LongArray?, val shapes: LongArray?, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val colour: IntArray?)
+    private class Kept(val line: Line?, val key: String, val net: LongArray?, val shapes: LongArray?, val netLacks: Boolean, val shapesLack: Boolean, val looks: List<LetterCheck.Look>, val text: String, val sure: Boolean, val colour: IntArray?)
     private val lines = java.util.Collections.synchronizedMap(LinkedHashMap<String, Kept>())
     val size: Int get() = lines.size
 
-    fun see(net: SubtitlePage.Page?, shapes: SubtitlePage.Page?): Seen = Seen(net?.let { check.see(it) }, shapes?.let { check.see(it) })
+    fun see(net: SubtitlePage.Page?, shapes: SubtitlePage.Page?): Seen {
+        val two = net != null && shapes != null
+        return Seen(net?.let { check.see(it) }, shapes?.let { check.see(it) }, two && PageReading.lacks(net!!, shapes!!), two && PageReading.lacks(shapes!!, net!!))
+    }
 
-    /** Which of the [looks] at a line its pages speak for, by the network as it is: while the video is being read. */
-    fun choose(looks: List<LetterCheck.Look>, seen: Seen): LetterCheck.Choice? = check.choose(looks, check.speech(seen.net, seen.shapes))
+    /** What a line's pages speak for, by the network as it is: while the video is being read. */
+    fun speech(seen: Seen, top: Long = 0L): LetterCheck.Speech? = check.speech(seen.net, seen.shapes, top, seen.netLacks, seen.shapesLack)
 
     fun add(line: Line) {
         val at = store?.let { s -> runCatching { line.seen.net?.let { s.put(it) } to line.seen.shapes?.let { s.put(it) } }.getOrNull() }
-        lines[line.key] = Kept(if (at == null) line else null, line.key, at?.first, at?.second, line.looks, line.text, line.sure, line.colour)
+        lines[line.key] = Kept(if (at == null) line else null, line.key, at?.first, at?.second, line.seen.netLacks, line.seen.shapesLack, line.looks, line.text, line.sure, line.colour)
     }
 
-    private fun seenOf(k: Kept): Seen = k.line?.seen ?: runCatching { Seen(k.net?.let { store!!.get(it) }, k.shapes?.let { store!!.get(it) }) }.getOrDefault(Seen(null, null))
+    private fun seenOf(k: Kept): Seen = k.line?.seen ?: runCatching { Seen(k.net?.let { store!!.get(it) }, k.shapes?.let { store!!.get(it) }, k.netLacks, k.shapesLack) }.getOrDefault(Seen(null, null))
 
-    class Revised(val key: String, val text: String, val changes: List<LetterCheck.Change>)
+    /** A line's reading now, and what it was. */
+    class Revised(val key: String, val text: String, val was: String)
 
     /**
      * The lines whose pages speak for another reading than was kept, with that reading. Lines drawn in another colour — a
      * song — or of another group ([groupOf]: a further region of the video) are of another font, and learned by themselves.
      */
-    fun revised(own: Double = OWN, ownUntaught: Double = OWN_UNTAUGHT, groupOf: (String) -> String = { "" }): List<Revised> =
+    fun revised(groupOf: (String) -> String = { "" }): List<Revised> =
         synchronized(lines) { lines.values.toList() }.groupBy { groupOf(it.key) }.values.flatMap { g ->
-            val of = byColour(g.map { it.colour }); g.indices.groupBy { of[it] }.values.flatMap { q -> revised(q.map { g[it] }, own, ownUntaught) }
+            val of = byColour(g.map { it.colour }); g.indices.groupBy { of[it] }.values.flatMap { q -> revised(q.map { g[it] }) }
         }
 
-    private fun revised(all: List<Kept>, own: Double, ownUntaught: Double): List<Revised> {
+    private fun revised(all: List<Kept>): List<Revised> {
         val teach = all.indices.filter { all[it].sure }
         val tops = LongArray(2)
         if (teach.size >= ENOUGH) for (h in 0..1) {
@@ -367,11 +387,9 @@ class VideoLetters(reader: Long, private val check: LetterCheck = LetterCheck(re
             return all.mapIndexedNotNull { n, l ->
                 // taught by the half it is not in; a line that taught nothing by either
                 val top = tops[half[n] ?: 0]
-                val s = seenOf(l).let { check.speech(it.net, it.shapes, top) } ?: return@mapIndexedNotNull null
-                val j = check.agreed(l.looks, s, if (top == 0L) ownUntaught else own) ?: return@mapIndexedNotNull null
-                if (PageReading.same(j.text, l.text)) return@mapIndexedNotNull null
-                val changes = (if (j.from != null && !PageReading.same(j.from.text, l.text)) listOf(LetterCheck.Change(l.text, j.from.text, 0.0)) else emptyList()) + j.changes
-                Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), changes)
+                val s = speech(seenOf(l), top) ?: return@mapIndexedNotNull null
+                val j = check.agreed(l.looks, s) ?: return@mapIndexedNotNull null
+                if (check.exact(j.text) == check.exact(l.text)) null else Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), l.text)
             }
         } finally {
             tops.forEach { RustNet.forget(it) }
@@ -383,7 +401,6 @@ class VideoLetters(reader: Long, private val check: LetterCheck = LetterCheck(re
     companion object {
         const val ENOUGH = 40; const val MOST = 200
         const val STEPS = 60; const val BATCH = 32; const val RATE = 3e-3f; const val KEEP = 2e-3f
-        const val OWN = 10.0; const val OWN_UNTAUGHT = 16.0
         private const val SAME_COLOUR = 40
 
         /** Which of the [colours] are one: a number for each, those near one another the same. */

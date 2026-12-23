@@ -17,8 +17,11 @@ class RegionsTest {
     @Test
     fun topIsAboveAnother() {
         assertFalse(Regions.atTop(listOf(bottom), 0))
-        // one region alone, wherever it is, is written as always
-        assertFalse(Regions.atTop(listOf(top), 0))
+        // 3.0.52: one region alone is the top when all of it is in the upper half
+        assertTrue(Regions.atTop(listOf(top), 0))
+        assertFalse(Regions.atTop(listOf(Regions.Span(0f, 0.7f)), 0))
+        assertFalse(Regions.atTop(listOf(Regions.Span(0f, 1f)), 0))
+        assertFalse(Regions.atTop(listOf(middle), 0))
         assertTrue(Regions.atTop(listOf(bottom, top), 1))
         assertFalse(Regions.atTop(listOf(bottom, top), 0))
         // the order they were made in does not matter
@@ -26,6 +29,16 @@ class RegionsTest {
         assertFalse(Regions.atTop(listOf(bottom, middle), 1))
         // the whole picture is not its top
         assertFalse(Regions.atTop(listOf(bottom, Regions.Span(0f, 1f)), 1))
+    }
+
+    /** A picture's name keeps its place in whole pixels; the regions are shares of the height. */
+    @Test
+    fun aPicturesPlaceIsItsRegions() {
+        val all = listOf(top, middle, bottom)
+        for ((n, r) in all.withIndex()) {
+            val y = (r.top * 720).toInt(); val name = FrameComposite.vsfFileName(0, 900, 0, y, 1280, (r.bottom * 720).toInt() - y, 1280, 720, "jpeg")
+            assertEquals(n, Regions.nearest(all, Timestamps.parseVsfPlace(name)!!))
+        }
     }
 
     @Test

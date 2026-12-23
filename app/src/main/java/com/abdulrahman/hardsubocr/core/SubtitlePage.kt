@@ -16,7 +16,24 @@ object SubtitlePage {
      * how many pixels), all in its own pixels. [bare]: the same without the tashkeel (as it is, when it has none).
      * [faint]: the letters' outline is faint or broken in places, so a letter or a dot of them may be missing.
      */
-    class Page(val argb: IntArray, val w: Int, val h: Int, val tall: Int, val patches: List<IntArray>, val bare: IntArray = argb, val faint: Boolean = false)
+    class Page(
+        val argb: IntArray, val w: Int, val h: Int, val tall: Int, val patches: List<IntArray>, val bare: IntArray = argb, val faint: Boolean = false,
+        /** 3.0.52: where in the whole page this part of it begins ([cropped]). */
+        val x0: Int = 0, val y0: Int = 0
+    ) {
+        /** The part of the page its letters stand on, and [by] of its letters' height around them. */
+        fun cropped(by: Float = 1f): Page {
+            if (patches.isEmpty()) return this
+            val m = Math.round(tall * by)
+            val l = maxOf(0, patches.minOf { it[0] } - m); val t = maxOf(0, patches.minOf { it[1] } - m)
+            val r = minOf(w, patches.maxOf { it[2] } + 1 + m); val b = minOf(h, patches.maxOf { it[3] } + 1 + m)
+            val cw = r - l; val ch = b - t
+            if (cw <= 0 || ch <= 0 || cw == w && ch == h) return this
+            fun part(from: IntArray) = IntArray(cw * ch).also { o -> for (y in 0 until ch) System.arraycopy(from, (t + y) * w + l, o, y * cw, cw) }
+            val all = part(argb)
+            return Page(all, cw, ch, tall, patches.map { intArrayOf(it[0] - l, it[1] - t, it[2] - l, it[3] - t, it[4]) }, if (bare === argb) all else part(bare), faint, x0 + l, y0 + t)
+        }
+    }
 
     /** How much a [w]×[h] picture is enlarged: to twice its size, or as far as a reader takes it. */
     fun scale(w: Int, h: Int, most: Int = LensProtocol.MAX_DIMENSION): Float =

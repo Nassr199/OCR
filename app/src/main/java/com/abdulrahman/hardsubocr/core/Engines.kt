@@ -47,18 +47,26 @@ class LensEngine(
     /** The extra looks at a suspicious first reading (with [views]); off: the first reading as it is. */
     private val multiView: Boolean = true,
     /** 3.0.52: what tells the letters from the scene ([LetterEyes]); null: by their closed shapes alone. */
-    private val eyes: LetterEyes? = null
+    private val eyes: LetterEyes? = null,
+    /** 3.0.52: requests under way at once, each with several lines ([Sheaf]). */
+    requests: Int = 4
 ) : OcrEngine, ReadsPages {
     override val kind = EngineKind.LENS
     @Volatile override var letters: VideoLetters? = null
+    private val sheaf = if (views != null && page && language == "ar") Sheaf(views, { image, bands ->
+        val r = read(image); val w = image.width.toFloat(); val h = image.height.toFloat()
+        bands.map { r.part(it[0] / h, it[1] / h, it[2] / w) }
+    }, requests) else null
+    override val byPages: Boolean get() = sheaf != null
+    override fun close() { sheaf?.close() }
     /**
      * Resume-memory identity: readings an older version kept are read again when the way a picture is read changed.
      * ":w2" (2.7.9): words Lens gives twice on one place are left out (LensProtocol.withoutRepeats). ":mv3" (3.0.13): the
      * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15);
-     * ":P2" (3.0.52): two pages, made in two ways.
+     * ":P2" (3.0.52): two pages, made in two ways, read with other lines' pages.
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && page && language == "ar") (if (eyes != null) ":P2" else ":P1") else "")
+        (if (views != null && page && language == "ar") (if (eyes != null) ":P2" else ":P2s") else "")
 
     /**
      * 3.0.51: the subtitle read by its page and its picture ([PageReader]). A picture whose letters cannot be told from its
@@ -68,8 +76,8 @@ class LensEngine(
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
         if (vr == null || language != "ar") return read(image).readingText(image.width, image.height)
-        if (page) {
-            val reader = PageReader(vr, { read(it) }, "lens", looks, letters, eyes)
+        if (sheaf != null) {
+            val reader = PageReader(vr, sheaf, "lens", looks, letters, eyes)
             val got = reader.recognize(image)
             val own = reader.original ?: image
             if (got != null) return if (got.sure || got.picture == null) got.text else checked(own, got.picture, got.text, vr)
@@ -251,12 +259,22 @@ class VisionEngine(
     /** 3.0.51: Arabic subtitles are read by their page beside their picture ([PageReader]); null: by the picture alone. */
     private val views: ImageResampler? = null,
     /** 3.0.52: what tells the letters from the scene ([LetterEyes]); null: by their closed shapes alone. */
-    private val eyes: LetterEyes? = null
+    private val eyes: LetterEyes? = null,
+    /** 3.0.52: requests under way at once, each with several lines ([Sheaf]). */
+    requests: Int = 4
 ) : OcrEngine, ReadsPages {
     override val kind = EngineKind.VISION
     @Volatile override var letters: VideoLetters? = null
+    private val sheaf = if (views != null && language == "ar") Sheaf(views, { image, bands ->
+        val a = annotate(image)
+        if (a.words.isNotEmpty()) DiagLog.i("vision", "${image.name} words: " + VisionLayout.describe(a.words))
+        // each line's words by themselves: what is a stray word is told by the others of its own line
+        bands.map { b -> VisionLayout.within(a.words, b[0], b[1]).let { ws -> VisionLayout.asResult(ws, b[2], b[1] - b[0]).copy(confidence = VisionLayout.confidence(ws)) } }
+    }, requests) else null
+    override val byPages: Boolean get() = sheaf != null
+    override fun close() { sheaf?.close() }
     override val cacheId = "vision:$language:${if (document) "doc" else "text"}:${model.ifEmpty { "stable" }}:c$CLASSIC_OCR_VERSION" +
-        (if (views != null && language == "ar") (if (eyes != null) ":P2" else ":P1") else "")
+        (if (views != null && language == "ar") (if (eyes != null) ":P2" else ":P2s") else "")
 
     /** Set once Google refused [model]: every later request uses the default model. */
     private val modelRefused = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -363,18 +381,11 @@ class VisionEngine(
     override suspend fun recognize(image: PreparedImage): String {
         val vr = views
         var picture = image
-        if (vr != null && language == "ar") {
-            val full = ArrayList<String>()
-            var conf = 0.0
-            val reader = PageReader(vr, { shown ->
-                val a = annotate(shown)
-                if (a.words.isNotEmpty()) DiagLog.i("vision", "${shown.name} words: " + VisionLayout.describe(a.words))
-                full.add(a.full); if (full.size == 1) conf = VisionLayout.confidence(a.words)
-                VisionLayout.asResult(a.words, shown.width, shown.height)
-            }, "vision", null, letters, eyes)
+        if (vr != null && sheaf != null) {
+            val reader = PageReader(vr, sheaf, "vision", null, letters, eyes)
             val got = reader.recognize(image)
             if (got != null) {
-                trace?.invoke(Trace(image.name, full.firstOrNull() ?: "", got.first, conf, got.again, got.again != null && PageReading.same(got.text, got.again), got.text.takeIf { it != (got.again ?: got.first) }))
+                trace?.invoke(Trace(image.name, got.first, got.first, got.confidence, got.again, got.again != null, got.text.takeIf { it != (got.again ?: got.first) }))
                 return got.text
             }
             picture = reader.original ?: image

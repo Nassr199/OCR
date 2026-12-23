@@ -48,9 +48,12 @@ class SubImage(
     val read: IntArray? = null,
     /** 3.0.51: how its lines are drawn ([LetterTrack.Line.inks]), in this picture's pixels. */
     val inks: List<IntArray> = emptyList(),
-    /** 3.0.52: [argb] for an engine that reads the picture as it is: a further region's without the logos at its sides; null: itself. */
-    val plain: IntArray? = null
-)
+    /** 3.0.52: the columns of [argb] that are the line's, for an engine that reads the picture as it is: a further region's without the logos at its sides ([Regions.span]); null: all. */
+    val keep: IntRange? = null
+) {
+    /** [argb] for an engine that reads the picture as it is: grey beyond [keep]. */
+    val plain: IntArray get() = Regions.cleared(argb, width, keep)
+}
 
 /** Which detector(s) run over the video. */
 enum class VideoEngine { ENSEMBLE, CLASSIC, V21, V22, GLYPHS, LETTERS }
@@ -449,11 +452,11 @@ class VideoScanner(
             val s0 = System.nanoTime()
             // a further region's line is read without the logos at the picture's sides; its saved picture keeps them
             var read = l.blend ?: l.argb
-            var plain: IntArray? = null
-            a.middle?.let { m -> read = Regions.cleared(read, a.w, l.inks, m); plain = if (l.blend == null) read else Regions.cleared(l.argb, a.w, l.inks, m) }
+            val keep = a.middle?.let { m -> Regions.span(l.argb, a.w, l.inks, m) }
+            a.middle?.let { m -> read = if (l.blend == null) Regions.cleared(read, a.w, keep) else Regions.cleared(read, a.w, l.inks, m) }
             onSegment(
                 startUs, endUs,
-                SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, read.takeIf { it !== l.argb }, l.inks, plain),
+                SubImage(l.argb, a.w, a.h, null, r.left, r.top, r.width(), r.height(), frameW, frameH, 1, read.takeIf { it !== l.argb }, l.inks, keep),
                 if (a.n == 0) null else "r:${a.n}"
             )
             saveNanos += System.nanoTime() - s0
