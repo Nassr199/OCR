@@ -336,8 +336,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
             val m = DoubleArray(w) { FAR }; val x = DoubleArray(w) { FAR }; val y = DoubleArray(w) { FAR }
             for (j in 0 until w) {
                 if (j > 0) {
-                    val c = if (a[i - 1] == b[j - 1]) 0.0 else if (bare[a[i - 1]] == bare[b[j - 1]]) DOT else OTHER
-                    m[j] = minOf(m0[j - 1], x0[j - 1], y0[j - 1]) + c
+                    m[j] = minOf(m0[j - 1], x0[j - 1], y0[j - 1]) + one(a[i - 1], b[j - 1])
                     y[j] = minOf(minOf(m[j - 1], x[j - 1]) + GAP, y[j - 1] + MORE)
                 }
                 x[j] = minOf(minOf(m0[j], y0[j]) + GAP, x0[j] + MORE)
@@ -371,7 +370,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         fun shown(c: Candidate): Double { val d = clearest - c.shape; return -BY_SHAPES * (if (d <= MOST_SHAPES) d else MOST_SHAPES + (d - MOST_SHAPES) * BEYOND) }
         fun sum(c: Candidate) = shown(c) + c.read + c.said
         fun weigh(new: List<Candidate>) {
-            for (c in new) { c.shape = speech?.score(c.ours) ?: 0.0; clearest = maxOf(clearest, c.shape); c.read = explained(c.ours, known) }
+            for (c in new) { c.shape = speech?.score(c.ours) ?: 0.0; clearest = maxOf(clearest, c.shape); c.read = explained(c, known) }
             // the language is asked of those that are in question alone
             val most = texts.values.maxOf { shown(it) + it.read }
             val asked = new.filter { shown(it) + it.read > most - IN_QUESTION }
@@ -402,15 +401,55 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
     }
 
     /**
-     * How well the letters [y] explain what was [read] of the line: how likely each look's reading is of them, by what it is
-     * worth. All looks are one reader's: that three of them read the same is not three times as much said.
+     * How well a text explains what was [read] of the line, each word of it by itself: how likely each look's reading of it is, by
+     * what the look is worth. One look has this word right and another that one. All looks are one reader's: that three of them
+     * read the same is not three times as much said.
      */
-    private fun explained(y: IntArray, read: List<Pair<Look, IntArray>>): Double {
+    private fun explained(c: Candidate, read: List<Pair<Look, IntArray>>): Double {
         if (read.isEmpty()) return 0.0
-        var v = 0.0; var all = 0.0
-        for ((l, x) in read) { val w = WORTH[l.of]; v += w * Math.exp(-minOf(distance(y, x), MOST) / EASE); all += w }
-        return EASE * Math.log(v / all)
+        val of = wordsOf(c.text); val n = (of.lastOrNull() ?: -1) + 1
+        val all = read.sumOf { WORTH[it.first.of] }; val v = DoubleArray(2 * n + 1)
+        for ((l, x) in read) { val d = costs(c.ours, of, n, x); for (i in v.indices) v[i] += WORTH[l.of] * Math.exp(-minOf(d[i], MOST) / EASE) }
+        return EASE * v.sumOf { Math.log(it / all) }
     }
+
+    /** Which word of [text] each of its letters, foreign ones aside, stands in. */
+    private fun wordsOf(text: String): IntArray {
+        val m = marksOf(text).filter { !quiet[it[0]] }; val o = ArrayList<Int>(m.size); var w = 0
+        for ((i, q) in m.withIndex()) {
+            if (i > 0 && (minOf(m[i - 1][1], q[1]) until maxOf(m[i - 1][1], q[1])).any { text[it].isWhitespace() }) w++
+            if (q[0] != latin) o.add(w)
+        }
+        val from = o.firstOrNull() ?: 0; return IntArray(o.size) { o[it] - from }
+    }
+
+    /**
+     * The [distance] from the letters [a] to [b], by the words of [a] ([of]: which word each letter is in; [n]: how many there
+     * are): what each word costs, and after them the places before, between and after the words, where letters were added.
+     */
+    private fun costs(a: IntArray, of: IntArray, n: Int, b: IntArray): DoubleArray {
+        val out = DoubleArray(2 * n + 1); val h = a.size + 1; val w = b.size + 1
+        // the cheapest way to each place that ends with a letter for a letter, with one left out, with one added
+        val m = Array(h) { DoubleArray(w) { FAR } }; val x = Array(h) { DoubleArray(w) { FAR } }; val y = Array(h) { DoubleArray(w) { FAR } }
+        m[0][0] = 0.0; for (j in 1 until w) y[0][j] = GAP + MORE * (j - 1)
+        for (i in 1 until h) for (j in 0 until w) {
+            if (j > 0) { m[i][j] = minOf(m[i - 1][j - 1], x[i - 1][j - 1], y[i - 1][j - 1]) + one(a[i - 1], b[j - 1]); y[i][j] = minOf(minOf(m[i][j - 1], x[i][j - 1]) + GAP, y[i][j - 1] + MORE) }
+            x[i][j] = minOf(minOf(m[i - 1][j], y[i - 1][j]) + GAP, x[i - 1][j] + MORE)
+        }
+        // letters added within a word are that word's
+        fun place(i: Int) = if (i in 1 until a.size && of[i - 1] == of[i]) of[i] else n + (if (i < a.size) of[i] else n)
+        var i = h - 1; var j = w - 1; fun best() = if (m[i][j] <= x[i][j] && m[i][j] <= y[i][j]) 0 else if (x[i][j] <= y[i][j]) 1 else 2
+        var way = best()
+        while (i > 0 || j > 0) when (way) {
+            0 -> { out[of[i - 1]] += one(a[i - 1], b[j - 1]); i--; j--; way = best() }
+            1 -> { val more = x[i - 1][j] + MORE < minOf(m[i - 1][j], y[i - 1][j]) + GAP; out[of[i - 1]] += if (more) MORE else GAP; i--; if (!more) way = if (m[i][j] <= y[i][j]) 0 else 2 }
+            else -> { val more = y[i][j - 1] + MORE < minOf(m[i][j - 1], x[i][j - 1]) + GAP; out[place(i)] += if (more) MORE else GAP; j--; if (!more) way = if (m[i][j] <= x[i][j]) 0 else 1 }
+        }
+        return out
+    }
+
+    /** What it costs that the letter [a] is read as [b]. */
+    private fun one(a: Int, b: Int) = if (a == b) 0.0 else if (bare[a] == bare[b]) DOT else OTHER
 
     companion object {
         /** How many looks the app's reader takes at a line in doubt, its letters leant otherwise at each (native/rust: reader.rs). */
@@ -418,7 +457,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** What a row costs that is taken for another text of the picture (natural logarithm). */
         @JvmField var OTHER_ROW = -9.0
         /** What the shapes' word is worth, and the language's, beside that of what was read; and from where on what the shapes say against a text counts for little. */
-        @JvmField var BY_SHAPES = 0.7; @JvmField var BY_LANGUAGE = 0.15; @JvmField var MOST_SHAPES = 8.0; @JvmField var BEYOND = 0.15
+        @JvmField var BY_SHAPES = 0.6; @JvmField var BY_LANGUAGE = 0.15; @JvmField var MOST_SHAPES = 8.0; @JvmField var BEYOND = 0.15
         /** What a letter costs on the average in a subtitle, by the language network: so that a longer text is not the less likely for its length. */
         @JvmField var USUAL = 2.0
         /** What each kind of look is worth ([Sheaf]): the networks' page, without its tashkeel; the closed shapes' page, without its tashkeel; the picture; either page with its letters put upright. */
