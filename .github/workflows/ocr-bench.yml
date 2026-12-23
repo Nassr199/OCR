@@ -1,6 +1,7 @@
-name: Rows of subtitles to teach the reader with (tools/letters)
+name: Teach the reader (tools/letters)
 
-# (2) The training pictures of the letters' networks, made on the project's own runners: no secret, no release.
+# The reader network of the letters' check, taught on the project's own runners: one begins, then 16 go on from it side by side, each with
+# rows of its own, and what they learned is made one, again and again. No secret, no build, no release.
 on:
   push:
     branches: [ "ocr-bench" ]
@@ -8,57 +9,381 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  rows:
+  begin:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Fonts and Python
+      - name: Python
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-kacst fonts-kacst-one fonts-arabeyes fonts-farsiweb fonts-dejavu fonts-noto-cjk libfribidi0 libraqm0 > /dev/null
           python3 -m venv /tmp/py
           /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
-          /tmp/py/bin/python -c "from PIL import features; print('raqm', features.check('raqm')); assert features.check('raqm')"
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
           grep -m1 "model name" /proc/cpuinfo; nproc
-      - name: Open fonts, pictures and sentences
-        env:
-          LETTERS: /tmp/l
-          PART: ${{ matrix.part }}
-        run: |
-          mkdir -p /tmp/l && cd tools/letters
-          /tmp/py/bin/python - <<'E'
-          import os, concurrent.futures as cf, sources as s
-          k = int(os.environ['PART'])
-          with cf.ThreadPoolExecutor(8) as ex: list(ex.map(s.family, s.FAMILIES))
-          s.hugging('neonforestmist/GPT_Storybook_Anime_Style_Images', 'sb', 60, first=60 * (k % 16))
-          s.hugging('neonforestmist/GPT_Watercolor_Anime_Style_Images', 'wc', 18, first=18 * (k % 8))
-          open(s.HOME + '/ar_50k.txt', 'wb').write(s.get('https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt', 900))
-          print(len(os.listdir(s.HOME + '/fonts')), 'fonts', len(os.listdir(s.HOME + '/bg')), 'pictures')
-          E
-          curl -s -r 0-110000000 https://object.pouta.csc.fi/OPUS-OpenSubtitles/v2018/mono/ar.txt.gz | zcat 2>/dev/null | /tmp/py/bin/python lines.py || true
-          wc -l /tmp/l/lines.txt
       - name: Rows
         env:
-          LETTERS: /tmp/l
-          CLOSER: ${{ github.workspace }}/app/src/main/assets/nets/closer.bin
-          PART: ${{ matrix.part }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/out && cd tools/letters
-          export PATH=/tmp/py/bin:$PATH
-          for p in 0 1 2 3; do ( for q in 0 1 2; do n=$((PART * 12 + p * 3 + q)); python rows3.py /tmp/out/r_$n.pkl 2500 $((50000 + n)); done ) & done
-          wait
-          ls -la /tmp/out
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: 1
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 26 2e-3 1.7e-3
       - uses: actions/upload-artifact@v4
-        with:
-          name: rows-${{ matrix.part }}
-          path: /tmp/out/*.pkl
-          retention-days: 1
-          compression-level: 0
+        with: { name: w0, path: /tmp/out/w.pt, retention-days: 3 }
+  round1:
+    needs: begin
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (${{ matrix.k }} * 3 + 7 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: w0, path: /tmp/w }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: ${{ matrix.k }}1
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 20 0.0018 0.0012 /tmp/w/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: "r1-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
+  mean1:
+    needs: round1
+    if: always() && needs.begin.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 0); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { pattern: "r1-*", path: /tmp/in }
+      - name: Make one
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+        run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: w1, path: /tmp/out/w.pt, retention-days: 3 }
+  round2:
+    needs: mean1
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (${{ matrix.k }} * 3 + 14 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: w1, path: /tmp/w }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: ${{ matrix.k }}2
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 20 0.0015 0.001 /tmp/w/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: "r2-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
+  mean2:
+    needs: round2
+    if: always() && needs.mean1.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 0); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { pattern: "r2-*", path: /tmp/in }
+      - name: Make one
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+        run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: w2, path: /tmp/out/w.pt, retention-days: 3 }
+  round3:
+    needs: mean2
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (${{ matrix.k }} * 3 + 21 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: w2, path: /tmp/w }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: ${{ matrix.k }}3
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 20 0.0012 0.0007 /tmp/w/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: "r3-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
+  mean3:
+    needs: round3
+    if: always() && needs.mean2.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 0); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { pattern: "r3-*", path: /tmp/in }
+      - name: Make one
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+        run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: w3, path: /tmp/out/w.pt, retention-days: 3 }
+  round4:
+    needs: mean3
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (${{ matrix.k }} * 3 + 28 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: w3, path: /tmp/w }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: ${{ matrix.k }}4
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 20 0.0008 0.0003 /tmp/w/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: "r4-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
+  mean4:
+    needs: round4
+    if: always() && needs.mean3.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 0); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { pattern: "r4-*", path: /tmp/in }
+      - name: Make one
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+        run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: w4, path: /tmp/out/w.pt, retention-days: 3 }
+  round5:
+    needs: mean4
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix: { k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 2); do q=$(( (${{ matrix.k }} * 3 + 35 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { name: w4, path: /tmp/w }
+      - name: Teach
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+          SEED: ${{ matrix.k }}5
+        run: cd tools/letters && /tmp/py/bin/python train3.py /tmp/out/w.pt 20 0.0004 3e-05 /tmp/w/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: "r5-${{ matrix.k }}", path: /tmp/out/w.pt, retention-days: 1 }
+  mean5:
+    needs: round5
+    if: always() && needs.mean4.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python
+        run: |
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          /tmp/py/bin/pip install -q numpy opencv-python-headless pillow fonttools
+          mkdir -p /tmp/l /tmp/rows /tmp/out; cp /dev/null /tmp/l/ar_50k.txt; curl -sSfL -o /tmp/l/ar_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ar/ar_50k.txt
+          grep -m1 "model name" /proc/cpuinfo; nproc
+      - name: Rows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ( gh api "repos/$GITHUB_REPOSITORY/actions/runs/51362750928/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv'; gh api "repos/$GITHUB_REPOSITORY/actions/runs/51365086839/artifacts?per_page=100" --jq '.artifacts[] | [.name,.id] | @tsv' ) | sort -u > /tmp/list; n=$(wc -l < /tmp/list); echo "$n lots"
+          for j in $(seq 0 0); do q=$(( (0 + j * 11) % n + 1 )); id=$(sed -n "${q}p" /tmp/list | cut -f2); gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/r.zip && unzip -q -o /tmp/r.zip -d /tmp/rows && rm /tmp/r.zip; done
+          ls /tmp/rows | wc -l
+      - uses: actions/download-artifact@v4
+        with: { pattern: "r5-*", path: /tmp/in }
+      - name: Make one
+        env:
+          LETTERS: /tmp/l
+          ROWS: /tmp/rows
+          CHANS: 44,88,168,288
+          DEPTH: 4
+          THREADS: 3
+        run: cd tools/letters && /tmp/py/bin/python mean3.py /tmp/out/w.pt /tmp/in/*/w.pt
+      - uses: actions/upload-artifact@v4
+        with: { name: w5, path: /tmp/out/w.pt, retention-days: 3 }
