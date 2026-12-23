@@ -441,6 +441,9 @@ class VisionEngine(
     companion object {
         const val ENDPOINT = "https://vision.googleapis.com/v1/images:annotate"
 
+        /** Google's OCR model updated every week. */
+        const val NEWEST = "builtin/weekly"
+
         /** google.rpc code and message of the first response's own error, if it has one. */
         fun imageError(body: String): Pair<Int, String>? {
             val r = parseJsonOrNull(body).obj()?.get("responses").arr()?.firstOrNull().obj() ?: return null
