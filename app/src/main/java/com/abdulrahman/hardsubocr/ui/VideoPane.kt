@@ -711,9 +711,21 @@ internal fun LiquidSpeedSheet(
 
     var mounted by remember { mutableStateOf(visible) }
     val openAnim = remember { Animatable(if (visible) 1f else 0f) }
+    val panel: @Composable () -> Unit = remember {
+        {
+            LiquidSpeedOverlayContent(
+                currentSpeed = speedState.value,
+                progress = { openAnim.value },
+                onSelect = { selectState.value(it) },
+                onDismiss = { dismissState.value() }
+            )
+        }
+    }
+
     LaunchedEffect(visible) {
         if (visible) {
             mounted = true
+            overlay.stands(panel)
             openAnim.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 480f))
         } else if (mounted) {
             try {
@@ -725,17 +737,6 @@ internal fun LiquidSpeedSheet(
     }
 
     BackHandler(enabled = visible && tabShown) { dismissState.value() }
-
-    val panel: @Composable () -> Unit = remember {
-        {
-            LiquidSpeedOverlayContent(
-                currentSpeed = speedState.value,
-                progress = { openAnim.value },
-                onSelect = { selectState.value(it) },
-                onDismiss = { dismissState.value() }
-            )
-        }
-    }
 
     if (overlay != null) {
         LaunchedEffect(overlay, mounted) {

@@ -27,7 +27,7 @@ if [ "${REGION:-0}" = 1 ]; then
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
-  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*png$'); do adb pull $D/$f frames/$f > /dev/null; done
+  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
   exit 0
 fi
 run() {

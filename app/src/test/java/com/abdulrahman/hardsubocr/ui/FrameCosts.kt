@@ -83,8 +83,9 @@ class FrameCosts {
         val mid = List(first.size) { k -> last.map { it[k] }.sortedBy { it.all }[last.size / 2] }
         val worst = mid.withIndex().maxBy { it.value.all }
         val w = worst.value
-        out.append(String.format(java.util.Locale.US, "%-34s first time: worst %6.1f, all %7.1f | warm: worst %5.1f (frame %2d: compose %5.1f layout %4.1f draw %5.1f), second %5.1f, frames over 4 ms %2d, all %6.1f ms\n",
-            name, first.maxOf { it.all }, first.sumOf { it.all }, w.all, worst.index, w.compose, w.layout, w.draw,
+        val f = first.withIndex().maxBy { it.value.all }
+        out.append(String.format(java.util.Locale.US, "%-34s first time: worst %6.1f (frame %2d: compose %5.1f layout %5.1f draw %5.1f), all %7.1f | warm: worst %5.1f (frame %2d: compose %5.1f layout %4.1f draw %5.1f), second %5.1f, frames over 4 ms %2d, all %6.1f ms\n",
+            name, f.value.all, f.index, f.value.compose, f.value.layout, f.value.draw, first.sumOf { it.all }, w.all, worst.index, w.compose, w.layout, w.draw,
             mid.map { it.all }.sortedDescending()[1], mid.count { it.all > 4 }, mid.sumOf { it.all }))
         File("build/frames.txt").appendText(out.toString()); out.clear()
     }
@@ -158,6 +159,7 @@ class FrameCosts {
     }
 
     @Test fun cards() = open { vm, go ->
+        settle()
         touched("the engine's card", back = { click("محرك القراءة") }) { click("محرك القراءة") }
     }
 
@@ -168,7 +170,11 @@ class FrameCosts {
         touched("the sync page", back = { clickMark("رجوع") }) { rule.runOnUiThread { vm.syncOnOpen = true } }
     }
 
-    @Test fun progress() = open { vm, go ->
+    /** A job's tick over and over, for a profiler. */
+    @Test fun tick() = ticks(700, 4)
+    @Test fun progress() = ticks(40, 12)
+
+    private fun ticks(n: Int, frames: Int) = open { vm, go ->
         fun at(k: Int) = JobState.Running(com.abdulrahman.hardsubocr.job.Progress(
             title = "الحلقة 12", phase = "المرحلة 2 من 2 · قراءة النصوص بـ Google Lens", fraction = 0.4f + k / 2000f, done = 300 + k, total = 996, ok = 290 + k, empty = 7, failed = 1,
             cached = 0, retries = 2, speed = 9.4, etaSec = 72.0, unitIndex = 0, unitCount = 1, decodeFraction = 1f,
@@ -177,7 +183,7 @@ class FrameCosts {
         rule.runOnUiThread { JobManager.preview(at(0)); go(Tab.PROCESS) }; settle()
         val v = rule.activity.window.decorView
         var k = 0
-        val all = List(40) { rule.runOnUiThread { JobManager.preview(at(++k)) }; List(12) { frame(v) } }
+        val all = List(n) { rule.runOnUiThread { JobManager.preview(at(++k)) }; List(frames) { frame(v) } }
         say("a job's progress", all)
         rule.runOnUiThread { JobManager.preview(JobState.Idle) }
     }

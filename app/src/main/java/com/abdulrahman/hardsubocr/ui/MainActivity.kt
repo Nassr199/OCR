@@ -42,6 +42,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.node.invalidateSemantics
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.rememberUpdatedState
@@ -99,6 +100,16 @@ val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
 @androidx.compose.runtime.Stable
 class ShellOverlayHost {
     var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+/**
+ * 3.0.55: until [panel] stands on the overlay, made and laid out though not seen yet: what brings it in begins then, with
+ * nothing left to build on the way. (The two began together, and the first steps of the motion were lost in the building.)
+ */
+internal suspend fun ShellOverlayHost?.stands(panel: @Composable () -> Unit) {
+    if (this != null) androidx.compose.runtime.snapshotFlow { content === panel }.first { it }
+    androidx.compose.runtime.withFrameNanos { }
+    androidx.compose.runtime.withFrameNanos { }
 }
 
 val LocalShellOverlay = staticCompositionLocalOf<ShellOverlayHost?> { null }

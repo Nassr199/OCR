@@ -114,7 +114,9 @@ class MpvPlayer private constructor(private val ctx: Context) {
                 when (eventId) {
                     MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null }
                     MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) error = "تعذّر فتح الفيديو"
-                    MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> there()
+                    MPVLib.MpvEvent.MPV_EVENT_SEEK -> onIt = true
+                    // a place reached before mpv turned to the one sent last is an older one's, or the opening's
+                    MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> if (sent == null || onIt) there()
                 }
             }
         }
@@ -259,10 +261,18 @@ class MpvPlayer private constructor(private val ctx: Context) {
     /** Asked for last and not sent yet; sent and not reached yet. */
     private var want: Want? = null
     private var sent: Want? = null
+    /** mpv has turned to the place sent last. */
+    private var onIt = false
     /** Reached, its picture not on the view yet as far as is known. */
     private var reached = false
-    /** A place mpv does not say it reached (the end of a film, a broken part) does not keep the next one waiting. */
-    private val late = Runnable { there() }
+    /**
+     * A place mpv does not say it reached (a broken part, a video that cannot be sought in) does not keep the next one
+     * waiting. While it is still on its way there — a large picture, far from a key frame — it is waited for.
+     */
+    private val late = object : Runnable {
+        override fun run() { if (onIt && want == null && paused && ++waited < 8) main.postDelayed(this, 4_000) else there() }
+    }
+    private var waited = 0
     private val settle = Runnable { reached = false; if (sent == null) { settled = true; begun = true } }
 
     /** The view shows a new picture of mpv's. */
@@ -282,7 +292,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
 
     private fun send() {
         val w = want ?: return
-        want = null; sent = w; reached = false
+        want = null; sent = w; reached = false; onIt = false; waited = 0
         main.removeCallbacks(late)
         main.postDelayed(late, if (w.exact) 4_000 else 1_200)
         call { it.command(arrayOf("seek", w.seconds.toString(), if (w.exact) "absolute+exact" else "absolute+keyframes")) }

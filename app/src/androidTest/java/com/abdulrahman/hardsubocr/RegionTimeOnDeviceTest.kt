@@ -171,6 +171,8 @@ class RegionTimeOnDeviceTest {
                     })
                 }
                 fun mark() = SystemClock.uptimeMillis()
+                val watch = HeldWatch().apply { start() }
+                val since = SystemClock.elapsedRealtime()
                 // held still on the playhead; the strip opens; on slowly by 40 %, back by 25 %
                 val y = r.center.y
                 var x = r.left + r.width * (hand.now.toFloat() / hand.length)
@@ -184,13 +186,15 @@ class RegionTimeOnDeviceTest {
                 shot("region_time_moved_$name.png")
                 repeat(75) { x -= r.width * 0.25f / 75; send(MotionEvent.ACTION_MOVE, down, x, y); Thread.sleep(12) }
                 val stop = mark()
-                Thread.sleep(250)
-                val stood = hand.shown
+                // every word of the finger has come to the hand
+                var stood = -1L
+                do { stood = hand.shown; Thread.sleep(400) } while (hand.shown != stood)
                 send(MotionEvent.ACTION_UP, down, x, y)
                 val up = mark()
                 val p = SystemClock.elapsedRealtime()
                 while ((hand.busy || hand.covering) && SystemClock.elapsedRealtime() - p < 30_000) Thread.sleep(10)
                 val settled = SystemClock.elapsedRealtime() - p
+                HeldWatch.told("$name the finger's time", watch.done(since), since).forEach { Log.i(TAG, it) }
                 Thread.sleep(500)
                 on = false
                 Thread.sleep(100)

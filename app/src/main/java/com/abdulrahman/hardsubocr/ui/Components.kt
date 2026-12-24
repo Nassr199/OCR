@@ -114,6 +114,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -393,13 +399,46 @@ fun SectionCard(
                 )
             }
         }
-        AnimatedVisibility(visible = open || !folds, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+        val inside: @Composable () -> Unit = {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (folds) 2.dp else 0.dp)) {
                 // the cards inside a deck card are cards of their own
                 CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
         }
+        if (folds) Fold(open, inside) else inside()
     }
+}
+
+/**
+ * 3.0.55: what a card opens to. It is made before it is asked for, while the app is [Quiet], and kept once made: opened, the card
+ * unrolls what is there already, from the frame of the touch on. (Made in that frame, a card's whole content stood before the
+ * first step of its opening.) Closed, it takes no room, is not drawn, not touched, and not told of.
+ */
+@Composable
+private fun Fold(open: Boolean, content: @Composable () -> Unit) {
+    val there = remember { mutableStateOf(open) }
+    val fold = remember { Animatable(if (open) 1f else 0f) }
+    val focus = LocalFocusManager.current
+    val typed = remember { booleanArrayOf(false) }
+    LaunchedEffect(open) {
+        if (open && !there.value) { there.value = true; withFrameNanos { }; withFrameNanos { } }
+        // nothing is typed into a closed card
+        if (!open && typed[0]) focus.clearFocus()
+        fold.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = 0.0008f))
+    }
+    LaunchedEffect(Unit) { if (!there.value) { delay(1_600); Quiet.wait(); there.value = true } }
+    if (there.value) Box(
+        Modifier
+            .clipToBounds()
+            .onFocusChanged { typed[0] = it.hasFocus }
+            .layout { m, c ->
+                val p = m.measure(c.copy(minHeight = 0))
+                val f = fold.value.coerceIn(0f, 1f)
+                // closed too it keeps its place, unseen: what it looks like is not drawn up anew each time it opens
+                layout(p.width, (p.height * f).roundToInt()) { p.placeRelativeWithLayer(0, 0) { alpha = ((fold.value - 0.06f) / 0.6f).coerceIn(0f, 1f) } }
+            }
+            .then(HiddenElement(!open))
+    ) { content() }
 }
 
 // ============================================================================ settings list
