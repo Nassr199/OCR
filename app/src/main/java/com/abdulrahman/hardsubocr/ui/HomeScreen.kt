@@ -136,7 +136,7 @@ internal val cardPad = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.
 fun ExtractTab(
     vm: MainViewModel,
     running: Boolean,
-    progress: Float?,
+    progress: () -> Float,
     onOpenRoi: () -> Unit,
     onShowProgress: () -> Unit
 ) {
@@ -201,7 +201,7 @@ fun ExtractTab(
                 transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
                 label = "next"
             ) { busy ->
-                if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
+                if (busy) RunningBanner(progress, onShowProgress, cardPad.reveal(1))
                 else NextStepCard(vm, readiness, acts, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp).reveal(1))
             }
         }
@@ -573,9 +573,10 @@ internal fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui
 
 /** While a job runs, the extraction tab says so and leads to its progress; its cards are locked. */
 @Composable
-private fun RunningBanner(fraction: Float, onShow: () -> Unit, modifier: Modifier = Modifier) {
+private fun RunningBanner(fraction: () -> Float, onShow: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.soft(), label = "banner")
+    val glide = animateFloatAsState(fraction().coerceIn(0f, 1f), Motion.soft(), label = "banner")
+    val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(Locale.US, "%.0f%%", glide.value * 100) } }
     Row(
         modifier
             .fillMaxWidth()
@@ -588,10 +589,10 @@ private fun RunningBanner(fraction: Float, onShow: () -> Unit, modifier: Modifie
     ) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
-                progress = { f }, modifier = Modifier.fillMaxSize(), color = Amber, strokeWidth = 4.dp,
+                progress = { glide.value }, modifier = Modifier.fillMaxSize(), color = Amber, strokeWidth = 4.dp,
                 trackColor = scheme.surfaceContainerHighest, strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
             )
-            Text(String.format(Locale.US, "%.0f%%", f * 100), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(percent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

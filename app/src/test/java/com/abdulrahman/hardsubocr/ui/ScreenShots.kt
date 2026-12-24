@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -756,14 +758,47 @@ class ScreenShots {
         return b
     }
 
-    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, act: (MainViewModel) -> Unit = {}) {
+    /** A frame of the few seconds around a moment: the same scene, its two circles moving on. */
+    private fun sceneAt(us: Long, w: Int = 480, h: Int = 270): Bitmap {
+        val t = us / 1e6f
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Color.rgb(70, 92, 104), android.graphics.Color.rgb(176, 140, 112), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.color = android.graphics.Color.rgb(60, 44, 38); c.drawCircle(w * (0.62f + 0.09f * (t % 5f - 2.5f)), h * 0.42f, h * 0.30f, p)
+        p.color = android.graphics.Color.rgb(32, 30, 34); c.drawCircle(w * (0.30f - 0.07f * (t % 5f - 2.5f)), h * 0.55f, h * 0.36f, p)
+        return b
+    }
+
+    /** The frames around a moment as the phone's decoder would have given them, in a test that has none. */
+    private inner class SceneFrames : NearFrames, com.abdulrahman.hardsubocr.core.Reel.Source<androidx.compose.ui.graphics.ImageBitmap> {
+        private var k = 0L
+        private val reel = com.abdulrahman.hardsubocr.core.Reel(this, 260) {}
+        private fun us(n: Long) = n * 1_001_000 / 24
+        override val failed: String? = null
+        override val shots get() = reel.shots
+        override fun at(us: Long) = reel.at(us)
+        override fun nearest(us: Long, within: Long) = reel.nearest(us, within)
+        override fun beside(us: Long, forward: Boolean) = reel.beside(us, forward)
+        override fun want(at: Long, from: Long, to: Long) { val w = com.abdulrahman.hardsubocr.core.Reel.Wish(at, from, to); reel.serve { w } }
+        override fun rest() {}
+        override fun jump(us: Long): Boolean { k = us * 24 / 1_001_000 / 48 * 48; return k == 0L }
+        override fun next(go: () -> Boolean): Long = if (go()) us(k++) else com.abdulrahman.hardsubocr.core.Reel.STOP
+        override fun take() = sceneAt(us(k - 1)).asImageBitmap()
+        override fun pass() {}
+    }
+
+    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, held: Float? = null, act: (MainViewModel) -> Unit = {}) {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
+                    if (held != null) androidx.compose.runtime.remember(vm) { SceneFrames().also { vm.framesForTest = it } }
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
-                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(8) { sampleFrame(356, 200, it * 12) }, 755_340_000L)
                         // (the settings of the test before it stay: its regions go)
                         while (vm.regions.size > 1) vm.removeRegion(1)
                         vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
@@ -781,6 +816,16 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(1_000)
             rule.waitForIdle()
         }
+        if (held != null) {
+            // a finger stays on the playhead until the strip opens, then goes on by [held] of its width
+            val strip = rule.onNode(androidx.compose.ui.test.hasContentDescription("الوقت في الفيديو"))
+            // (it never rests while a finger holds it open: its time goes on by hand)
+            rule.mainClock.autoAdvance = false
+            strip.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.2983f, height / 2f)) }
+            repeat(56) { rule.mainClock.advanceTimeByFrame() }
+            for (k in 1..12) { strip.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(width * held / 12, 0f)) }; rule.mainClock.advanceTimeByFrame() }
+            repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        }
         val view = rule.activity.window.decorView
         val bmp = runCatching { hardwareShot(view) }.getOrElse {
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
@@ -793,6 +838,13 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11_region() = roiShot("phone_11_region")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
+
+    /** 3.0.55: the time strip held open: a few seconds, a mark for every frame, the frame under the playhead over the picture. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11f_region_time_open() = roiShot("phone_11f_region_time_open", held = 0.2f)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_6c_region_time_open() = roiShot("land_6c_region_time_open", held = 0.2f)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_15_region_time_open() = roiShot("tablet_15_region_time_open", held = 0.15f)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-notnight-xhdpi") fun tablet_16_region_upright() = roiShot("tablet_16_region_upright")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi") fun phone_11g_region_small() = roiShot("phone_11g_region_small")
 
     /** 3.0.51: a second region for a second character's lines at the top; the one being set, and the other beside it. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11b_regions() =

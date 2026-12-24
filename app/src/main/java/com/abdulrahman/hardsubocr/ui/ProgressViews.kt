@@ -206,9 +206,19 @@ fun LazyListScope.logSection(lines: List<LogLine>, filter: LogFilter, onFilter: 
 @Composable
 internal fun LogPane(lines: List<LogLine>, filter: LogFilter, onFilter: (LogFilter) -> Unit, modifier: Modifier = Modifier) {
     val shown = lines.keptBy(filter)
+    // 3.0.55: at its top the list keeps to the newest line (a list holds on to the line it shows first, so new ones came in
+    // above it, out of sight); scrolled down to read, it stays where it is
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val newest = shown.firstOrNull()?.id
+    val seen = androidx.compose.runtime.remember(filter) { arrayOf(newest) }
+    if (seen[0] != newest) {
+        seen[0] = newest
+        val atTop = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && !list.isScrollInProgress }
+        if (atTop) list.requestScrollToItem(0)
+    }
     Column(modifier.glassCard(refract = false).padding(top = 8.dp)) {
         LogHeader(lines, shown.size, filter, onFilter, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 10.dp))
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
             items(shown, key = { it.id }) { LogLineRow(it) }
             if (shown.isEmpty()) item(key = "logEmpty") { Hint("لا توجد أسطر هنا بعد.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }

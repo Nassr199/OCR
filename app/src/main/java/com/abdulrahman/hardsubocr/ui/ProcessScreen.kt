@@ -57,8 +57,13 @@ import java.util.Locale
  * scrolling on its own.
  */
 @Composable
-fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
+fun ProcessTab(vm: MainViewModel, now: JobState, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
     val context = LocalContext.current
+    // 3.0.55: behind another tab it does not follow the job's every tick, only whether one runs
+    val inView = LocalTabShown.current
+    val held = remember { arrayOf(now) }
+    if (inView || now::class != held[0]::class) held[0] = now
+    val state = held[0]
     val chrome = LocalChrome.current
     var logFilter by rememberSaveable { mutableStateOf(LogFilter.ALL) }
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }

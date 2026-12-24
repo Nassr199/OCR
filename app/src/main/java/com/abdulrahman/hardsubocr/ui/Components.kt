@@ -685,7 +685,7 @@ fun PointLine(title: String, text: String) {
     }
 }
 
-/** Counter tile; a changed value slides in. */
+/** Counter tile. 3.0.55: its figures change in place, all of one width: during a job they change several times a second, and a slide for each was never still. */
 @Composable
 fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(
@@ -694,14 +694,7 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AnimatedContent(
-            targetState = value,
-            transitionSpec = {
-                (slideInVertically(Motion.quick()) { it / 2 } + fadeIn(Motion.quick())) togetherWith
-                    (slideOutVertically(Motion.quick()) { -it / 2 } + fadeOut(tween(Motion.FAST)))
-            },
-            label = "stat"
-        ) { v -> Text(v, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), maxLines = 1) }
+        Text(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), maxLines = 1)
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
@@ -712,10 +705,12 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
  */
 @Composable
 fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
+    val glide = animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
+    // the ring glides as it is drawn; the figure is written again only when it reads otherwise
+    val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(java.util.Locale.US, "%.1f%%", glide.value * 100) } }
     Box(modifier.size(118.dp), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-            progress = { f },
+            progress = { glide.value },
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.primary,
             strokeWidth = 11.dp,
@@ -723,7 +718,7 @@ fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) 
             strokeCap = StrokeCap.Round
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(String.format(java.util.Locale.US, "%.1f%%", f * 100), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp))
+            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"))
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
