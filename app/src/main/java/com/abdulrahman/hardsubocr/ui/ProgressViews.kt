@@ -206,7 +206,7 @@ fun LazyListScope.logSection(lines: List<LogLine>, filter: LogFilter, onFilter: 
 @Composable
 internal fun LogPane(lines: List<LogLine>, filter: LogFilter, onFilter: (LogFilter) -> Unit, modifier: Modifier = Modifier) {
     val shown = lines.keptBy(filter)
-    Column(modifier.glassCard().padding(top = 8.dp)) {
+    Column(modifier.glassCard(refract = false).padding(top = 8.dp)) {
         LogHeader(lines, shown.size, filter, onFilter, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 10.dp))
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
             items(shown, key = { it.id }) { LogLineRow(it) }

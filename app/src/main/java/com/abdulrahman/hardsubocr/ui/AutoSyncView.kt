@@ -226,8 +226,13 @@ private fun TrackRow(name: String, note: String, on: Boolean, onClick: () -> Uni
 private fun Outcome(m: AutoSyncModel, modifier: Modifier, onPart: (AutoSync.Part) -> Unit) {
     val r = m.result
     val stage = m.stage
+    // matching two files takes a few hundredths of a second: its progress is shown only when there is something to wait for
+    val waiting by androidx.compose.runtime.produceState(false, stage != null) {
+        value = false
+        if (stage != null) { kotlinx.coroutines.delay(260); value = true }
+    }
     AnimatedContent(
-        when { stage != null && stage != AutoSyncModel.Stage.OPEN -> 1; m.error != null -> 2; r != null -> 3; else -> 0 },
+        when { stage != null && stage != AutoSyncModel.Stage.OPEN -> if (waiting) 1 else 0; m.error != null -> 2; r != null -> 3; else -> 0 },
         transitionSpec = { Motion.fadeThrough() }, label = "outcome"
     ) { what ->
         when (what) {
@@ -307,7 +312,7 @@ private fun FoundCard(m: AutoSyncModel, r: AutoSync.Result, modifier: Modifier, 
             AutoSyncModel.Now.APPLIED -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = Good)
                 Spacer(Modifier.width(8.dp))
-                Text("طُبّقت على الملف المفتوح", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("طُبّقت على الملف المفتوح، وبقي حفظه", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 LiquidButton(onClick = { m.undo() }, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
                     Icon(AppIcons.Undo, null, Modifier.size(18.dp)); Text("تراجع")
                 }

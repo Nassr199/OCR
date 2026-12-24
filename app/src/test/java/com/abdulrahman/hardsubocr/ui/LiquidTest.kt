@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -953,7 +954,7 @@ class LiquidTest {
         }
         rule.waitForIdle()
         rule.onNodeWithText("فتح فيديو للمعاينة").assertExists()
-        rule.onNodeWithText("مزامنة بالنقاط").assertExists()
+        rule.onNodeWithText("مزامنة تلقائية").assertExists()
         rule.onNodeWithText("ربط مجلد الصور").assertDoesNotExist()
     }
 
@@ -1183,7 +1184,9 @@ class LiquidTest {
         rule.waitForIdle()
         lines = listOf(com.abdulrahman.hardsubocr.job.LogLine(9L, "🖼 00:00:09,000 → 00:00:10,000 (1 إطار)")) + lines
         rule.waitForIdle()
-        rule.onNodeWithText("🖼 00:00:09,000 → 00:00:10,000 (1 إطار)").assertExists()
-        rule.onNodeWithText("9 سطر").assertExists()
+        // 3.0.54: a row says when and what (LogText.kt), not the raw line
+        rule.onNodeWithText(Words.clock(9_000, tenths = true)).assertExists()
+        assertEquals(9, rule.onAllNodesWithText("صورة سطر • 1.0 ث • 1 إطار").fetchSemanticsNodes().size)
+        rule.onNodeWithText("9 أسطر").assertExists()
     }
 }

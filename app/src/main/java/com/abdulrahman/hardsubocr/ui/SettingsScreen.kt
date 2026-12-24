@@ -441,6 +441,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("مشغّل الفيديو", "libmpv-android، وفيه \u2066mpv 0.41\u2069 و\u2066FFmpeg 8.1\u2069 وlibass وHarfBuzz وFriBidi وFreeType وfontconfig، بترخيص GPL-3.0.")
                 // 3.0.52: trained with tools/letters (sources and licences: NOTICE.md)
                 PointLine("عزل النص وقراءته", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. والجمل التي دُرّبت عليها من مجموعة OpenSubtitles v2018 في مشروع OPUS ‏(opensubtitles.org)، ومن قائمة كلمات FrequencyWords ‏(Hermit Dave). التفاصيل في ملف NOTICE.md.")
+                PointLine("المزامنة التلقائية", "محرك التطبيق بلغة Rust، بُني بعد دراسة ثلاثة مشاريع مفتوحة المصدر: \u2066alass\u2069 (Kaegi) و\u2066ffsubsync\u2069 (Stephen Macke) و\u2066AutoSubSync\u2069 (Deniz Şafak). وتُحدَّد مواضع الكلام بشبكة \u2066Silero VAD\u2069 بترخيص MIT.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
                 PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")
