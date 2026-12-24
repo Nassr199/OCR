@@ -131,7 +131,6 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
     SlideStack(
         page = page,
         onBack = { page = null },
-        ahead = SettingsPage.entries,
         base = { SettingsHub(vm, u, onBack = if (asTab) null else onBack, onOpen = { page = it }) }
     ) { p ->
         SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
@@ -153,7 +152,9 @@ private fun SettingsTwoPane(vm: MainViewModel, u: SettingsUi) {
             SettingsHub(vm, u, onBack = null, onOpen = { page = it }, selected = page)
         }
         Box(Modifier.weight(0.58f).fillMaxHeight()) {
-            KeptPages(page, SettingsPage.entries) { p -> SettingsPageScreen(p.title, onBack = null) { PageContent(p, vm, u) } }
+            AnimatedContent(targetState = page, transitionSpec = { Motion.fadeThrough() }, label = "settingsDetail") { p ->
+                SettingsPageScreen(p.title, onBack = null) { PageContent(p, vm, u) }
+            }
         }
     }
     }
@@ -209,28 +210,47 @@ private fun Entry(p: SettingsPage, onOpen: (SettingsPage) -> Unit, selected: Set
 
 /**
  * One settings page. 3.0.54: a page has its title on one line beside the way back, as the editor's pages have, and it stays there;
- * the list of settings, with nothing to go back to, begins with its title where every other tab's is.
- * 3.0.55: the page goes on under the status bar and fades away there (it was cut along the bar's edge), and the list's title
- * stays too: it grows small as the page goes up (PageTop.kt).
+ * the list of settings, with nothing to go back to, begins with its title where every other tab's is. (A large title that folded
+ * into a bar left a strip with nothing in it over both.)
  */
 @Composable
 internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     val chrome = LocalChrome.current
-    val scroll = rememberScrollState()
-    FoldsBar(scroll)
-    Box(Modifier.fillMaxSize().padding(start = chrome.start)) {
+    Scaffold(
+        modifier = Modifier.padding(start = chrome.start),
+        // the tab's own surface (the app background) shows through, under the frosted bar
+        containerColor = Color.Transparent,
+        // 3.0.45: no room kept under the page for the navigation bar: the page scrolls on under it, edge to edge as
+        // every other tab does (its end padding, chrome.bottom, keeps the last card clear of the bars). The default
+        // insets ended the page above the gesture bar, a band cut straight across the bottom of the screen.
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        topBar = {
+            // the page scrolls below the bar (its content is clipped there): the bar stays clear when it scrolls
+            if (onBack != null) TopAppBar(
+                title = { Text(swashTitle(title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+            )
+        }
+    ) { padding ->
+        val scroll = rememberScrollState()
+        FoldsBar(scroll)
         Column(
             Modifier
                 .fillMaxSize()
-                .underTop(chrome.top, if (onBack == null) SMALL_TOP else BACK_TOP) { scroll.gone() }
+                .padding(padding)
                 .imePadding()
                 .verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = chrome.top + (if (onBack == null) LARGE_TOP else BACK_TOP + 6.dp), bottom = maxOf(32.dp, chrome.bottom))
+                .padding(start = 16.dp, end = 16.dp, top = if (onBack == null) 14.dp else 4.dp, bottom = maxOf(32.dp, chrome.bottom))
                 .reveal(0),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-            content = content
-        )
-        if (onBack == null) PageTitle(title, chrome.top, { scroll.gone() }) else BackTitle(title, chrome.top, onBack)
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            if (onBack == null) Text(
+                swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            content()
+        }
     }
 }
 

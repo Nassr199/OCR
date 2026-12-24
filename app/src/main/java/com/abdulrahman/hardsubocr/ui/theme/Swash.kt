@@ -137,20 +137,14 @@ fun FitLabel(
     val measurer = rememberTextMeasurer(cacheSize = 8)
     val base = LocalTextStyle.current
     val shown = remember { mutableStateOf<TextLayoutResult?>(null) }
-    // 3.0.55: one line is laid out at its own width, once for each size it takes, and a place that changes its width only asks
-    // which of them fits. The bar's tabs change width on every frame of a change of tab, and each of their labels was laid
-    // out anew in each of those frames: the most of what the change cost.
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val sizes = remember(swashed, plain, base, fontSize, fontWeight, minScale, density, direction, measurer) { HashMap<Float, TextLayoutResult>() }
     Layout(
         content = {},
         modifier = modifier
             .semantics { this.text = plain }
             .drawBehind { shown.value?.let { drawText(it, color = color) } }
     ) { _, constraints ->
-        val limit = if (maxLines == 1) Constraints() else Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
-        fun laidOut(t: AnnotatedString, scale: Float): TextLayoutResult = measurer.measure(
+        val limit = Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
+        fun measure(t: AnnotatedString, scale: Float): TextLayoutResult = measurer.measure(
             t,
             base.merge(
                 TextStyle(
@@ -167,11 +161,7 @@ fun FitLabel(
             layoutDirection = layoutDirection,
             density = this
         )
-        fun measure(t: AnnotatedString, scale: Float): TextLayoutResult =
-            if (maxLines == 1) sizes.getOrPut(if (t === plain) scale else -scale) { laidOut(t, scale) } else laidOut(t, scale)
-        fun fits(r: TextLayoutResult) =
-            if (maxLines == 1) r.size.width <= constraints.maxWidth && r.size.height <= constraints.maxHeight
-            else !r.didOverflowWidth && !r.didOverflowHeight && !breaksWord(r, text)
+        fun fits(r: TextLayoutResult) = !r.didOverflowWidth && !r.didOverflowHeight && !breaksWord(r, text)
         var r = measure(swashed, 1f)
         if (!fits(r)) {
             var scale = 1f
