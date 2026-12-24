@@ -266,8 +266,8 @@ fn row(picture: Picture, net: Option<Page>, shapes: Option<Page>, first: Page, b
 /// part of their height, and how much wider they are made. The first is the one it reads best by itself. Most subtitles'
 /// letters are upright or lean to the right, as in italics; those that lean to the left are leant the other way.
 pub fn looks(lean: f32) -> [(f32, f32); 3] {
-    let q = lean.max(-0.4);
-    if q < -0.08 { [(q / 2.0, 1.12), (0.0, 1.0), (q, 1.0)] } else { [(0.1, 1.12), (0.0, 1.0), (0.2, 1.0)] }
+    let q = lean.max(-0.5);
+    if q < -0.08 { [(q, 1.12), (q, 1.3), (0.0, 1.0)] } else { [(0.1, 1.12), (0.0, 1.0), (0.2, 1.0)] }
 }
 
 /// The leans a row is tried at: 25 of them, from 0.6 of its height to the left on, 0.05 from one to the next.
@@ -499,7 +499,7 @@ mod tests {
         let q = leans_of(&[back(), one()]);
         assert!((q[0] + 0.25).abs() < 0.06 && (q[1] - 0.25).abs() < 0.06, "{q:?}");
         let l = looks(leans_of(&[back(), back()])[1]);
-        assert!((l[2].0 + 0.25).abs() < 0.06 && l[1].0 == 0.0 && l[0].0 == l[2].0 / 2.0);
+        assert!((l[0].0 + 0.25).abs() < 0.06 && l[1].0 == l[0].0 && l[2].0 == 0.0);
         assert_eq!(leans_of(&[Row { w: 8, px: vec![255; 5 * HIGH * 8] }]), vec![0.0]);
         // twice as wide
         let (rw, d) = leant(&r, 0.0, 2.0).unwrap();

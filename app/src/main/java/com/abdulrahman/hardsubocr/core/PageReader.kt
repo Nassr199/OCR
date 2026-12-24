@@ -110,9 +110,9 @@ class PageReader(
         }
         var speech = check.speech(eye)
         val first = all[0].text; val seen = speech?.heard?.firstOrNull()?.let { check.lettersOf(it) }
-        // settled: both pages read as the app's reader sees the line; without it, as each other; of one page alone the picture may be read worse
+        // settled: both pages read as the app's reader sees the line, «ى» or «ي» as each other; without it, as each other; of one page alone the picture may be read worse
         val same = PageReading.letters(first).isNotEmpty() && !rowLeft &&
-            (if (seen != null) all.all { !two && it.of == Sheaf.PICTURE || check.alike(seen, check.lettersOf(it.text)) } else PageReading.same(first, all[1].text))
+            (if (seen != null) all.all { !two && it.of == Sheaf.PICTURE || check.lettersOf(it.text).let { y -> check.alike(seen, y) && y.contentEquals(check.lettersOf(first)) } } else PageReading.same(first, all[1].text))
         var lost = false
         if (!same) {
             // the picture, and each page once more: its letters put upright, if they lean, or its tashkeel on it or not; a page of which nothing was read, by itself
@@ -256,13 +256,15 @@ object PageReading {
     fun same(a: String, b: String): Boolean = letters(a) == letters(b)
 
     /**
-     * [text] is what a reader makes of a stroke of the scene («ات», «ان»), not a subtitle: two letters at the most, which of
-     * all [looks] one page alone had — the other page and the picture none —, and no common word, or one that its page does
-     * not show ([shown], [LetterCheck.Speech.shown]).
+     * [text] is what a reader makes of a stroke of the scene («ات», «ان»), not a subtitle: two letters at the most, which its
+     * rows do not show ([shown]: a letter's share of what the app's reader says of it), read of the pages alone and not of the
+     * picture; or no common word, which one of the three alone had, in whatever way it was looked at.
      */
-    fun stroke(text: String, looks: List<LetterCheck.Look>, shown: () -> Double): Boolean =
-        letters(text).length in 1..2 && looks.filter { letters(it.text).isNotEmpty() }.distinctBy { it.of }.size == 1 &&
-            (!ClassicViews.common(ClassicViews.key(ours(text))) || shown() < -2.5)
+    fun stroke(text: String, looks: List<LetterCheck.Look>, shown: () -> Double): Boolean {
+        if (letters(text).length !in 1..2) return false
+        val of = looks.filter { letters(it.text).isNotEmpty() }.map { if (it.of == Sheaf.PICTURE) 2 else if (it.of == Sheaf.NET || it.of == Sheaf.NET_BARE || it.of == Sheaf.NET_UPRIGHT) 0 else 1 }.toSet()
+        return of.size == 1 && !ClassicViews.common(ClassicViews.key(ours(text))) || (of.size == 1 || 2 !in of) && shown() < -2.0
+    }
 
     /**
      * The page lost a part of the subtitle: among the words read of the picture ([words]: x0, y0, x1, y1 of its box and how
