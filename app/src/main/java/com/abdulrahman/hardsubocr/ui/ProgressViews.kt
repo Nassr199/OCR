@@ -77,7 +77,7 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (p.speed > 0) MarkedLine(AppIcons.Bolt, String.format(Locale.US, "%.1f صورة في الثانية", p.speed))
-                MarkedLine(AppIcons.Clock, (if (p.etaSec.isNaN()) "" else (if (p.stage == 1) "بقي للصور " else "بقي ") + Timestamps.human(p.etaSec) + "  •  ") + "مضى " + Timestamps.human(p.elapsedSec))
+                MarkedLine(AppIcons.Clock, (if (p.etaSec.isNaN()) "" else (if (p.stage == 1) "بقي للصور " else "بقي ").plus(Timestamps.human(p.etaSec)).replace(' ', '\u00A0') + " • ") + ("مضى " + Timestamps.human(p.elapsedSec)).replace(' ', '\u00A0'))
             }
         }
         p.decodeFraction?.let { d ->

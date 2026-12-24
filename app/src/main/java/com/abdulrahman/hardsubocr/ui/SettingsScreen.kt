@@ -177,7 +177,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.READING, onOpen, selected,
                 "${Words.ltr("Lens / Vision")}: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "من أول ظهور للحروف", Words.ltr(listOfNotNull(if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null).joinToString(" + "))
+                "كل إطار", "من أول ظهور للحروف", Words.ltr(listOfNotNull(if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null).joinToString("\u00A0+\u00A0"))
             ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,

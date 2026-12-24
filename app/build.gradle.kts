@@ -47,7 +47,16 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("shared")
         }
+        // 3.0.55: the app as it is released but for the shrinking of its names, on the emulator: what its frames cost is measured
+        // on it (a debug build runs Compose several times slower), and its baseline profile is made of what runs in it
+        create("bench") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("shared")
+            matchingFallbacks += "release"
+        }
     }
+    testBuildType = (project.findProperty("testBuild") as String?) ?: "debug"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -78,6 +87,9 @@ android {
                 it.systemProperty("hsocr.legacySksl", "1")
                 // and run every glass drawing path there, without the shader Robolectric cannot apply
                 it.systemProperty("hsocr.glassPaths", "1")
+                // the cost of every frame of the app's movements, only when asked for (FrameCosts)
+                (project.findProperty("frames") as String?)?.let { f -> it.systemProperty("hsocr.frames", f) }
+                (project.findProperty("jfr") as String?)?.let { f -> it.jvmArgs("-XX:StartFlightRecording=filename=$f,settings=profile,dumponexit=true") }
                 it.maxHeapSize = "3g"
                 // 3.0.54: each class in a process of its own: a native library opens in one class loader only, and Robolectric's
                 // tests have theirs beside the plain ones (the real synchronization engine runs in both)
