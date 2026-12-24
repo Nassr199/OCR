@@ -62,8 +62,12 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
 import kotlin.math.abs
 
+/** The tabs of the synchronization page; [AUTO] is the first. */
+internal object SyncTab { const val AUTO = 4; const val SHIFT = 0; const val POINTS = 1; const val SPEED = 2; const val DURATION = 3 }
+
 /**
- * Full synchronization studio aligned with Subtitle Edit v5.5.0-rc6:
+ * Full synchronization studio: automatic, on another subtitle or the film's sound (3.0.54, [AutoSyncPane]); and by hand,
+ * aligned with Subtitle Edit v5.5.0-rc6:
  * - الإزاحة (AdjustAllTimes): exact HH:MM:SS,mmm input, quick step pills, show earlier/later,
  *   cumulative offset counter, scope selection, and live before/after preview.
  * - بالنقاط (PointSync & TwoPointSync): active point summary, quick two-point stretch, and launch
@@ -76,6 +80,8 @@ import kotlin.math.abs
 @Composable
 fun SyncPage(
     vm: MainViewModel,
+    tab: Int,
+    onTab: (Int) -> Unit,
     onOpenPointSync: (viaOther: Boolean) -> Unit = {},
     handleBack: Boolean = true,
     onClose: () -> Unit
@@ -90,17 +96,24 @@ fun SyncPage(
     val original = remember { ed.cues.map { it.e } }
     val selection = remember { ed.selection() }
     var scope by remember { mutableStateOf(if (selection.isEmpty()) SyncTools.Scope.ALL else s.syncScope) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
     var totalShift by remember { mutableLongStateOf(0L) }
 
     fun applyList(list: List<SubEntry>, said: String) {
         ed.retimeAll(list)
         val before = SyncTools.beforeZero(list)
-        vm.message = said + if (before > 0) " — $before سطر يبدأ قبل بداية الفيديو" else ""
+        vm.message = said + if (before > 0) " — ${Words.lines(before)} قبل بداية الفيديو" else ""
     }
 
+    // automatic, then by hand
+    val tabs: @Composable (Modifier) -> Unit = { mod ->
+        Segmented(
+            listOf(SyncTab.AUTO to "تلقائية", SyncTab.SHIFT to "الإزاحة", SyncTab.POINTS to "النقاط", SyncTab.SPEED to "السرعة", SyncTab.DURATION to "المدة"),
+            tab,
+            modifier = mod
+        ) { onTab(it) }
+    }
     Column(Modifier.fillMaxSize().padding(start = chrome.start)) {
-        // Header
+        // Header; 3.0.54: on a wide screen the tabs stand in it, and the page gets their height
         Row(
             Modifier
                 .fillMaxWidth()
@@ -108,28 +121,17 @@ fun SyncPage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            Column(Modifier.weight(1f)) {
+            Column(if (chrome.twoPane) Modifier else Modifier.weight(1f)) {
                 Text(swashTitle("مزامنة التوقيت"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-                Hint("${ed.cues.size} سطر • كل تطبيق خطوة قابلة للتراجع", maxLines = 1)
+                Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 1)
             }
+            if (chrome.twoPane) Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
             IconButton(onClick = { ed.undo() }, enabled = ed.canUndo) { Icon(AppIcons.Undo, "تراجع") }
         }
+        if (!chrome.twoPane) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
 
-        // 4-tab studio switcher
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (compactLand) 2.dp else 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Segmented(
-                listOf(0 to "الإزاحة", 1 to "بالنقاط", 2 to "السرعة", 3 to "المدة"),
-                tab,
-                modifier = Modifier.widthIn(max = 560.dp)
-            ) { tab = it }
-        }
-
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        if (tab == SyncTab.AUTO) AutoSyncPane(vm, Modifier.weight(1f))
+        else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
                 contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)
@@ -238,7 +240,7 @@ private fun ScopeStripCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("نطاق التطبيق", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(
-                "$affected من $totalCount سطر",
+                if (affected == totalCount) Words.lines(totalCount) else "${Words.num(affected)} من ${Words.lines(totalCount)}",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = scheme.primary
@@ -391,7 +393,7 @@ private fun AdjustTimesCard(
         onDelta(delta)
         val neg = SyncTools.beforeZero(shifted)
         vm.message = "أُزيح التوقيت \u2066${signedSeconds(delta)}\u2069 ث" +
-            if (neg > 0) " — $neg سطر قبل بداية الفيديو" else ""
+            if (neg > 0) " — ${Words.lines(neg)} قبل بداية الفيديو" else ""
     }
 
     val entries = ed.cues.map { it.e }
@@ -400,7 +402,7 @@ private fun AdjustTimesCard(
         if (stepMs > 0) SyncTools.adjust(entries, stepMs, scope, selection) else entries
     }
 
-    SectionCard("إزاحة التوقيت", "⏱", cardPad, subtitle = "تقديم أو تأخير الأسطر مع الحفاظ على مدة كل سطر", icon = AppIcons.Sync) {
+    SectionCard("إزاحة التوقيت", "⏱", cardPad, subtitle = "تقديم أو تأخير الأسطر مع الحفاظ على مدة كل سطر", icon = AppIcons.Clock) {
         Text("مقدار الإزاحة (ساعة:دقيقة:ثانية,مللي)", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -1048,7 +1050,7 @@ private fun AdjustDurationCard(
             material = GlassMaterial.Tinted,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (changedCount > 0) "تطبيق على $changedCount سطر" else "لا تغيير لتطبيقه")
+            Text(if (changedCount > 0) "تطبيق على ${Words.ofLines(changedCount)}" else "لا تغيير لتطبيقه")
         }
     }
 }

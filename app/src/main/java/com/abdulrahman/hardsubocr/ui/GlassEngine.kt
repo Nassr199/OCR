@@ -97,6 +97,7 @@ uniform float  uTextured;
 uniform float  uFrost;
 uniform float  uFrostBlur;
 uniform float  uFrostMix;
+uniform float  uFrostRim;
 uniform float3 uFrostCenter;
 uniform float3 uFrostEdge;
 uniform float3 uSurface;
@@ -227,7 +228,16 @@ half4 main(float2 coord) {
         float2 at = uCenter + magnified;
         if (uFrostBlur > 0.5) {
             float3 fr = softAt((at + bend) * uUnit);
-            glass = uFrostMix < 0.999 ? mix(backAt(at + bend, soft), fr, uFrostMix) : fr;
+            if (uFrostRim > 0.0) {
+                // the frost thins towards the rim, which bends the page as clear glass does
+                float3 clear = float3(
+                    sharpAt((at + bend * (1.0 + split)) * uUnit).r,
+                    sharpAt((at + bend) * uUnit).g,
+                    sharpAt((at + bend * (1.0 - split)) * uUnit).b);
+                glass = mix(fr, clear, uFrostRim * smoothstep(0.02, 0.5, bendEdge));
+            } else {
+                glass = uFrostMix < 0.999 ? mix(backAt(at + bend, soft), fr, uFrostMix) : fr;
+            }
         } else {
             glass = float3(
                 backAt(at + bend * (1.0 + split), soft).r,
@@ -667,6 +677,8 @@ data class GlassOptics(
     val frostBlur: Float = 0f,
     /** How much of the frosted blur covers the sharp bent picture (1.0 card, 0.89 dialog). */
     val frostMix: Float = 1f,
+    /** 3.0.54: how clear the rim of a frosted glass stays (0: frosted all over): soft in the middle, bending and clear at its edges. */
+    val frostRim: Float = 0f,
     val frostCenter: Color = Color.White,
     val frostEdge: Color = frostCenter,
     val edgeClear: Float = 0.2f,
@@ -972,6 +984,7 @@ fun DrawScope.drawKitGlass(
     s.set("uFrost", optics.frost.coerceIn(0f, 1f))
     s.set("uFrostBlur", if (frosted) 1f else 0f)
     s.set("uFrostMix", optics.frostMix.coerceIn(0f, 1f))
+    s.set("uFrostRim", optics.frostRim.coerceIn(0f, 1f))
     s.set("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
     s.set("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
     s.set("uSurface", surface.red, surface.green, surface.blue)
@@ -1057,7 +1070,10 @@ internal fun DrawScope.drawGlassFallback(
             )
         }
     }
-    val bodyAlpha = if (optics.textured) lerpF(0.12f, 0.94f, optics.frost.coerceIn(0f, 1f)) else 1f
+    // 3.0.54: a frosted pane (a sheet, a dialog, the bar) cannot blur what lies under it here: it covers it instead,
+    // or the page's letters would run through its own
+    val covers = optics.frostBlur > 0f && (optics.frostRim > 0f || optics.shadow > 0f)
+    val bodyAlpha = if (!optics.textured) 1f else if (covers) 0.96f else lerpF(0.12f, 0.94f, optics.frost.coerceIn(0f, 1f))
     if (optics.textured) {
         val body = if (optics.frost < 0.05f) Color.White.copy(alpha = if (dark) 0.85f else 1f)
         else {
@@ -1130,7 +1146,7 @@ internal fun DrawScope.drawGlassFallback(
 }
 
 /** The kit's clear glass of a button or a bar (glass-layer.tsx), [pc] pressed; over a page of colour [page]. */
-fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0f, radius: Float? = null): GlassOptics {
+fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0f, radius: Float? = null, frostRim: Float = 0f): GlassOptics {
     val p = pc.coerceIn(0f, 1f)
     val col = clearTint(page)
     return GlassOptics(
@@ -1142,6 +1158,7 @@ fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0
         blurEdge = 2.2f,
         frost = tint,
         frostBlur = frostBlur,
+        frostRim = frostRim,
         frostCenter = col,
         frostEdge = col,
         mirror = 1f,

@@ -210,6 +210,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     /** 3.0.26: the subtitle editor (its own tab). */
     val editor = SubtitleEditor(app, viewModelScope, s)
+    /** 3.0.54: the automatic synchronization of the subtitle in the editor. */
+    val autoSync = AutoSyncModel(app, viewModelScope, editor) { message = it }
+    /** The next subtitle opened goes to that page at once (the card on the editor's start page). */
+    var syncOnOpen by mutableStateOf(false)
 
     // settings-screen mirror (forces recomposition on change)
     var settingsVersion by mutableStateOf(0)
@@ -848,6 +852,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A job's result in the editor. */
     fun openInEditor(index: Int) {
         val o = outputs().getOrNull(index) ?: return
+        syncOnOpen = false
         editor.openResult(index, o)
         // 3.0.28: a result read from a video opens with that video in the player
         if (sourceMode == SourceMode.VIDEO) video?.let { editor.linkVideo(it.uri, it.name) }

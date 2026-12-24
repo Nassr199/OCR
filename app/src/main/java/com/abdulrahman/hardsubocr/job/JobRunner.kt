@@ -1039,7 +1039,7 @@ class JobRunner(
                             val basePieces = r.base.mapIndexed { n, b -> Arbiter.Piece(b[0], b[1], p.tagged["b:$n"]) }
                             val altRaw = r.alts.map { l -> l.map { a -> Arbiter.Piece(a[0], a[1], null) } }
                             val need = Arbiter.needed(basePieces, altRaw, r.frameUs, r.minFrames)
-                            phase = "المرحلة 2 من 2 · قراءة الشهود (${need.sumOf { it.size }})"
+                            phase = "المرحلة 2 من 2 · إعادة قراءة الأسطر المختلف عليها"
                             evidenceReport = sc.emitEvidence(need) { isActive }
                             addLog("🔎 ${need.sumOf { it.size }} صورة إضافية من طريقتي الكشف الأخريين للتحقق من الأسطر المختلف عليها")
                         }
@@ -1144,7 +1144,7 @@ class JobRunner(
             if (uri != null) forgetFinished(cache, p)
             // 3.0.13: «حذف صور الترجمة بعد حفظ ملف SRT» — only once the file is saved and every image
             // was read; an image that could not be read keeps them all, to read again («مجلد صور»)
-            var info = where?.let { "صور الترجمة محفوظة في: $it ($saved صورة)" }
+            var info = where?.let { "صور الترجمة محفوظة في: \u2068$it\u2069 ($saved صورة)" }
             if (req.deleteImagesAfter && rgbFolder != null && where != null && uri != null) {
                 val failed = p.failures.size
                 val note = when {

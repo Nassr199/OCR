@@ -154,11 +154,13 @@ fun ExtractTab(
     // are one group of cards, one open at a time (at first the first that is not ready)
     val readiness = readiness(vm)
     var deckOpen by rememberSaveable { mutableStateOf(readiness.indexOfFirst { !it }) }
+    // 3.0.54: on a wide screen the source, the longest card, has the second column to itself and is open from the start
+    var sourceOpen by rememberSaveable { mutableStateOf(true) }
     // 3.0.30: the key typed right in the next-step card
     var keyEntry by remember { mutableStateOf(false) }
     LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
     val acts = StepActs(
-        openCard = { deckOpen = it },
+        openCard = { if (it == 1) sourceOpen = true; if (it != 1 || !chrome.twoPane) deckOpen = it },
         enterKey = { keyEntry = true },
         keyEntry = keyEntry,
         closeKey = { keyEntry = false },
@@ -204,8 +206,9 @@ fun ExtractTab(
             }
         }
     }
-    val deck: LazyListScope.() -> Unit = {
-        item(key = "deckTitle") { GroupTitle("إعداد الاستخراج") }
+    /** The cards [of]: all three, one open at a time; on a wide screen the engine and the output together, the source on its own. */
+    fun LazyListScope.deck(of: List<Int>, title: Boolean = true) {
+        if (title) item(key = "deckTitle") { GroupTitle("إعداد الاستخراج") }
         item(key = "deck") {
             val summaries = listOf(
                 engineName(vm.engine) + when (vm.engine) {
@@ -217,13 +220,15 @@ fun ExtractTab(
                 sourceKind(vm.sourceMode) + " • " + sourceSummary(vm),
                 vm.output?.name?.let { iso(it) } ?: if (vm.sourceMode == SourceMode.VIDEO) "اختر مجلدًا" else "بجانب الصور"
             )
+            val icons = listOf(AppIcons.Scan, sourceIcon(vm.sourceMode), AppIcons.SaveTo)
+            val alone = of.size == 1
             Deck(
-                deckOpen, 3, summaries, readiness,
-                icons = listOf(AppIcons.Scan, sourceIcon(vm.sourceMode), AppIcons.SaveTo),
-                onToggle = { k -> deckOpen = if (deckOpen == k) -1 else k },
+                if (alone) (if (sourceOpen) 0 else -1) else of.indexOf(deckOpen), of.size, of.map { summaries[it] }, of.map { readiness[it] },
+                icons = of.map { icons[it] },
+                onToggle = { n -> val k = of[n]; if (alone) sourceOpen = !sourceOpen else deckOpen = if (deckOpen == k) -1 else k },
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp).reveal(2)
-            ) { k ->
-                when (k) {
+            ) { n ->
+                when (of[n]) {
                     0 -> EngineCard(vm, enabled = !running)
                     1 -> SourceCard(
                         vm, enabled = !running,
@@ -247,12 +252,13 @@ fun ExtractTab(
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
                 header()
+                deck(listOf(0, 2))
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)
             ) {
-                deck()
+                deck(listOf(1), title = false)
             }
         }
     } else {
@@ -265,7 +271,7 @@ fun ExtractTab(
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
                 header()
-                deck()
+                deck(listOf(0, 1, 2))
             }
         }
     }
@@ -320,8 +326,8 @@ fun TabHeader(
 
 private fun sourceSummary(vm: MainViewModel): String = when (vm.sourceMode) {
     SourceMode.IMAGE -> vm.image?.name?.let { iso(it) } ?: "لم تُختر صورة"
-    SourceMode.FOLDER -> vm.folder?.let { f -> iso(f.name) + (vm.folderImages?.let { " • $it صورة" } ?: "") } ?: "لم يُختر مجلد"
-    SourceMode.MULTI -> if (vm.multi.isEmpty()) "لا توجد مجلدات" else "${vm.multi.size} مجلد • ${vm.multi.sumOf { it.images.coerceAtLeast(0) }} صورة"
+    SourceMode.FOLDER -> vm.folder?.let { f -> iso(f.name) + (vm.folderImages?.let { " • " + Words.pictures(it) } ?: "") } ?: "لم يُختر مجلد"
+    SourceMode.MULTI -> if (vm.multi.isEmpty()) "لا توجد مجلدات" else "${Words.count(vm.multi.size, "مجلد واحد", "مجلدان", "مجلدات", "مجلدًا", "مجلد")} • ${Words.pictures(vm.multi.sumOf { it.images.coerceAtLeast(0) })}"
     SourceMode.VIDEO -> vm.video?.name?.let { iso(it) } ?: "لم يُختر فيديو"
 }
 
@@ -603,7 +609,7 @@ class DiagActions(val save: () -> Unit, val share: () -> Unit)
 internal fun DiagButtons(diag: DiagActions) {
     Hint("ملف التشخيص يحتوي خطوات المعالجة والأخطاء ومعلومات الجهاز، بدون أي مفتاح API.", Modifier.padding(top = 4.dp))
     RowSpaced {
-        LiquidButton(onClick = diag.save, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ ملف التشخيص") }
+        LiquidButton(onClick = diag.save, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ ملف التشخيص") }
         LiquidButton(onClick = diag.share, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
     }
 }
@@ -678,16 +684,16 @@ private fun SourceCard(
             SourceMode.FOLDER -> {
                 val f = vm.folder
                 PathChip(
-                    if (f == null) "لم يتم اختيار مجلد" else "📁 ${iso(f.name)}" + (vm.folderImages?.let { "  •  $it صورة" } ?: ""),
+                    if (f == null) "لم يتم اختيار مجلد" else iso(f.name) + (vm.folderImages?.let { "  •  " + Words.pictures(it) } ?: ""),
                     empty = f == null
                 )
                 Spacer(Modifier.height(8.dp))
-                LiquidButton(onClick = onPickFolder, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("📁 اختيار مجلد الصور") }
-                Hint("أسماء الصور تحمل التوقيت، مثل 0_00_10_000__0_00_12_000.png (الصيغة التي يستخدمها VideoSubFinder وهذا التطبيق).", Modifier.padding(top = 4.dp))
+                LiquidButton(onClick = onPickFolder, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { IconText(AppIcons.Folder, "اختيار مجلد الصور") }
+                Hint("أسماء الصور تحمل التوقيت، مثل ${Words.ltr("0_00_10_000__0_00_12_000.png")}، كما يحفظها VideoSubFinder وهذا التطبيق.", Modifier.padding(top = 4.dp))
             }
             SourceMode.MULTI -> {
                 RowSpaced {
-                    LiquidButton(onClick = onPickParent, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 إضافة مجلدات") }
+                    LiquidButton(onClick = onPickParent, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Folders, "إضافة مجلدات") }
                     if (vm.multi.isNotEmpty()) {
                         LiquidButton(onClick = { vm.clearMulti() }, enabled = enabled, material = GlassMaterial.Clear) { Text("مسح الكل") }
                     }
@@ -706,8 +712,8 @@ private fun SourceCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("📁 ${row.folder.name}", maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                Hint("${row.images} صورة → ${row.folder.name}\u2066.srt\u2069")
+                                Text(iso(row.folder.name), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                Hint("${Words.pictures(row.images)} • ${Words.file(row.folder.name + ".srt")}")
                             }
                             IconButton(onClick = { vm.removeMulti(row) }, enabled = enabled) {
                                 Icon(Icons.Filled.Delete, "حذف", tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -722,8 +728,8 @@ private fun SourceCard(
                 vm.videoInfo?.let { Hint(it.label, Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
-                    LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("🎬 اختيار فيديو") }
-                    LiquidButton(onClick = onOpenRoi, enabled = enabled && v != null, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("▭ منطقة الترجمة") }
+                    LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Movie, "اختيار فيديو") }
+                    LiquidButton(onClick = onOpenRoi, enabled = enabled && v != null, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Region, "منطقة الترجمة") }
                 }
                 val rs = vm.regions.map { it.normalized() }
                 val r = rs[0]
@@ -768,12 +774,12 @@ private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, 
     SectionCard("مكان حفظ الترجمات", "💾", modifier) {
         val o = vm.output
         PathChip(
-            o?.let { "📁 ${it.name}" } ?: if (vm.sourceMode == SourceMode.VIDEO) "مطلوب لوضع الفيديو" else "تلقائي — داخل مجلد الصور نفسه",
+            o?.let { iso(it.name) } ?: if (vm.sourceMode == SourceMode.VIDEO) "مطلوب لوضع الفيديو" else "تلقائي — داخل مجلد الصور نفسه",
             empty = o == null
         )
         Spacer(Modifier.height(8.dp))
         RowSpaced {
-            LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("📁 اختيار مجلد") }
+            LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Folder, "اختيار مجلد") }
             if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Text("إزالة") }
         }
     }
@@ -803,7 +809,7 @@ internal fun ResultCard(
     val clipboard = LocalClipboardManager.current
     SectionCard(
         title = if (good) "تم الاستخراج" else "النتيجة",
-        emoji = if (good) "✅" else "⚠️",
+        emoji = "", icon = if (good) AppIcons.Done else Icons.Filled.Warning,
         modifier = modifier,
         trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق") } }
     ) {
@@ -829,10 +835,10 @@ internal fun ResultCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (o.plainText != null || o.imagesSaved > 0) o.name else "${o.name}\u2066.srt\u2069", fontWeight = FontWeight.SemiBold,
+                        if (o.plainText != null || o.imagesSaved > 0) Words.apart(o.name) else Words.file(o.name + ".srt"), fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
-                    Text(if (o.imagesSaved > 0 && o.entries.isEmpty()) "${o.imagesSaved} صورة" else "${o.entries.size} مقطع", style = MaterialTheme.typography.bodySmall)
+                    Text(if (o.imagesSaved > 0 && o.entries.isEmpty()) Words.pictures(o.imagesSaved) else Words.lines(o.entries.size), style = MaterialTheme.typography.bodySmall)
                 }
                 if (o.imagesDeleted && o.info != null) {
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -842,10 +848,10 @@ internal fun ResultCard(
                     }
                 } else o.info?.let { Hint(it, Modifier.padding(top = 4.dp)) }
                 val info = buildList {
-                    if (o.uri != null) add("محفوظ في: ${o.savedIn ?: "الملف المختار"}")
+                    if (o.uri != null) add("محفوظ في: ${o.savedIn?.let { Words.apart(it) } ?: "الملف المختار"}")
                     else if (o.plainText == null && o.entries.isNotEmpty()) add(if (o.partial) "جزئي — غير محفوظ" else "غير محفوظ")
                     else if (o.imagesSaved == 0 && o.entries.isEmpty() && o.plainText == null && o.error == null) add("لم تُكتشف أي ترجمة")
-                    if (o.failures.isNotEmpty()) add("فشلت ${o.failures.size} صورة")
+                    if (o.failures.isNotEmpty()) add("لم تُقرأ: ${Words.pictures(o.failures.size)}")
                     if (o.withoutTimestamp > 0) add("${o.withoutTimestamp} بدون توقيت")
                     o.error?.let { add(it) }
                 }
@@ -853,10 +859,10 @@ internal fun ResultCard(
                 o.plainText?.let { text ->
                     Spacer(Modifier.height(6.dp))
                     SelectionContainer { PathChip(text) }
-                    TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { Text("📋 نسخ النص") }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(text)) }) { IconText(AppIcons.Copy, "نسخ النص") }
                 }
                 if (o.failures.isNotEmpty()) {
-                    for ((name, err) in o.failures.take(3)) Hint("✖ $name: $err")
+                    for ((name, err) in o.failures.take(3)) Hint("${Words.apart(name)}: $err")
                 }
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
                     ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
@@ -878,7 +884,7 @@ internal fun ResultCard(
                                 Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Text("مشاركة")
                             }
                         } else {
-                            LiquidButton(onClick = { onSave(i, o.name) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
+                            LiquidButton(onClick = { onSave(i, o.name) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ") }
                         }
                     }
                 }
@@ -926,13 +932,13 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Hint("$count صورة • لم تعد لازمة بعد حفظ الملف")
+                            Hint("${Words.pictures(count)} • لم تعد لازمة بعد حفظ الملف")
                         }
                         Text("حذف", color = danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                     }
                     1 -> Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                        Text("حذف $count صورة نهائيًا؟", fontWeight = FontWeight.SemiBold)
-                        if (failures > 0) Hint("$failures صورة لم تُقرأ: بعد الحذف لا تمكن إعادة قراءتها.", Modifier.padding(top = 2.dp))
+                        Text("حذف ${Words.pictures(count)} نهائيًا؟", fontWeight = FontWeight.SemiBold)
+                        if (failures > 0) Hint("لم تُقرأ ${Words.pictures(failures)}: بعد الحذف لا تمكن إعادة قراءتها.", Modifier.padding(top = 2.dp))
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             LiquidButton(
@@ -1001,8 +1007,8 @@ private fun FolderPickerDialog(
                     ) {
                         LiquidCheckbox(checked = c.checked, onCheckedChange = { onToggle(i) })
                         Spacer(Modifier.width(12.dp))
-                        Text("📁 ${c.folder.name}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${c.images} صورة", style = MaterialTheme.typography.bodySmall)
+                        Text(iso(c.folder.name), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Words.pictures(c.images), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

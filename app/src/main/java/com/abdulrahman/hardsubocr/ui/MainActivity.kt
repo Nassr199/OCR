@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +79,8 @@ enum class Tab { EXTRACT, PROCESS, EDITOR, SETTINGS }
 /**
  * Room the navigation takes over a tab: the frosted bar at the bottom of a phone ([bottom]), or the
  * rail on the start side of a wider screen ([start]); [top] is the status bar. [twoPane]: wide enough
- * for two columns side by side; [short]: little height (a phone on its side).
+ * for two columns side by side, and wider than tall (3.0.54: a tablet held upright has one wide column,
+ * as tall as it is, instead of two narrow ones over an empty lower half); [short]: little height (a phone on its side).
  */
 data class Chrome(
     val top: Dp,
@@ -86,7 +88,9 @@ data class Chrome(
     val start: Dp,
     val wide: Boolean,
     val twoPane: Boolean = wide,
-    val short: Boolean = false
+    val short: Boolean = false,
+    /** 3.0.54: wide enough for the settings' list beside the page it opens, upright or on its side. */
+    val listAndPage: Boolean = twoPane
 )
 
 val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
@@ -254,17 +258,20 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_FROM
-        val twoPane = maxWidth >= TWO_PANE_FROM
+        val twoPane = maxWidth >= TWO_PANE_FROM && maxWidth > maxHeight
         val short = maxHeight < 560.dp
         val ld = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val chrome = if (wide) {
-            Chrome(top = top, bottom = safe.calculateBottomPadding() + 20.dp, start = safe.calculateStartPadding(ld) + 16.dp + 76.dp + 12.dp, wide = true, twoPane = twoPane, short = short)
+            Chrome(top = top, bottom = safe.calculateBottomPadding() + 20.dp, start = safe.calculateStartPadding(ld) + 16.dp + 76.dp + 12.dp, wide = true, twoPane = twoPane, short = short, listAndPage = maxWidth >= TWO_PANE_FROM)
         } else {
             Chrome(top = top, bottom = navBottom + 12.dp + 66.dp + 24.dp, start = 0.dp, wide = false)
         }
+
+        // 3.0.54: on its side a phone may have its camera on the side across from the rail: the pages keep clear of it
+        val acrossRail = if (wide) safe.calculateEndPadding(ld) else 0.dp
 
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
@@ -282,11 +289,13 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 // a tab shown again is only faded in — nothing is built in the frame it appears (building
                 // the extraction tab there cost three or four frames, a jolt at the start of the change)
                 KeepTabs(tab, keep = { true }, ahead = Tab.entries) { t ->
-                    when (t) {
-                        Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
-                        Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
-                        Tab.EDITOR -> EditorTab(vm)
-                        Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
+                    Box(Modifier.fillMaxSize().padding(end = if (t == Tab.EDITOR && vm.editor.fullscreen) 0.dp else acrossRail)) {
+                        when (t) {
+                            Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
+                            Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
+                            Tab.EDITOR -> EditorTab(vm)
+                            Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
+                        }
                     }
                 }
             }
@@ -299,22 +308,23 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             // nothing over the video
         } else if (wide) {
             // 3.0.33: the rail kept clear of the status bar and the screen's foot: centred in what is left,
-            // its tabs shorter (down to 50 dp) when a phone on its side has too little height for 62 dp each
+            // its tabs shorter (down to 50 dp) when a phone on its side has too little height for 62 dp each.
+            // 3.0.54: the button's place is kept on every tab, whether the tab has something for it to do or not: the
+            // tabs stay where they are when one is chosen, instead of moving up and down as the button came and went
             val safeTop = safe.calculateTopPadding()
             val safeBottom = safe.calculateBottomPadding()
-            val hasAction = barAction != BarAction.NONE
-            val maxRailExtent = ((maxHeight - safeTop - safeBottom - 16.dp - 8.dp) / 4).coerceIn(50.dp, 62.dp)
-            val railTarget = ((maxHeight - safeTop - safeBottom - 16.dp - (if (hasAction) 14.dp + 64.dp else 0.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
-            val railExtent by androidx.compose.animation.core.animateDpAsState(railTarget, spring(1f, 460f), label = "railExtent")
+            val railExtent = ((maxHeight - safeTop - safeBottom - 16.dp - (14.dp + 64.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
             Column(
                 Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = safe.calculateStartPadding(ld) + 16.dp, top = safeTop + 8.dp, bottom = safeBottom + 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent, maxExtent = maxRailExtent)
-                ActionSlot(barAction, vertical = true) { a ->
-                    LiquidAction(a, null, action)
+                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent, maxExtent = railExtent)
+                Box(Modifier.height(14.dp + 64.dp), contentAlignment = Alignment.TopCenter) {
+                    ActionSlot(barAction, vertical = true) { a ->
+                        LiquidAction(a, null, action)
+                    }
                 }
             }
         } else {

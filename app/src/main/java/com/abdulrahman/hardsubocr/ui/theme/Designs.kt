@@ -39,9 +39,10 @@ enum class Design(val title: String, val note: String) {
 
 /** The look in use, read by [AppTheme]; set from the settings at start and from the appearance page. */
 /** 3.0.39: how clear the glass of the bar is: the liquid-glass kit's tint (how much of it covers the page) and frost. */
-enum class GlassClarity(val title: String, val note: String, val tint: Float, val frost: Float) {
+enum class GlassClarity(val title: String, val note: String, val tint: Float, val frost: Float, val rim: Float = 0f) {
     CLEAR("صافٍ", "الصفحة تحته واضحة، والزجاج يحني حوافها", 0.45f, 0f),
-    BALANCED("متوازن", "زجاج الأداة كما صمّمه: لون يغطي 60% وحواف تنحني", 0.6f, 0f),
+    // 3.0.54: the page under it is softened (its colours pass, its letters no longer mix with the labels)
+    BALANCED("متوازن", "تمر ألوان الصفحة تحته وتنحني عند حوافه، ولا تختلط حروفها بأسماء الأقسام", 0.6f, 5f, 0.8f),
     FROSTED("ضبابي", "الصفحة تحته مغبّشة، فتقرأ الشريط فوق أي شيء", 0.6f, 10f)
 }
 

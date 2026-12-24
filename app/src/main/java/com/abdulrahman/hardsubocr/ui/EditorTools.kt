@@ -661,6 +661,25 @@ private fun ToolsHeader(
     }
 }
 
+/** 3.0.54: the same tools laid on the page itself, under the open line of a tablet, in one card: timing, editing, the file. */
+@Composable
+internal fun EditorToolsCard(groups: List<EditorToolGroup>, modifier: Modifier = Modifier) {
+    val dark = isDarkScheme()
+    Column(modifier.fillMaxWidth()) {
+        ToolGroupTitle("أدوات الملف", compact = false)
+        ToolGroupCard(dark) {
+            // the file's own tools, first in the ⋮, come last here: the ones above work on the lines
+            (groups.drop(1) + groups.take(1)).flatMap { it.tools }.chunked(3).forEachIndexed { n, line ->
+                if (n > 0) ToolHairline(dark)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    line.forEach { t -> ToolRow(t, Modifier.weight(1f), rowHeight = 44.dp) { t.action() } }
+                    repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ToolGroupTitle(text: String, compact: Boolean) {
     Text(

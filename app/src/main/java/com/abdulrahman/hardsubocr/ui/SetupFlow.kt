@@ -132,7 +132,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
     Box(Modifier.fillMaxSize()) {
         AppBackground()
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            if (maxWidth >= 700.dp) {
+            if (maxWidth >= 700.dp && maxWidth > maxHeight) {
                 // a wide screen (a phone on its side, a tablet): the step on the start side with its buttons,
                 // its choices beside it
                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {

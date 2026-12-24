@@ -416,7 +416,7 @@ fun SectionCard(
                 .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = if (folds) 14.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CardMark(icon ?: slot?.icon, emoji)
+            CardMark(icon ?: slot?.icon ?: AppIcons.of(emoji), emoji)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -493,11 +493,11 @@ fun SettingsCard(title: String?, modifier: Modifier = Modifier, content: @Compos
 }
 
 /**
- * Two-line list item (72 dp): 40 dp icon tile, title, what it is set to now, and a chevron that
+ * Two-line list item (72 dp): 40 dp icon tile (3.0.54: the app's own marks), title, what it is set to now, and a chevron that
  * points the way the page opens (left in Arabic).
  */
 @Composable
-fun SettingsRow(emoji: String, title: String, summary: String, divider: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+fun SettingsRow(icon: ImageVector, title: String, summary: String, divider: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) scheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent, Motion.quick(), label = "rowSel")
     Row(
@@ -509,15 +509,7 @@ fun SettingsRow(emoji: String, title: String, summary: String, divider: Boolean 
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .background(
-                    Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)),
-                    RoundedCornerShape(12.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) { Text(emoji, fontSize = 18.sp) }
+        CardMark(icon, "")
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(swashTitle(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -757,13 +749,13 @@ fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
     }
 }
 
-/** Colour of a live-log line from its leading symbol. */
-fun logColor(line: String): Color = when {
-    line.startsWith("✓") -> Color(0xFF7FE3B0)
-    line.startsWith("✖") -> Color(0xFFFF8A80)
-    line.startsWith("↻") -> Color(0xFFFFD27F)
-    line.startsWith("♻") -> Color(0xFF9CCBFF)
-    else -> Color(0xFFB6C4C1)
+/** 3.0.54: a button's words after the app's own mark (an emoji stood there, each phone's own drawing of it). */
+@Composable
+internal fun IconText(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -1105,7 +1097,7 @@ fun ErrorDetails(details: String, startExpanded: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { open = !open }) { Text(if (open) "▲ إخفاء التفاصيل التقنية" else "▼ عرض التفاصيل التقنية") }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { clipboard.setText(AnnotatedString(details)) }) { Text("📋 نسخ التقرير") }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(details)) }) { IconText(AppIcons.Copy, "نسخ التقرير") }
     }
     AnimatedVisibility(
         visible = open,

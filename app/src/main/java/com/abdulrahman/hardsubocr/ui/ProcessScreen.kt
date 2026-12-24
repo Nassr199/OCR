@@ -74,9 +74,13 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
     val log = (state as? JobState.Running)?.progress?.log ?: vm.lastLog
 
+    // 3.0.54: what is being worked on here, the stage beside it; the card under it says the rest (the phase stood in both)
     val (subtitle, status) = when (state) {
-        is JobState.Running -> (state.progress.phase.ifEmpty { state.progress.title }.ifEmpty { "جاري الاستخراج" }) to
-            (String.format(Locale.US, "%.1f%%", state.progress.fraction * 100) to Amber)
+        is JobState.Running -> state.progress.let { p ->
+            val name = p.title.ifEmpty { "مهمة الاستخراج" }
+            (Words.apart(name) + (if (p.unitCount > 1) "  •  ${p.unitIndex + 1} من ${p.unitCount}" else "")) to
+                (com.abdulrahman.hardsubocr.core.LogText.phase(p.phase).stage.ifEmpty { "جارية" } to Amber)
+        }
         is JobState.Done -> ("المدة " + Timestamps.human(state.elapsedSec)) to ((if (state.stopped) "أُوقف" else "اكتمل") to (if (state.stopped) Amber else Good))
         is JobState.Error -> "انتهت المهمة بخطأ" to ("خطأ" to Bad)
         JobState.Idle -> "لا توجد مهمة الآن" to null
@@ -115,25 +119,22 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
             }
         }
     }
+    val hasLog = log.isNotEmpty() || state is JobState.Running
     val logs: LazyListScope.() -> Unit = {
-        if (log.isNotEmpty() || state is JobState.Running) logSection(log, logFilter) { logFilter = it }
+        if (hasLog) logSection(log, logFilter) { logFilter = it }
     }
 
-    if (chrome.twoPane) {
+    // 3.0.54: the log stands beside the dashboard only when there is one to show, and fills the height of the screen
+    if (chrome.twoPane && hasLog) {
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
             LazyColumn(
-                Modifier.weight(0.48f).fillMaxHeight(),
+                Modifier.weight(0.46f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) { header(); main() }
-            LazyColumn(
-                Modifier.weight(0.52f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = chrome.top + 22.dp, bottom = chrome.bottom)
-            ) {
-                logs()
-                if (log.isEmpty() && state !is JobState.Running) item(key = "noLog") {
-                    Hint("سجل العمليات يظهر هنا أثناء الاستخراج ويبقى بعده.", Modifier.padding(24.dp).reveal(2))
-                }
-            }
+            LogPane(
+                log, logFilter, { logFilter = it },
+                Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 14.dp, bottom = chrome.bottom - 4.dp, end = 16.dp)
+            )
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {

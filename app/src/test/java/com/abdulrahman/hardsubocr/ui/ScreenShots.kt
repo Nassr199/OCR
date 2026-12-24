@@ -63,9 +63,9 @@ class ScreenShots {
 
     private val log = listOf(
         "✓ 0_12_04_310__0_12_06_120  ←  هوليا هي آخر همي الآن",
-        "✓ 0_12_06_900__0_12_08_400  ←  - هوليا ⏎ - ابتعدي يا جوليزار",
+        "✓ 0_12_06_900__0_12_08_400  ←  - هوليا - ابتعدي يا جوليزار",
         "↻ 0_12_09_050__0_12_10_600  —  إعادة المحاولة بعد 4 ث (429)",
-        "✓ 0_12_11_000__0_12_12_900  ←  هوليا. ساعدوني ⏎ ماذا حدث؟",
+        "✓ 0_12_11_000__0_12_12_900  ←  هوليا. ساعدوني ماذا حدث؟",
         "♻ 0_12_13_200__0_12_15_000  ←  أريد أمي",
         "✓ 0_12_15_400__0_12_17_100  ←  بخير بخير أجل أنا بخير",
         "✖ 0_12_17_800__0_12_19_000  —  OpenRouter: انتهت مهلة الاتصال",
@@ -116,7 +116,7 @@ class ScreenShots {
                 "الحلقة 12", Uri.parse("content://sample/episode12.srt"),
                 listOf(SubEntry(724310, 726120, "رون لديها الكثير من الأصدقاء الذكون"), SubEntry(726900, 728400, "ايه؟ أهاذا؟")),
                 savedIn = "Movies/Subtitles", folderForSave = null,
-                info = "صور الترجمة محفوظة في: Subtitles/الحلقة 12_RGBImages (612 صورة)",
+                info = "صور الترجمة محفوظة في: \u2068Subtitles/الحلقة 12_RGBImages\u2069 (612 صورة)",
                 images = listOf(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:rgb", "الحلقة 12_RGBImages")),
                 imageCount = 612
             )
@@ -269,9 +269,114 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
         shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("مزامنة التوقيت").performClick()
+            rule.onNodeWithText("ضبط التوقيت").performClick()
             rule.mainClock.advanceTimeBy(1_200)
         }
+
+    // ------------------------------------------------------------------ 3.0.54: automatic synchronization
+
+    /** A conversation made up here, in two languages, and the two files it is in. */
+    private val talk = listOf(
+        "لم أتوقع أن أجدك في المحطة القديمة" to "I didn't expect to find you at the old station.", "جئت أبحث عن الدفتر" to "I came looking for the notebook.",
+        "أي دفتر؟" to "Which notebook?", "الذي تركه أبي قبل السفر" to "The one my father left before the trip.", "مرّت 12 سنة على ذلك" to "That was 12 years ago.",
+        "أعرف، لكن الخزانة رقم 47 ما زالت مغلقة" to "I know, but locker 47 is still closed.", "ومن معه المفتاح؟" to "And who has the key?", "الحارس، السيد سامر" to "The guard, Mr. Samer.",
+        "لن يعطيه لأحد" to "He won't give it to anyone.", "سيعطيه لي أنا" to "He'll give it to me.", "لماذا أنت واثقة هكذا؟" to "Why are you so sure?", "لأنه كتب اسمي على البطاقة" to "Because he wrote my name on the tag.",
+        "انتظري، سمعت خطوات" to "Wait, I heard footsteps.", "هذا القطار الأخير فقط" to "It's only the last train.", "لا، القطار الأخير غادر عند 11:20" to "No, the last train left at 11:20.", "إذًا لنذهب الآن" to "Then let's go now.",
+        "هل أحضرت المصباح؟" to "Did you bring the lamp?", "نعم، والبطاريات أيضًا" to "Yes, and the batteries too.", "انتبهي للدرج، فيه كسر" to "Mind the stairs, one is broken.", "شكرًا، رأيته" to "Thanks, I saw it."
+    )
+
+    private fun reference(): List<SubEntry> {
+        val r = kotlin.random.Random(12)
+        var t = 31_000L
+        return List(330) { k ->
+            t += if (k % 23 == 0) 14_000L + r.nextInt(16_000) else 120L + r.nextInt(1_900)
+            val text = talk[(k * 7 + k / 20) % talk.size].second
+            val long = 900L + text.length * 52L + r.nextInt(500)
+            SubEntry(t, t + long, text).also { t += long }
+        }
+    }
+
+    /** The Arabic file, timed for another copy: 25 frames a second, two scenes apart, and a few lines of its own. */
+    private fun arabicOf(ref: List<SubEntry>, cuts: Boolean = true): List<SubEntry> {
+        val r = kotlin.random.Random(5)
+        fun at(ms: Long, k: Int): Long = ((ms - 12_350L - if (!cuts) 0L else if (k >= 210) 131_400L else if (k >= 118) 74_200L else 0L) * 23.976 / 25.0).toLong()
+        val out = ArrayList<SubEntry>()
+        ref.forEachIndexed { k, e ->
+            if (cuts && (k in 118 until 131 || k in 210 until 222)) return@forEachIndexed
+            val j = if (r.nextInt(3) == 0) r.nextInt(-140, 140) else 0
+            out.add(SubEntry(at(e.startMs + j, k), at(e.endMs + j + r.nextInt(-90, 90), k), talk[(k * 7 + k / 20) % talk.size].first))
+        }
+        return out.filter { it.startMs >= 0 }
+    }
+
+    private fun srtOf(list: List<SubEntry>) = list.withIndex().joinToString("\n") { (k, e) -> "${k + 1}\n${com.abdulrahman.hardsubocr.core.Timestamps.srt(e.startMs)} --> ${com.abdulrahman.hardsubocr.core.Timestamps.srt(e.endMs)}\n${e.text}\n" }
+
+    private fun syncShot(name: String, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null, mine: (List<SubEntry>) -> List<SubEntry> = { arabicOf(it) }, then: (AutoSyncModel) -> Unit = {}) {
+        lateinit var vm: MainViewModel
+        val ref = reference()
+        shot(name, Tab.EDITOR, look = look, setup = { v -> vm = v; v.editor.openBytesForTest("الحلقة 12.srt", srtOf(mine(ref)).toByteArray()) }) {
+            rule.runOnUiThread { vm.syncOnOpen = true }
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1_200)
+            then(vm.autoSync)
+            rule.waitForIdle()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+    }
+
+    private fun matched(m: AutoSyncModel, name: String = "Episode 12.en.srt", ref: List<SubEntry> = reference(), run: () -> Unit = { m.useLines(name, ref) }) {
+        org.junit.Assume.assumeTrue("the native library is not here", com.abdulrahman.hardsubocr.core.RustSync.usable)
+        rule.runOnUiThread { run() }
+        // the matching runs in the background; what it posts to the main thread is let through
+        val until = System.currentTimeMillis() + 30_000
+        while (m.result == null && m.error == null && System.currentTimeMillis() < until) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(70, java.util.concurrent.TimeUnit.MILLISECONDS)
+            Thread.sleep(15)
+        }
+        org.junit.Assert.assertNotNull(m.error, m.result)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_100_autosync_start() = syncShot("phone_100_autosync_start")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_101_autosync_found() = syncShot("phone_101_autosync_found") { matched(it) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_40_autosync_found() = syncShot("land_40_autosync_found") { matched(it) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_40_autosync_found() = syncShot("tablet_40_autosync_found") { matched(it) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_41_autosync_start() = syncShot("tablet_41_autosync_start")
+
+    private fun stream(i: Int, kind: com.abdulrahman.hardsubocr.core.Film.Kind, codec: String, language: String, title: String = "", channels: Int = 0, default: Boolean = false, forced: Boolean = false) =
+        com.abdulrahman.hardsubocr.core.Film.Track(i, kind, codec, language, title, channels, default, forced, false, false)
+    private val streams = listOf(
+        stream(1, com.abdulrahman.hardsubocr.core.Film.Kind.SOUND, "aac", "tur", channels = 2, default = true), stream(2, com.abdulrahman.hardsubocr.core.Film.Kind.SOUND, "ac3", "eng", "English 5.1", channels = 6),
+        stream(3, com.abdulrahman.hardsubocr.core.Film.Kind.WRITTEN, "subrip", "eng", default = true), stream(4, com.abdulrahman.hardsubocr.core.Film.Kind.WRITTEN, "ass", "eng", "Signs", forced = true),
+        stream(5, com.abdulrahman.hardsubocr.core.Film.Kind.PICTURES, "hdmv_pgs_subtitle", "fra")
+    )
+
+    /** What the ear would have heard of the conversation: speech where its lines are, silence between them. */
+    private fun said(ref: List<SubEntry>) = ByteArray((ref.last().endMs / 32 + 400).toInt()).also { b ->
+        for (e in ref) for (k in (e.startMs / 32).toInt()..((e.endMs - 260) / 32).toInt()) b[k] = 236.toByte()
+    }
+
+    /** Another film's subtitle: nothing in it goes with this one. */
+    private fun other(): List<SubEntry> {
+        val r = kotlin.random.Random(77); var t = 12_000L
+        return List(260) { val d = 900L + r.nextInt(3_100); t += 300L + r.nextInt(if (it % 17 == 0) 60_000 else 3_800); SubEntry(t, t + d, "Line").also { t += d } }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_102_autosync_none() = syncShot("phone_102_autosync_none") { matched(it, "Another film.srt", other()) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_103_autosync_tracks() =
+        syncShot("phone_103_autosync_tracks") { m -> rule.runOnUiThread { m.previewForTest(SyncBy.TRACK, "الحلقة 12.mkv", streams, null, null) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_104_autosync_listening() =
+        syncShot("phone_104_autosync_listening") { m -> rule.runOnUiThread { m.previewForTest(SyncBy.SOUND, "الحلقة 12.mkv", streams, 1, AutoSyncModel.Stage.LISTEN, 0.42f) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_105_autosync_sound() =
+        syncShot("phone_105_autosync_sound") { m -> matched(m) { m.previewForTest(SyncBy.SOUND, "الحلقة 12.mkv", streams, 1, null, said = said(reference())) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_106_autosync_applied_light() =
+        syncShot("phone_106_autosync_applied_light", mine = { arabicOf(it, cuts = false) }) { m -> matched(m); rule.runOnUiThread { m.apply() } }
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_107_autosync_small() = syncShot("phone_107_autosync_small") { matched(it) }
+    @Test @Config(qualifiers = "w834dp-h380dp-land-night-xxhdpi") fun land_41_autosync_834() = syncShot("land_41_autosync_834") { matched(it) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_42_autosync_sound_light() =
+        syncShot("tablet_42_autosync_sound_light") { m -> matched(m) { m.previewForTest(SyncBy.SOUND, "الحلقة 12.mkv", streams, 1, null, said = said(reference())) } }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_13_editor_start() = shot("tablet_13_editor_start", Tab.EDITOR, doneImages)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_11_editor_start() = shot("land_11_editor_start", Tab.EDITOR, doneImages)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_14_editor_overview() = shot("tablet_14_editor_overview", Tab.EDITOR, setup = { openEditor(it, null) })
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_58_editor_save_as() =
         shot("phone_58_editor_save_as", Tab.EDITOR, setup = { openEditor(it, null) }) {
@@ -350,7 +455,7 @@ class ScreenShots {
         shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
             rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
             rule.mainClock.advanceTimeBy(500)
-            rule.onNodeWithText("استبدال متعدد").performClick()
+            rule.onAllNodesWithText("استبدال متعدد").onFirst().performClick()
             rule.mainClock.advanceTimeBy(1_500)
         }
 
@@ -1039,8 +1144,8 @@ class ScreenShots {
 
     /** No model yet: the known model to download, and the two ways to add one. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_92_local_add() =
-        localShot("phone_92_local_add", { it.preview() }, scrollTo = "📂 من الجوال") {
-            rule.onNodeWithText("⬇ تنزيل (765 م.ب)").assertExists()
+        localShot("phone_92_local_add", { it.preview() }, scrollTo = "من الجوال") {
+            rule.onNodeWithText("تنزيل (765 م.ب)").assertExists()
         }
 
     /** A download under way (3.0.49: the app's own, its speed and connections, pause and cancel). */
@@ -1071,8 +1176,8 @@ class ScreenShots {
                 e("Qwen3-VL-8B-Instruct-Q2_K.gguf", 3281734496), e("Qwen3-VL-8B-Instruct-Q4_0.gguf", 4787333984),
                 e("Qwen3-VL-8B-Instruct-Q4_K_M.gguf", 5027785568), e("Qwen3-VL-8B-Instruct-Q8_0.gguf", 8709520224),
                 e("mmproj-F16.gguf", 1159030336), e("mmproj-BF16.gguf", 1162569280))))
-        }, scrollTo = "🔗 من Hugging Face") {
-            rule.onNodeWithText("🔗 من Hugging Face").performClick()
+        }, scrollTo = "Hugging Face") {
+            rule.onNodeWithText("Hugging Face").performClick()
             rule.mainClock.advanceTimeBy(1_200)
             rule.waitForIdle()
             rule.onNodeWithText("ملف النموذج").assertExists()
