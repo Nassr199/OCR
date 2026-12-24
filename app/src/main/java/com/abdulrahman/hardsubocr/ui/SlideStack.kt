@@ -59,7 +59,8 @@ private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
  *
  * 3.0.55: the pages of [ahead] are made before they are asked for, hidden, one at a time while nothing else goes on ([Quiet]),
  * and kept once made: a page asked for is there, and its way in begins with the touch. (Made in the frame it was asked for,
- * the whole of a page stood before the first step of its motion: the drop he saw at the first touch.)
+ * the whole of a page stood before the first step of its motion: the drop he saw at the first touch.) [before]: what a page
+ * that is there already does in the frames before it moves (a player given its view, say).
  */
 @Composable
 fun <T : Any> SlideStack(
@@ -68,6 +69,7 @@ fun <T : Any> SlideStack(
     modifier: Modifier = Modifier,
     swipe: Boolean = true,
     ahead: List<T> = emptyList(),
+    before: suspend () -> Unit = {},
     base: @Composable () -> Unit,
     content: @Composable (T) -> Unit
 ) {
@@ -82,6 +84,8 @@ fun <T : Any> SlideStack(
     val made = remember { mutableStateListOf<T>() }
     shown?.let { if (it !in made) made.add(it) }
     MadeAhead(ahead, made)
+    // a page no longer to be had is not kept
+    LaunchedEffect(ahead) { made.removeAll { it !in ahead && it != shown } }
 
     LaunchedEffect(page) {
         if (page != null) {
@@ -91,6 +95,7 @@ fun <T : Any> SlideStack(
             shown = page
             // not made yet: it is made first, in a frame of its own, and only then does it move
             if (!there) { withFrameNanos { }; withFrameNanos { } }
+            if (fresh) before()
             away.animateTo(0f, tween(420, easing = EmphasizedDecelerate))
         } else if (shown != null) {
             val v = flung
@@ -192,7 +197,7 @@ fun <T : Any> SlideStack(
                 // page under it, which then went dark at once when the page was gone.
                 Box(Modifier.fillMaxSize().clipToBounds()) {
                     AppBackground()
-                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here)) { content(p) }
+                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here) { content(p) }
                 }
             }
         }
@@ -215,6 +220,16 @@ private fun <T : Any> MadeAhead(ahead: List<T>, made: MutableList<T>) {
             delay(120)
         }
     }
+}
+
+/** 3.0.55: this page is the one open in its stack, whether its tab is the one shown or not. */
+val LocalPageOpen = androidx.compose.runtime.compositionLocalOf { true }
+
+/** 3.0.55: a page kept after it has gone begins at its top the next time it is opened, as one made anew does. */
+@Composable
+internal fun AtTopAgain(scroll: androidx.compose.foundation.ScrollState) {
+    val open = LocalPageOpen.current
+    LaunchedEffect(open) { if (!open) { delay(600); scroll.scrollTo(0) } }
 }
 
 /** When the app was last touched: what can wait waits until its movements are over. */
@@ -271,7 +286,7 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
                         }
                     }
                     .then(HiddenElement(!here))
-            ) { CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here)) { content(p) } }
+            ) { CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here) { content(p) } }
         }
     }
 }

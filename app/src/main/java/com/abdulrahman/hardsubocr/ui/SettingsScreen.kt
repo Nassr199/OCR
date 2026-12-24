@@ -218,6 +218,7 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
     val chrome = LocalChrome.current
     val scroll = rememberScrollState()
     FoldsBar(scroll)
+    AtTopAgain(scroll)
     Box(Modifier.fillMaxSize().padding(start = chrome.start)) {
         Column(
             Modifier

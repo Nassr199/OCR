@@ -158,6 +158,8 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val REGION_AHEAD = listOf(Screen.ROI)
+
 @Composable
 fun AppRoot(vm: MainViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
@@ -175,6 +177,10 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
             onBack = { screen = Screen.HOME },
             // a finger across the picture draws a region: only the phone's own gesture takes the screen back
             swipe = false,
+            // made ahead while the source is a video: its button is on the screen then
+            ahead = if (vm.sourceMode == com.abdulrahman.hardsubocr.data.SourceMode.VIDEO) REGION_AHEAD else emptyList(),
+            // its player is made as it is opened, and the view it draws on: three frames, before anything moves
+            before = { repeat(3) { androidx.compose.runtime.withFrameNanos { } } },
             base = {
                 Shell(
                     vm, tab, onTab = { tab = it },

@@ -92,6 +92,8 @@ interface NearFrames {
     fun beside(us: Long, forward: Boolean): Reel.Shot<ImageBitmap>?
     fun want(at: Long, from: Long, to: Long)
     fun rest()
+    /** The page has gone, or the app: nothing is held for it. */
+    fun pause() {}
 }
 
 /**
@@ -405,6 +407,15 @@ class TimeHand(
 
     /** The player has it: the playhead is the video's again. */
     fun landed() { if (!held && put >= 0 && (player == null || player?.settled == true)) put = -1 }
+
+    /** The page has gone (it is kept for the next time): it opens as new. */
+    fun leaves() {
+        closing?.cancel()
+        held = false; fine = false; resume = false
+        put = -1; asked = -1; lastCover = null
+        scope.launch { open.snapTo(0f); lag.snapTo(0f) }
+        frames?.pause()
+    }
 
     /** The video plays: the hand is off it. */
     fun plays() { if (!held) { closing?.cancel(); if (fine) closes(0); put = -1; frames?.rest() } }

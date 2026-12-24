@@ -96,8 +96,10 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
      * as it comes. A wish for frames goes before the next of them.
      */
     fun strip(times: LongArray, high: Int, got: (Int, Bitmap) -> Unit) {
+        val since = turn
         fun one(k: Int) {
-            if (k < times.size && !closed && failed == null) hand.post {
+            if (k < times.size && !closed && since == turn && failed == null) hand.post {
+                if (since != turn) return@post
                 serve()
                 val b = guarded { source.keyFrame(times[k], high) }
                 if (b != null) main.post { if (!closed) got(k, b) }
@@ -106,9 +108,16 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
         }
         one(0)
     }
+    /** Counts the times it was let go: what was being fetched for the time before is not fetched on. */
+    @Volatile private var turn = 0
 
-    /** The decoder is let go, and the frames with it; what is asked for later opens it again. */
-    fun pause() { wish = null; if (!closed) hand.post { source.letGo(); reel.clear() } }
+    /** The decoder is let go, and the frames with it; what is asked for later opens it again, one that could not be had too. */
+    override fun pause() {
+        wish = null; turn++
+        if (closed) return
+        failed = null
+        hand.post { fails = 0; source.letGo(); reel.clear() }
+    }
 
     fun close() {
         if (closed) return

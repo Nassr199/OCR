@@ -152,7 +152,9 @@ private enum class Grip { TOP, BOTTOM, LEFT, RIGHT, TOP_LEFT, TOP_RIGHT, BOTTOM_
 @Composable
 fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
     // 3.0.29: the source video plays here on mpv, under the region (the frame picture where mpv cannot run)
-    val slot = rememberPlayer(vm.video?.uri) { vm.previewTimeUs / 1e6 }
+    // 3.0.55: the screen is made before it is asked for (AppRoot); its player only while it is shown
+    val slot = remember { PlayerSlot(null, null) }
+    PlayerWhileShown(slot, vm.video?.uri) { vm.previewTimeUs / 1e6 }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -207,6 +209,7 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
 @Composable
 private fun RoiSettings(vm: MainViewModel, modifier: Modifier, foot: Dp) {
     val scroll = rememberScrollState()
+    AtTopAgain(scroll)
     val over = with(LocalDensity.current) { 18.dp.toPx() }
     Column(
         modifier.softTop(18.dp) { scroll.into(over) }.verticalScroll(scroll).padding(top = 8.dp, bottom = foot + 20.dp),
@@ -728,7 +731,12 @@ private fun RoiEffects(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand) {
     val info = vm.videoInfo
     val length = info?.durationUs?.takeIf { it > 0 } ?: ((p?.duration ?: 0.0) * 1e6).toLong()
     SideEffect { hand.length = length; hand.frame = info?.frameUs ?: 41_708L }
-    if (p == null) LaunchedEffect(hand) { if (vm.preview == null) vm.loadPreview(vm.previewTimeUs) }
+    // kept for the next time once it has gone: nothing of the video is held meanwhile
+    val here = LocalTabShown.current
+    LaunchedEffect(here, hand) { if (!here) hand.leaves() }
+    // no player to be had on this device: the frame the detector is given, alone
+    val none = here && (slot == null || slot.problem != null)
+    if (p == null) LaunchedEffect(hand, none) { if (none && vm.preview == null) vm.loadPreview(vm.previewTimeUs) }
     else {
         LaunchedEffect(p, p.loaded, info) {
             if (!p.loaded) return@LaunchedEffect
@@ -752,8 +760,12 @@ private fun RoiEffects(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand) {
         }
     }
     // the strip's pictures: when the video is on the screen, or cannot be
-    var begun by remember(slot) { mutableStateOf(false) }
-    LaunchedEffect(p) { if (p != null) withTimeoutOrNull(2_500) { snapshotFlow { p.begun || p.error != null }.first { it } }; begun = true }
+    var begun by remember(p, here) { mutableStateOf(false) }
+    LaunchedEffect(p, none) {
+        if (p == null && !none) return@LaunchedEffect
+        if (p != null) withTimeoutOrNull(2_500) { snapshotFlow { p.begun || p.error != null }.first { it } }
+        begun = true
+    }
     val frames = hand.frames
     LaunchedEffect(begun, vm.video, length, frames?.failed) { if (begun && length > 0) vm.loadFilmstrip(STRIP, frames as? FrameReel) }
 }
