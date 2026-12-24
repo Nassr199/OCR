@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -98,6 +99,7 @@ import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -301,7 +303,7 @@ private fun PlayerDeck(
  * glass with luminous crown sheen, internal caustic, Glisse specular bezel, and live radial touch light).
  */
 @Composable
-private fun Modifier.liquidDeckSurface(
+internal fun Modifier.liquidDeckSurface(
     shape: Shape,
     light: Boolean,
     tinted: Boolean = false,
@@ -417,7 +419,7 @@ private fun AfterEndPill(after: Int) {
 }
 
 /** The deck's proportions: precision studio rhythm for tight landscape split-pane, portrait, and wide studio layouts. */
-private enum class DeckMetrics(
+internal enum class DeckMetrics(
     val button: Dp,
     val glyph: Dp,
     val play: Dp,
@@ -430,7 +432,9 @@ private enum class DeckMetrics(
 ) {
     Tight(28.dp, 16.5.dp, 34.dp, 19.5.dp, 30.dp, 1.dp, 3.dp, 27.dp, 11.sp),
     Regular(32.dp, 18.5.dp, 40.dp, 22.dp, 34.dp, 2.dp, 4.dp, 32.dp, 12.sp),
-    Wide(34.dp, 20.dp, 42.dp, 23.dp, 36.dp, 4.dp, 5.dp, 34.dp, 12.5.sp)
+    Wide(34.dp, 20.dp, 42.dp, 23.dp, 36.dp, 4.dp, 5.dp, 34.dp, 12.5.sp),
+    /** 3.0.55: the region screen's: a few buttons, with a finger's room for each. */
+    Roomy(42.dp, 23.dp, 48.dp, 26.dp, 42.dp, 4.dp, 6.dp, 36.dp, 14.sp)
 }
 
 /** The video's clock: hours, minutes and seconds, the milliseconds quieter. */
@@ -459,19 +463,36 @@ private fun Length(seconds: Double, ink: Color, m: DeckMetrics) {
     )
 }
 
-/** One tactile round icon button inside the Liquid Glass transport capsule (spring press + radial touch light). */
+/**
+ * One tactile round icon button inside the Liquid Glass transport capsule (spring press + radial touch light).
+ * 3.0.55: with [repeats], held down it acts again and again until the finger lifts.
+ */
 @Composable
-private fun DeckButton(
+internal fun DeckButton(
     icon: ImageVector,
     label: String,
     m: DeckMetrics,
     ink: Color,
     enabled: Boolean = true,
+    repeats: Boolean = false,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val touch = remember { GlassTouch() }
     GlassTouchClock(touch, small = true)
+    val press = remember { MutableInteractionSource() }
+    val again = remember { booleanArrayOf(false) }
+    if (repeats && enabled) {
+        val act by rememberUpdatedState(onClick)
+        LaunchedEffect(press) {
+            press.interactions.collectLatest { i ->
+                if (i !is PressInteraction.Press) return@collectLatest
+                again[0] = false
+                delay(360)
+                while (true) { again[0] = true; act(); delay(75) }
+            }
+        }
+    }
     Box(
         Modifier
             .size(m.button)
@@ -495,13 +516,17 @@ private fun DeckButton(
             }
             .trackGlassPress(touch, enabled = enabled, small = true)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = press,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button
             ) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
+                // the lift that ends a held press is not one more
+                if (again[0]) again[0] = false
+                else {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
             },
         contentAlignment = Alignment.Center
     ) {
@@ -686,9 +711,21 @@ internal fun LiquidSpeedSheet(
 
     var mounted by remember { mutableStateOf(visible) }
     val openAnim = remember { Animatable(if (visible) 1f else 0f) }
+    val panel: @Composable () -> Unit = remember {
+        {
+            LiquidSpeedOverlayContent(
+                currentSpeed = speedState.value,
+                progress = { openAnim.value },
+                onSelect = { selectState.value(it) },
+                onDismiss = { dismissState.value() }
+            )
+        }
+    }
+
     LaunchedEffect(visible) {
         if (visible) {
             mounted = true
+            overlay.stands(panel)
             openAnim.animateTo(1f, spring(dampingRatio = 0.80f, stiffness = 480f))
         } else if (mounted) {
             try {
@@ -700,17 +737,6 @@ internal fun LiquidSpeedSheet(
     }
 
     BackHandler(enabled = visible && tabShown) { dismissState.value() }
-
-    val panel: @Composable () -> Unit = remember {
-        {
-            LiquidSpeedOverlayContent(
-                currentSpeed = speedState.value,
-                progress = { openAnim.value },
-                onSelect = { selectState.value(it) },
-                onDismiss = { dismissState.value() }
-            )
-        }
-    }
 
     if (overlay != null) {
         LaunchedEffect(overlay, mounted) {

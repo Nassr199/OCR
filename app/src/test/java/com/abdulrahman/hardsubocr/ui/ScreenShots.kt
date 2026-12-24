@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -129,6 +131,7 @@ class ScreenShots {
         setup: ((MainViewModel) -> Unit)? = null,
         look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
         black: Boolean = false,
+        bars: Boolean = false,
         before: (() -> Unit)? = null
     ) {
         JobManager.preview(state)
@@ -161,6 +164,7 @@ class ScreenShots {
             }
         }
         rule.waitForIdle()
+        if (bars) phoneBars()
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
         if (before != null) {
@@ -173,12 +177,66 @@ class ScreenShots {
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
         }
         val dir = File("build/shots").apply { mkdirs() }
-        FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val whole = if (bars) barsOn(bmp) else bmp
+        FileOutputStream(File(dir, "$name.png")).use { whole.compress(Bitmap.CompressFormat.PNG, 100, it) }
         JobManager.preview(JobState.Idle)
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
     }
+
+    // ------------------------------------------------------------------ 3.0.55: under the phone's own bars
+
+    private val statusBar = 40
+    private val navBar = 24
+    private fun px(dp: Int) = (dp * rule.activity.resources.displayMetrics.density).toInt()
+
+    /** The app told of the phone's status bar and gesture bar, as a phone tells it. */
+    private fun phoneBars() = rule.runOnUiThread {
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(rule.activity.window, false)
+        @Suppress("DEPRECATION") rule.activity.window.run { statusBarColor = 0; navigationBarColor = 0 }
+        val i = androidx.core.view.WindowInsetsCompat.Builder()
+            .setInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars(), androidx.core.graphics.Insets.of(0, px(statusBar), 0, 0))
+            .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, px(navBar))).build()
+        fun tell(v: android.view.View) { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(v, i); if (v is android.view.ViewGroup) for (k in 0 until v.childCount) tell(v.getChildAt(k)) }
+        tell(rule.activity.window.decorView)
+    }
+
+    /** The clock and the battery drawn where the phone draws them: what the page does under them is seen. */
+    private fun barsOn(b: Bitmap): Bitmap {
+        val o = b.copy(Bitmap.Config.ARGB_8888, true)
+        val c = android.graphics.Canvas(o)
+        val light = b.getPixel(b.width / 2, 4).let { android.graphics.Color.luminance(it) } > 0.4f
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = if (light) 0xFF3A3D42.toInt() else 0xFFE8EAED.toInt(); textSize = px(14).toFloat(); isFakeBoldText = true }
+        c.drawText("12:14", px(16).toFloat(), px(25).toFloat(), p)
+        c.drawRoundRect(b.width - px(44).toFloat(), px(13).toFloat(), b.width - px(18).toFloat(), px(27).toFloat(), px(4).toFloat(), px(4).toFloat(), p)
+        c.drawRoundRect(b.width / 2f - px(54), b.height - px(12).toFloat(), b.width / 2f + px(54), b.height - px(8).toFloat(), px(2).toFloat(), px(2).toFloat(), p.apply { alpha = 150 })
+        return o
+    }
+
+    /** A finger pushes the page up by [dp] at [x] (of the width) and rests there. */
+    private fun push(dp: Int, x: Float = 0.5f) {
+        val root = rule.onAllNodes(androidx.compose.ui.test.isRoot())[0]
+        root.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * x, height * 0.8f)) }
+        val n = 24
+        for (k in 1..n) root.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, -px(dp + 18).toFloat() / n)) }
+        root.performTouchInput { advanceEventTime(300); moveBy(androidx.compose.ui.geometry.Offset(0f, 0f)); advanceEventTime(300); up() }
+        rule.mainClock.advanceTimeBy(800)
+    }
+    private val graphiteLight = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_110_settings_rest() = shot("phone_110_settings_rest", Tab.SETTINGS, look = graphiteLight, bars = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_111_settings_going_up() = shot("phone_111_settings_going_up", Tab.SETTINGS, look = graphiteLight, bars = true) { push(26) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_112_settings_scrolled() = shot("phone_112_settings_scrolled", Tab.SETTINGS, look = graphiteLight, bars = true) { push(150) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_113_settings_page_scrolled() = shot("phone_113_settings_page_scrolled", Tab.SETTINGS, bars = true) {
+        rule.onAllNodesWithText("الفيديو")[0].performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(1_500)
+        push(120)
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_50_settings_scrolled() = shot("land_50_settings_scrolled", Tab.SETTINGS, look = graphiteLight, bars = true) { push(60, 0.2f); push(60, 0.66f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_114_extract_scrolled() = shot("phone_114_extract_scrolled", Tab.EXTRACT, bars = true) { push(150) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_51_extract_scrolled() = shot("land_51_extract_scrolled", Tab.EXTRACT, look = graphiteLight, bars = true) { push(90, 0.2f); push(90, 0.66f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_115_editor_scrolled() = shot("phone_115_editor_scrolled", Tab.EDITOR, look = graphiteLight, bars = true, setup = { openEditor(it, null) }) { push(120) }
 
     // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
 
@@ -756,14 +814,47 @@ class ScreenShots {
         return b
     }
 
-    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, act: (MainViewModel) -> Unit = {}) {
+    /** A frame of the few seconds around a moment: the same scene, its two circles moving on. */
+    private fun sceneAt(us: Long, w: Int = 480, h: Int = 270): Bitmap {
+        val t = us / 1e6f
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Color.rgb(70, 92, 104), android.graphics.Color.rgb(176, 140, 112), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
+        p.shader = null
+        p.color = android.graphics.Color.rgb(60, 44, 38); c.drawCircle(w * (0.62f + 0.09f * (t % 5f - 2.5f)), h * 0.42f, h * 0.30f, p)
+        p.color = android.graphics.Color.rgb(32, 30, 34); c.drawCircle(w * (0.30f - 0.07f * (t % 5f - 2.5f)), h * 0.55f, h * 0.36f, p)
+        return b
+    }
+
+    /** The frames around a moment as the phone's decoder would have given them, in a test that has none. */
+    private inner class SceneFrames : NearFrames, com.abdulrahman.hardsubocr.core.Reel.Source<androidx.compose.ui.graphics.ImageBitmap> {
+        private var k = 0L
+        private val reel = com.abdulrahman.hardsubocr.core.Reel(this, 260) {}
+        private fun us(n: Long) = n * 1_001_000 / 24
+        override val failed: String? = null
+        override val shots get() = reel.shots
+        override fun at(us: Long) = reel.at(us)
+        override fun nearest(us: Long, within: Long) = reel.nearest(us, within)
+        override fun beside(us: Long, forward: Boolean) = reel.beside(us, forward)
+        override fun want(at: Long, from: Long, to: Long) { val w = com.abdulrahman.hardsubocr.core.Reel.Wish(at, from, to); reel.serve { w } }
+        override fun rest() {}
+        override fun jump(us: Long): Boolean { k = us * 24 / 1_001_000 / 48 * 48; return k == 0L }
+        override fun next(go: () -> Boolean): Long = if (go()) us(k++) else com.abdulrahman.hardsubocr.core.Reel.STOP
+        override fun take() = sceneAt(us(k - 1)).asImageBitmap()
+        override fun pass() {}
+    }
+
+    private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, held: Float? = null, act: (MainViewModel) -> Unit = {}) {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
+                    if (held != null) androidx.compose.runtime.remember(vm) { SceneFrames().also { vm.framesForTest = it } }
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
-                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(16) { sampleFrame(240, 135, it * 6) }, 755_340_000L)
+                        vm.showPreviewForTest(sampleFrame(1280, 720, second = second), info, List(8) { sampleFrame(356, 200, it * 12) }, 755_340_000L)
                         // (the settings of the test before it stay: its regions go)
                         while (vm.regions.size > 1) vm.removeRegion(1)
                         vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
@@ -781,6 +872,16 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(1_000)
             rule.waitForIdle()
         }
+        if (held != null) {
+            // a finger stays on the playhead until the strip opens, then goes on by [held] of its width
+            val strip = rule.onNode(androidx.compose.ui.test.hasContentDescription("الوقت في الفيديو"))
+            // (it never rests while a finger holds it open: its time goes on by hand)
+            rule.mainClock.autoAdvance = false
+            strip.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * 0.2983f, height / 2f)) }
+            repeat(56) { rule.mainClock.advanceTimeByFrame() }
+            for (k in 1..12) { strip.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(width * held / 12, 0f)) }; rule.mainClock.advanceTimeByFrame() }
+            repeat(30) { rule.mainClock.advanceTimeByFrame() }
+        }
         val view = rule.activity.window.decorView
         val bmp = runCatching { hardwareShot(view) }.getOrElse {
             Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { b -> view.draw(android.graphics.Canvas(b)) }
@@ -793,6 +894,13 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11_region() = roiShot("phone_11_region")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
+
+    /** 3.0.55: the time strip held open: a few seconds, a mark for every frame, the frame under the playhead over the picture. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11f_region_time_open() = roiShot("phone_11f_region_time_open", held = 0.2f)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_6c_region_time_open() = roiShot("land_6c_region_time_open", held = 0.2f)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_15_region_time_open() = roiShot("tablet_15_region_time_open", held = 0.15f)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-notnight-xhdpi") fun tablet_16_region_upright() = roiShot("tablet_16_region_upright")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi") fun phone_11g_region_small() = roiShot("phone_11g_region_small")
 
     /** 3.0.51: a second region for a second character's lines at the top; the one being set, and the other beside it. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11b_regions() =
