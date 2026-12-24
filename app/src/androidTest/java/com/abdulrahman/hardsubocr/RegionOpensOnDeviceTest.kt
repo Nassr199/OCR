@@ -11,7 +11,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.TextureView
 import android.view.View
@@ -68,6 +67,20 @@ class RegionOpensOnDeviceTest {
     }
     /** The time of the video: the widest thing on the screen that tells how far along something is. */
     private fun time() = find { n -> n.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null && n.boundsInWindow.width > act.window.decorView.width * 0.5f && (n.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.range?.endInclusive ?: 0f) != 0f }
+        ?: timeOf54()
+
+    /** 3.0.54's stood at the end of the page, over its buttons, and said nothing of itself. */
+    private fun timeOf54(): androidx.compose.ui.geometry.Rect? {
+        inst.runOnMainSync {
+            root(act.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.lastOrNull { it.config.getOrNull(SemanticsActions.ScrollBy) != null && it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }
+                ?.config?.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 9_000f)
+        }
+        Thread.sleep(1_200)
+        val b = find { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("إطار للخلف") == true } ?: return null
+        val dp = act.resources.displayMetrics.density
+        val y = b.top - 40 * dp
+        return androidx.compose.ui.geometry.Rect(28 * dp, y - 10 * dp, act.window.decorView.width - 28 * dp, y + 10 * dp)
+    }
 
     private fun send(action: Int, down: Long, x: Float, y: Float) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
@@ -81,10 +94,9 @@ class RegionOpensOnDeviceTest {
         return at
     }
 
-    private fun back() {
-        val t = SystemClock.uptimeMillis()
-        for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) auto.injectInputEvent(KeyEvent(t, SystemClock.uptimeMillis(), a, KeyEvent.KEYCODE_BACK, 0), false)
-    }
+    private fun back() = inst.runOnMainSync { act.onBackPressedDispatcher.onBackPressed() }
+
+    private fun shot(name: String) { auto.takeScreenshot()?.let { b -> File(inst.targetContext.filesDir, name).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 86, it) } } }
 
     private fun say(l: List<String>) = l.forEach { Log.i(TAG, it) }
 
@@ -123,6 +135,7 @@ class RegionOpensOnDeviceTest {
     /** A finger along the film's time: from a quarter of it to four fifths, and back to the middle, in three seconds. */
     private fun drag(name: String) {
         val r = time() ?: return say(listOf("$name: no time bar"))
+        shot("region_drag_$name.jpg")
         val watch = HeldWatch().apply { start() }
         Thread.sleep(200)
         val t0 = SystemClock.elapsedRealtime()

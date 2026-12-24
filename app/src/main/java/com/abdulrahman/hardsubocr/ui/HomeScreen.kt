@@ -2,7 +2,6 @@
 
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -84,8 +83,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -102,7 +99,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
-import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import com.abdulrahman.hardsubocr.core.SubLang
@@ -139,7 +136,7 @@ internal val cardPad = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.
 fun ExtractTab(
     vm: MainViewModel,
     running: Boolean,
-    progress: () -> Float,
+    progress: Float?,
     onOpenRoi: () -> Unit,
     onShowProgress: () -> Unit
 ) {
@@ -204,7 +201,7 @@ fun ExtractTab(
                 transitionSpec = { Motion.fadeThrough().using(SizeTransform(clip = false) { _, _ -> Motion.size }) },
                 label = "next"
             ) { busy ->
-                if (busy) RunningBanner(progress, onShowProgress, cardPad.reveal(1))
+                if (busy) RunningBanner(progress ?: 0f, onShowProgress, cardPad.reveal(1))
                 else NextStepCard(vm, readiness, acts, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 22.dp).reveal(1))
             }
         }
@@ -249,20 +246,16 @@ fun ExtractTab(
 
     if (chrome.twoPane) {
         // wide: what to do next on one side, the cards on the other
-        val first = androidx.compose.foundation.lazy.rememberLazyListState()
-        val second = androidx.compose.foundation.lazy.rememberLazyListState()
         Row(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
             LazyColumn(
-                Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { first.gone() },
-                state = first,
+                Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
                 header()
                 deck(listOf(0, 2))
             }
             LazyColumn(
-                Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { second.gone() },
-                state = second,
+                Modifier.weight(1f).fillMaxHeight(),
                 contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)
             ) {
                 deck(listOf(1), title = false)
@@ -273,7 +266,7 @@ fun ExtractTab(
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             FoldsBar(list)
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underStatus(chrome.top) { list.gone() }.imePadding(),
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().imePadding(),
                 state = list,
                 contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
             ) {
@@ -304,9 +297,7 @@ fun TabHeader(
     status: Pair<String, Color>? = null,
     logo: Boolean = false,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-    /** 3.0.55: the title is drawn over the list, where it stays as the list goes up ([TabTitle]); here is only its place. */
-    titleOver: Boolean = false
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -322,10 +313,7 @@ fun TabHeader(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = if (titleOver) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier
-            )
+            Text(swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
         }
         if (status != null) {
@@ -585,17 +573,9 @@ internal fun StepRing(ready: List<Boolean>, todo: Int, icon: androidx.compose.ui
 
 /** While a job runs, the extraction tab says so and leads to its progress; its cards are locked. */
 @Composable
-private fun RunningBanner(fraction: () -> Float, onShow: () -> Unit, modifier: Modifier = Modifier) {
+private fun RunningBanner(fraction: Float, onShow: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    // 3.0.55: behind another tab it stands still, and is where the job is as the tab comes back
-    val inView = LocalTabShown.current
-    val glide = remember { androidx.compose.animation.core.Animatable(androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { fraction() }.coerceIn(0f, 1f)) }
-    LaunchedEffect(inView) {
-        if (!inView) return@LaunchedEffect
-        glide.snapTo(fraction().coerceIn(0f, 1f))
-        androidx.compose.runtime.snapshotFlow { fraction().coerceIn(0f, 1f) }.collectLatest { glide.animateTo(it, Motion.soft()) }
-    }
-    val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(Locale.US, "%.0f%%", glide.value * 100) } }
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.soft(), label = "banner")
     Row(
         modifier
             .fillMaxWidth()
@@ -608,10 +588,10 @@ private fun RunningBanner(fraction: () -> Float, onShow: () -> Unit, modifier: M
     ) {
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(
-                progress = { glide.value }, modifier = Modifier.fillMaxSize(), color = Amber, strokeWidth = 4.dp,
+                progress = { f }, modifier = Modifier.fillMaxSize(), color = Amber, strokeWidth = 4.dp,
                 trackColor = scheme.surfaceContainerHighest, strokeCap = androidx.compose.ui.graphics.StrokeCap.Round
             )
-            Text(percent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(String.format(Locale.US, "%.0f%%", f * 100), fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -646,7 +626,7 @@ private fun CrashBanner(report: String, diag: DiagActions, onDismiss: () -> Unit
             .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Warning, null, tint = Bad.ink)
+            Icon(Icons.Filled.Warning, null, tint = Bad)
             Spacer(Modifier.width(8.dp))
             Text(swashTitle("أُغلق التطبيق بشكل غير متوقع في المرة السابقة"), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, "إخفاء") }
@@ -833,7 +813,7 @@ internal fun ResultCard(
         modifier = modifier,
         trailing = { IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "إغلاق") } }
     ) {
-        Text(swashTitle(title), fontWeight = FontWeight.Bold, color = if (good) Good.ink else MaterialTheme.colorScheme.error)
+        Text(swashTitle(title), fontWeight = FontWeight.Bold, color = if (good) Good else MaterialTheme.colorScheme.error)
         elapsed?.let { Hint("المدة: " + Timestamps.human(it)) }
         if (details != null) {
             Spacer(Modifier.height(4.dp))
@@ -851,7 +831,7 @@ internal fun ResultCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         if (o.error == null) Icons.Filled.CheckCircle else Icons.Filled.Warning, null,
-                        tint = (if (o.error == null && !o.partial) Good else Amber).ink, modifier = Modifier.size(18.dp)
+                        tint = if (o.error == null && !o.partial) Good else Amber, modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
@@ -862,7 +842,7 @@ internal fun ResultCard(
                 }
                 if (o.imagesDeleted && o.info != null) {
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.CheckCircle, null, tint = Good.ink, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Filled.CheckCircle, null, tint = Good, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(6.dp))
                         Hint(o.info)
                     }
