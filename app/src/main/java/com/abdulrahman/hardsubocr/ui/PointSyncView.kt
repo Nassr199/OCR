@@ -159,7 +159,7 @@ fun PointSyncPage(
         val count = points.size
         ed.syncPoints.clear()
         vm.message = (if (count == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ $count نقاط") +
-            if (before > 0) " — $before سطر يبدأ قبل أول الفيديو" else ""
+            if (before > 0) " — ${Words.lines(before)} قبل أول الفيديو" else ""
         onClose()
     }
 
@@ -175,7 +175,7 @@ fun PointSyncPage(
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("مزامنة بالنقاط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
                 Hint(
-                    "${ed.cues.size} سطر" + if (points.isNotEmpty()) " • ${points.size} نقطة" else " • اضغط أي سطر لتعيين نقطة",
+                    Words.lines(ed.cues.size) + if (points.isNotEmpty()) " • " + Words.count(points.size, "نقطة", "نقطتان", "نقاط", "نقطة", "نقطة") else " • اضغط أي سطر لتعيين نقطة",
                     maxLines = 1
                 )
             }
@@ -523,7 +523,7 @@ private fun PointSyncViaOtherBody(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "المرجع: \u2068${otherName ?: ""}\u2069 (${otherLines.size} سطر)",
+                    "المرجع: \u2068${otherName ?: ""}\u2069 (${Words.lines(otherLines.size)})",
                     style = MaterialTheme.typography.labelMedium,
                     color = scheme.onSurfaceVariant,
                     maxLines = 1,

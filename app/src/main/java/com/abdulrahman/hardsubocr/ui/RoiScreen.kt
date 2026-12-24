@@ -120,9 +120,14 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(swashTitle("منطقة الترجمة في الفيديو")) },
+                title = { Text(swashTitle("منطقة الترجمة"), fontWeight = FontWeight.Bold, maxLines = 1) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
-                actions = { IconButton(onClick = onBack) { Icon(Icons.Filled.Check, "تم") } },
+                // 3.0.54: a button that says what it does (a small tick stood here); every change is kept as it is made
+                actions = {
+                    LiquidButton(onClick = onBack, material = GlassMaterial.Tinted, minHeight = 40.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 6.dp), modifier = Modifier.padding(end = 8.dp)) {
+                        Icon(AppIcons.Done, null, Modifier.size(18.dp)); Text("تم")
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
             )
         }
@@ -587,10 +592,12 @@ private fun EdgeRuler(label: String, at: Float, videoH: Int, onMove: (Float) -> 
 @Composable
 private fun Presets(vm: MainViewModel) {
     fun apply(r: RoiRect) = vm.setRoi(r, persist = true)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // 3.0.54: all of them in view, on as many lines as they need (the last ones ran past the screen's edge)
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AssistChip(onClick = { apply(RoiRect(0.02f, 0.70f, 0.98f, 0.98f)) }, label = { Text("أسفل 30%") })
         AssistChip(onClick = { apply(RoiRect(0.05f, 0.78f, 0.95f, 0.98f)) }, label = { Text("أسفل 20%") })
-        AssistChip(onClick = { apply(RoiRect(0.02f, 0.55f, 0.98f, 0.98f)) }, label = { Text("أسفل 45% (سطران عاليان)") })
+        AssistChip(onClick = { apply(RoiRect(0.02f, 0.55f, 0.98f, 0.98f)) }, label = { Text("أسفل 45%") })
         AssistChip(onClick = { apply(RoiRect(0.02f, 0.02f, 0.98f, 0.28f)) }, label = { Text("أعلى الشاشة") })
         AssistChip(onClick = { apply(RoiRect(0f, 0f, 1f, 1f)) }, label = { Text("الإطار كامل") })
     }
@@ -788,15 +795,15 @@ private fun clock(us: Long): String = Timestamps.srt(us / 1000).replace(',', '.'
 private fun DetectorCard(vm: MainViewModel) {
     var bright by remember { mutableFloatStateOf(vm.brightThreshold.toFloat()) }
     var contrast by remember { mutableFloatStateOf(vm.contrastDelta.toFloat()) }
-    SectionCard("كاشف النص", "🧪") {
+    SectionCard("كاشف النص", "", icon = AppIcons.Scan) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val ok = vm.textDetected()
             Text(
-                if (ok) "✓ تم رصد نص في هذا الإطار" else "لا يوجد نص واضح في هذا الإطار",
+                if (ok) "رُصد نص في هذا الإطار" else "لا يوجد نص واضح في هذا الإطار",
                 color = if (ok) Good else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
             )
-            Text("${vm.maskCount} px", style = MaterialTheme.typography.labelMedium)
+            Text(Words.ltr("${Words.num(vm.maskCount)} px"), style = MaterialTheme.typography.labelMedium)
         }
         SwitchRow("إظهار القناع الأحمر", null, vm.showMask) { vm.showMask = it }
         SliderRow("حد سطوع النص", "${bright.roundToInt()}", bright, 90f..240f, 0,

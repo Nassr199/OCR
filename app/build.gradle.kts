@@ -14,8 +14,8 @@ android {
         applicationId = "com.abdulrahman.hardsubocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 75
-        versionName = "3.0.53"
+        versionCode = 76
+        versionName = "3.0.54"
         // 3.0.28: the device test of the video player (workflow "mpv check", on an emulator)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -79,6 +79,9 @@ android {
                 // and run every glass drawing path there, without the shader Robolectric cannot apply
                 it.systemProperty("hsocr.glassPaths", "1")
                 it.maxHeapSize = "3g"
+                // 3.0.54: each class in a process of its own: a native library opens in one class loader only, and Robolectric's
+                // tests have theirs beside the plain ones (the real synchronization engine runs in both)
+                it.setForkEvery(1)
             }
         }
     }

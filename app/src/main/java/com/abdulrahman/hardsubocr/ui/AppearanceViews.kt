@@ -208,7 +208,7 @@ private fun GlassStage(modifier: Modifier) {
                 .drawBehind {
                     stage()
                     drawKitGlass(barParts, barC, Size(barWPx / 2f, barHPx / 2f), barHPx / DESIGN_HEIGHT,
-                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = bar) { stage() }
+                        buttonGlass(0f, page, clarity.tint, clarity.frost, frostRim = clarity.rim), page, dark, touch = bar) { stage() }
                     // Resting tab highlight pill inside the preview bar (matches the live bottom bar).
                     val pillW = (barWPx - 12.dp.toPx()) / 3f
                     val pillH = barHPx - 8.dp.toPx()

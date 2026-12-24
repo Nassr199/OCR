@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
@@ -80,17 +81,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
-enum class SettingsPage(val title: String, val emoji: String) {
-    APPEARANCE("المظهر", "🎨"),
-    READING("القراءة والأداء", "⚡"),
-    VIDEO("الفيديو", "🎬"),
-    BACKGROUND("العمل في الخلفية", "🔋"),
-    MERGE("دمج المقاطع", "🔗"),
-    SRT("ملف الترجمة", "📄"),
-    LENS("Google Lens", "🔎"),
-    CACHE("الاستئناف والذاكرة", "♻"),
-    DIAG("سجل التشخيص", "🩺"),
-    ABOUT("حول التطبيق", "ℹ️")
+enum class SettingsPage(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    APPEARANCE("المظهر", AppIcons.Palette),
+    READING("القراءة والأداء", AppIcons.Bolt),
+    VIDEO("الفيديو", AppIcons.Movie),
+    BACKGROUND("العمل في الخلفية", AppIcons.Battery),
+    MERGE("دمج المقاطع", AppIcons.Merge),
+    SRT("ملف الترجمة", AppIcons.Page),
+    LENS("Google Lens", AppIcons.ImageSearch),
+    CACHE("الاستئناف والذاكرة", AppIcons.Storage),
+    DIAG("سجل التشخيص", AppIcons.Report),
+    ABOUT("حول التطبيق", AppIcons.Info)
 }
 
 /** The values shown on the settings pages; every change is saved at once, as before. */
@@ -121,7 +122,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
     // 3.0.45: read anew when the guided setup saves its choices (it writes the same settings)
     val u = remember(vm.setupVersion) { SettingsUi(vm.s) }
     val chrome = LocalChrome.current
-    if (asTab && chrome.twoPane) {
+    if (asTab && chrome.listAndPage) {
         SettingsTwoPane(vm, u)
         return
     }
@@ -172,12 +173,12 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
         }
         SettingsGroup("المعالجة", Modifier.reveal(1)) {
             // 3.0.45: the guided setup again (SetupFlow.kt): video processing, merging, images, one step at a time
-            SettingsRow("🧭", "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
+            SettingsRow(AppIcons.Compass, "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
             Entry(SettingsPage.READING, onOpen, selected,
-                "Lens وVision: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
+                "${Words.ltr("Lens / Vision")}: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "من أول ظهور للحروف", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
-            ).filterNotNull().joinToString(" • "))
+                "كل إطار", "من أول ظهور للحروف", Words.ltr(listOfNotNull(if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null).joinToString("\u00A0+\u00A0"))
+            ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
                 if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج إلى ضبط ليكتمل العمل والشاشة مطفأة", last = true)
@@ -185,8 +186,8 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
             Entry(SettingsPage.MERGE, onOpen, selected, vm.mergeLabel(u.merge))
             Entry(SettingsPage.SRT, onOpen, selected, listOf(
-                if (u.bom) "UTF-8 مع BOM" else "UTF-8",
-                if (u.crlf) "CRLF" else "LF",
+                Words.ltr(if (u.bom) "UTF-8 + BOM" else "UTF-8"),
+                Words.ltr(if (u.crlf) "CRLF" else "LF"),
                 if (u.overwrite) "استبدال الملف" else "اسم جديد"
             ).joinToString(" • "), last = true)
         }
@@ -203,22 +204,20 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
 
 @Composable
 private fun Entry(p: SettingsPage, onOpen: (SettingsPage) -> Unit, selected: SettingsPage?, summary: String, last: Boolean = false) {
-    SettingsRow(p.emoji, p.title, summary, divider = !last, selected = p == selected) { onOpen(p) }
+    SettingsRow(p.icon, p.title, summary, divider = !last, selected = p == selected) { onOpen(p) }
 }
 
 
 /**
- * One settings page: large title that folds into the bar while scrolling, content in 16 dp margins.
- * A phone on its side has little height: a one-line bar that stays (its own pinned scroll behaviour;
- * a collapsing behaviour with no large bar attached to it would swallow every upward scroll).
+ * One settings page. 3.0.54: a page has its title on one line beside the way back, as the editor's pages have, and it stays there;
+ * the list of settings, with nothing to go back to, begins with its title where every other tab's is. (A large title that folded
+ * into a bar left a strip with nothing in it over both.)
  */
 @Composable
 internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     val chrome = LocalChrome.current
-    val bar = if (chrome.short) TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
-    else TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     Scaffold(
-        modifier = Modifier.padding(start = chrome.start).nestedScroll(bar.nestedScrollConnection),
+        modifier = Modifier.padding(start = chrome.start),
         // the tab's own surface (the app background) shows through, under the frosted bar
         containerColor = Color.Transparent,
         // 3.0.45: no room kept under the page for the navigation bar: the page scrolls on under it, edge to edge as
@@ -226,29 +225,12 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
         // insets ended the page above the gesture bar, a band cut straight across the bottom of the screen.
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
-            val titleText: @Composable () -> Unit = { Text(swashTitle(title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            val back: @Composable () -> Unit = {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            }
-            // a phone on its side has little height: a one-line bar instead of the large title
-            if (chrome.short) {
-                TopAppBar(
-                    title = titleText, navigationIcon = back,
-                    // the page scrolls below the bar (its content is clipped there): the bar stays clear when it
-                    // scrolls, instead of turning into a dark box over the app's background
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    scrollBehavior = bar
-                )
-            } else {
-                LargeTopAppBar(
-                    title = titleText, navigationIcon = back,
-                    colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                    scrollBehavior = bar
-                )
-            }
+            // the page scrolls below the bar (its content is clipped there): the bar stays clear when it scrolls
+            if (onBack != null) TopAppBar(
+                title = { Text(swashTitle(title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
+            )
         }
     ) { padding ->
         val scroll = rememberScrollState()
@@ -259,10 +241,16 @@ internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = maxOf(32.dp, chrome.bottom))
+                .padding(start = 16.dp, end = 16.dp, top = if (onBack == null) 14.dp else 4.dp, bottom = maxOf(32.dp, chrome.bottom))
                 .reveal(0),
             verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) { content() }
+        ) {
+            if (onBack == null) Text(
+                swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            content()
+        }
     }
 }
 
@@ -368,7 +356,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SettingsCard(null) {
                 SwitchRow("UTF-8 مع BOM", "تحتاج إليه بعض برامج ويندوز لتعرض العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
                 SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
-                SwitchRow("استبدال الملف إن وُجد", "إن كان الخيار متوقفًا حُفظ الملف باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+                SwitchRow("استبدال الملف إن وُجد", "إن كان الخيار متوقفًا حُفظ الملف باسم جديد مثل «${Words.file("الاسم (2).srt")}»", u.overwrite) { u.overwrite = it; s.overwrite = it }
             }
             SettingsCard("الترميز") {
                 SwitchRow(
@@ -423,7 +411,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 Hint("يُحتفظ بآخر 3 MB تقريبًا")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
-                    LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
+                    LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ") }
                     LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرسال") }
                     LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Text("مسح") }
                 }
@@ -453,6 +441,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("مشغّل الفيديو", "libmpv-android، وفيه \u2066mpv 0.41\u2069 و\u2066FFmpeg 8.1\u2069 وlibass وHarfBuzz وFriBidi وFreeType وfontconfig، بترخيص GPL-3.0.")
                 // 3.0.52: trained with tools/letters (sources and licences: NOTICE.md)
                 PointLine("عزل النص وقراءته", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. والجمل التي دُرّبت عليها من مجموعة OpenSubtitles v2018 في مشروع OPUS ‏(opensubtitles.org)، ومن قائمة كلمات FrequencyWords ‏(Hermit Dave). التفاصيل في ملف NOTICE.md.")
+                PointLine("المزامنة التلقائية", "محرك التطبيق بلغة Rust، بُني بعد دراسة ثلاثة مشاريع مفتوحة المصدر: \u2066alass\u2069 (Kaegi) و\u2066ffsubsync\u2069 (Stephen Macke) و\u2066AutoSubSync\u2069 (Deniz Şafak). وتُحدَّد مواضع الكلام بشبكة \u2066Silero VAD\u2069 بترخيص MIT.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
                 PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")

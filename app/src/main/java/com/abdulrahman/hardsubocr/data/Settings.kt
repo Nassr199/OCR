@@ -82,6 +82,10 @@ class Settings(context: Context) {
     var editorVideoShare: Float
         get() = sp.getFloat("editor_video_share", 0.34f)
         set(v) = putFloat("editor_video_share", v)
+    /** 3.0.54: how much of a wide screen the list of lines takes beside the open one. */
+    var editorListShare: Float
+        get() = sp.getFloat("editor_list_share", 0.5f)
+        set(v) = putFloat("editor_list_share", v)
     var editorVideoSide: Float
         get() = sp.getFloat("editor_video_side", 0.5f)
         set(v) = putFloat("editor_video_side", v)

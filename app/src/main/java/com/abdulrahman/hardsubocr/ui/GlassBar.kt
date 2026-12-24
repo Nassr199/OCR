@@ -362,7 +362,7 @@ fun LiquidTabs(
                     else Rect(size.width - maxLengthPx, 0f, size.width, size.height)
                     drawKitGlass(
                         barParts, c, Size(w / 2f, h / 2f), crossPx / DESIGN_HEIGHT,
-                        buttonGlass(0f, page, clarity.tint, clarity.frost), page, dark, touch = barTouch,
+                        buttonGlass(0f, page, clarity.tint, clarity.frost, frostRim = clarity.rim), page, dark, touch = barTouch,
                         room = barRoom
                     ) { backdrop.drawAt(this, origin) }
                 }

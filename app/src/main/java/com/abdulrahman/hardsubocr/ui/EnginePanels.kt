@@ -357,7 +357,7 @@ private fun KeyPanel(
                         material = GlassMaterial.Clear,
                         minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
-                    ) { Text("📋 لصق") }
+                    ) { IconText(AppIcons.Paste, "لصق") }
                     LiquidButton(
                         onClick = {
                             if (key.isBlank()) vm.message = "الصق المفتاح أولاً"
@@ -370,7 +370,7 @@ private fun KeyPanel(
                         material = GlassMaterial.Tinted,
                         minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
-                    ) { Text("💾 حفظ") }
+                    ) { IconText(AppIcons.Save, "حفظ") }
                     if (saved.isNotBlank()) TextButton(onClick = { vm.setKey(e, saved); editing = false }) { Text("إلغاء") }
                 }
             }
@@ -380,7 +380,7 @@ private fun KeyPanel(
     if (testable && saved.isNotBlank()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             TextButton(onClick = { vm.testKey() }, enabled = enabled && !vm.keyTesting) {
-                Text(if (vm.keyTesting) "جارٍ الاختبار…" else "✔ اختبار المفتاح")
+                if (vm.keyTesting) Text("جارٍ الاختبار…") else IconText(AppIcons.Done, "اختبار المفتاح")
             }
             if (vm.keyTesting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         }

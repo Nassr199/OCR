@@ -253,10 +253,10 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     Spacer(Modifier.height(10.dp))
     RowSpaced {
         LiquidButton(onClick = onPick, enabled = enabled && !busy, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-            Text("📂 من الجوال")
+            IconText(AppIcons.Folder, "من الجوال")
         }
         LiquidButton(onClick = onLink, enabled = enabled && !busy && l.download == null, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-            Text("🔗 من Hugging Face")
+            IconText(AppIcons.Link, "Hugging Face")
         }
     }
     Hint(
@@ -329,7 +329,7 @@ private fun PresetRow(p: LocalPresets.Preset, enabled: Boolean, onDownload: () -
         }
         RowSpaced {
             LiquidButton(onClick = onDownload, enabled = enabled, material = GlassMaterial.Tinted, minHeight = 40.dp, modifier = Modifier.weight(1f)) {
-                Text("⬇ تنزيل (${LocalModelStore.gb(p.totalBytes)})")
+                IconText(AppIcons.Download, "تنزيل (${LocalModelStore.gb(p.totalBytes)})")
             }
             TextButton(onClick = { runCatching { uri.openUri(p.model.url.substringBefore("/resolve/")) } }) { Text("↗ صفحة النموذج") }
         }

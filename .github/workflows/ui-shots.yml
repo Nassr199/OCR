@@ -29,10 +29,15 @@ jobs:
           THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
         run: bash tools/fonts.sh
 
+      # 3.0.54: the Rust library for this machine: the synchronization's pictures and tests run the real engine
+      - name: Rust library (tests, then the one the JVM tests load)
+        run: cd native/rust && cargo test --release --quiet && cargo build --release
+
       - name: Render the screens, test the liquid glass
         continue-on-error: true
         run: |
           set -o pipefail
+          export LD_LIBRARY_PATH="$PWD/native/rust/target/release"
           ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" 2>&1 | tee shots.log
 
       - name: Publish (branch ui-shots-results)

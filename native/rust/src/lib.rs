@@ -15,6 +15,11 @@ pub mod outline;
 pub mod reader;
 #[cfg(test)]
 pub mod reference;
+pub mod sound;
+pub mod speech;
+pub mod sync;
+#[cfg(test)]
+mod sync_tests;
 pub mod yuv;
 
 use letters::Letters;

@@ -42,7 +42,9 @@ jobs:
         run: bash tools/fonts.sh
 
       - name: Rust letters engine (NDK, all ABIs)
-        run: bash native/rust/build_android.sh
+        run: |
+          bash native/rust/build_android.sh
+          bash native/film/build_android.sh
 
       # 3.0.46: the local models' runtime for the emulator (x86_64), and Nuqta-Arabic-OCR 0.8B (Apache-2.0) at the
       # app's preset revision, checked against the preset's SHA-256 — for LocalOnDeviceTest; never committed
@@ -94,6 +96,15 @@ jobs:
           ls -l clip_subs.mp4 clip_regions.mp4 clip_late.mp4
           for f in clip_regions.mp4 clip_late.mp4; do ffprobe -v error -show_entries stream=codec_type,start_time,has_b_frames -of compact $f; done
 
+      - name: A film with speech and a subtitle inside (Tears of Steel, Blender Foundation, CC BY 3.0; SyncOnDeviceTest)
+        run: |
+          base=https://download.blender.org/demo/movies/ToS
+          curl -fsSL --retry 3 --max-time 300 -o tos.ac3 "$base/Surround-TOS_DVDSURROUND-Dolby%205.1.ac3"
+          curl -fsSL --retry 3 -o tos_en.srt "$base/subtitles/TOS-en.srt"
+          curl -fsSL --retry 3 -o tos_fr.srt "$base/subtitles/TOS-fr-orig.srt"
+          ffmpeg -v error -y -i tos.ac3 -i tos_en.srt -map 0:a -map 1:s -c:a copy -c:s srt -metadata:s:a:0 language=eng -metadata:s:s:0 language=eng clip_talk.mkv
+          ls -l clip_talk.mkv tos_en.srt tos_fr.srt
+
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -101,6 +112,8 @@ jobs:
           LOCAL_ONLY: ${{ contains(github.event.head_commit.message, '[local-only]') && '1' || '0' }}
           # "[regions-only]": only the test of several regions
           REGIONS_ONLY: ${{ contains(github.event.head_commit.message, '[regions-only]') && '1' || '0' }}
+          # "[sync-only]": only the test of the automatic synchronization
+          SYNC_ONLY: ${{ contains(github.event.head_commit.message, '[sync-only]') && '1' || '0' }}
         with:
           # "[api28]": on Android 9, whose reader of MP4 files does not follow their edit lists (core/Mp4Clock.kt)
           api-level: ${{ contains(github.event.head_commit.message, '[api28]') && 28 || 34 }}
@@ -138,14 +151,16 @@ jobs:
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-            [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
-            [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
-            [ "$LOCAL_ONLY" = 1 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LettersOnDeviceTest,com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            for f in clip_talk.mkv tos_en.srt tos_fr.srt; do adb push "$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
+            [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.SyncOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$REGIONS_ONLY$SYNC_ONLY" != 000 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$REGIONS_ONLY$SYNC_ONLY" != 000 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$SYNC_ONLY" != 00 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LettersOnDeviceTest,com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             # 3.0.46 (each line of this script runs alone): the model's two files into the app's files, then the local model test
-            [ "$REGIONS_ONLY" = 1 ] || adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
-            [ "$REGIONS_ONLY" = 1 ] || for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
-            [ "$REGIONS_ONLY" = 1 ] || adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
-            [ "$REGIONS_ONLY" = 1 ] || timeout 1800 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
+            [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done
+            [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || adb shell "run-as com.abdulrahman.hardsubocr ls -l files/nuqta"
+            [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || timeout 1800 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LocalOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             mkdir -p shots
             for f in $(adb shell "run-as com.abdulrahman.hardsubocr ls files" | tr -d '\r' | grep -E '\.(png|txt)$'); do adb exec-out "run-as com.abdulrahman.hardsubocr cat files/$f" > "shots/$f" || true; done
             ls -l shots

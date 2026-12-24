@@ -125,6 +125,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     var canRedo by mutableStateOf(false); private set
 
     private var nextId = 1L
+    /** 3.0.54: counts the subtitles opened: what was found for one of them is not of the next ([AutoSyncModel]). */
+    var document by androidx.compose.runtime.mutableIntStateOf(0); private set
     private class Snap(val cues: List<Cue>, val selected: Int?)
     private val undo = ArrayDeque<Snap>()
     private val redo = ArrayDeque<Snap>()
@@ -146,6 +148,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         dirty = false; selected = null; openNote = null
         pics = emptyList(); spans = emptyList(); imagesFolder = null
         open = true
+        document++
     }
 
     // ------------------------------------------------------------------ opening

@@ -184,7 +184,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("استبدال متعدد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("${fixes.size} سطر سيتغير من ${ed.cues.size}", maxLines = 1)
+                Hint("سيتغير ${Words.lines(fixes.size)} من ${Words.num(ed.cues.size)}", maxLines = 1)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
@@ -249,14 +249,14 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             LiquidButton(
                 onClick = {
                     val n = ed.applyFixes(ticked)
-                    vm.message = "استُبدل في $n سطر"
+                    vm.message = "استُبدل في ${Words.ofLines(n)}"
                 },
                 enabled = ticked.isNotEmpty(),
                 material = GlassMaterial.Tinted,
                 minHeight = 50.dp,
                 shapeRadius = 16.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
-            ) { Text("تطبيق على ${ticked.size} سطر", fontWeight = FontWeight.Bold) }
+            ) { Text("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
         }
     }
 

@@ -90,7 +90,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("\u2068${ed.name}\u2066${ed.format.ext}\u2069\u2069 • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+                Hint("${Words.file(ed.name + ed.format.ext)} • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -185,7 +185,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
 
 private fun reread(vm: MainViewModel, enc: TextEnc) {
     val ed = vm.editor
-    if (ed.rereadIn(enc) { vm.message = it }) vm.message = "قُرئ الملف بـ ${enc.title}: ${ed.cues.size} سطر"
+    if (ed.rereadIn(enc) { vm.message = it }) vm.message = "قُرئ الملف بترميز ${Words.ltr(enc.title)}: ${Words.lines(ed.cues.size)}"
 }
 
 /**

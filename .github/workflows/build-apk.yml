@@ -57,6 +57,10 @@ jobs:
           (cd native/rust && cargo test --release --quiet)
           bash native/rust/build_android.sh
 
+      # 3.0.54: a film's sound and the subtitles inside it, read through the FFmpeg the player already carries
+      - name: Film reader (NDK build for all ABIs, 16 KB pages)
+        run: bash native/film/build_android.sh
+
       # 3.0.46: the local models' runtime (llama.cpp at a pinned commit + the app's reading engine). Kept in the
       # cache: built again only when its script, its sources or the NDK change
       - name: Cache the local models runtime
