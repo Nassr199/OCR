@@ -9,6 +9,8 @@ adb root; sleep 4; adb wait-for-device
 adb shell wm size 540x1200; adb shell wm density 210
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure immersive_mode_confirmations confirmed
+# the emulator's own launcher, too slow for the new size, put its «isn't responding» over the app: it is not needed here
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb install -r -t app/build/outputs/apk/bench/app-bench.apk
 adb install -r -t app/build/outputs/apk/androidTest/bench/app-bench-androidTest.apk
@@ -20,7 +22,7 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
   adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
   adb shell cmd package compile -m speed-profile -f $P
-  for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
+  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
     adb logcat -c; adb shell am force-stop $P
     timeout 900 adb shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt

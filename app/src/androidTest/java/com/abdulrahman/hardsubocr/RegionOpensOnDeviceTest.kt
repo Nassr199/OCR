@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.InputDevice
@@ -16,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
@@ -53,7 +56,16 @@ class RegionOpensOnDeviceTest {
         inst.runOnMainSync { r = root(act.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.lastOrNull(of)?.boundsInWindow }
         return r
     }
-    private fun text(t: String) = find { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true }
+    /** What a press on [t] does (the button may stand below the edge of a small screen). */
+    private fun button(t: String): (() -> Unit)? {
+        var a: (() -> Boolean)? = null
+        inst.runOnMainSync {
+            a = root(act.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.lastOrNull { n ->
+                n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true && n.config.getOrNull(SemanticsActions.OnClick) != null
+            }?.config?.getOrNull(SemanticsActions.OnClick)?.action
+        }
+        return a?.let { { it() } }
+    }
     /** The time of the video: the widest thing on the screen that tells how far along something is. */
     private fun time() = find { n -> n.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null && n.boundsInWindow.width > act.window.decorView.width * 0.5f && (n.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.range?.endInclusive ?: 0f) != 0f }
 
@@ -62,12 +74,10 @@ class RegionOpensOnDeviceTest {
         auto.injectInputEvent(e, false); e.recycle()
     }
 
-    /** Pressed and let go: the moment it was. */
-    private fun press(r: androidx.compose.ui.geometry.Rect): Long {
-        val t = SystemClock.uptimeMillis()
-        send(MotionEvent.ACTION_DOWN, t, r.center.x, r.center.y); Thread.sleep(50)
+    /** Pressed: the moment it was. */
+    private fun press(on: () -> Unit): Long {
         val at = SystemClock.elapsedRealtime()
-        send(MotionEvent.ACTION_UP, t, r.center.x, r.center.y)
+        Handler(Looper.getMainLooper()).post { on() }
         return at
     }
 
@@ -88,12 +98,13 @@ class RegionOpensOnDeviceTest {
                     act = a
                     val vm = ViewModelProvider(a)[MainViewModel::class.java]
                     vm.closeSetup()
+                    vm.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.VIDEO)
                     vm.useVideoForTest(Uri.fromFile(film), film.name)
                 }
                 // a video is chosen, and some seconds later its region is set
                 Thread.sleep(8_000)
                 repeat(3) { turn ->
-                    val button = text("منطقة الترجمة") ?: return@repeat say(listOf("$name turn $turn: no button"))
+                    val button = button("منطقة الترجمة") ?: return@repeat say(listOf("$name turn $turn: no button"))
                     val watch = HeldWatch().apply { start() }
                     Thread.sleep(400)
                     val t0 = press(button)
@@ -127,7 +138,7 @@ class RegionOpensOnDeviceTest {
 
     /** What is seen as it opens: when the film's picture stands where it will stay, and the screen every now and then. */
     private fun look(name: String) {
-        val button = text("منطقة الترجمة") ?: return say(listOf("$name: no button"))
+        val button = button("منطقة الترجمة") ?: return say(listOf("$name: no button"))
         val t0 = press(button)
         val shots = ArrayList<Pair<Long, Bitmap>>()
         while (SystemClock.elapsedRealtime() - t0 < 9_000) {
