@@ -43,6 +43,7 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.job.Source
 import com.abdulrahman.hardsubocr.net.Net
 import com.abdulrahman.hardsubocr.video.FramePreview
+import com.abdulrahman.hardsubocr.video.FrameReel
 import com.abdulrahman.hardsubocr.video.VideoInfo
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import kotlinx.coroutines.Dispatchers
@@ -243,7 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         s.lastMulti?.split('\u001E')?.mapNotNull { FolderRef.parse(it) }?.forEach { multi.add(MultiRow(it, -1)) }
         folder?.let { refreshFolderCount(it) }
-        video?.let { loadVideoInfo(it.uri) }
+        video?.let { loadVideoInfo(it.uri, after = 1_800) }
     }
 
     private fun parseFile(s: String?): PickedFile? {
@@ -442,6 +443,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ================================================================== source actions
     fun chooseSource(m: SourceMode) {
         sourceMode = m; s.sourceMode = m
+        // the video remembered from the last time is the source now
+        if (m == SourceMode.VIDEO && preview == null) video?.let { if (videoInfo != null) getReady(it.uri, 400) }
     }
 
     fun onImagePicked(uri: Uri?) {
@@ -549,24 +552,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Saf.persist(ctx, uri, false)
         val f = PickedFile(uri, Saf.displayName(ctx, uri))
         video = f; s.lastVideo = f.ser()
-        preview = null; maskOverlay = null
-        filmJob?.cancel(); filmKey = null; filmstrip = emptyList()
+        forgetFrames()
         loadVideoInfo(uri)
     }
 
-    private fun loadVideoInfo(uri: Uri) {
+    /** Another video: nothing of the one before is shown for it. */
+    private fun forgetFrames() {
+        readyJob?.cancel(); previewJob?.cancel(); filmJob?.cancel()
+        preview = null; maskOverlay = null; previewLoading = false; previewTimeUs = 0L
+        filmKey = null; filmstrip = emptyList()
+    }
+
+    private fun loadVideoInfo(uri: Uri, after: Long = 250) {
         videoInfo = null
         viewModelScope.launch {
-            videoInfo = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() }
-            if (videoInfo == null) message = "تعذر قراءة معلومات الفيديو"
-            else if (previewTimeUs == 0L) previewTimeUs = (videoInfo!!.durationUs / 3).coerceAtLeast(0)
+            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() }
+            // another one was chosen meanwhile
+            if (video?.uri != uri) return@launch
+            videoInfo = info
+            if (info == null) message = "تعذر قراءة معلومات الفيديو"
+            else {
+                if (previewTimeUs == 0L) previewTimeUs = (info.durationUs / 3).coerceAtLeast(0)
+                getReady(uri, after)
+            }
+        }
+    }
+
+    private var readyJob: Job? = null
+
+    /**
+     * 3.0.55: what the region screen opens with, made ready while the video is only chosen: its first picture, and the player's
+     * libraries read. Quietly: on its own, after the screen is up, and not while a job has the phone's decoder.
+     */
+    private fun getReady(uri: Uri, after: Long) {
+        readyJob?.cancel()
+        readyJob = viewModelScope.launch {
+            delay(after)
+            if (sourceMode != SourceMode.VIDEO || job.value is JobState.Running) return@launch
+            MpvPlayer.warm()
+            if (preview != null) return@launch
+            val t = previewTimeUs
+            val b = withContext(Dispatchers.Default) { runCatching { FramePreview.grab(ctx, uri, t) }.getOrNull() }
+            // (and on its way to the graphics chip already: the first frame of the screen has nothing to carry over)
+            if (b != null && preview == null && previewTimeUs == t && video?.uri == uri) { b.prepareToDraw(); preview = b; recomputeMask() }
         }
     }
 
     // ================================================================== ROI screen
-    fun openRoiEditor() {
-        if (preview == null) loadPreview(previewTimeUs)
-    }
+    /** Tests only: the frames around a moment, where there is no decoder to give them. */
+    @androidx.annotation.VisibleForTesting
+    internal var framesForTest: NearFrames? = null
+    /** Tests only: the hand on the region screen's time. */
+    @androidx.annotation.VisibleForTesting
+    internal var handForTest: TimeHand? = null
 
     fun loadPreview(timeUs: Long) {
         val v = video ?: return
@@ -590,24 +628,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Fills the timeline strip with [count] frames spread over the video, one after another (the
-     * strip shows each as it arrives). Display only, on its own decoder: the extraction is untouched.
+     * Fills the time strip with [count] pictures spread over the video, one after another (the strip shows each as it comes).
+     * Display only. 3.0.55: from [reel], the decoder the region screen has open for the frames around a moment, going from one
+     * key frame to the next; where it cannot, each from a decoder opened for it, as before. Called again, only what is missing.
      */
-    fun loadFilmstrip(count: Int) {
+    fun loadFilmstrip(count: Int, reel: FrameReel?) {
         val v = video ?: return
         val dur = videoInfo?.durationUs ?: return
         if (count <= 0 || dur <= 0) return
         val key = "${v.uri}|$count|$dur"
-        if (key == filmKey) return
-        filmKey = key
+        if (key != filmKey) { filmKey = key; filmstrip = List(count) { null } }
         filmJob?.cancel()
-        filmstrip = List(count) { null }
-        filmJob = viewModelScope.launch {
-            for (i in 0 until count) {
-                val t = (dur * (i + 0.5) / count).toLong()
-                val bmp = withContext(Dispatchers.Default) { runCatching { FramePreview.thumb(ctx, v.uri, t) }.getOrNull() }
-                filmstrip = filmstrip.toMutableList().also { if (i < it.size) it[i] = bmp }
-            }
+        val missing = filmstrip.indices.filter { filmstrip[it] == null }
+        if (missing.isEmpty()) return
+        fun at(i: Int) = (dur * (i + 0.5) / count).toLong()
+        fun got(i: Int, b: Bitmap?) { if (key == filmKey) filmstrip = filmstrip.toMutableList().also { it[i] = b } }
+        if (reel != null && reel.failed == null) reel.strip(LongArray(missing.size) { at(missing[it]) }, 200) { k, b -> got(missing[k], b) }
+        else filmJob = viewModelScope.launch {
+            for (i in missing) got(i, withContext(Dispatchers.Default) { runCatching { FramePreview.thumb(ctx, v.uri, at(i)) }.getOrNull() })
         }
     }
 
@@ -615,8 +653,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @androidx.annotation.VisibleForTesting
     internal fun useVideoForTest(uri: Uri, name: String) {
         video = PickedFile(uri, name)
-        preview = null; maskOverlay = null
-        filmJob?.cancel(); filmKey = null; filmstrip = emptyList()
+        forgetFrames()
         loadVideoInfo(uri)
     }
 

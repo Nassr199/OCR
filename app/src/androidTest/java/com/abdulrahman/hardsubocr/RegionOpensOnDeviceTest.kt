@@ -135,6 +135,9 @@ class RegionOpensOnDeviceTest {
             }
             Thread.sleep(1_500)
         }
+        // what ran is written down by the system now, for the app's baseline profile
+        android.os.Process.sendSignal(android.os.Process.myPid(), android.os.Process.SIGNAL_USR1)
+        Thread.sleep(5_000)
     }
 
     /** A finger along the film's time: from a quarter of it to four fifths, and back to the middle, in three seconds. */
