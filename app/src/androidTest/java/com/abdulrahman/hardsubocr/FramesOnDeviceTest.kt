@@ -103,12 +103,14 @@ class FramesOnDeviceTest {
         frames.clear()
         repeat(turns) { k -> run(k); Thread.sleep(settle) }
         val l = frames.toList()
+        val whole = l.map { it[4] / 1e6 }.sorted()
+        for (f in l) f[4] = 0
         val ui = l.map { it.sum() / 1e6 }.sorted()
         if (ui.isEmpty()) { Log.i(TAG, "$name: no frames"); return }
         fun q(p: Double) = ui[((ui.size - 1) * p).toInt()]
         val worst = l.maxBy { it.sum() }
-        Log.i(TAG, String.format(Locale.US, "%-26s frames %4d | middle %5.1f  p90 %5.1f  p99 %5.1f  worst %5.1f (input %.1f anim %.1f layout %.1f draw %.1f) | over 8.3 ms %3d  over 16.7 ms %3d | each turn %6.1f ms",
-            name, ui.size, q(0.5), q(0.9), q(0.99), ui.last(), worst[0] / 1e6, worst[1] / 1e6, worst[2] / 1e6, worst[3] / 1e6, ui.count { it > 8.3 }, ui.count { it > 16.7 }, ui.sum() / turns))
+        Log.i(TAG, String.format(Locale.US, "%-26s frames %4d | middle %5.1f  p90 %5.1f  p99 %5.1f  worst %5.1f (input %.1f anim %.1f layout %.1f draw %.1f) | over 8.3 ms %3d  over 16.7 ms %3d | each turn %6.1f ms, %4.1f frames, whole ones (drawing too) middle %5.1f p90 %5.1f",
+            name, ui.size, q(0.5), q(0.9), q(0.99), ui.last(), worst[0] / 1e6, worst[1] / 1e6, worst[2] / 1e6, worst[3] / 1e6, ui.count { it > 8.3 }, ui.count { it > 16.7 }, ui.sum() / turns, ui.size.toDouble() / turns, whole[(whole.size - 1) / 2], whole[((whole.size - 1) * 0.9).toInt()]))
     }
 
     private val talk = List(500) { k ->
@@ -142,7 +144,7 @@ class FramesOnDeviceTest {
             val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
                 frames += longArrayOf(
                     m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION), m.getMetric(FrameMetrics.ANIMATION_DURATION),
-                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION)
+                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.TOTAL_DURATION)
                 )
             }
             main { act.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }

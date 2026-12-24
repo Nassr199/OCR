@@ -4,6 +4,10 @@
 set -u
 P=com.abdulrahman.hardsubocr
 mkdir -p frames
+# an emulator that died keeps every word to it waiting for ever
+ADB=$(command -v adb)
+adb() { timeout 1000 "$ADB" "$@"; }
+alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; exit 1; }; }
 adb root; sleep 4; adb wait-for-device
 # a small screen: the emulator draws in software, and it is the app's own thread that is measured
 adb shell wm size 540x1200; adb shell wm density 210
@@ -22,19 +26,22 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
   adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
   adb shell cmd package compile -m speed-profile -f $P
-  for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
-    adb logcat -c; adb shell am force-stop $P
-    timeout 900 adb shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
+  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
+    alive $c; adb logcat -c; adb shell am force-stop $P
+    timeout 900 "$ADB" shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
+  apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
+  adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_region.txt 2>&1; wc -l frames/profile_region.txt
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
   exit 0
 fi
 run() {
+  alive "$1"
   adb shell am force-stop $P; adb logcat -c
-  timeout 420 adb shell am instrument -w -e frames 1 -e class $P.FramesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > "frames/instrument_$1.txt" 2>&1
+  timeout 420 "$ADB" shell am instrument -w -e frames 1 -e class $P.FramesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > "frames/instrument_$1.txt" 2>&1
   adb logcat -d -s HSFRAMES:I | sed 's/.*HSFRAMES: //' | grep -v "^---" > "frames/$1.txt"
   echo "== $1"; cat "frames/$1.txt"
 }
