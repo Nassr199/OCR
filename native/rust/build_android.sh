@@ -7,6 +7,7 @@
 # 16 KB pages (Android 15+): every library is linked with max-page-size=16384 and checked below.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+APP=app/src/main/java/com/abdulrahman/hardsubocr/core
 NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}}"
 if [ -z "$NDK" ] || [ ! -d "$NDK" ]; then
   NDK=$(ls -d "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"/ndk/* | sort -V | tail -1)
@@ -39,11 +40,11 @@ for row in \
   for a in $("$TC/llvm-readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
     if [ $((a)) -lt 16384 ]; then echo "$abi: a LOAD segment aligned to $a, not 16 KB"; "$TC/llvm-readelf" -lW "$so"; exit 1; fi
   done
-  # the letters engine's functions (RustLetters.kt), and the networks' (3.0.52, RustNet.kt)
-  for of in "RustLetters 3" "RustNet 8"; do
-    set -- $of
-    exports=$("$TC/llvm-nm" -D --defined-only "$so" | grep -c " T Java_com_abdulrahman_hardsubocr_core_$1_" || true)
-    [ "$exports" = "$2" ] || { echo "$abi: $exports functions of $1 exported, $2 expected"; exit 1; }
+  # every function the app calls (RustLetters.kt: the letters engine; RustNet.kt: the networks) is there
+  for k in RustLetters RustNet; do
+    wanted=$(sed -n 's/.*external fun \(native[A-Za-z]*\).*/\1/p' "$APP/$k.kt" | sort)
+    exports=$("$TC/llvm-nm" -D --defined-only "$so" | sed -n "s/.* T Java_com_abdulrahman_hardsubocr_core_${k}_//p" | sort)
+    [ -n "$wanted" ] && [ "$exports" = "$wanted" ] || { echo "$abi: the functions of $k exported:" $exports "— called:" $wanted; exit 1; }
   done
   echo "$abi: libhsocr_letters.so $(stat -c%s "$so") bytes, 16 KB pages, needs: $("$TC/llvm-readelf" -d "$so" | grep NEEDED | sed 's/.*\[\(.*\)\]/\1/' | tr '\n' ' ')"
 done

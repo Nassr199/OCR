@@ -1,37 +1,38 @@
 package com.abdulrahman.hardsubocr.core
 
 import com.abdulrahman.hardsubocr.core.LetterCheck.Look
-import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
-/** 3.0.52: the choice between what was read of a line, by what its page shows ([LetterCheck]) and by which words there are ([Lexicon]). */
+/** 3.0.53: what a line says, by what was read of it and by what the app's own reader sees of its letters ([LetterCheck]). */
 class LetterCheckTest {
     private val alphabet = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي0123456789 .,،؟!L"
     private val check = LetterCheck(1L, alphabet)
     private fun ids(t: String) = IntArray(t.length) { alphabet.indexOf(t[it]) + 1 }
 
-    @After fun words() { LetterCheck.words = null }
-
-    /** A page that shows [text]: three places for a letter and one of nothing after it; [doubt]: a letter and what it may be too, with what share. */
-    private fun page(text: String, vararg doubt: Triple<Int, Char, Double>): LetterCheck.Speech {
-        val c = alphabet.length + 1; val n = text.length * 4 + 2; val p = DoubleArray(n * c) { 1e-4 }
+    /** What the reader sees of [text]: for each letter one place, and three of nothing beside it; [doubt]: a letter and what it may be too, with what share. */
+    private fun places(text: String, vararg doubt: Triple<Int, Char, Double>): DoubleArray {
+        val c = alphabet.length + 1; val n = text.length * 4 + 2; val p = DoubleArray(n * c) { 1e-7 }
         for (t in 0 until n) p[t * c] = 1.0
-        for (i in text.indices) for (k in 1..3) {
-            val at = (i * 4 + k) * c; p[at] = 1e-3
-            val other = doubt.firstOrNull { it.first == i }
-            p[at + alphabet.indexOf(text[i]) + 1] = 1 - (other?.third ?: 0.0)
+        for (i in text.indices) {
+            val at = (i * 4 + 2) * c; val other = doubt.firstOrNull { it.first == i }
+            p[at] = 1e-4; p[at + alphabet.indexOf(text[i]) + 1] = 1 - (other?.third ?: 0.0)
             if (other != null) p[at + alphabet.indexOf(other.second) + 1] = other.third
         }
-        return check.speechOf(p, n)
+        return p
     }
-    private fun net(t: String) = Look(t, Look.NET)
-    private fun shapes(t: String) = Look(t, Look.SHAPES)
-    private fun picture(t: String) = Look(t, Look.PICTURE)
+    private fun seen(vararg rows: String): LetterCheck.Speech = rows.map { places(it) }.let { r ->
+        check.speechOf(r.reduce { a, b -> a + b }, *IntArray(rows.size) { rows[it].length * 4 + 2 })
+    }
+    private fun doubtful(text: String, vararg doubt: Triple<Int, Char, Double>) = check.speechOf(places(text, *doubt), text.length * 4 + 2)
+    private fun net(t: String) = Look(t, Sheaf.NET)
+    private fun shapes(t: String) = Look(t, Sheaf.SHAPES_BARE)
+    private fun picture(t: String) = Look(t, Sheaf.PICTURE)
+    private fun decided(looks: List<Look>, speech: LetterCheck.Speech?) = check.decide(looks, speech)!!.text
 
     @Test fun letters_are_taken_as_they_are_seen() {
         assertArrayEquals(ids("هلتأتي123"), check.lettersOf("هل تأتي؟ 321"))
@@ -41,119 +42,113 @@ class LetterCheckTest {
         assertArrayEquals(ids("نعم"), check.lettersOf("نعم\nGOLD 12"))
     }
 
-    @Test fun the_reading_its_page_shows_is_chosen() {
-        val s = page("أمالنحيفهو")
-        assertTrue(s.score(ids("أمالنحيفهو")) > s.score(ids("أمالنكيفهو")) + 10)
-        val looks = listOf(net("أم النكيف، هو"), shapes("أم النحيف، هو"), picture("أم النكيف، هو"))
-        assertEquals("أم النحيف، هو", check.choose(looks, s)!!.look.text)
-        // a page that says nothing of it: the reading most looks have
-        assertEquals("أم النكيف، هو", check.choose(looks, null)!!.look.text)
-        assertNull(check.choose(listOf(net(""), picture("...")), s))
+    // ------------------------------------------------------------------ what the app's reader sees
+
+    @Test fun the_reader_says_what_it_sees() {
+        assertEquals("أم النحيف", seen("أم النحيف").heard.first())
+        // two rows, and numbers from the left
+        assertEquals("نعم\nلدي 25", seen("نعم", "لدي 52").heard.first())
+        // the next best reading beside the best, in the same place
+        val s = doubtful("كنت أمزح", Triple(7, 'ج', 0.4))
+        assertEquals("كنت أمزح", s.heard[0]); assertTrue("كنت أمزج" in s.heard)
+        // a row without an Arabic letter is no part of the line
+        assertEquals("نعم", seen("LLL", "نعم").heard.first())
     }
 
-    /** «أبي» in a box over a film's credits: the networks' page cut it off, and showed its last letter well. */
-    @Test fun what_is_left_of_a_word_does_not_stand_for_it() {
-        val looks = listOf(shapes("ineş أبي"), net("Gökhan\nـى"), picture("Gökhan Yılmaz"))
-        val s = page("ى")
-        assertEquals("ineş أبي", check.choose(looks, s)!!.look.text)
-        assertEquals("ineş أبي", check.agreed(looks, s)!!.text)
-        // two letters of its three, by their shapes: the page lost the third, and does not speak against it
-        val part = listOf(shapes("ineş أبي"), net("fineş\nني"), picture("Gökhan Yılmaz"))
-        assertEquals("ineş أبي", check.choose(part, page("ني"))!!.look.text)
-        assertEquals("ineş أبي", check.agreed(part, page("ني"))!!.text)
-        // of a longer line the page's word stands
-        assertEquals("هل أنت ذهبت الآن", check.choose(listOf(shapes("هل أنت ذاهبت الآن"), net("هل أنت ذهبت الآن")), page("هلأنتذهبتالآن"))!!.look.text)
-        // where nothing more was read, it is all there is
-        assertEquals("ـى", check.choose(listOf(net("ـى"), picture("")), s)!!.look.text)
+    @Test fun shapes_speak_for_the_letters_they_are() {
+        val s = seen("أمالنحيفهو")
+        assertTrue(s.score(ids("أمالنحيفهو")) > s.score(ids("أمالنكيفهو")) + 10)
+        assertTrue(s.score(ids("أمالنحيفهو")) > -1)
+        // a row that is another text of the picture is passed over, at the same price for all
+        val two = seen("نعم", "سوق الخضار")
+        assertEquals(LetterCheck.OTHER_ROW, two.score(ids("نعم")), 0.1)
+        // foreign letters are seen, and cost nothing
+        assertEquals(0.0, seen("نعم", "LLLL").score(ids("نعم")), 0.1)
+        // a letter twice needs nothing between
+        assertTrue(seen("اااه").score(ids("اااه")) > seen("اااه").score(ids("ااه")) + 5)
+    }
+
+    // ------------------------------------------------------------------ the decision
+
+    @Test fun the_reading_the_shapes_show_is_kept() {
+        val looks = listOf(net("أم النكيف، هو"), shapes("أم النحيف، هو"), picture("أم النكيف، هو"))
+        assertEquals("أم النحيف، هو", decided(looks, seen("أم النحيف، هو")))
+        // without the reader: the reading most of the looks have, by what they are worth
+        assertEquals("أم النكيف، هو", decided(listOf(net("أم النحيف، هو"), shapes("أم النكيف، هو"), picture("أم النكيف، هو")), null))
+        assertNull(check.decide(listOf(net(""), picture("...")), null))
+        // nothing was read by the looks: what the reader sees is all there is
+        assertEquals("همم", decided(listOf(net(""), picture("")), seen("همم")))
+    }
+
+    /** The user's own example: a right reading is not given up for another that one more look brought. */
+    @Test fun a_right_reading_is_not_replaced_by_a_wrong_one() {
+        val right = "لنتوقف عن العبث ولنبدأ!"
+        for (looks in listOf(
+            listOf(shapes(right), net("لتتوقف عن العبث ولنبدأ!"), picture("لتتوقف عن العبث ولنبدأ!")),
+            listOf(net(right), shapes("لتتوقف عن العبث ولنبدأ!"), picture("لتتوقف عن العيث ولنبدا!"))
+        )) assertEquals(right, decided(looks, seen("لنتوقف عن العبث ولنبدأ!")))
     }
 
     @Test fun each_place_goes_by_its_own_letters() {
         // each look is wrong somewhere, and right where the other is wrong
-        val r = check.agreed(listOf(net("ها هو النكيف قادم"), shapes("ها هو النحيف قارم")), page("هاهوالنحيفقادم"))!!
-        assertEquals("ها هو النحيف قادم", r.text)
+        assertEquals("ها هو النحيف قادم", decided(listOf(net("ها هو النكيف قادم"), shapes("ها هو النحيف قارم")), seen("ها هو النحيف قادم")))
         // letters left out, and letters that are not there, with the spaces of the look they come from
-        assertEquals("أن آتي لهذه الأماكن", check.agreed(listOf(net("أن آتي هذه الأماكن"), shapes("ان آتي لهذه الأماكن")), page("أنآتيلهذهالأماكن"))!!.text)
-        assertEquals("تعنين بكيف؟", check.agreed(listOf(net("تعنين الأكيف؟"), picture("تعنين بكيف؟")), page("تعنينبكيف"))!!.text)
-        assertEquals("قلت لك لا تفعل", check.agreed(listOf(net("قلت لا تفعل"), shapes("قلث لك لا تفعل")), page("قلتلكلاتفعل"))!!.text)
+        assertEquals("أن آتي لهذه الأماكن", decided(listOf(net("أن آتي هذه الأماكن"), shapes("ان آتي لهذه الأماكن")), seen("أن آتي لهذه الأماكن")))
+        assertEquals("تعنين بكيف؟", decided(listOf(net("تعنين الأكيف؟"), picture("تعنين بكيف؟")), seen("تعنين بكيف؟")))
+        assertEquals("قلت لك لا تفعل", decided(listOf(net("قلت لا تفعل"), shapes("قلث لك لا تفعل")), seen("قلت لك لا تفعل")))
     }
 
-    /** What the network alone sees is not taken: a letter no reader read is not in the line. */
-    /** «هو عن بوني»: read «هو من» by one look, «هو عن . ني» by another, and left out by the picture's alone. */
-    @Test fun a_word_is_left_out_by_those_who_saw_none() {
-        val y = ids("هوعنبونيشو"); val word = intArrayOf(0, 4, 0, 0); val none = IntArray(0)
-        assertEquals(1, check.stands(ids("بونيشو"), y, word, none))
-        assertEquals(-1, check.stands(y, y, word, none))
-        assertEquals(-1, check.stands(ids("هومنبونيشو"), y, word, none))
-        assertEquals(-1, check.stands(ids("هوعننيشو"), y, word, none))
-        assertEquals("one letter of it speaks for neither", 0, check.stands(ids("هبونيشو"), y, word, none))
-        // one letter for another is no word
-        val z = ids("نعم"); assertEquals(1, check.stands(ids("عم"), z, intArrayOf(0, 1, 0, 0), none)); assertEquals(0, check.stands(ids("لعم"), z, intArrayOf(0, 1, 0, 0), none))
+    @Test fun a_dot_the_shapes_have_is_kept_though_nobody_read_it() {
+        assertEquals("لأمر محرج", decided(listOf(net("لأمر محرح"), shapes("لأمر محرح"), picture("لأمر محرح")), seen("لأمر محرج")))
     }
 
-    @Test fun letters_nobody_read_are_not_taken() {
-        val r = check.agreed(listOf(net("أدعوها"), shapes("أدعوها")), page("ألعوها"))!!
-        assertEquals("أدعوها", r.text); assertTrue(r.changes.isEmpty())
+    /** «هوليا» in a box, a name of the credits on either side of it: the app's reader sees all of the row, and is no judge of a part of it. */
+    @Test fun letters_of_the_credits_do_not_speak_against_a_subtitle() {
+        val looks = listOf(net("Selin\n- هوليا\n- ابتعدي يا جوليزار"), shapes("- هوليا\n- ابتعدي يا جوليزار"), picture("Selin\n- هوليا\nابتعدي يا جوليزار"))
+        assertEquals("هوليا\nابتعدي يا جوليزار", decided(looks, seen("LLLLتلL- هولياLLLLصنا", "- ابتعدي يا جوليزار")).replace("- ", "").removePrefix("Selin\n"))
+        // the credits' row for itself: the name in the box goes and comes whole
+        assertEquals("هوليا\nابتعدي يا جوليزار", decided(looks, seen("LLLLLL هوليا LLLLLLL", "- ابتعدي يا جوليزار")).replace("- ", "").removePrefix("Selin\n"))
+        assertEquals("ابتعدي يا جوليزار", seen("LLLLLL هوليا LLLLLLL", "ابتعدي يا جوليزار").heard.first())
+        assertFalse(seen("LLLLLL هوليا LLLLLLL", "ابتعدي يا جوليزار").pure); assertTrue(seen("ابتعدي يا جوليزار").pure)
+        // a foreign word of the subtitle itself is read by both
+        assertEquals("شاهد Lucky الآن", decided(listOf(net("شاهد Lucky الان"), shapes("شاهد Lucky الان")), seen("شاهد LLLLL الآن")))
     }
 
-    @Test fun tashkeel_and_numbers_stay_in_their_places() {
+    /** Fonts draw «ي» like «ى», or its dots into its bowl: which of the two it is, what Google read says. */
+    @Test fun the_two_forms_of_ya_go_by_what_was_read() {
+        assertEquals("إسمحي لي", decided(listOf(shapes("إسمحي لي"), net("إسمحي لي"), picture("إسمحي لي")), seen("إسمحى لى")))
+        assertTrue(check.alike(ids("إسمحيلي"), ids("إسمحىلى"))); assertFalse(check.alike(ids("علي"), ids("عله"))); assertFalse(check.alike(ids("علي"), ids("علين")))
+        // where the looks are divided, what the shapes show
+        assertEquals("حتى لو", decided(listOf(shapes("حتى لو"), net("حتي لو")), seen("حتى لو")))
+    }
+
+    @Test fun figures_and_foreign_words_keep_their_places() {
+        // several numbers with commas between run from the left together, whichever comma it is: a comma taken for a «٠» is one figure too many
+        assertArrayEquals(check.lettersOf("من فوق ٥٥,٨٧,٨٨"), check.lettersOf("من فوق ٥٥,٨٧،٨٨"))
+        assertEquals("من فوق ٥٥,٨٧،٨٨", decided(listOf(shapes("من فوق ٥٥,٨٧،٨٨"), net("من فوق ٥٥,٨٧،٨٨"), picture("من فوق ٥٥,٨٧٠٨٨")), seen("من فوق ٨٨،٧٨,٥٥")))
         val looks = listOf(net("طربقاً 12 طويلاً"), shapes("طريقا 12 طويلا"))
-        // the look with the right letters, and the other's tashkeel on the word both read
-        assertEquals("طريقا 12 طويلاً", PageReading.whole(check.agreed(looks, page("طريقا21طويلا"))!!.text, looks.map { it.text }))
-        assertEquals("طريقاً 12 طويلاً", check.agreed(listOf(net("طربقاً 12 طويلاً"), picture("طريق 12 طويل")), page("طريقا21طويلا"))!!.text)
-        assertEquals("حقًا يا صديقي", check.agreed(listOf(net("حفًا يا صديقي"), picture("حقا يا صدبقي")), page("حقاياصديقي"))!!.text)
+        val got = decided(looks, seen("طريقا 21 طويلا"))
+        assertArrayEquals(ids("طريقا21طويلا"), check.lettersOf(got))
+        // the other look's tashkeel goes on the words both read
+        assertEquals("طريقا 12 طويلاً", PageReading.whole("طريقا 12 طويلا", looks.map { it.text }))
+        assertEquals("شاهد TV الآن", decided(listOf(net("شاهد TV الان"), shapes("شاهد TV الآن")), seen("شاهد LL الآن")))
     }
 
-    /** A page that lost letters says nothing against a reading that has them; one that shows them speaks for it. */
-    @Test fun a_page_that_lacks_letters_does_not_speak_against_them() {
-        val ys = listOf(ids("ملزمولننخسر"), ids("ولننخسر")); val s = page("ولننخسر")
-        assertTrue("letters of its own shape, and not known to lack any", s.more(ys[0], ys[1], s.worth(ys)) >= -5.0)
-        assertTrue(page("ملزمولننخسر").let { it.more(ys[0], ys[1], it.worth(ys)) } > 5)
+    @Test fun how_far_a_reading_is_from_a_text() {
+        fun d(a: String, b: String) = check.distance(ids(a), ids(b))
+        assertEquals(0.0, d("نعم", "نعم"), 0.0)
+        assertEquals(LetterCheck.DOT, d("محرج", "محرح"), 1e-9)
+        assertEquals(LetterCheck.OTHER, d("النكيف", "النحيف"), 1e-9)
+        assertEquals("a word left out costs less than its letters one by one", LetterCheck.GAP + 2 * LetterCheck.MORE, d("هوعنبوني", "هوبوني".let { "هوبوني" }).let { it + LetterCheck.MORE }, 1e-9)
+        assertEquals(d("هذه", "لهذه"), d("لهذه", "هذه"), 1e-9)
     }
 
-    /** A dot is lost from a page more often than one is added to it: a page without it speaks a little against it, one that has it speaks for it in full. */
-    @Test fun a_dot_that_is_not_there_counts_little() {
-        val bare = ids("لأمرمحرح"); val dotted = ids("لأمرمحرج"); val ys = listOf(bare, dotted)
-        assertEquals(6.0, page("لأمرمحرح").let { it.more(bare, dotted, it.worth(ys)) }, 0.01)
-        assertTrue(page("لأمرمحرج").let { it.more(dotted, bare, it.worth(ys)) } > 12)
-        // the other page and the picture read it so, and it is a word
-        val looks = listOf(shapes("لأمر محرج"), net("لأمر محرح"), picture("لأمر محرج"))
-        LetterCheck.words = Lexicon { if (it in setOf("لأمر", "محرج")) 2 else 0 }
-        assertEquals("لأمر محرج", check.agreed(looks, page("لأمرمحرح"))!!.text)
-        // where nobody read it with a dot, or its page alone shows none and the looks are divided, it stays as it is
-        LetterCheck.words = null
-        assertEquals("لأمر محرح", check.agreed(listOf(shapes("لأمر محرح"), net("لأمر محرج")), page("لأمرمحرح"))!!.text)
-    }
-
-    // ------------------------------------------------------------------ words
-
-    @Test fun a_word_nobody_writes_yields_to_one_that_is() {
-        val real = setOf("هذا", "محرج", "جدا", "أمزج", "أمزح")
-        // the page cannot tell the two apart
-        val s = page("هذامحرججدا", Triple(6, 'ح', 0.5))
-        val looks = listOf(net("هذا محرح جداً"), shapes("هذا محرج جداً"))
-        LetterCheck.words = Lexicon { if (it in real) 2 else 0 }
-        assertEquals("هذا محرج جداً", check.choose(looks, s)!!.look.text)
-        assertEquals("هذا محرج جداً", check.agreed(looks.reversed(), s)!!.text)
-        // both are words: their page decides
-        assertEquals("كنت أمزج", check.choose(listOf(net("كنت أمزح"), shapes("كنت أمزج")), page("كنتأمزج"))!!.look.text)
-        // a name nobody writes, clear on its page, stays
-        assertEquals("هذا كوناتا", check.choose(listOf(net("هذا كوناتا"), picture("هذا جدا")), page("هذاكوناتا"))!!.look.text)
-    }
-
-    @Test fun how_strange_a_line_is() {
-        val words = Lexicon { when (it) { "هذا" -> 2; "منعزل" -> 1; else -> 0 } }
-        assertEquals(0.0, Lexicon.strange("هذا هٰذا!", Lexicon { 2 }), 0.0)
-        assertEquals(5 / 8.0 + 6 / 4.0, Lexicon.strange("هذا منعزل منعزال\nNEWS", words), 1e-9)
-        // tashkeel is no end of a word
-        assertEquals(0.0, Lexicon.strange("هَذَا", words), 0.0)
-    }
-
-    /** The app's own words: written by tools/letters/words.py, read by [WordFilter]. */
-    @Test fun the_apps_words() {
-        val w = WordFilter(File("src/main/assets/nets/words.bin").readBytes())
-        for (t in listOf("هذا", "الأفضل", "نعم", "لماذا", "مرحبا")) assertEquals(t, 2, w.level(t))
-        for (t in listOf("محرج", "الحلوى", "منعزل", "النحيف")) assertTrue(t, w.level(t) > 0)
-        for (t in listOf("محرح", "الأنضل", "لذاء", "تنوز", "النكيف")) assertEquals(t, 0, w.level(t))
+    /** Three looks of one reader that read the same are not three times as much said. */
+    @Test fun looks_of_one_reader_are_one_witness() {
+        val one = check.decide(listOf(net("نعم أنت")), null)!!; val three = check.decide(listOf(net("نعم أنت"), shapes("نعم أنت"), picture("نعم أنت")), null)!!
+        assertEquals(one.text, three.text)
+        val s = seen("نعم أنث")
+        assertEquals(check.decide(listOf(net("نعم أنت")), s)!!.text, check.decide(listOf(net("نعم أنت"), shapes("نعم أنت"), picture("نعم أنت")), s)!!.text)
     }
 
     // ------------------------------------------------------------------ where readings differ
@@ -164,6 +159,17 @@ class LetterCheckTest {
         assertEquals(listOf("" to "ل"), parts("هذه", "لهذه"))
         assertEquals(emptyList<Pair<String, String>>(), parts("نعم", "نعم"))
         assertEquals(listOf("ق" to "ن", "م" to ""), parts("قائمم", "نائم"))
+    }
+
+    // ------------------------------------------------------------------ the language, and the work's letters
+
+    /** Hamza, «ة» and «ى» are left to what is drawn; tashkeel is no letter; a run of dots or figures is one. */
+    @Test fun a_text_as_the_language_takes_it() {
+        assertArrayEquals(Language.classesOf("اهلا بك الى مدرسه"), Language.classesOf("أهلًا بك إلى مدرسة"))
+        assertArrayEquals(Language.classesOf("نعم 1."), Language.classesOf("نعم 2025..."))
+        assertArrayEquals(Language.classesOf("من فوق 1"), Language.classesOf("من فوق ٥٥,٨٧،٨٨"))
+        assertArrayEquals(Language.classesOf("نعم لا"), Language.classesOf("نعم\nلا"))
+        assertFalse(Language.classesOf("نعم").contentEquals(Language.classesOf("نغم")))
     }
 
     @Test fun lines_of_one_colour_are_learned_together() {

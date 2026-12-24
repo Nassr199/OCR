@@ -44,6 +44,40 @@ class Rec(nn.Module):
     def feats(s, x):
         x = s.c2(s.c1(F.pixel_unshuffle(x, 2))); x = s.c4(s.c3(x)); x = s.c6(s.c5(x)); return s.r(F.relu(s.fn(s.f(x))))
     def forward(s, x): return s.h(s.drop(s.feats(x))).squeeze(2).flip(2)          # B × classes × T, the right end first
+class Res(nn.Module):
+    """Two looks around every place, added to what is there."""
+    def __init__(s, c): super().__init__(); s.a = CB(c, c); s.b = CB(c, c, act=False)
+    def forward(s, x): return F.relu(x + s.b(s.a(x)))
+class Beside(nn.Module):
+    """A look along the row, no height left."""
+    def __init__(s, c, k, act): super().__init__(); s.c = nn.Conv2d(c, c, (1, k), padding=(0, k // 2), bias=False); s.n = nn.BatchNorm2d(c); s.act = act
+    def forward(s, x): x = s.n(s.c(x)); return F.relu(x) if s.act else x
+class Around(nn.Module):
+    """Every place of the row looks at its neighbours, and then at all the others."""
+    def __init__(s, d, h, m=2, drop=.05):
+        super().__init__(); s.l = Beside(d, 5, True); s.n1 = nn.LayerNorm(d); s.qkv = nn.Linear(d, 3 * d); s.o = nn.Linear(d, d); s.n2 = nn.LayerNorm(d); s.f1 = nn.Linear(d, m * d); s.f2 = nn.Linear(m * d, d); s.h = h; s.drop = nn.Dropout(drop)
+    def forward(s, x):                                                          # B × d × 1 × T
+        x = x + s.l(x); B, D, _, T = x.shape; y = x.squeeze(2).transpose(1, 2); q, k, v = s.qkv(s.n1(y)).view(B, T, 3, s.h, D // s.h).permute(2, 0, 3, 1, 4)
+        y = y + s.drop(s.o(F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, T, D))); y = y + s.drop(s.f2(F.silu(s.f1(s.n2(y))))); return y.transpose(1, 2).unsqueeze(2)
+class Reader3(nn.Module):
+    """A row of a subtitle in three views at once — the picture in its own colours, the closer's page, the closed shapes' page —, 48 high:
+    for every fourth column the letter that ends there, from the left."""
+    def __init__(s, n, c=(40, 80, 144, 256), depth=3, heads=8, planes=5):
+        super().__init__(); a, b, d, t = c; s.cfg = (tuple(c), depth, heads, planes)
+        s.s1 = CB(4 * planes, a); s.s2 = CB(a, a); s.s3 = CB(a, b, 3, (2, 1)); s.r1 = Res(b); s.s4 = CB(b, d, 3, 2); s.r2 = Res(d); s.r3 = Res(d)
+        s.f = nn.Conv2d(d, t, (6, 3), padding=(0, 1), bias=False); s.fn = nn.BatchNorm2d(t); s.pos = Beside(t, 9, False); s.b = nn.ModuleList([Around(t, heads) for _ in range(depth)]); s.ln = nn.LayerNorm(t); s.head = nn.Linear(t, n)
+    def trunk(s, x): x = s.s2(s.s1(F.pixel_unshuffle(x, 2))); x = s.r1(s.s3(x)); return F.relu(s.fn(s.f(s.r3(s.r2(s.s4(x))))))
+    def rest(s, x, first=False):
+        x = x + s.pos(x); out = lambda x: s.ln(x.squeeze(2).transpose(1, 2)); mid = None
+        for i, b in enumerate(s.b):
+            x = b(x)
+            if first and i == 0: mid = s.head(out(x))
+        return (out(x), mid) if first else out(x)
+    def feats(s, x): return s.rest(s.trunk(x))
+    def forward(s, x, first=False):
+        """[first]: with what the first look along the row says by itself, which is asked for too while it learns."""
+        if not first: return s.head(s.feats(x))
+        y, mid = s.rest(s.trunk(x), True); return s.head(y), mid
 def macs(net, h=160, w=640):
     t = [0]
     def hook(m, i, o): t[0] += m.weight.numel() * o.shape[2] * o.shape[3]

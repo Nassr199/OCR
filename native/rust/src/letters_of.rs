@@ -12,7 +12,7 @@ pub struct Top {
     pub b: Vec<f32>,
 }
 
-/// A line: what was seen at its places (`traits` bytes each, times `by`), and the classes of its letters.
+/// A line: what was seen at its places (`traits` bytes each, less 128, times `by`), and the classes of its letters.
 pub struct Line<'a> {
     pub seen: &'a [u8],
     pub by: f32,
@@ -28,7 +28,7 @@ impl Top {
         let mut x = vec![0f32; f];
         for t in 0..n {
             for (a, b) in x.iter_mut().zip(&seen[t * f..(t + 1) * f]) {
-                *a = *b as f32 * by;
+                *a = (*b as f32 - 128.0) * by;
             }
             let row = &mut out[t * c..(t + 1) * c];
             for (k, o) in row.iter_mut().enumerate() {
@@ -102,7 +102,7 @@ impl Top {
         let mut x = vec![0f32; f];
         for t in 0..n {
             for (a, b) in x.iter_mut().zip(&l.seen[t * f..(t + 1) * f]) {
-                *a = *b as f32 * l.by;
+                *a = (*b as f32 - 128.0) * l.by;
             }
             for k in 0..c {
                 let d = p[t * c + k];
@@ -259,11 +259,11 @@ mod tests {
         // two shapes the network takes for each other: the lines say which is which
         let (c, f) = (3, 4);
         let top = Top { classes: c, traits: f, w: vec![0.0, 0.0, 1.0, 0.0, 1.0, 0.9, 0.0, 0.0, 1.0, 1.1, 0.0, 0.0], b: vec![0.0; 3] };
-        let one = [200u8, 0, 0, 40, 0, 0, 220, 0];
-        let two = [200u8, 90, 0, 0, 0, 0, 220, 0];
-        let lines: Vec<Line> = (0..40).map(|i| if i % 2 == 0 { Line { seen: &one, by: 0.02, letters: &[2] } } else { Line { seen: &two, by: 0.02, letters: &[1] } }).collect();
+        let one = [228u8, 128, 128, 148, 128, 128, 238, 128];
+        let two = [228u8, 173, 128, 128, 128, 128, 238, 128];
+        let lines: Vec<Line> = (0..40).map(|i| if i % 2 == 0 { Line { seen: &one, by: 0.04, letters: &[2] } } else { Line { seen: &two, by: 0.04, letters: &[1] } }).collect();
         let now = top.learn(&lines, 120, 16, 0.03, 0.0);
-        let (p, q) = (now.speak(&one, 0.02), now.speak(&two, 0.02));
+        let (p, q) = (now.speak(&one, 0.04), now.speak(&two, 0.04));
         assert!(p[2] > p[1] && q[1] > q[2], "{p:?} {q:?}");
         assert!(top.learn(&[], 5, 4, 0.1, 0.0).w == top.w);
     }

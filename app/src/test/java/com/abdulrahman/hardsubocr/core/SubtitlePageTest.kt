@@ -410,10 +410,10 @@ class SubtitlePageTest {
     @Test
     fun two_looks_that_agree_are_enough() {
         val px = ground(); line(px)
-        val r = Reader(px, mapOf(PAGE to shown("شكرا لك"), PICTURE to shown("شكراً لك")))
+        val r = Reader(px, mapOf(BARE to shown("شكرا لك"), PICTURE to shown("شكراً لك")))
         val got = r.read()!!
-        assertEquals("شكراً لك", got.text); assertTrue(got.sure); assertNull(got.again)
-        assertEquals(setOf(PAGE, PICTURE), r.asked.toSet()); assertEquals(2, r.asked.size)
+        assertEquals("شكراً لك", got.text); assertTrue(got.sure); assertTrue(got.witnesses.isEmpty())
+        assertEquals(setOf(BARE, PICTURE), r.asked.toSet()); assertEquals(2, r.asked.size)
     }
 
     @Test
@@ -423,6 +423,7 @@ class SubtitlePageTest {
         val r = Reader(px, mapOf(PAGE to shown("كيف قون"), PICTURE to shown("كيف قرن"), BARE to shown("كيف قون")))
         val got = r.read()!!
         assertEquals("كيف قون", got.text); assertTrue(got.sure)
+        assertEquals("all that was read of it is told", 3, got.witnesses.size); assertTrue(("الصورة" to "كيف قرن") in got.witnesses)
         assertEquals(listOf(PAGE, PICTURE, BARE).sorted(), r.asked.sorted())
         // a page nobody reads: the picture's word, and it is not sure
         val got2 = Reader(px, mapOf(PAGE to answer(), PICTURE to shown("همم"), BARE to answer())).read()!!
@@ -473,7 +474,7 @@ class SubtitlePageTest {
 
     /** 3.0.52: two letters one page alone showed, and no word, are a stroke of the scene; a short word is a subtitle. */
     @Test fun strokes_of_the_scene_are_no_subtitle() {
-        fun looks(shapes: String, net: String, picture: String) = listOf(LetterCheck.Look(shapes, LetterCheck.Look.SHAPES), LetterCheck.Look(net, LetterCheck.Look.NET), LetterCheck.Look(picture, LetterCheck.Look.PICTURE))
+        fun looks(shapes: String, net: String, picture: String) = listOf(LetterCheck.Look(shapes, Sheaf.SHAPES), LetterCheck.Look(net, Sheaf.NET), LetterCheck.Look(picture, Sheaf.PICTURE))
         fun stroke(t: String, l: List<LetterCheck.Look>, shown: Double = -0.3) = PageReading.stroke(t, l) { shown }
         assertTrue(stroke("ات", looks("ات", "", "")))
         assertTrue("foreign text beside it", stroke("دا\nTV TOKYO", looks("دا\nTV TOKYO", "TV TOKYO", "TV TOKYO")))
@@ -483,5 +484,16 @@ class SubtitlePageTest {
         assertTrue("a word its page does not show", stroke("ان", looks("ان", "", ""), -3.4))
         assertFalse(stroke("نعم", looks("نعم", "", ""), -3.4))
         assertFalse(stroke("", looks("", "", "")))
+    }
+
+    /** The mark a line ends with is as the app's own reader sees it, one for another; other stops are left as they were read. */
+    @Test
+    fun the_mark_a_line_ends_with() {
+        assertEquals("حسنا, لنبدأ!", PageReading.ended("حسنا, لنبدأ:", "حسنا, لنبدأ!"))
+        assertEquals("نعم!", PageReading.ended("نعم؟", "نعم !"))
+        assertEquals("لماذا؟", PageReading.ended("لماذا.", "لماذا؟"))
+        // the same mark, several of them, dots, none, or no word of the reader's: as it was read
+        for ((t, seen) in listOf("لماذا؟" to "لماذا؟", "لماذا?" to "لماذا؟", "لا!!" to "لا؟", "لا..." to "لا!", "لا" to "لا!", "لا؟" to "لا", "لا؟" to "لا؛", "لا؟" to null, "!" to "؟", "" to "لا!"))
+            assertEquals(t, PageReading.ended(t, seen))
     }
 }
