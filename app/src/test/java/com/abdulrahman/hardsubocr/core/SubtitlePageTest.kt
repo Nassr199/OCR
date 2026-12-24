@@ -485,4 +485,15 @@ class SubtitlePageTest {
         assertFalse(stroke("نعم", looks("نعم", "", ""), -3.4))
         assertFalse(stroke("", looks("", "", "")))
     }
+
+    /** The mark a line ends with is as the app's own reader sees it, one for another; other stops are left as they were read. */
+    @Test
+    fun the_mark_a_line_ends_with() {
+        assertEquals("حسنا, لنبدأ!", PageReading.ended("حسنا, لنبدأ:", "حسنا, لنبدأ!"))
+        assertEquals("نعم!", PageReading.ended("نعم؟", "نعم !"))
+        assertEquals("لماذا؟", PageReading.ended("لماذا.", "لماذا؟"))
+        // the same mark, several of them, dots, none, or no word of the reader's: as it was read
+        for ((t, seen) in listOf("لماذا؟" to "لماذا؟", "لماذا?" to "لماذا؟", "لا!!" to "لا؟", "لا..." to "لا!", "لا" to "لا!", "لا؟" to "لا", "لا؟" to "لا؛", "لا؟" to null, "!" to "؟", "" to "لا!"))
+            assertEquals(t, PageReading.ended(t, seen))
+    }
 }

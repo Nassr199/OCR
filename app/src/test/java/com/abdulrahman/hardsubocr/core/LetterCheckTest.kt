@@ -73,8 +73,8 @@ class LetterCheckTest {
     @Test fun the_reading_the_shapes_show_is_kept() {
         val looks = listOf(net("أم النكيف، هو"), shapes("أم النحيف، هو"), picture("أم النكيف، هو"))
         assertEquals("أم النحيف، هو", decided(looks, seen("أم النحيف، هو")))
-        // without the reader: the reading most of the looks have
-        assertEquals("أم النكيف، هو", decided(looks, null))
+        // without the reader: the reading most of the looks have, by what they are worth
+        assertEquals("أم النكيف، هو", decided(listOf(net("أم النحيف، هو"), shapes("أم النكيف، هو"), picture("أم النكيف، هو")), null))
         assertNull(check.decide(listOf(net(""), picture("...")), null))
         // nothing was read by the looks: what the reader sees is all there is
         assertEquals("همم", decided(listOf(net(""), picture("")), seen("همم")))
@@ -164,6 +164,7 @@ class LetterCheckTest {
     @Test fun a_text_as_the_language_takes_it() {
         assertArrayEquals(Language.classesOf("اهلا بك الى مدرسه"), Language.classesOf("أهلًا بك إلى مدرسة"))
         assertArrayEquals(Language.classesOf("نعم 1."), Language.classesOf("نعم 2025..."))
+        assertArrayEquals(Language.classesOf("من فوق 1"), Language.classesOf("من فوق ٥٥,٨٧،٨٨"))
         assertArrayEquals(Language.classesOf("نعم لا"), Language.classesOf("نعم\nلا"))
         assertFalse(Language.classesOf("نعم").contentEquals(Language.classesOf("نغم")))
     }

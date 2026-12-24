@@ -366,17 +366,20 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         // a subtitle over the names of a film's credits: where they stand on one row, what the app's reader makes of it is no measure
         val speech = seen?.let { s -> val f = s.foreign; if (f < 3 || read.isEmpty() || f <= 2 * read.maxOf { r -> r.second.count { it == latin } }) s else s.butForeign() }
         val known = read.map { it.first to arabic(it.second) }.filter { it.second.isNotEmpty() }
-        val texts = LinkedHashMap<List<Int>, Candidate>(); var clearest = Double.NEGATIVE_INFINITY
+        val texts = LinkedHashMap<List<Int>, Candidate>(); var clearest = Double.NEGATIVE_INFINITY; val were = read.mapTo(HashSet()) { it.second.asList() }
         fun of(text: String): Candidate? { val y = lettersOf(text); val k = y.asList(); return if (y.isEmpty() || k in texts) null else Candidate(text, y, k).also { texts[k] = it } }
-        /** How far below the text the app's reader sees most clearly this one is. It may be quite wrong somewhere, too: beyond [MOST_SHAPES] more counts for little. */
-        fun shown(c: Candidate): Double { val d = clearest - c.shape; return -BY_SHAPES * (if (d <= MOST_SHAPES) d else MOST_SHAPES + (d - MOST_SHAPES) * BEYOND) }
+        /** What the app's reader sees of this text, beside what it sees of the clearest of those that were read. A text may be quite wrong somewhere, too: beyond [MOST_SHAPES] more counts for little. */
+        fun shown(c: Candidate): Double { val d = c.shape - clearest; val m = Math.abs(d); return Math.signum(d) * BY_SHAPES * (if (m <= MOST_SHAPES) m else MOST_SHAPES + (m - MOST_SHAPES) * BEYOND) }
+        // the language is asked of the letters: every text with the spaces and stops of one of them
+        val frame = read.maxByOrNull { WORTH[it.first.of] }?.first?.text
+        fun framed(c: Candidate): String = frame?.let { onto(it, c.text) }?.takeIf { lettersOf(it).contentEquals(c.y) } ?: c.text
         fun sum(c: Candidate) = shown(c) + c.read + c.said
         fun weigh(new: List<Candidate>) {
-            for (c in new) { c.shape = speech?.score(c.ours) ?: 0.0; clearest = maxOf(clearest, c.shape); c.read = explained(c, known) }
+            for (c in new) { c.shape = speech?.score(c.ours) ?: 0.0; if (c.key in were || were.isEmpty()) clearest = maxOf(clearest, c.shape); c.read = explained(c, known) }
             // the language is asked of those that are in question alone
             val most = texts.values.maxOf { shown(it) + it.read }
             val asked = new.filter { shown(it) + it.read > most - IN_QUESTION }
-            val said = language?.likely(asked.map { it.text })
+            val said = language?.likely(asked.map { framed(it) })
             for (c in new) c.said = -FAR
             asked.forEachIndexed { i, c -> c.said = if (said == null) 0.0 else BY_LANGUAGE * (said[i] + USUAL * c.y.size) }
         }
@@ -459,11 +462,15 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** What a row costs that is taken for another text of the picture (natural logarithm). */
         @JvmField var OTHER_ROW = -9.0
         /** What the shapes' word is worth, and the language's, beside that of what was read; and from where on what the shapes say against a text counts for little. */
-        @JvmField var BY_SHAPES = 0.6; @JvmField var BY_LANGUAGE = 0.15; @JvmField var MOST_SHAPES = 8.0; @JvmField var BEYOND = 0.15
+        @JvmField var BY_SHAPES = 0.65; @JvmField var BY_LANGUAGE = 0.15; @JvmField var MOST_SHAPES = 10.0; @JvmField var BEYOND = 0.15
         /** What a letter costs on the average in a subtitle, by the language network: so that a longer text is not the less likely for its length. */
         @JvmField var USUAL = 2.0
-        /** What each kind of look is worth ([Sheaf]): the networks' page, without its tashkeel; the closed shapes' page, without its tashkeel; the picture; either page with its letters put upright. */
-        @JvmField var WORTH = doubleArrayOf(0.8, 0.5, 0.6, 1.0, 0.5, 0.7, 0.9)
+        /**
+         * What each kind of look is worth ([Sheaf]): the networks' page, without its tashkeel; the closed shapes' page, without its
+         * tashkeel; the picture; either page with its letters put upright. A stroke of the scene that touches a letter, or lies
+         * where its dot would be, is on the networks' page more often than on the other.
+         */
+        @JvmField var WORTH = doubleArrayOf(0.4, 0.25, 0.6, 1.0, 0.5, 0.36, 0.9)
         /** What a look's error costs ([distance]): a dot or a hamza, another letter, letters left out or added and each more of them; the most a look says against a text; and how easily one look is enough. */
         @JvmField var DOT = 2.4; @JvmField var OTHER = 4.6; @JvmField var GAP = 3.6; @JvmField var MORE = 1.0; @JvmField var MOST = 16.0; @JvmField var EASE = 1.6
         private const val IN_QUESTION = 9.0; private const val TOGETHER = 9; private const val ROUNDS = 5
@@ -518,10 +525,11 @@ class Language(private val net: Long) {
             for ((c, q) in listOf("أإآ" to 'ا', "ى" to 'ي', "ة" to 'ه', "0123456789٠١٢٣٤٥٦٧٨٩%" to '0', "….:*" to '.', "،,؛" to '،', "؟?" to '؟', "-~/" to '-', "\"«»()" to '"')) for (x in c) m[x] = m[q]!!
         }
 
-        /** [text] as the network takes it: a run of dots, of figures, of foreign letters is one. */
+        /** [text] as the network takes it: a run of dots, of figures (a number's commas and points among them), of foreign letters is one. */
         internal fun classesOf(text: String): ByteArray {
-            val out = java.io.ByteArrayOutputStream(); var last = -1
-            for (c in PageReading.ours(text)) {
+            val out = java.io.ByteArrayOutputStream(); var last = -1; val t = PageReading.ours(text)
+            for ((i, c) in t.withIndex()) {
+                if (c in ".,،٫٬:/" && i > 0 && t[i - 1].isDigit() && t.getOrNull(i + 1)?.isDigit() == true) continue
                 val d = if (c == '\n') ' ' else if (c in 'a'..'z' || c in 'A'..'Z') 'L' else c
                 val k = OF[d] ?: continue
                 if (k == last && LETTERS[k - 1] in "0L. -!") continue
