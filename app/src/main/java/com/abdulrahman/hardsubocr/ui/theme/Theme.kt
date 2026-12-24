@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -20,6 +21,18 @@ val Teal = Color(0xFF5FD4C4)
 val Amber = Color(0xFFF2B544)
 val Good = Color(0xFF4CC38A)
 val Bad = Color(0xFFFF7A6E)
+
+/**
+ * 3.0.55: the three as writing and small marks. They are made for a dark ground; on a light one the same hues are deeper, so
+ * that a warning is read there as well as it is seen.
+ */
+val Color.ink: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) this else when (this) {
+        Amber -> Color(0xFF8A5800)
+        Good -> Color(0xFF137A48)
+        Bad -> Color(0xFFC03A2E)
+        else -> this
+    }
 
 /**
  * Every text of the app in Thmanyah Sans: titles and big numbers (display, headline, title) in Bold

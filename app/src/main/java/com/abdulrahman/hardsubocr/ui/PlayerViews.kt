@@ -98,21 +98,45 @@ import kotlin.math.roundToInt
 // the subtitle on it (moved with a finger, sized with two), the seek bar (the picture follows the finger)
 // and the transport.
 
-/** A player for [uri] while it is shown, or why there is none (no mpv on this device, say). */
+/** A player for a place on the screen, or why there is none (no mpv on this device, say). */
 @Stable
-class PlayerSlot(val player: MpvPlayer?, val problem: String?)
+class PlayerSlot(made: MpvPlayer?, why: String?) {
+    private var made by mutableStateOf(made)
+    private var why by mutableStateOf(why)
+    /** 3.0.55: mpv is made away from the screen's thread: that it cannot run here is known a moment later. */
+    val player: MpvPlayer? get() = made?.takeIf { it.failed == null }
+    val problem: String? get() = why ?: made?.failed
+    internal fun begin(ctx: android.content.Context) { val (p, no) = MpvPlayer.create(ctx); made = p; why = no }
+    /** The player is let go; the place stays, for another ([begin]). */
+    fun release() { made?.release(); made = null }
+}
 
+/** [from]: where in the video it opens, in seconds, asked for when it is opened. */
 @Composable
-fun rememberPlayer(uri: Uri?): PlayerSlot? {
+fun rememberPlayer(uri: Uri?, from: () -> Double = { 0.0 }): PlayerSlot? {
     if (uri == null) return null
     val ctx = LocalContext.current
     val slot = remember {
         val (p, why) = MpvPlayer.create(ctx)
         PlayerSlot(p, why)
     }
-    DisposableEffect(slot) { onDispose { slot.player?.release() } }
-    LaunchedEffect(slot, uri) { slot.player?.load(uri) }
+    DisposableEffect(slot) { onDispose { slot.release() } }
+    LaunchedEffect(slot, uri) { slot.player?.load(uri, from()) }
     return slot
+}
+
+/**
+ * 3.0.55: the player of a page that is made before it is asked for ([SlideStack]): there while that page is the one shown, let go
+ * when it has gone. Apart from the page, so that the page is not made over again for it: only what shows the player is.
+ */
+@Composable
+fun PlayerWhileShown(slot: PlayerSlot, uri: Uri?, from: () -> Double) {
+    val ctx = LocalContext.current
+    val here = LocalTabShown.current
+    DisposableEffect(slot, here, uri) {
+        if (here && uri != null) { slot.begin(ctx); slot.player?.load(uri, from()) }
+        onDispose { slot.release() }
+    }
 }
 
 /**
@@ -155,7 +179,7 @@ fun VideoBox(
                                         surface = null
                                         return true
                                     }
-                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = player.drawn()
                                 }
                             }
                         },
