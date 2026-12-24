@@ -112,7 +112,7 @@ class PageReader(
         val first = all[0].text; val seen = speech?.heard?.firstOrNull()?.let { check.lettersOf(it) }
         // settled: both pages read as the app's reader sees the line, «ى» or «ي» as each other; without it, as each other; of one page alone the picture may be read worse
         val same = PageReading.letters(first).isNotEmpty() && !rowLeft &&
-            (if (seen != null) all.all { !two && it.of == Sheaf.PICTURE || check.lettersOf(it.text).let { y -> check.alike(seen, y) && y.contentEquals(check.lettersOf(first)) } } else PageReading.same(first, all[1].text))
+            (if (seen != null) all.all { !two && it.of == Sheaf.PICTURE || check.lettersOf(it.text).let { y -> check.alike(seen, y) && y.contentEquals(check.lettersOf(first)) } } else PageReading.same(first, all[1].text) && PageReading.figures(first) == PageReading.figures(all[1].text))
         var lost = false
         if (!same) {
             // the picture, and each page once more: its letters put upright, if they lean, or its tashkeel on it or not; a page of which nothing was read, by itself
@@ -156,7 +156,7 @@ class PageReader(
         }
         // (the app's reader is here and sees no letter at all: the page does not show it)
         fun shown(): Double = if (letters == null) 0.0 else speech?.takeIf { it.heard.isNotEmpty() }?.let { s -> check.lettersOf(chosen).let { s.score(it) / (it.size + 2) } } ?: -9.0
-        val text = if (!m.found && !same && PageReading.stroke(chosen, all, ::shown)) "" else PageReading.whole(chosen, all.map { it.text })
+        val text = if (!m.found && !same && PageReading.stroke(chosen, all, ::shown)) "" else PageReading.ended(PageReading.whole(chosen, all.map { it.text }), speech?.heard?.firstOrNull())
         val said = if (same) emptyList() else witnesses(all, speech)
         if (!same) tell(name, said, less, text)
         val any = PageReading.letters(text).isNotEmpty()
@@ -251,6 +251,9 @@ object PageReading {
 
     /** The lines of [t] that can be the subtitle's: a line with no Arabic letter is another text of the picture, and is not kept ([Cleaner]). */
     fun ours(t: String): String = if ('\n' !in t || !ArabicText.hasArabic(t)) t else t.split('\n').filter { ArabicText.hasArabic(it) }.joinToString("\n")
+
+    /** The figures of [t], in the order they are written. */
+    fun figures(t: String): String = ours(t).filter { it.isDigit() }.map { Character.getNumericValue(it) }.joinToString("")
 
     /** Two readings of the same words. */
     fun same(a: String, b: String): Boolean = letters(a) == letters(b)
@@ -401,6 +404,17 @@ object PageReading {
         val out = StringBuilder(); var at = 0
         for ((i, m) in words.withIndex()) { out.append(best, at, m.range.first).append(now[i]); at = m.range.last + 1 }
         return out.append(best, at, best.length).toString()
+    }
+
+    /**
+     * [text] with the mark its line ends with as the app's reader has [seen] it: a reader of text now and then writes «:» or
+     * «؟» for «!», and «.» for «؟». Only one such mark for another: what the app's reader makes of other stops is no measure.
+     */
+    fun ended(text: String, seen: String?): String {
+        fun last(t: String): Int { val i = t.indexOfLast { !it.isWhitespace() }; return if (i > 0 && t[i] in "!؟?:." && t[i - 1] !in STOPS) i else -1 }
+        val i = last(text); val j = last(seen ?: ""); if (i < 0 || j < 0) return text
+        val c = if (seen!![j] == '?') '؟' else seen[j]
+        return if ((c == '!' || c == '؟') && c != text[i] && !(c == '؟' && text[i] == '?')) text.substring(0, i) + c + text.substring(i + 1) else text
     }
 
     private const val STOPS = ".,،!؟?:؛…"
