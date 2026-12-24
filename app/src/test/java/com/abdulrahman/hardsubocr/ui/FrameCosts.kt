@@ -132,6 +132,56 @@ class FrameCosts {
         way("over", turns = 60, back = { go(Tab.EXTRACT) }) { go(to) }
     }
 
+    /** A line opened and closed over and over, and the next one after it, for a profiler. */
+    @Test fun line() = open { vm, go ->
+        lines(vm, pictures = true)
+        rule.runOnUiThread { go(Tab.EDITOR) }; rule.mainClock.advanceTimeBy(1_500)
+        way("a line opened", frames = 30, turns = 40, back = { vm.editor.selected = null }) { vm.editor.selected = 2 }
+        rule.runOnUiThread { vm.editor.selected = 2 }; repeat(30) { frame(rule.activity.window.decorView) }
+        way("next line", frames = 30, turns = 40, back = { vm.editor.selected = 2 }) { vm.editor.selected = 3 }
+    }
+
+    private fun click(text: String) { rule.onAllNodesWithText(text).onFirst().performClick() }
+    private fun clickMark(d: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d)).onFirst().performClick() }
+
+    /** Like [way], for steps that are touches (made on this thread). */
+    private fun touched(name: String, frames: Int = 40, turns: Int = 9, back: () -> Unit, there: () -> Unit) {
+        val v = rule.activity.window.decorView
+        val go = ArrayList<List<Cost>>(); val ret = ArrayList<List<Cost>>()
+        repeat(turns) { there(); go += List(frames) { frame(v) }; back(); ret += List(frames) { frame(v) } }
+        say(name, go); say("$name (back)", ret)
+    }
+
+    @Test fun pages() = open { vm, go ->
+        rule.runOnUiThread { go(Tab.SETTINGS) }; rule.mainClock.advanceTimeBy(1_500)
+        touched("a settings page", back = { clickMark("رجوع") }) { click("الفيديو") }
+    }
+
+    @Test fun cards() = open { vm, go ->
+        touched("the engine's card", back = { click("محرك القراءة") }) { click("محرك القراءة") }
+    }
+
+    @Test fun sheet() = open { vm, go ->
+        lines(vm, pictures = false)
+        rule.runOnUiThread { go(Tab.EDITOR) }; rule.mainClock.advanceTimeBy(1_500)
+        touched("the tools sheet", back = { clickMark("إغلاق") }) { clickMark("المزيد") }
+        touched("the sync page", back = { clickMark("رجوع") }) { rule.runOnUiThread { vm.syncOnOpen = true } }
+    }
+
+    @Test fun progress() = open { vm, go ->
+        fun at(k: Int) = JobState.Running(com.abdulrahman.hardsubocr.job.Progress(
+            title = "الحلقة 12", phase = "المرحلة 2 من 2 · قراءة النصوص بـ Google Lens", fraction = 0.4f + k / 2000f, done = 300 + k, total = 996, ok = 290 + k, empty = 7, failed = 1,
+            cached = 0, retries = 2, speed = 9.4, etaSec = 72.0, unitIndex = 0, unitCount = 1, decodeFraction = 1f,
+            log = List(120) { n -> com.abdulrahman.hardsubocr.job.LogLine(10_000L + k - n, "✓ 0_12_04_310__0_12_06_120  ←  هذا سطر من الترجمة رقمه ${k - n}") },
+            elapsedSec = 60.0 + k / 5.0, frames = 64410, framesPerSec = 238.0, subtitlesFound = 996, stage = 2))
+        rule.runOnUiThread { JobManager.preview(at(0)); go(Tab.PROCESS) }; rule.mainClock.advanceTimeBy(1_500)
+        val v = rule.activity.window.decorView
+        var k = 0
+        val all = List(40) { rule.runOnUiThread { JobManager.preview(at(++k)) }; List(12) { frame(v) } }
+        say("a job's progress", all)
+        rule.runOnUiThread { JobManager.preview(JobState.Idle) }
+    }
+
     @Test fun tabs() = open { vm, go ->
         lines(vm, pictures = true)
         way("extract -> settings", back = { go(Tab.EXTRACT) }) { go(Tab.SETTINGS) }
