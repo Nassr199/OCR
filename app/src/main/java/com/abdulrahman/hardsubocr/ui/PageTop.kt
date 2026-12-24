@@ -34,7 +34,8 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 //
 // 3.0.55: a page goes on under the phone's status bar and fades away there (softTop), and its title never leaves: large over
 // the page at rest, it goes up as the page does and grows small, and stays at the top. All of it follows the page itself, by
-// the pixel: nothing plays on its own, so nothing is late and nothing jumps when the finger turns back.
+// the pixel: nothing plays on its own, so nothing is late and nothing jumps when the finger turns back. (The first tab has the
+// app's name for a title, which says nothing once the page has been read past: it goes up with the page and is gone.)
 
 /** The line the small title stands on, under the phone's status bar. */
 internal val SMALL_TOP = 44.dp
@@ -47,42 +48,40 @@ internal val LARGE_TOP = 72.dp
 internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 1e6f else firstVisibleItemScrollOffset.toFloat()
 internal fun ScrollState.gone(): Float = value.toFloat()
 
-/** The page's content fades away under its title's line ([line] high) and the phone's status bar: gone before it reaches the title. */
+/** The page's content fades away under its title's line ([line] high) and the phone's status bar: gone before it reaches the title, with room between them. */
 fun Modifier.underTop(statusBar: Dp, line: Dp, gone: () -> Float): Modifier =
-    softTop(statusBar + line + 24.dp, clear = statusBar + line * 0.76f) { gone() / 60f }
+    softTop(statusBar + line + 26.dp, clear = statusBar + line - 6.dp) { gone() / 60f }
 
 /** A page with no title of its own over it (the second of two side by side): only the phone's status bar is kept clear. */
 fun Modifier.underStatus(statusBar: Dp, gone: () -> Float): Modifier =
     if (statusBar <= 0.dp) this else softTop(statusBar + 10.dp, clear = statusBar * 0.55f) { gone() / 60f }
 
 /**
- * A page's title: at rest large, [at] below the status bar and [from] the edge; as the page goes up by [over] it comes to the
- * middle of the small line, [start] from the edge, growing small on the way.
+ * A page's title: at rest large, [at] below the status bar; as the page goes up by [over] it comes to the middle of the small
+ * line, growing small on the way.
  */
 @Composable
-fun PageTitle(title: String, statusBar: Dp, gone: () -> Float, modifier: Modifier = Modifier, start: Dp = 20.dp, from: Dp = start, at: Dp = 12.dp, over: Dp = 48.dp) {
+fun PageTitle(title: String, statusBar: Dp, gone: () -> Float, modifier: Modifier = Modifier, start: Dp = 20.dp, at: Dp = 12.dp, over: Dp = 48.dp) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Text(
         swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .padding(start = from, end = 16.dp, top = statusBar + at)
+            .padding(start = start, end = 16.dp, top = statusBar + at)
             .graphicsLayer {
                 val p = (gone() / over.toPx()).coerceIn(0f, 1f)
                 val k = 1f - p * (1f - SMALL / 27f)
                 scaleX = k; scaleY = k
                 transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
                 translationY = (SMALL_TOP.toPx() / 2 - (at.toPx() + size.height / 2)) * p
-                translationX = (if (rtl) 1f else -1f) * (from - start).toPx() * p
             }
             .semantics { heading() }
     )
 }
 private const val SMALL = 18f
 
-/** A tab's title over its list ([TabHeader] keeps its place there): it goes and stays as [PageTitle] does. [logo]: the app's mark stands before it. */
+/** A tab's title over its list ([TabHeader] keeps its place there): it goes and stays as [PageTitle] does. */
 @Composable
-fun TabTitle(title: String, statusBar: Dp, list: LazyListState, logo: Boolean = false) =
-    PageTitle(title, statusBar, { list.gone() }, Modifier.reveal(0), from = if (logo) 86.dp else 20.dp, at = 14.dp)
+fun TabTitle(title: String, statusBar: Dp, list: LazyListState) = PageTitle(title, statusBar, { list.gone() }, Modifier.reveal(0), at = 14.dp)
 
 /** A page's title on one line with the way back; it stays. */
 @Composable

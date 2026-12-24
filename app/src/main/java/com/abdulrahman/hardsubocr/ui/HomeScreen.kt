@@ -175,7 +175,7 @@ fun ExtractTab(
     )
     val header: LazyListScope.() -> Unit = {
         item(key = "header") {
-            TabHeader("HardSub OCR", "استخراج الترجمة العربية المدمجة", logo = true, modifier = Modifier.reveal(0), titleOver = true)
+            TabHeader("HardSub OCR", "استخراج الترجمة العربية المدمجة", logo = true, modifier = Modifier.reveal(0))
         }
         item(key = "crash") {
             AnimatedVisibility(visible = vm.lastErrorReport != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
@@ -252,16 +252,13 @@ fun ExtractTab(
         val first = androidx.compose.foundation.lazy.rememberLazyListState()
         val second = androidx.compose.foundation.lazy.rememberLazyListState()
         Row(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                LazyColumn(
-                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { first.gone() },
-                    state = first,
-                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-                ) {
-                    header()
-                    deck(listOf(0, 2))
-                }
-                TabTitle("HardSub OCR", chrome.top, first, logo = true)
+            LazyColumn(
+                Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { first.gone() },
+                state = first,
+                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+            ) {
+                header()
+                deck(listOf(0, 2))
             }
             LazyColumn(
                 Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { second.gone() },
@@ -275,16 +272,13 @@ fun ExtractTab(
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             FoldsBar(list)
-            Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
-                LazyColumn(
-                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() }.imePadding(),
-                    state = list,
-                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-                ) {
-                    header()
-                    deck(listOf(0, 1, 2))
-                }
-                TabTitle("HardSub OCR", chrome.top, list, logo = true)
+            LazyColumn(
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underStatus(chrome.top) { list.gone() }.imePadding(),
+                state = list,
+                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+            ) {
+                header()
+                deck(listOf(0, 1, 2))
             }
         }
     }
