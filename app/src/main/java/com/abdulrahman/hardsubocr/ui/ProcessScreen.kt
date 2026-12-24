@@ -57,8 +57,13 @@ import java.util.Locale
  * scrolling on its own.
  */
 @Composable
-fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
+fun ProcessTab(vm: MainViewModel, now: JobState, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
     val context = LocalContext.current
+    // 3.0.55: behind another tab it does not follow the job's every tick, only whether one runs
+    val inView = LocalTabShown.current
+    val held = remember { arrayOf(now) }
+    if (inView || now::class != held[0]::class) held[0] = now
+    val state = held[0]
     val chrome = LocalChrome.current
     var logFilter by rememberSaveable { mutableStateOf(LogFilter.ALL) }
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }
@@ -87,7 +92,7 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
     }
 
     val header: LazyListScope.() -> Unit = {
-        item(key = "header") { TabHeader("المعالجة", subtitle, status, modifier = Modifier.reveal(0)) }
+        item(key = "header") { TabHeader("المعالجة", subtitle, status, modifier = Modifier.reveal(0), titleOver = true) }
     }
     val main: LazyListScope.() -> Unit = {
         item(key = "state") {
@@ -127,10 +132,15 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
     // 3.0.54: the log stands beside the dashboard only when there is one to show, and fills the height of the screen
     if (chrome.twoPane && hasLog) {
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-            LazyColumn(
-                Modifier.weight(0.46f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-            ) { header(); main() }
+            Box(Modifier.weight(0.46f).fillMaxHeight()) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                ) { header(); main() }
+                TabTitle("المعالجة", chrome.top, list)
+            }
             LogPane(
                 log, logFilter, { logFilter = it },
                 Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 14.dp, bottom = chrome.bottom - 4.dp, end = 16.dp)
@@ -140,11 +150,14 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             FoldsBar(list)
-            LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
-                state = list,
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-            ) { header(); main(); logs() }
+            Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                ) { header(); main(); logs() }
+                TabTitle("المعالجة", chrome.top, list)
+            }
         }
     }
 }

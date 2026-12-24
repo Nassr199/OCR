@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -135,14 +134,15 @@ class FrameCosts {
     /** A line opened and closed over and over, and the next one after it, for a profiler. */
     @Test fun line() = open { vm, go ->
         lines(vm, pictures = true)
-        rule.runOnUiThread { go(Tab.EDITOR) }; rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnUiThread { go(Tab.EDITOR) }; settle()
         way("a line opened", frames = 30, turns = 40, back = { vm.editor.selected = null }) { vm.editor.selected = 2 }
         rule.runOnUiThread { vm.editor.selected = 2 }; repeat(30) { frame(rule.activity.window.decorView) }
         way("next line", frames = 30, turns = 40, back = { vm.editor.selected = 2 }) { vm.editor.selected = 3 }
     }
 
-    private fun click(text: String) { rule.onAllNodesWithText(text).onFirst().performClick() }
-    private fun clickMark(d: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d)).onFirst().performClick() }
+    private fun settle() = repeat(90) { frame(rule.activity.window.decorView) }
+    private fun click(text: String) { rule.onAllNodesWithText(text).onFirst().performSemanticsAction(SemanticsActions.OnClick) }
+    private fun clickMark(d: String) { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(d) and androidx.compose.ui.test.hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick) }
 
     /** Like [way], for steps that are touches (made on this thread). */
     private fun touched(name: String, frames: Int = 40, turns: Int = 9, back: () -> Unit, there: () -> Unit) {
@@ -153,7 +153,7 @@ class FrameCosts {
     }
 
     @Test fun pages() = open { vm, go ->
-        rule.runOnUiThread { go(Tab.SETTINGS) }; rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnUiThread { go(Tab.SETTINGS) }; settle()
         touched("a settings page", back = { clickMark("رجوع") }) { click("الفيديو") }
     }
 
@@ -163,7 +163,7 @@ class FrameCosts {
 
     @Test fun sheet() = open { vm, go ->
         lines(vm, pictures = false)
-        rule.runOnUiThread { go(Tab.EDITOR) }; rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnUiThread { go(Tab.EDITOR) }; settle()
         touched("the tools sheet", back = { clickMark("إغلاق") }) { clickMark("المزيد") }
         touched("the sync page", back = { clickMark("رجوع") }) { rule.runOnUiThread { vm.syncOnOpen = true } }
     }
@@ -174,7 +174,7 @@ class FrameCosts {
             cached = 0, retries = 2, speed = 9.4, etaSec = 72.0, unitIndex = 0, unitCount = 1, decodeFraction = 1f,
             log = List(120) { n -> com.abdulrahman.hardsubocr.job.LogLine(10_000L + k - n, "✓ 0_12_04_310__0_12_06_120  ←  هذا سطر من الترجمة رقمه ${k - n}") },
             elapsedSec = 60.0 + k / 5.0, frames = 64410, framesPerSec = 238.0, subtitlesFound = 996, stage = 2))
-        rule.runOnUiThread { JobManager.preview(at(0)); go(Tab.PROCESS) }; rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnUiThread { JobManager.preview(at(0)); go(Tab.PROCESS) }; settle()
         val v = rule.activity.window.decorView
         var k = 0
         val all = List(40) { rule.runOnUiThread { JobManager.preview(at(++k)) }; List(12) { frame(v) } }
@@ -191,7 +191,7 @@ class FrameCosts {
 
     @Test fun editor() = open { vm, go ->
         lines(vm, pictures = true)
-        rule.runOnUiThread { go(Tab.EDITOR) }; rule.mainClock.advanceTimeBy(1_500)
+        rule.runOnUiThread { go(Tab.EDITOR) }; settle()
         val v = rule.activity.window.decorView
         // a finger's drag over the list: 48 px a frame
         val turns = List(8) { t -> List(40) { rule.runOnUiThread { }; scroll(if (t % 2 == 0) 48f else -48f); frame(v) } }

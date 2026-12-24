@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -99,9 +100,9 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(12.dp))
         RowSpaced {
-            StatTile("ناجحة", n(p.ok), Good, Modifier.weight(1f))
-            StatTile("فارغة", n(p.empty), Amber, Modifier.weight(1f))
-            StatTile("فاشلة", n(p.failed), if (p.failed > 0) Bad else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+            StatTile("ناجحة", n(p.ok), Good.ink, Modifier.weight(1f))
+            StatTile("فارغة", n(p.empty), Amber.ink, Modifier.weight(1f))
+            StatTile("فاشلة", n(p.failed), if (p.failed > 0) Bad.ink else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
         }
         if (p.cached > 0 || p.retries > 0) {
             Spacer(Modifier.height(6.dp))
@@ -135,7 +136,7 @@ private fun LogLineRow(line: LogLine, modifier: Modifier = Modifier) {
         LogText.Kind.NOTE -> AppIcons.Info to scheme.onSurfaceVariant
     }
     Row(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)) {
-        androidx.compose.material3.Icon(icon, null, Modifier.padding(top = 1.dp).size(16.dp), tint = tint)
+        androidx.compose.material3.Icon(icon, null, Modifier.padding(top = 1.dp).size(16.dp), tint = tint.ink)
         Spacer(Modifier.width(10.dp))
         if (r.at != null) {
             Text(
@@ -147,7 +148,7 @@ private fun LogLineRow(line: LogLine, modifier: Modifier = Modifier) {
         Text(
             (r.name?.let { Words.apart(it) + ": " } ?: "") + r.text,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp),
-            color = when (r.kind) { LogText.Kind.FAILED -> Bad; LogText.Kind.READ, LogText.Kind.KEPT -> scheme.onSurface; else -> scheme.onSurfaceVariant },
+            color = when (r.kind) { LogText.Kind.FAILED -> Bad.ink; LogText.Kind.READ, LogText.Kind.KEPT -> scheme.onSurface; else -> scheme.onSurfaceVariant },
             modifier = Modifier.weight(1f)
         )
     }
@@ -206,9 +207,19 @@ fun LazyListScope.logSection(lines: List<LogLine>, filter: LogFilter, onFilter: 
 @Composable
 internal fun LogPane(lines: List<LogLine>, filter: LogFilter, onFilter: (LogFilter) -> Unit, modifier: Modifier = Modifier) {
     val shown = lines.keptBy(filter)
+    // 3.0.55: at its top the list keeps to the newest line (a list holds on to the line it shows first, so new ones came in
+    // above it, out of sight); scrolled down to read, it stays where it is
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val newest = shown.firstOrNull()?.id
+    val seen = androidx.compose.runtime.remember(filter) { arrayOf(newest) }
+    if (seen[0] != newest) {
+        seen[0] = newest
+        val atTop = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { list.firstVisibleItemIndex == 0 && !list.isScrollInProgress }
+        if (atTop) list.requestScrollToItem(0)
+    }
     Column(modifier.glassCard(refract = false).padding(top = 8.dp)) {
         LogHeader(lines, shown.size, filter, onFilter, Modifier.padding(start = 16.dp, end = 12.dp, bottom = 10.dp))
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 14.dp)) {
             items(shown, key = { it.id }) { LogLineRow(it) }
             if (shown.isEmpty()) item(key = "logEmpty") { Hint("لا توجد أسطر هنا بعد.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }

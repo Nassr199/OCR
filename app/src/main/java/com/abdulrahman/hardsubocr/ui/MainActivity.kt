@@ -117,6 +117,11 @@ val TWO_PANE_FROM = 780.dp
 val COLUMN_MAX = 720.dp
 
 class MainActivity : ComponentActivity() {
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        Quiet.touch()
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -146,32 +151,27 @@ class MainActivity : ComponentActivity() {
 fun AppRoot(vm: MainViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var tab by rememberSaveable { mutableStateOf(Tab.EXTRACT) }
-    val goHome = { screen = Screen.HOME }
-    val back = rememberBackGesture(screen != Screen.HOME) { goHome() }
     // back from another tab returns to the extraction tab before it leaves the app
     BackHandler(enabled = screen == Screen.HOME && tab != Tab.EXTRACT) { tab = Tab.EXTRACT }
 
-    // Pages move along the reading direction (Material shared axis X): a page opened from the
-    // tabs comes in from the left in Arabic, and goes back the same way it came.
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
     Box(Modifier.fillMaxSize()) {
     // 3.0.45: under the guided setup the app is out of reach of a screen reader too (only the setup is read)
     Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = { Motion.sharedAxisX(forward = targetState != Screen.HOME, rtl = rtl, distancePx = distance) },
-        label = "screen"
-    ) { s ->
-        when (s) {
-            Screen.HOME -> Shell(
-                vm, tab, onTab = { tab = it },
-                onOpenRoi = { vm.openRoiEditor(); screen = Screen.ROI },
-                onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
-            )
-            Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
-        }
-    }
+        // 3.0.55: the region screen slides over the tabs, which stay as they were under it. They were taken down when it had
+        // come, and built again, every one of them, in the frame that went back to them.
+        SlideStack(
+            page = screen.takeIf { it != Screen.HOME },
+            onBack = { screen = Screen.HOME },
+            // a finger across the picture draws a region: only the phone's own gesture takes the screen back
+            swipe = false,
+            base = {
+                Shell(
+                    vm, tab, onTab = { tab = it },
+                    onOpenRoi = { screen = Screen.ROI },
+                    onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
+                )
+            }
+        ) { RoiScreen(vm, onBack = { screen = Screen.HOME }) }
     }
     // 3.0.45: the guided setup over everything (SetupFlow.kt): by itself once, then from Settings
     androidx.compose.animation.AnimatedVisibility(
@@ -247,10 +247,14 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     }
     val fraction = (state as? JobState.Running)?.progress?.fraction
     val dirty = vm.editor.open && vm.editor.dirty
-    val items = remember(fraction, dirty) {
+    // 3.0.55: read where it is drawn: a tick of the job made the bar, and every tab kept behind this one, over again
+    val fractionNow by rememberUpdatedState(fraction ?: 0f)
+    val busy = fraction != null
+    val fractionOf: () -> Float = remember { { fractionNow } }
+    val items = remember(busy, dirty) {
         listOf(
             NavItem("الاستخراج", AppIcons.Subtitles),
-            NavItem("المعالجة", AppIcons.Activity, progress = fraction),
+            NavItem("المعالجة", AppIcons.Activity, progress = if (busy) fractionOf else null),
             NavItem("التحرير", AppIcons.EditNote, dot = dirty),
             NavItem("الإعدادات", AppIcons.Tune)
         )
@@ -291,7 +295,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 KeepTabs(tab, keep = { true }, ahead = Tab.entries) { t ->
                     Box(Modifier.fillMaxSize().padding(end = if (t == Tab.EDITOR && vm.editor.fullscreen) 0.dp else acrossRail)) {
                         when (t) {
-                            Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
+                            Tab.EXTRACT -> ExtractTab(vm, running, fractionOf, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
                             Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
                             Tab.EDITOR -> EditorTab(vm)
                             Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
@@ -465,7 +469,7 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
                         .fillMaxSize()
                         .zIndex(if (shown) 2f else if (t == motion.from) 1f else 0f)
                         .graphicsLayer { motion.place(this, t) }
-                        .then(HiddenTabElement(!shown))
+                        .then(HiddenElement(!shown))
                 ) {
                     CompositionLocalProvider(LocalTabShown provides shown) { content(t) }
                 }
@@ -644,19 +648,19 @@ internal object PerfProbe {
  * own root is always hit first; it gives way all the same). Shown or hidden is a flag in one node: no
  * modifier comes or goes, nothing is laid out or drawn anew for it.
  */
-private class HiddenTabElement(val hidden: Boolean) : androidx.compose.ui.node.ModifierNodeElement<HiddenTabNode>() {
-    override fun create() = HiddenTabNode(hidden)
-    override fun update(node: HiddenTabNode) {
+internal class HiddenElement(val hidden: Boolean) : androidx.compose.ui.node.ModifierNodeElement<HiddenNode>() {
+    override fun create() = HiddenNode(hidden)
+    override fun update(node: HiddenNode) {
         if (node.hidden != hidden) {
             node.hidden = hidden
             node.invalidateSemantics()
         }
     }
-    override fun equals(other: Any?) = other is HiddenTabElement && other.hidden == hidden
+    override fun equals(other: Any?) = other is HiddenElement && other.hidden == hidden
     override fun hashCode() = hidden.hashCode()
 }
 
-private class HiddenTabNode(var hidden: Boolean) : Modifier.Node(),
+internal class HiddenNode(var hidden: Boolean) : Modifier.Node(),
     androidx.compose.ui.node.PointerInputModifierNode, androidx.compose.ui.node.SemanticsModifierNode {
     override val shouldClearDescendantSemantics: Boolean get() = hidden
     override fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.applySemantics() {}
