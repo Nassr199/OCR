@@ -216,7 +216,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         val out = StringBuilder(); var i = 0
         while (i < t.length) {
             if (!apart(t[i])) { out.append(t[i++]); continue }
-            var j = i + 1; while (j < t.length && (apart(t[j]) || t[j] in ".,:/" && j + 1 < t.length && apart(t[j + 1]))) j++
+            var j = i + 1; while (j < t.length && (apart(t[j]) || t[j] in JOINS && j + 1 < t.length && apart(t[j + 1]))) j++
             out.append(t.substring(i, j).reversed()); i = j
         }
         return out.toString().replace(Regex(" +"), " ").trim()
@@ -273,7 +273,7 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
             if (!apart(c)) { classOf[if (c == '\n') ' ' else c]?.let { out.add(intArrayOf(it, i)) }; i++; continue }
             // numbers and foreign words run the other way
             var j = i + 1
-            while (j < text.length && (apart(text[j]) || text[j] in ".,:/" && j + 1 < text.length && apart(text[j + 1]))) j++
+            while (j < text.length && (apart(text[j]) || text[j] in JOINS && j + 1 < text.length && apart(text[j + 1]))) j++
             for (k in j - 1 downTo i) classOf[if (text[k] in 'a'..'z' || text[k] in 'A'..'Z') 'L' else text[k]]?.let { out.add(intArrayOf(it, k)) }
             i = j
         }
@@ -480,6 +480,8 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         private const val LIGHTLY = 0.135
         private const val FLOOR = 6e-6; private const val IMPOSSIBLE = -1e6; private const val FAR = 1e6
         private fun tashkeel(c: Char) = c in '\u064B'..'\u0652'
+        /** What stands between the figures of one number, or of several written as one («٥٥,٨٧،٨٨»): all of it runs from the left. */
+        private const val JOINS = ".,:/،٫٬"
 
         /** Where two readings differ: stretches of the one (from, until) that stand for stretches of the other, the shortest way from one to the other. */
         internal fun apart(a: IntArray, b: IntArray): List<IntArray> {
