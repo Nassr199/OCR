@@ -15,7 +15,13 @@ import java.util.concurrent.atomic.AtomicBoolean
  * how long it waited for a processor (the emulator decodes films on the same few), and where it stood meanwhile.
  */
 internal class HeldWatch : Thread("held-watch") {
-    class Held(val at: Long, val ms: Long, val worked: Long, val queued: Long, val where: List<String>)
+    class Held(val at: Long, val ms: Long, val worked: Long, val queued: Long, val where: List<String>) {
+        /** Of it, what was not a wait for the drawing thread (the emulator draws in software) nor for a processor. */
+        val own: Long get() {
+            val drawing = if (where.isEmpty()) 0.0 else where.count { it.startsWith("HardwareRenderer.nSyncAndDrawFrame") }.toDouble() / where.size
+            return (ms * (1 - drawing) - queued).toLong().coerceAtLeast(worked.coerceAtMost(ms))
+        }
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private val screen = Looper.getMainLooper().thread
@@ -54,9 +60,10 @@ internal class HeldWatch : Thread("held-watch") {
         /** The figures in one line, and the longest ones with what the thread was at. */
         fun told(name: String, l: List<Held>, from: Long): List<String> {
             val out = ArrayList<String>()
+            out += String.format(Locale.US, "%s | by the app itself: longest %4d ms, in all %5d ms over 16 ms", name, l.maxOfOrNull { it.own } ?: 0, l.filter { it.own > 16 }.sumOf { it.own })
             out += String.format(Locale.US, "%s | held longest %4d ms, in all %5d ms over 16 ms (%d times, %d over 50 ms); in the first second %4d ms at most",
                 name, l.maxOfOrNull { it.ms } ?: 0, l.filter { it.ms > 16 }.sumOf { it.ms }, l.count { it.ms > 16 }, l.count { it.ms > 50 }, l.filter { it.at < from + 1_000 }.maxOfOrNull { it.ms } ?: 0)
-            for (h in l.sortedByDescending { it.ms }.take(5)) {
+            for (h in (l.sortedByDescending { it.own }.take(3) + l.sortedByDescending { it.ms }.take(3)).distinct()) {
                 out += String.format(Locale.US, "    %4d ms at %5d (working %d, waiting for a processor %d)", h.ms, h.at - from, h.worked, h.queued)
                 h.where.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(4).forEach { out += "        ${it.value} x ${it.key}" }
             }

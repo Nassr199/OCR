@@ -547,16 +547,15 @@ private fun LiquidTab(item: NavItem, extent: Dp, vertical: Boolean, onTap: () ->
     }
 }
 
-/** 3.0.55: [fraction] is read as the ring is drawn: a job's progress, several times a second, draws the ring and makes nothing anew. */
 @Composable
-private fun TabProgress(fraction: () -> Float, color: Color) {
+private fun TabProgress(fraction: Float, color: Color) {
     val track = color.copy(alpha = 0.25f)
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val sw = 2.5.dp.toPx()
         val inset = sw / 2
         val arc = Size(size.width - sw, size.height - sw)
         drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-        drawArc(color, -90f, 360f * fraction().coerceIn(0f, 1f), false, Offset(inset, inset), arc,
+        drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), arc,
             style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }

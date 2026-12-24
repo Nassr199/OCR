@@ -94,7 +94,12 @@ class RegionOpensOnDeviceTest {
         return at
     }
 
-    private fun back() = inst.runOnMainSync { act.onBackPressedDispatcher.onBackPressed() }
+    /** The way back at the head of the page. */
+    private fun back() = inst.runOnMainSync {
+        root(act.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.lastOrNull { n ->
+            n.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("رجوع") == true && n.config.getOrNull(SemanticsActions.OnClick) != null
+        }?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke()
+    }
 
     private fun shot(name: String) { auto.takeScreenshot()?.let { b -> File(inst.targetContext.filesDir, name).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 86, it) } } }
 
@@ -157,7 +162,11 @@ class RegionOpensOnDeviceTest {
         while (SystemClock.elapsedRealtime() - t0 < 9_000) {
             val at = SystemClock.elapsedRealtime() - t0
             val b = auto.takeScreenshot() ?: continue
-            shots += at to Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), W, b.height * W / b.width, true)
+            // (the emulator's screen is made smaller for the tests: the app has a corner of the picture)
+            val d = act.window.decorView
+            val whole = b.copy(Bitmap.Config.ARGB_8888, false)
+            val c = if (whole.width > d.width) Bitmap.createBitmap(whole, 0, 0, d.width, minOf(d.height, whole.height)) else whole
+            shots += at to Bitmap.createScaledBitmap(c, W, c.height * W / c.width, true)
             Thread.sleep(if (at < 2_500) 30 else 250)
         }
         val place = Rect()

@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -745,7 +744,7 @@ private fun SetSyncPointDialog(
                         "⁦Δ $deltaLabel⁩",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (deltaMs == 0L) scheme.onSurfaceVariant else Good.ink
+                        color = if (deltaMs == 0L) scheme.onSurfaceVariant else Good
                     )
                 }
                 Text(
@@ -1157,7 +1156,7 @@ private fun PointSubtitleRow(
                 Text(
                     String.format(Locale.US, "فراغ %.1fث", gapAfterMs / 1000.0),
                     fontSize = 10.5.sp,
-                    color = Amber.ink,
+                    color = Amber,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .background(Amber.copy(alpha = 0.14f), RoundedCornerShape(50))
