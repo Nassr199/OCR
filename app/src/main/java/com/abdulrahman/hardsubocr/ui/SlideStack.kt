@@ -3,6 +3,12 @@ package com.abdulrahman.hardsubocr.ui
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -14,6 +20,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +39,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -51,6 +57,10 @@ private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
  * page takes the swipe itself, a slider say) move the page with the finger, the page under it showing
  * as it goes; let go past a third of the way, or quickly, it goes; otherwise it comes back.
  * The page under stays as it was (its scroll, its state): it is never left.
+ *
+ * 3.0.55: the pages of [ahead] are made before they are asked for, hidden, one at a time while nothing else goes on ([Quiet]),
+ * and kept once made: a page asked for is there, and its way in begins with the touch. (Made in the frame it was asked for,
+ * the whole of a page stood before the first step of its motion: the drop he saw at the first touch.)
  */
 @Composable
 fun <T : Any> SlideStack(
@@ -58,6 +68,7 @@ fun <T : Any> SlideStack(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     swipe: Boolean = true,
+    ahead: List<T> = emptyList(),
     base: @Composable () -> Unit,
     content: @Composable (T) -> Unit
 ) {
@@ -69,18 +80,29 @@ fun <T : Any> SlideStack(
     // the speed a hand let go with (in pages a second), for the page's way out
     var flung by remember { mutableStateOf(0f) }
     var held by remember { mutableStateOf(false) }
+    val stands = remember { derivedStateOf { shown != null && away.value == 0f && !away.isRunning } }
+    val made = remember { mutableStateListOf<T>() }
+    shown?.let { if (it !in made) made.add(it) }
+    MadeAhead(ahead, made)
+    // a page no longer to be had is not kept
+    LaunchedEffect(ahead) { made.removeAll { it !in ahead && it != shown } }
 
     LaunchedEffect(page) {
         if (page != null) {
             val fresh = shown == null || shown != page
-            shown = page
+            val there = page in made
             if (fresh) away.snapTo(1f)
+            shown = page
+            // not made yet: it is made first, in a frame of its own, and only then does it move
+            if (!there) { withFrameNanos { }; withFrameNanos { } }
             away.animateTo(0f, tween(420, easing = EmphasizedDecelerate))
         } else if (shown != null) {
             val v = flung
             flung = 0f
             away.animateTo(1f, spring(dampingRatio = 1f, stiffness = 420f), initialVelocity = v)
+            val gone = shown
             shown = null
+            if (gone !in ahead) made.remove(gone)
         }
     }
 
@@ -115,22 +137,27 @@ fun <T : Any> SlideStack(
                     val p = if (shown == null) 0f else 1f - away.value
                     if (p > 0f) drawRect(Color.Black.copy(alpha = (if (dark) 0.5f else 0.28f) * p))
                 }
-                .then(if (shown != null) Modifier.clearAndSetSemantics { } else Modifier)
+                // one chain of modifiers, covered or not (see KeepTabs): nothing under the page is drawn anew as it comes
+                .then(HiddenElement(shown != null))
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
             Covered(shown != null, base)
         }
 
-        val current = shown
-        if (current != null) {
+        for (p in made.toList()) key(p) {
+            val here = p == shown
             Box(
                 Modifier
                     .fillMaxSize()
-                    .zIndex(1f)
-                    .graphicsLayer { translationX = from * width * away.value }
+                    // made and not shown, it lies under everything and draws nothing
+                    .zIndex(if (here) 1f else -1f)
+                    .graphicsLayer {
+                        translationX = if (here) from * width * away.value else 0f
+                        alpha = if (here) 1f else 0f
+                    }
                     // its edge over the page under casts a soft shadow
                     .drawBehind {
-                        val a = 0.22f * (1f - away.value) * (if (away.value > 0f) 1f else 0f)
+                        val a = if (here) 0.22f * (1f - away.value) * (if (away.value > 0f) 1f else 0f) else 0f
                         if (a > 0f) {
                             val x0 = if (from > 0) -shadow else size.width
                             drawRect(
@@ -142,13 +169,14 @@ fun <T : Any> SlideStack(
                             )
                         }
                     }
+                    .then(HiddenElement(!here))
                     // what the page does not take itself never reaches the page under it
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                     .then(
                         if (swipe) Modifier.draggable(
                             drag,
                             Orientation.Horizontal,
-                            enabled = page != null,
+                            enabled = page != null && here,
                             onDragStarted = { held = true },
                             onDragStopped = { velocity ->
                                 held = false
@@ -168,9 +196,99 @@ fun <T : Any> SlideStack(
                 // page under it, which then went dark at once when the page was gone.
                 Box(Modifier.fillMaxSize().clipToBounds()) {
                     AppBackground()
-                    content(current)
+                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalPageStands provides stands) { content(p) }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 3.0.55: pages made before they are asked for ([made] takes them), one at a time, each when the app has been [Quiet] for a
+ * while: no finger on the screen, nothing it set going still moving.
+ */
+@Composable
+private fun <T : Any> MadeAhead(ahead: List<T>, made: MutableList<T>) {
+    if (ahead.isEmpty()) return
+    LaunchedEffect(Unit) {
+        delay(1_500)
+        for (p in ahead) if (p !in made) {
+            Quiet.wait()
+            if (p !in made) made.add(p)
+            withFrameNanos { }
+            delay(120)
+        }
+    }
+}
+
+/** 3.0.55: this page is the one open in its stack, whether its tab is the one shown or not. */
+val LocalPageOpen = androidx.compose.runtime.compositionLocalOf { true }
+
+/** 3.0.55: this page has come to its place and stands there: what weighs (a player, a decoder) begins then, not on its way in. */
+val LocalPageStands = androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.State<Boolean>> { mutableStateOf(true) }
+
+/** 3.0.55: a page kept after it has gone begins at its top the next time it is opened, as one made anew does. */
+@Composable
+internal fun AtTopAgain(scroll: androidx.compose.foundation.ScrollState) {
+    val open = LocalPageOpen.current
+    LaunchedEffect(open) { if (!open) { delay(600); scroll.scrollTo(0) } }
+}
+
+/** When the app was last touched: what can wait waits until its movements are over. */
+object Quiet {
+    @Volatile private var touched = 0L
+    fun touch() { touched = android.os.SystemClock.uptimeMillis() }
+    /** Until nothing has touched the app for [ms]. */
+    suspend fun wait(ms: Long = 1_100) {
+        while (touched != 0L) {
+            val left = touched + ms - android.os.SystemClock.uptimeMillis()
+            if (left <= 0) return
+            delay(left)
+        }
+    }
+}
+
+/**
+ * 3.0.55: pages one in the place of another, each kept once made and the others made ahead (as in [SlideStack]): [page] comes up
+ * out of the one before it, which is gone by the time it is seen. A change during another goes on from there.
+ */
+@Composable
+fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Unit) {
+    val made = remember { mutableStateListOf(page) }
+    if (page !in made) made.add(page)
+    MadeAhead(ahead, made)
+    var to by remember { mutableStateOf(page) }
+    var from by remember { mutableStateOf<T?>(null) }
+    val on = remember { Animatable(1f) }
+    LaunchedEffect(page) {
+        if (page == to) return@LaunchedEffect
+        on.snapTo(0f)
+        from = to; to = page
+        withFrameNanos { }
+        on.animateTo(1f, tween(260, easing = LinearEasing))
+        from = null
+    }
+    Box(Modifier.fillMaxSize()) {
+        for (p in made.toList()) key(p) {
+            val here = p == to
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .zIndex(if (here) 1f else if (p == from) 0f else -1f)
+                    .graphicsLayer {
+                        val t = on.value
+                        when (p) {
+                            to -> {
+                                val e = if (from == null) 1f else EmphasizedDecelerate.transform(((t - 0.12f) / 0.88f).coerceIn(0f, 1f))
+                                alpha = if (from == null) 1f else ((t - 0.12f) / 0.45f).coerceIn(0f, 1f)
+                                translationY = 14.dp.toPx() * (1f - e)
+                            }
+                            from -> alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
+                            else -> alpha = 0f
+                        }
+                    }
+                    .then(HiddenElement(!here))
+            ) { CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here) { content(p) } }
         }
     }
 }
