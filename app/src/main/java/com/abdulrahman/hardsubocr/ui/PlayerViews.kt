@@ -100,24 +100,18 @@ import kotlin.math.roundToInt
 
 /** A player for [uri] while it is shown, or why there is none (no mpv on this device, say). */
 @Stable
-class PlayerSlot(private val made: MpvPlayer?, private val why: String?) {
-    /** 3.0.55: mpv is made away from the screen's thread: that it cannot run here is known a moment later. */
-    val player: MpvPlayer? get() = made?.takeIf { it.failed == null }
-    val problem: String? get() = why ?: made?.failed
-    fun release() { made?.release() }
-}
+class PlayerSlot(val player: MpvPlayer?, val problem: String?)
 
-/** [from]: where in the video it opens, in seconds, asked for when it is opened. */
 @Composable
-fun rememberPlayer(uri: Uri?, from: () -> Double = { 0.0 }): PlayerSlot? {
+fun rememberPlayer(uri: Uri?): PlayerSlot? {
     if (uri == null) return null
     val ctx = LocalContext.current
     val slot = remember {
         val (p, why) = MpvPlayer.create(ctx)
         PlayerSlot(p, why)
     }
-    DisposableEffect(slot) { onDispose { slot.release() } }
-    LaunchedEffect(slot, uri) { slot.player?.load(uri, from()) }
+    DisposableEffect(slot) { onDispose { slot.player?.release() } }
+    LaunchedEffect(slot, uri) { slot.player?.load(uri) }
     return slot
 }
 
@@ -161,7 +155,7 @@ fun VideoBox(
                                         surface = null
                                         return true
                                     }
-                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = player.drawn()
+                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                                 }
                             }
                         },

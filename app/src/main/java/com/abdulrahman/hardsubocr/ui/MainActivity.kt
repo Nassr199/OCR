@@ -166,7 +166,7 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
         when (s) {
             Screen.HOME -> Shell(
                 vm, tab, onTab = { tab = it },
-                onOpenRoi = { screen = Screen.ROI },
+                onOpenRoi = { vm.openRoiEditor(); screen = Screen.ROI },
                 onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
             )
             Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
@@ -247,14 +247,10 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     }
     val fraction = (state as? JobState.Running)?.progress?.fraction
     val dirty = vm.editor.open && vm.editor.dirty
-    // 3.0.55: read where it is drawn: a tick of the job made the bar, and every tab kept behind this one, over again
-    val fractionNow by rememberUpdatedState(fraction ?: 0f)
-    val busy = fraction != null
-    val fractionOf: () -> Float = remember { { fractionNow } }
-    val items = remember(busy, dirty) {
+    val items = remember(fraction, dirty) {
         listOf(
             NavItem("الاستخراج", AppIcons.Subtitles),
-            NavItem("المعالجة", AppIcons.Activity, progress = if (busy) fractionOf else null),
+            NavItem("المعالجة", AppIcons.Activity, progress = fraction),
             NavItem("التحرير", AppIcons.EditNote, dot = dirty),
             NavItem("الإعدادات", AppIcons.Tune)
         )
@@ -295,7 +291,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 KeepTabs(tab, keep = { true }, ahead = Tab.entries) { t ->
                     Box(Modifier.fillMaxSize().padding(end = if (t == Tab.EDITOR && vm.editor.fullscreen) 0.dp else acrossRail)) {
                         when (t) {
-                            Tab.EXTRACT -> ExtractTab(vm, running, fractionOf, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
+                            Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
                             Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
                             Tab.EDITOR -> EditorTab(vm)
                             Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
