@@ -4,6 +4,8 @@ name: frames check
 # once as it is after the system has compiled what the app's profile names («speed-profile»); then the profile of what ran,
 # as text, for app/src/main/baseline-prof.txt. Runs on ui-shots with "[frames]" in the commit message; publishes to the
 # branch mpv-check-results; releases nothing.
+# "[region]" instead: the region screen on films of real pictures — a long one of high resolution opened, a finger on its time
+# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest).
 on:
   push:
     branches: [ui-shots]
@@ -11,7 +13,9 @@ permissions:
   contents: write
 jobs:
   frames:
-    if: contains(github.event.head_commit.message, '[frames]')
+    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]')
+    env:
+      REGION: ${{ contains(github.event.head_commit.message, '[region]') && '1' || '0' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -37,6 +41,9 @@ jobs:
           bash native/film/build_android.sh
       - name: Build the app and its test, not for debugging
         run: ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest
+      - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
+        if: env.REGION == '1'
+        run: bash tools/films.sh
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -45,7 +52,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: false
-          disk-size: 6G
+          disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash tools/frames.sh
       - name: Publish

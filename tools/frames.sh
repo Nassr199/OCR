@@ -12,6 +12,24 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb install -r -t app/build/outputs/apk/bench/app-bench.apk
 adb install -r -t app/build/outputs/apk/androidTest/bench/app-bench-androidTest.apk
+if [ "${REGION:-0}" = 1 ]; then
+  # the films into the app's own files
+  adb shell am start -W -n $P/.ui.MainActivity > /dev/null 2>&1; sleep 4; adb shell am force-stop $P
+  D=/data/data/$P/files; U=$(adb shell stat -c %u /data/data/$P | tr -d '\r')
+  adb shell mkdir -p $D
+  for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
+  adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
+  adb shell cmd package compile -m speed-profile -f $P
+  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
+    adb logcat -c; adb shell am force-stop $P
+    timeout 900 adb shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
+    adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt
+    adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
+    echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
+  done
+  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*png$'); do adb pull $D/$f frames/$f > /dev/null; done
+  exit 0
+fi
 run() {
   adb shell am force-stop $P; adb logcat -c
   timeout 420 adb shell am instrument -w -e frames 1 -e class $P.FramesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > "frames/instrument_$1.txt" 2>&1
