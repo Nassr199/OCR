@@ -27,7 +27,7 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
   adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
   adb shell cmd package compile -m speed-profile -f $P
-  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
+  for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     timeout 900 "$ADB" shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt

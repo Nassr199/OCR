@@ -89,7 +89,7 @@ android {
                 it.systemProperty("hsocr.glassPaths", "1")
                 // the cost of every frame of the app's movements, only when asked for (FrameCosts)
                 (project.findProperty("frames") as String?)?.let { f -> it.systemProperty("hsocr.frames", f) }
-                (project.findProperty("jfr") as String?)?.let { f -> it.jvmArgs("-XX:StartFlightRecording=filename=$f,settings=profile,dumponexit=true") }
+                (project.findProperty("jfr") as String?)?.let { f -> it.jvmArgs("-XX:StartFlightRecording=filename=$f,settings=profile,dumponexit=true", "-XX:FlightRecorderOptions=stackdepth=256") }
                 it.maxHeapSize = "3g"
                 // 3.0.54: each class in a process of its own: a native library opens in one class loader only, and Robolectric's
                 // tests have theirs beside the plain ones (the real synchronization engine runs in both)

@@ -272,6 +272,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean("crlf", false)
         set(v) = putBool("crlf", v)
 
+    /** 3.0.55: the time strip has been held open once: how is no longer told. */
+    var knowsFineTime: Boolean
+        get() = sp.getBoolean("knows_fine_time", false)
+        set(v) = sp.edit().putBoolean("knows_fine_time", v).apply()
+
     var overwrite: Boolean
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)

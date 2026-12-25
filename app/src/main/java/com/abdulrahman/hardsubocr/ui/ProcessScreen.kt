@@ -29,12 +29,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -57,8 +62,20 @@ import java.util.Locale
  * scrolling on its own.
  */
 @Composable
-fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
+fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
     val context = LocalContext.current
+    // 3.0.55: a tick of the job makes the dashboard's own card and the lines of the log, not the page around them; and behind
+    // another tab the page does not follow the ticks at all, only whether a job runs
+    val inView = rememberUpdatedState(LocalTabShown.current)
+    val now: State<JobState> = remember(job) {
+        val held = arrayOf(Snapshot.withoutReadObservation { job.value })
+        derivedStateOf(referentialEqualityPolicy()) {
+            val n = job.value
+            if (inView.value || n::class != held[0]::class) held[0] = n
+            held[0]
+        }
+    }
+    val kind by remember(now) { derivedStateOf { now.value::class } }
     val chrome = LocalChrome.current
     var logFilter by rememberSaveable { mutableStateOf(LogFilter.ALL) }
     val saveDiag = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { vm.saveDiagnostics(it) }
@@ -72,31 +89,38 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
         }
     }
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
-    val log = (state as? JobState.Running)?.progress?.log ?: vm.lastLog
+    val log by remember(now) { derivedStateOf(referentialEqualityPolicy()) { (now.value as? JobState.Running)?.progress?.log ?: vm.lastLog } }
 
     // 3.0.54: what is being worked on here, the stage beside it; the card under it says the rest (the phase stood in both)
-    val (subtitle, status) = when (state) {
-        is JobState.Running -> state.progress.let { p ->
-            val name = p.title.ifEmpty { "مهمة الاستخراج" }
-            (Words.apart(name) + (if (p.unitCount > 1) "  •  ${p.unitIndex + 1} من ${p.unitCount}" else "")) to
-                (com.abdulrahman.hardsubocr.core.LogText.phase(p.phase).stage.ifEmpty { "جارية" } to Amber)
+    val head by remember(now) {
+        derivedStateOf {
+            when (val state = now.value) {
+                is JobState.Running -> state.progress.let { p ->
+                    val name = p.title.ifEmpty { "مهمة الاستخراج" }
+                    (Words.apart(name) + (if (p.unitCount > 1) "  •  ${p.unitIndex + 1} من ${p.unitCount}" else "")) to
+                        (com.abdulrahman.hardsubocr.core.LogText.phase(p.phase).stage.ifEmpty { "جارية" } to Amber)
+                }
+                is JobState.Done -> ("المدة " + Timestamps.human(state.elapsedSec)) to ((if (state.stopped) "أُوقف" else "اكتمل") to (if (state.stopped) Amber else Good))
+                is JobState.Error -> "انتهت المهمة بخطأ" to ("خطأ" to Bad)
+                JobState.Idle -> "لا توجد مهمة الآن" to null
+            }
         }
-        is JobState.Done -> ("المدة " + Timestamps.human(state.elapsedSec)) to ((if (state.stopped) "أُوقف" else "اكتمل") to (if (state.stopped) Amber else Good))
-        is JobState.Error -> "انتهت المهمة بخطأ" to ("خطأ" to Bad)
-        JobState.Idle -> "لا توجد مهمة الآن" to null
     }
 
     val header: LazyListScope.() -> Unit = {
-        item(key = "header") { TabHeader("المعالجة", subtitle, status, modifier = Modifier.reveal(0)) }
+        item(key = "header") { TabHeader("المعالجة", head.first, head.second, modifier = Modifier.reveal(0), titleOver = true) }
     }
     val main: LazyListScope.() -> Unit = {
         item(key = "state") {
             AnimatedContent(
-                targetState = state,
-                contentKey = { it::class },
+                targetState = kind,
                 transitionSpec = { Motion.fadeThrough() using SizeTransform(clip = false) },
                 label = "jobState"
-            ) { st ->
+            ) { k ->
+                // what goes away stays as it was
+                val last = remember { arrayOf(Snapshot.withoutReadObservation { now.value }) }
+                val st = now.value.takeIf { it::class == k } ?: last[0]
+                last[0] = st
                 when (st) {
                     is JobState.Running -> ProgressCard(st.progress, cardPad.reveal(1))
                     is JobState.Done -> ResultCard(
@@ -119,7 +143,7 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
             }
         }
     }
-    val hasLog = log.isNotEmpty() || state is JobState.Running
+    val hasLog = log.isNotEmpty() || kind == JobState.Running::class
     val logs: LazyListScope.() -> Unit = {
         if (hasLog) logSection(log, logFilter) { logFilter = it }
     }
@@ -127,10 +151,15 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
     // 3.0.54: the log stands beside the dashboard only when there is one to show, and fills the height of the screen
     if (chrome.twoPane && hasLog) {
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-            LazyColumn(
-                Modifier.weight(0.46f).fillMaxHeight(),
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-            ) { header(); main() }
+            Box(Modifier.weight(0.46f).fillMaxHeight()) {
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                ) { header(); main() }
+                TabTitle("المعالجة", chrome.top, list)
+            }
             LogPane(
                 log, logFilter, { logFilter = it },
                 Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 14.dp, bottom = chrome.bottom - 4.dp, end = 16.dp)
@@ -140,11 +169,14 @@ fun ProcessTab(vm: MainViewModel, state: JobState, onOpenEditor: (Int) -> Unit, 
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             FoldsBar(list)
-            LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
-                state = list,
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-            ) { header(); main(); logs() }
+            Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                ) { header(); main(); logs() }
+                TabTitle("المعالجة", chrome.top, list)
+            }
         }
     }
 }
