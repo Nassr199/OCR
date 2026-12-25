@@ -98,6 +98,7 @@ fun <T : Any> SlideStack(
     MadeAhead(ahead, made)
     // a page no longer to be had is not kept
     LaunchedEffect(ahead) { made.removeAll { it !in ahead && it != shown } }
+    val under = rememberEarly()
 
     LaunchedEffect(page) {
         if (page != null) {
@@ -149,17 +150,17 @@ fun <T : Any> SlideStack(
                     val p = if (shown == null) 0f else 1f - away.value
                     if (p > 0f) drawRect(Color.Black.copy(alpha = (if (dark) 0.5f else 0.28f) * p))
                 }
-                .graphicsLayer { onePicture(moving.value) }
+                .graphicsLayer { onePicture(moving.value || under.now) }
                 // one chain of modifiers, covered or not (see KeepTabs): nothing under the page is drawn anew as it comes
                 .then(HiddenElement(shown != null))
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
-            Covered(shown != null, base)
+            CompositionLocalProvider(LocalEarly provides under) { Covered(shown != null, base) }
         }
 
         for (p in made.toList()) key(p) {
             val here = p == shown
-            val early = drawnOnce(here)
+            val early = rememberEarly()
             Box(
                 Modifier
                     .fillMaxSize()
@@ -167,7 +168,7 @@ fun <T : Any> SlideStack(
                     .zIndex(if (here) 1f else -1f)
                     .graphicsLayer {
                         translationX = if (here) from * width * away.value else 0f
-                        alpha = if (here) 1f else early.value
+                        alpha = if (here) 1f else early.light
                     }
                     // its edge over the page under casts a soft shadow
                     .drawBehind {
@@ -208,9 +209,9 @@ fun <T : Any> SlideStack(
                 // 3.0.32: the page's own background drawn inside the page only. Its glows (circles far
                 // larger than the screen) were drawn past its edges too: on its way out they lit the
                 // page under it, which then went dark at once when the page was gone.
-                Box(Modifier.fillMaxSize().graphicsLayer { clip = true; onePicture(here && moving.value) }) {
+                Box(Modifier.fillMaxSize().graphicsLayer { clip = true; onePicture(here && moving.value || early.now) }) {
                     AppBackground()
-                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalPageStands provides stands) { content(p) }
+                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalPageStands provides stands, LocalEarly provides early) { content(p) }
                 }
             }
         }
@@ -236,23 +237,37 @@ private fun <T : Any> MadeAhead(ahead: List<T>, made: MutableList<T>) {
 }
 
 /**
- * 3.0.55: what is made ahead is drawn once as well, while nothing else goes on, and nobody sees it (a 255th of it, under the page
- * shown): its letters, its icons and its effects are with the graphics chip then, and its first way in costs what a later one
- * does. The light it is drawn in: 0 but for that moment. Of [here], a page shown as it was made, nothing.
+ * 3.0.55: what is made ahead is drawn once as well, while nothing else goes on, and nobody sees it: a 255th of it, with what it
+ * lies in, under what is shown; and what is shown is drawn once as it is when it moves, one picture. The graphics driver makes a
+ * program for every kind of thing the first time it is drawn, and another one for it in a picture of its own, and that takes a
+ * frame or several: thrown away with every update of the app, all of them were made again in the middle of the first movements
+ * after one (thirteen in the first change of tab). Made here, they are there by the first touch.
  */
-@Composable
-internal fun drawnOnce(here: Boolean): androidx.compose.runtime.State<Float> {
-    val light = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        if (here) return@LaunchedEffect
+class Early(private val above: Early?) {
+    private var on by androidx.compose.runtime.mutableIntStateOf(0)
+    /** It is being drawn now; read while drawing. */
+    val now: Boolean get() = on > 0
+    /** The light an unseen thing is drawn in. */
+    val light: Float get() = if (on > 0) 1f / 255f else 0f
+    private fun lit(more: Int) { on += more; above?.lit(more) }
+    suspend fun draw() = Quiet.one.withLock {
         // one at a time
-        Quiet.one.withLock {
-            Quiet.wait()
-            withFrameNanos { }
-            try { light.floatValue = 1f / 255f; withFrameNanos { }; withFrameNanos { } } finally { light.floatValue = 0f }
-        }
+        Quiet.wait()
+        withFrameNanos { }
+        lit(1)
+        try { withFrameNanos { }; withFrameNanos { } } finally { lit(-1) }
     }
-    return light
+}
+
+/** What the things in it lie in, unseen or not. */
+val LocalEarly = androidx.compose.runtime.compositionLocalOf<Early?> { null }
+
+@Composable
+internal fun rememberEarly(): Early {
+    val above = LocalEarly.current
+    val e = remember(above) { Early(above) }
+    LaunchedEffect(e) { if (Quiet.warms) e.draw() }
+    return e
 }
 
 /** 3.0.55: this page is the one open in its stack, whether its tab is the one shown or not. */
@@ -272,6 +287,8 @@ internal fun AtTopAgain(scroll: androidx.compose.foundation.ScrollState) {
 object Quiet {
     /** What waits for quiet comes one after another. */
     val one = kotlinx.coroutines.sync.Mutex()
+    /** There is a graphics chip whose programs are worth making ahead (the JVM's tests have none). */
+    val warms = !android.os.Build.FINGERPRINT.contains("robolectric")
     @Volatile private var touched = 0L
     fun touch() { touched = android.os.SystemClock.uptimeMillis() }
     /** Until nothing has touched the app for [ms]. */
@@ -307,14 +324,14 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
     Box(Modifier.fillMaxSize()) {
         for (p in made.toList()) key(p) {
             val here = p == to
-            val early = drawnOnce(here)
+            val early = rememberEarly()
             Box(
                 Modifier
                     .fillMaxSize()
                     .zIndex(if (here) 1f else if (p == from) 0f else -1f)
                     .graphicsLayer {
                         val t = on.value
-                        onePicture(from != null && (p == to || p == from))
+                        onePicture(from != null && (p == to || p == from) || early.now)
                         when (p) {
                             to -> {
                                 val e = if (from == null) 1f else EmphasizedDecelerate.transform(((t - 0.12f) / 0.88f).coerceIn(0f, 1f))
@@ -322,11 +339,11 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
                                 translationY = 14.dp.toPx() * (1f - e)
                             }
                             from -> alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
-                            else -> alpha = early.value
+                            else -> alpha = early.light
                         }
                     }
                     .then(HiddenElement(!here))
-            ) { CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here) { content(p) } }
+            ) { CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalEarly provides early) { content(p) } }
         }
     }
 }

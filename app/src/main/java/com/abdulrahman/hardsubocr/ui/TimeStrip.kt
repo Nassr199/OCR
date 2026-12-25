@@ -436,7 +436,11 @@ fun TimeStrip(hand: TimeHand, pictures: List<Bitmap?>, modifier: Modifier = Modi
     val images = remember(pictures) { pictures.map { it?.asImageBitmap() } }
     // each picture comes in softly, once
     val seen = remember(pictures.size) { List(pictures.size) { Animatable(0f) } }
-    LaunchedEffect(pictures) { pictures.forEachIndexed { k, b -> if (b != null && seen[k].targetValue == 0f) launch { seen[k].animateTo(1f, tween(200)) } } }
+    // (each on its own: together, the next one's coming stopped the one before it on its way, and it stayed all but unseen)
+    for (k in pictures.indices) androidx.compose.runtime.key(k) {
+        val here = pictures[k] != null
+        LaunchedEffect(seen, here) { if (here) seen[k].animateTo(1f, tween(200)) else seen[k].snapTo(0f) }
+    }
     val grown by animateFloatAsState(if (hand.held) 1f else 0f, spring(dampingRatio = 0.8f, stiffness = 700f), label = "playhead")
     val measurer = rememberTextMeasurer(24)
     val second by remember(hand) { derivedStateOf { hand.now / 1_000_000 } }

@@ -80,6 +80,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.tanh
+import kotlinx.coroutines.sync.withLock
 
 // ============================================================================ the bar on liquid glass
 //
@@ -331,6 +332,18 @@ fun LiquidTabs(
         }
     }
 
+    // how far the lens is gone through ahead, a step at a time: its blur has a width of its own at every one of them
+    val tried = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        if (!Quiet.warms) return@LaunchedEffect
+        kotlinx.coroutines.delay(900)
+        try {
+            for (k in 1..12) {
+                Quiet.one.withLock { Quiet.wait(); tried.floatValue = k / 12f; androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
+            }
+        } finally { tried.floatValue = 0f }
+    }
+
     val tabs: @Composable () -> Unit = {
         items.forEachIndexed { i, item ->
             LiquidTab(item, extentNow, vertical, onTap = {
@@ -439,47 +452,52 @@ fun LiquidTabs(
                 .drawBehind {
                     val a = lensAlpha()
                     if (a <= 0.004f) return@drawBehind
-                    val p = lens.pressed.coerceIn(-0.12f, 1.15f)
-                    val pc = lens.pressed.coerceIn(0f, 1f)
                     val c = lensCentre(lens.at)
                     val baseW = if (vertical) crossPx - padPx * 2f else tabPx()
                     val baseH = if (vertical) tabPx() else crossPx - padPx * 2f
-                    val hx = baseW / 2f * (1f + 0.12f * p)
-                    val hy = baseH / 2f * (1f + 0.35f * p)
                     val highlight = GlassTokens.highlight(dark)
+                    fun half(p: Float) = Size(baseW / 2f * (1f + 0.12f * p), baseH / 2f * (1f + 0.35f * p))
+                    // the lens as far on its way from the frosted pill to clear glass as [pressed] says
+                    fun glass(pressed: Float, alpha: Float) {
+                        val unit = baseH.coerceAtMost(baseW) / 80f
+                        val barTint = clearTint(page).copy(alpha = clarity.tint)
+                        val boxW = size.width
+                        val boxH = size.height
+                        // its room: the lens at its largest (swollen, and a spring's overshoot), wherever it is
+                        val mx = baseW / 2f * 1.12f * 1.15f
+                        val my = baseH / 2f * 1.35f * 1.15f
+                        drawKitGlass(
+                            lensParts, c, half(pressed.coerceIn(-0.12f, 1.15f)), unit, choiceLens(pressed.coerceIn(0f, 1f), highlight), page, dark, alpha = alpha, touch = lensTouch,
+                            room = Rect(c.x - mx, c.y - my, c.x + mx, c.y + my), roomOptics = choiceLens(1f, highlight),
+                            // Mirror ONLY the page around the bar (glass-lens.tsx:414), never the tab icons themselves!
+                            around = { backdrop.drawAt(this, origin) }
+                        ) {
+                            // under the lens: the page, the bar's glass as its middle is (the tint over the page;
+                            // drawing the bar's own effect again here cost it once more per copy) and the tabs
+                            backdrop.drawAt(this, origin)
+                            val w = shownW()
+                            val h = shownH()
+                            val left = if (dir > 0) 0f else boxW - w
+                            drawRoundRect(barTint, Offset(left, (boxH - h) / 2f), Size(w, h), androidx.compose.ui.geometry.CornerRadius(min(w, h) / 2f))
+                            tabsBackdrop.drawAt(this, origin)
+                        }
+                    }
                     // At rest (upstream glass-lens.tsx): crisp frosted highlight pill once spring & touch light settle completely.
                     if (abs(lens.pressed) <= 0.001f && !lensTouch.active) {
+                        val h = half(lens.pressed.coerceIn(-0.12f, 1.15f))
                         drawRoundRect(
                             highlight,
-                            Offset(c.x - hx, c.y - hy),
-                            Size(hx * 2f, hy * 2f),
-                            androidx.compose.ui.geometry.CornerRadius(min(hx, hy)),
+                            Offset(c.x - h.width, c.y - h.height),
+                            Size(h.width * 2f, h.height * 2f),
+                            androidx.compose.ui.geometry.CornerRadius(min(h.width, h.height)),
                             alpha = a
                         )
+                        // 3.0.55: its way there and back gone through once, unseen (see Early)
+                        val r = tried.floatValue
+                        if (r > 0f) glass(r, 1f / 255f)
                         return@drawBehind
                     }
-                    val unit = baseH.coerceAtMost(baseW) / 80f
-                    val barTint = clearTint(page).copy(alpha = clarity.tint)
-                    val boxW = size.width
-                    val boxH = size.height
-                    // its room: the lens at its largest (swollen, and a spring's overshoot), wherever it is
-                    val mx = baseW / 2f * 1.12f * 1.15f
-                    val my = baseH / 2f * 1.35f * 1.15f
-                    drawKitGlass(
-                        lensParts, c, Size(hx, hy), unit, choiceLens(pc, highlight), page, dark, alpha = a, touch = lensTouch,
-                        room = Rect(c.x - mx, c.y - my, c.x + mx, c.y + my), roomOptics = choiceLens(1f, highlight),
-                        // Mirror ONLY the page around the bar (glass-lens.tsx:414), never the tab icons themselves!
-                        around = { backdrop.drawAt(this, origin) }
-                    ) {
-                        // under the lens: the page, the bar's glass as its middle is (the tint over the page;
-                        // drawing the bar's own effect again here cost it once more per copy) and the tabs
-                        backdrop.drawAt(this, origin)
-                        val w = shownW()
-                        val h = shownH()
-                        val left = if (dir > 0) 0f else boxW - w
-                        drawRoundRect(barTint, Offset(left, (boxH - h) / 2f), Size(w, h), androidx.compose.ui.geometry.CornerRadius(min(w, h) / 2f))
-                        tabsBackdrop.drawAt(this, origin)
-                    }
+                    glass(lens.pressed, a)
                 }
         )
         // the front: the chosen tab crisp on the frosted pill, in the accent, fading as the lens clears
