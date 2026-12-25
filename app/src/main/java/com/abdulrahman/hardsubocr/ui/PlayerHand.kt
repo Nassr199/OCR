@@ -207,8 +207,10 @@ internal fun BoxScope.SignOnPicture(sign: () -> Sign?) {
 @Composable
 internal fun BoxScope.HeldTold(vm: MainViewModel, player: MpvPlayer, hand: TimeHand) {
     var told by remember(hand) { mutableStateOf(false) }
-    LaunchedEffect(hand, player.begun) {
-        if (!player.begun || vm.s.heldFilmTold >= 3) return@LaunchedEffect
+    val here = LocalTabShown.current
+    LaunchedEffect(hand, player.begun, here) {
+        told = false
+        if (!here || !player.begun || vm.s.heldFilmTold >= 3) return@LaunchedEffect
         delay(900)
         told = true
         vm.s.heldFilmTold++

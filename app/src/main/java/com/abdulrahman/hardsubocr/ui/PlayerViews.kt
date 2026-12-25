@@ -170,6 +170,10 @@ fun VideoBox(
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(Modifier.size(w, h).clip(shape).background(Color.Black)) {
                 if (player != null && !player.pretends) {
+                    // the screen stays lit while the film plays. Said a moment after it goes on, and taken back a while after it
+                    // stops: the window is laid out anew for it, and the film's first pictures are not to wait for that
+                    var lit by remember(player) { mutableStateOf(false) }
+                    LaunchedEffect(player, player.paused) { delay(if (player.paused) 15_000 else 1_200); lit = !player.paused }
                     AndroidView(
                         factory = { c ->
                             TextureView(c).apply {
@@ -193,8 +197,7 @@ fun VideoBox(
                         },
                         // (a layer of its own: a new picture of the film is drawn anew alone, not the subtitle and the rest over it too)
                         modifier = Modifier.fillMaxSize().graphicsLayer(),
-                        // the screen stays lit while the film plays, and goes out by itself again when it does not
-                        update = { it.keepScreenOn = !player.paused }
+                        update = { it.keepScreenOn = lit }
                     )
                 }
                 content()

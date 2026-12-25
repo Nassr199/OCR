@@ -85,7 +85,7 @@ class EditorTimeOnDeviceTest {
     private val hand: TimeHand get() = vm.editorHandForTest!!
 
     /** The editor with [film] in it and [lines] over it. */
-    private fun open(film: File, lines: List<SubEntry>) {
+    private fun open(film: File, lines: List<SubEntry>, small: Boolean = false) {
         val a = act
         inst.runOnMainSync {
             vm = ViewModelProvider(a)[MainViewModel::class.java]
@@ -101,7 +101,9 @@ class EditorTimeOnDeviceTest {
             inst.runOnMainSync { all = root(a.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }.toString() }
             say("the editor is not there: ${all.take(900)}")
         }
-        inst.runOnMainSync { vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4") }
+        // (without the bar's glass, now that its tab has been chosen: the emulator draws it in software)
+        inst.runOnMainSync { com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = small; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4") }
+        assertTrue("the editor is not there", there)
         assertTrue("the film did not open", wait(60_000) { vm.editor.playheadMs != null })
         Thread.sleep(4_000)
     }
@@ -116,10 +118,9 @@ class EditorTimeOnDeviceTest {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         val film = File(inst.targetContext.filesDir, "talk.mp4")
         Assume.assumeTrue(film.exists())
-        com.abdulrahman.hardsubocr.ui.PerfProbe.noGlass = true
         ActivityScenario.launch(MainActivity::class.java).use {
             Thread.sleep(3_000)
-            open(film, lines(600, 2_600))
+            open(film, lines(600, 2_600), small = true)
             val d = act.resources.displayMetrics.density
             val b = bar()
             val y = b.bottom - 12 * d

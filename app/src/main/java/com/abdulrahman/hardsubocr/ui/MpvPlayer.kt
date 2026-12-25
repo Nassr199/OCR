@@ -465,6 +465,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
     fun frameStep(forward: Boolean) {
         if (released) return
         stopAt = null
+        // (mpv plays for the length of the step, and says so: the button does not change for it)
+        heldAt = android.os.SystemClock.uptimeMillis()
         // steps after a place still on its way count from it
         call { it.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
     }

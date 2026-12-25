@@ -303,6 +303,26 @@ class TimeStripTest {
         assertEquals("not past its end", film.length, hand.now)
     }
 
+    /** 3.0.56: a phone that has no second decoder to give: the strip opens all the same, and the player goes along. */
+    @Test fun without_frames_the_player_goes_along() {
+        film = Film()
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            hand = remember { TimeHand(scope, null, null, stands = { stands }, still = { asked += it }, felt = {}).also { it.length = 7_200_000_000L; it.frame = 41_708 } }
+            CompositionLocalProvider(LocalViewConfiguration provides phone) { Box(Modifier.width(wide.dp)) { TimeStrip(hand, List<Bitmap?>(8) { null }) } }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        down(1 / 3f); frames(50)
+        assertTrue(hand.fine)
+        asked.clear()
+        for (k in 1..30) { by(1.6f); frames(1) }
+        assertTrue("a frame for every 5 dp of 48: ${asked.size}", asked.size in 9..10)
+        assertTrue("one after another", asked.zipWithNext().all { (a, b) -> b - a == 41_708L })
+        up(); frames(2)
+        assertEquals("and stands where it was left", hand.now, asked.last())
+    }
+
     @Test fun steps_of_one_frame_come_out_of_memory() {
         show()
         rule.runOnIdle { film.want(stands, stands - 1_000_000, stands + 1_000_000) }

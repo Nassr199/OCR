@@ -294,9 +294,12 @@ class TimeHand(
         } else if (changed) {
             if (ms - feltAt > 28) { feltAt = ms; felt(false) }
             near()
+            // this phone has no second decoder to give: the player itself goes along, one frame after another, as fast as it can
+            if (alone) { if (p != null) { if (p.loaded) p.seek(on / 1_000_000.0) } else still(on) }
         }
     }
     private var feltAt = 0L
+    private val alone: Boolean get() = frames == null || frames.failed != null
 
     /** Notes which frame is under the playhead; true when it is another than before. */
     private fun keep(t: Long): Boolean {
