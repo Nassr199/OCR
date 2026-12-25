@@ -35,12 +35,9 @@ jobs:
           bash native/film/build_android.sh
       - name: Build the app and its test, not for debugging
         run: ./gradlew --no-daemon :app:assembleRelease
-      - name: The release before it, built the same way
-        run: |
-          git fetch -q --depth 1 origin refs/tags/v3.0.54 && git worktree add -q --detach /tmp/before FETCH_HEAD
-          cp -r app/src/main/jniLibs /tmp/before/app/src/main/ && mkdir -p /tmp/before/app/src/main/assets && cp -r app/src/main/assets/type /tmp/before/app/src/main/assets/
-          sed -i 's/abiFilters += listOf("arm64-v8a", "armeabi-v7a")/abiFilters += listOf("x86_64")/' /tmp/before/app/build.gradle.kts && grep -n 'abiFilters\|versionName =' /tmp/before/app/build.gradle.kts
-          cd /tmp/before && chmod +x gradlew && ./gradlew --no-daemon :app:assembleRelease && cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/old.apk"
+      - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
+        if: env.REGION == '1'
+        run: bash tools/films.sh
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
