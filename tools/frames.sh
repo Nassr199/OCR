@@ -43,7 +43,11 @@ if [ "${REGION:-0}" = 1 ]; then
     adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/looks.txt; cat frames/looks.txt; tail -20 frames/instrument_pictures.txt;;
   esac
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
-  [ -z "${REGION_TESTS:-}" ] || exit 0
+  if [ -n "${REGION_TESTS:-}" ]; then
+    apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
+    adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_player.txt 2>&1; wc -l frames/profile_player.txt
+    exit 0
+  fi
   # the app at a phone's full size, to look at
   alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12
   timeout 600 "$ADB" shell am instrument -w -e pictures 1 -e class $P.PicturesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
