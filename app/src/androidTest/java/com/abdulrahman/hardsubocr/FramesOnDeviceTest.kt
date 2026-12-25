@@ -113,17 +113,6 @@ class FramesOnDeviceTest {
             name, ui.size, q(0.5), q(0.9), q(0.99), ui.last(), worst[0] / 1e6, worst[1] / 1e6, worst[2] / 1e6, worst[3] / 1e6, ui.count { it > 8.3 }, ui.count { it > 16.7 }, ui.sum() / turns, ui.size.toDouble() / turns, whole[(whole.size - 1) / 2], whole[((whole.size - 1) * 0.9).toInt()]))
     }
 
-    /** What the app draws ahead while it is quiet is drawn (on the emulator, whose frames are long, that takes far longer than on a phone). */
-    private fun aheadIsDone() {
-        Thread.sleep(6_000)
-        val t = SystemClock.uptimeMillis()
-        while (left() > 0 && SystemClock.uptimeMillis() - t < 150_000) Thread.sleep(200)
-        Log.i(TAG, "drawn ahead: ${left()} left after ${(SystemClock.uptimeMillis() - t) / 1000 + 6} s")
-        Thread.sleep(1_000)
-    }
-    /** (3.0.54 has nothing of the kind, and is measured by this test too.) */
-    private fun left(): Int = runCatching { Class.forName("com.abdulrahman.hardsubocr.ui.Quiet").let { q -> q.getMethod("getLeft").invoke(q.getField("INSTANCE").get(null)) as Int } }.getOrDefault(0)
-
     /** One movement alone, from the touch: when its first frame was on the screen, the longest the screen stood still, its frames. */
     private fun way(name: String, run: () -> Unit) {
         frames.clear()
@@ -156,17 +145,16 @@ class FramesOnDeviceTest {
     /** The first touches after a start, for the system's own trace of what the drawing thread does (tools/hunt.sh). */
     @Test fun firstTouches() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("first") == "1")
-        ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
+        ActivityScenario.launch(ComponentActivity::class.java).use {
             lateinit var vm: MainViewModel
-            sc.onActivity { a ->
+            InFront.put(TAG, auto) { a ->
                 act = a
                 a.enableEdgeToEdge()
                 vm = ViewModelProvider(a)[MainViewModel::class.java]
                 vm.setBackgroundCardForTest(true)
                 a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
             }
-            InFront.wait(TAG, auto) { act }
-            aheadIsDone()
+            Ahead.isDone(TAG)
             fun mark(t: String) = main { android.os.Trace.beginSection("HSMARK $t"); android.os.Trace.endSection() }
             for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) { mark("time $n: $t"); main { tab = t }; Thread.sleep(1_500) }
             main { tab = Tab.SETTINGS }; Thread.sleep(1_500)
@@ -179,16 +167,15 @@ class FramesOnDeviceTest {
 
     @Test fun everyMovement() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
-        ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
+        ActivityScenario.launch(ComponentActivity::class.java).use {
             lateinit var vm: MainViewModel
-            sc.onActivity { a ->
+            InFront.put(TAG, auto) { a ->
                 act = a
                 a.enableEdgeToEdge()
                 vm = ViewModelProvider(a)[MainViewModel::class.java]
                 vm.setBackgroundCardForTest(true)
                 a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
             }
-            InFront.wait(TAG, auto) { act }
             Thread.sleep(5_000)
             val thread = HandlerThread("frames").apply { start() }
             val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
@@ -202,7 +189,7 @@ class FramesOnDeviceTest {
             fun go(name: String, turns: Int, settle: Long = 650, run: (Int) -> Unit) = measured(name, turns, settle, run)
 
             // each tab, and each page of the settings, for the first time and then again
-            aheadIsDone()
+            Ahead.isDone(TAG)
             for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) way("time $n: $t") { main { tab = t } }
             main { tab = Tab.SETTINGS }; Thread.sleep(1_500)
             for (n in 1..2) for (p in listOf("المظهر", "القراءة والأداء", "الفيديو", "دمج المقاطع", "ملف الترجمة")) { way("time $n: $p") { tap(p) }; tap("رجوع"); Thread.sleep(1_200) }

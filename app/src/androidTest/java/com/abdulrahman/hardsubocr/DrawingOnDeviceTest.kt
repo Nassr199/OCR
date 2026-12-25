@@ -41,6 +41,7 @@ import java.util.Locale
 @RunWith(AndroidJUnit4::class)
 class DrawingOnDeviceTest {
     private val inst get() = InstrumentationRegistry.getInstrumentation()
+    private val auto by lazy { inst.getUiAutomation(android.app.UiAutomation.FLAG_DONT_USE_ACCESSIBILITY) }
     private var tab by mutableStateOf(Tab.EXTRACT)
     private var over by mutableStateOf(false)
     private var nudge by mutableFloatStateOf(0f)
@@ -64,9 +65,9 @@ class DrawingOnDeviceTest {
     @Test fun aWholePage() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
         val aura = Appearance.aura
-        ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
+        ActivityScenario.launch(ComponentActivity::class.java).use {
             lateinit var vm: MainViewModel
-            sc.onActivity { a ->
+            InFront.put("HSFRAMES", auto) { a ->
                 a.enableEdgeToEdge()
                 vm = ViewModelProvider(a)[MainViewModel::class.java]
                 vm.setBackgroundCardForTest(true)
@@ -79,7 +80,7 @@ class DrawingOnDeviceTest {
                     }
                 }
             }
-            Thread.sleep(6_000)
+            Ahead.isDone("HSFRAMES")
             main {
                 vm.editor.previewForTest("الحلقة 12", List(200) { k -> SubEntry(2_000L + k * 3_400L, 3_600L + k * 3_400L, "هذا سطر من الترجمة رقمه ${k + 1}") }, emptyList(), null)
             }

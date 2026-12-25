@@ -6,14 +6,17 @@ import android.util.Log
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import java.io.FileInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * 3.0.55: on a slow emulator something of the system's own may stand over the app the moment it starts, or its screen may be
- * asleep, and then not a frame of the app is drawn, whatever the test does. Waits until the app has the screen and the screen
- * is running; tells what is the matter meanwhile, and asks for it.
+ * 3.0.55: a test's own screen on an emulator that has only just started. The system may make the activity again then (its colours
+ * come late), without what the test put in it; something of its own may stand over the app; its screen may be asleep: and not a
+ * frame of the app is drawn, whatever the test does. Puts the content in every activity that comes until one stays, and waits
+ * until it has the screen and the screen runs; tells what is the matter meanwhile, and asks for it.
  */
 object InFront {
     private val inst get() = InstrumentationRegistry.getInstrumentation()
@@ -31,18 +34,29 @@ object InFront {
         return l.await(5, TimeUnit.SECONDS)
     }
 
-    fun wait(tag: String, auto: UiAutomation, act: () -> ComponentActivity) {
-        repeat(12) { n ->
-            var has = false
-            inst.runOnMainSync { has = act().hasWindowFocus() }
+    fun put(tag: String, auto: UiAutomation, content: (ComponentActivity) -> Unit) {
+        var mine: ComponentActivity? = null
+        var since = 0
+        repeat(60) { n ->
+            var now: ComponentActivity? = null
+            var focus = false
+            inst.runOnMainSync {
+                now = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull() as? ComponentActivity
+                if (now != null && now !== mine) {
+                    if (mine != null) Log.i(tag, "the activity was made again: its content too")
+                    mine = now; since = n
+                    content(now!!)
+                }
+                focus = now?.hasWindowFocus() == true
+            }
             val runs = runs()
-            if (has && runs) return
-            Thread.sleep(1_500)
-            if (n < 1) return@repeat
-            Log.i(tag, "not in front: focus $has, frames $runs; " + said(auto, "dumpsys window", "mCurrentFocus", "mFocusedApp") + " | " + said(auto, "dumpsys power", "mWakefulness=", "mScreenOffTimeoutSetting") + " | " + said(auto, "dumpsys display", "mScreenState", "mGlobalDisplayState"))
+            if (now != null && focus && runs && n - since >= 6) return
+            Thread.sleep(1_000)
+            if (n - since < 8 || n % 5 != 0) return@repeat
+            Log.i(tag, "not in front: activity ${now != null}, focus $focus, frames $runs; " + said(auto, "dumpsys window", "mCurrentFocus", "mFocusedApp") + " | " + said(auto, "dumpsys power", "mWakefulness="))
             shell(auto, "input keyevent KEYCODE_WAKEUP"); shell(auto, "wm dismiss-keyguard")
             shell(auto, "am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
-            if (!has) inst.runOnMainSync { act().let { a -> a.startActivity(Intent(a, a.javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
+            mine?.let { a -> if (!focus) inst.runOnMainSync { a.startActivity(Intent(a, a.javaClass).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }
         }
         Log.i(tag, "never in front")
     }
