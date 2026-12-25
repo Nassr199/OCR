@@ -26,37 +26,38 @@ for m in re.finditer(r'<node [^>]*>',x):
 print(*( [(b[0]+b[2])//2,(b[1]+b[3])//2] if b else []))
 PY
 }
-tap() { local p; for k in $(seq 1 ${3:-3}); do p=$(at "$1"); [ -n "$p" ] && break; sleep 3; done; echo "tap $1: ${p:-not there}"; [ -z "$p" ] && { K=$((${K:-0}+1)); cp u.xml "frames/lost_$K.xml" 2>/dev/null; }; [ -n "$p" ] && adb shell input tap $p; sleep "${2:-3}"; }
+tap() { local p; for k in $(seq 1 ${3:-3}); do p=$(at "$1"); [ -n "$p" ] && break; sleep 3; done; echo "tap $1: ${p:-not there}"; [ -n "$p" ] && adb shell input tap $p; sleep "${2:-3}"; }
 find() { # brought into the middle of the screen first, by drawing the page up
   local p y
   for k in 1 2 3 4 5 6 7 8; do p=$(at "$1"); y=${p#* }; [ -n "$p" ] && [ "$y" -gt 350 ] && [ "$y" -lt 1950 ] && break; adb shell input swipe 540 1500 540 900 500; sleep 2; done
   tap "$1" "${2:-3}"
 }
-shot() { adb exec-out screencap -p > "frames/release_$1.png"; echo "$(date -u +%H:%M:%S) shot $1 $(stat -c %s frames/release_$1.png) front: $(adb shell dumpsys activity activities | grep -a -m1 topResumedActivity | grep -ao 'com[^ ]*')"; }
+shot() { adb exec-out screencap -p > "frames/release_$1.png"; echo "shot $1 $(stat -c %s frames/release_$1.png)"; }
 
 adb logcat -G 16M
-
+adb push films/long4k.mp4 /sdcard/Movies/long4k.mp4 | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
-sleep 20
-NEW=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$NEW"
-adb install -r "$NEW"; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 20; shot 01_start
-tap "لاحقًا" 5 10; shot 02_home
-find "اكتشاف تلقائي" 4; shot 03_video
-find "=اختيار فيديو" 8; shot 04_picker
-tap "clip_subs" 8; shot 05_chosen
-find "=حفظ الصور فقط" 3; shot 12_only
-adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 2; tap "=اختيار مجلد" 6
-tap "Movies" 4; tap "USE THIS FOLDER" 4; tap "ALLOW" 5; shot 15_folder
-tap "=حفظ الصور" 4; shot 16_started; for k in 1 2 3 4 5 6; do sleep 12; shot 17_going_$k; done
-adb shell ls -R /sdcard/Movies | head -60 | tee frames/saved.txt
-# again, the text too: read by Google Lens over the network, if it lets this machine
-tap "=الاستخراج" 5; adb shell input swipe 540 900 540 1900 300; sleep 2; find "=استخراج كامل" 3; shot 30_full
-tap "=استخراج" 5; shot 31_started; for k in 1 2 3 4 5 6 7 8; do sleep 12; shot 32_going_$k; done
-adb shell ls -R /sdcard/Movies | grep -a "srt" | tee -a frames/saved.txt; for f in $(adb shell ls /sdcard/Movies | tr -d '\r' | grep srt); do adb shell cat "/sdcard/Movies/$f" > "frames/$f.txt"; done
-adb shell input swipe 540 900 540 1900 300; sleep 2; shot 33_result; tap "=التحرير" 6; shot 34_editor
-adb shell input swipe 540 1600 540 900 400; sleep 3; shot 35_editor_scrolled
-adb shell am force-stop $P; sleep 3; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15; shot 36_again
-adb shell dumpsys activity exit-info $P | grep -a -E "timestamp|reason=|description=" | head -40 > frames/exits.txt; cat frames/exits.txt
+NEW=$(ls app/build/outputs/apk/release/*.apk | head -1); OLD=$(ls old.apk); ls -l "$NEW" "$OLD"
+starts() { # cold starts: until the first picture, and what the app's frames held in the 6 seconds from then
+  for i in 1 2 3; do
+    adb shell am force-stop $P; sleep 3
+    local t; t=$(adb shell am start -W -n $P/.ui.MainActivity | sed -n 's/^TotalTime: //p' | tr -d '\r'); sleep 6
+    echo "start $1 $t $(adb shell dumpsys gfxinfo $P | grep -a -E "Total frames|Janky frames:|50th percentile|99th percentile" | head -4 | tr -d '\r' | sed 's/.*: //' | tr '\n' ' ')" | tee -a frames/starts.txt
+    echo "      front: $(adb shell dumpsys activity activities | grep -a -m1 topResumedActivity | grep -ao 'com[^ ]*') pid: $(adb shell pidof $P)" | tee -a frames/starts.txt
+  done
+}
+adb install -r "$OLD"; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15; tap "لاحقًا" 5 15
+starts old-a
+adb install -r "$NEW"; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15; shot 01_updated
+starts new-a
+adb install -r -d "$OLD"; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15
+starts old-b
+adb install -r -d "$NEW"; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15
+starts new-b
+shot 02_home
+adb shell dumpsys activity exit-info $P | grep -a -E "timestamp|reason=|description=|importance=|trace=" | head -80 > frames/exits.txt; cat frames/exits.txt
 adb logcat -b all -d > l.txt
-grep -a -E "am_anr|am_crash|am_kill|am_proc_died|F DEBUG|Fatal signal|FATAL EXCEPTION|AndroidRuntime: |ANR in|hardsubocr|OpenGLRenderer|ClassNotFound|NoSuchMethodError|UnsatisfiedLink" l.txt | cut -c1-260 | tail -3000 > frames/log.txt; wc -l frames/log.txt
+grep -a -E "am_anr|am_crash|am_kill|am_proc|am_low|wm_|lmkd|lowmemorykiller|F DEBUG|Fatal signal|FATAL|AndroidRuntime: |ANR in|Killing|OpenGLRenderer|libEGL|hardsubocr" l.txt | cut -c1-260 | tail -4000 > frames/log.txt; wc -l frames/log.txt
+for t in $(adb shell ls /data/anr 2>/dev/null | tr -d '\r' | tail -3); do adb shell cat /data/anr/$t | head -300 > frames/$t.txt; done
+for t in $(adb shell ls /data/tombstones 2>/dev/null | tr -d '\r' | grep -v pb | tail -3); do adb shell cat /data/tombstones/$t | head -120 > frames/$t.txt; done
 exit 0
