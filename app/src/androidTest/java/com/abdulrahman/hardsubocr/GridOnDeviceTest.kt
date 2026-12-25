@@ -72,7 +72,7 @@ class GridOnDeviceTest {
         val probe = Class.forName("com.abdulrahman.hardsubocr.ui.PerfProbe")
         val it0 = probe.getField("INSTANCE").get(null)
         val plain = runCatching { probe.getMethod("setPlainFilm", Boolean::class.javaPrimitiveType) }.getOrNull()
-        for (way in if (plain == null) listOf("as published") else listOf("a layer of its own", "without the layer")) {
+        for (way in if (plain == null) listOf("as published", "as published again") else listOf("a layer of its own", "without the layer")) {
             plain?.invoke(it0, way == "without the layer")
             ActivityScenario.launch(MainActivity::class.java).use { sc ->
                 sc.onActivity { act = it }

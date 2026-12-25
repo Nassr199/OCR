@@ -167,6 +167,8 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(Tab.EXTRACT) }
     // back from another tab returns to the extraction tab before it leaves the app
     BackHandler(enabled = screen == Screen.HOME && tab != Tab.EXTRACT) { tab = Tab.EXTRACT }
+    WritingEnds(vm.setupOpen)
+    WritingEndsWithTheKeyboard()
 
     Box(Modifier.fillMaxSize()) {
     // 3.0.45: under the guided setup the app is out of reach of a screen reader too (only the setup is read)
@@ -458,16 +460,17 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
     val composed = remember { androidx.compose.runtime.mutableStateListOf(current) }
     if (current !in composed) composed.add(current)
     // the tabs not yet shown are made hidden, one a frame, once the first is up
+    // 3.0.56: and once what the first one's own cards open to is made, a hand on the screen first (one made as a card was
+    // opened held the card)
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(700)
-        for (t in ahead) {
-            if (t !in composed) {
-                composed.add(t)
-                androidx.compose.runtime.withFrameNanos { }
-                kotlinx.coroutines.delay(80)
-            }
+        for (t in ahead) if (t !in composed) Quiet.inTurn {
+            if (t !in composed) composed.add(t)
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(80)
         }
     }
+    WritingEnds(current)
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val motion = remember { TabMotion(current) }
     LaunchedEffect(current) {
@@ -572,6 +575,9 @@ class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val 
     private var target = 0f
     /** The page's run in one direction: negative pushed on, positive pulled back. */
     private var run = 0f
+    private var other = false
+    /** 3.0.56: the movement being told of is that of a list in a panel of its own, which ends over the bar: the bar stays. */
+    fun aside() { other = true }
 
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPostScroll(
@@ -579,6 +585,7 @@ class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val 
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
         ): androidx.compose.ui.geometry.Offset {
+            if (other) { other = false; return androidx.compose.ui.geometry.Offset.Zero }
             val dy = consumed.y
             if (dy != 0f) {
                 run = if ((dy < 0f) == (run < 0f)) run + dy else dy
@@ -660,6 +667,8 @@ fun FoldingBar(fold: () -> Float, openTabs: () -> androidx.compose.ui.unit.Dp, m
 
 /** Tests only (the device test): what to leave out to measure what a frame costs, and the bar to fold. */
 internal object PerfProbe {
+    /** The film's view with no layer of its own, as before 3.0.56. */
+    var plainFilm by mutableStateOf(false)
     var noGlass by mutableStateOf(false)
     var noTabs by mutableStateOf(false)
     var noAction by mutableStateOf(false)

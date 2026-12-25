@@ -480,33 +480,22 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     var playheadMs by mutableStateOf<Long?>(null)
     /** 3.0.29: the video fills the screen. */
     var fullscreen by mutableStateOf(false)
-    private var playHint = 0
+    /** 3.0.56: made once for the lines as they are, whatever the film does. */
+    private val index by androidx.compose.runtime.derivedStateOf { com.abdulrahman.hardsubocr.core.CueIndex(cues.map { it.e }) }
 
     /** 3.0.29: the line on the video now, as Subtitle Edit marks the current line while it plays. */
-    val playing: Int? by androidx.compose.runtime.derivedStateOf {
-        val ms = playheadMs ?: return@derivedStateOf null
-        val n = cues.size
-        if (n == 0) return@derivedStateOf null
-        val h = playHint.coerceIn(0, n - 1)
-        var found: Int? = null
-        for (k in h until minOf(n, h + 4)) { val e = cues[k].e; if (ms >= e.startMs && ms < e.endMs) { found = k; break } }
-        if (found == null) for (k in 0 until n) { val e = cues[k].e; if (ms >= e.startMs && ms < e.endMs) { found = k; break } }
-        if (found != null) playHint = found
-        found
-    }
+    val playing: Int? by androidx.compose.runtime.derivedStateOf { playheadMs?.let { index.one(it) } }
 
     /** 3.0.51: every line on the video now, in the file's order: two characters talking at once ([playing] is one of them). */
-    val showing: List<Int> by androidx.compose.runtime.derivedStateOf {
-        val ms = playheadMs ?: return@derivedStateOf emptyList()
-        cues.indices.filter { val e = cues[it].e; ms >= e.startMs && ms < e.endMs }
-    }
+    val showing: List<Int> by androidx.compose.runtime.derivedStateOf { playheadMs?.let { index.at(it) } ?: emptyList() }
+
+    /** The lines on the screen at some time from [fromMs] to [toMs], in the order they begin. */
+    fun within(fromMs: Long, toMs: Long): List<Int> = index.within(fromMs, toMs)
 
     /** 3.0.29: the line before or after the video's place (to go there): the next one that starts after it, or the one before. */
     fun neighbourCue(forward: Boolean): Int? {
         val ms = playheadMs ?: return null
-        if (cues.isEmpty()) return null
-        return if (forward) cues.indices.firstOrNull { cues[it].e.startMs > ms + 30 }
-        else cues.indices.lastOrNull { cues[it].e.startMs < ms - 250 }
+        return if (forward) index.after(ms + 30) else index.before(ms - 250)
     }
 
     /** Subtitle Edit's «set start» / «set end» / «set start and offset the rest» / «set end and go to next» at the video's place. */

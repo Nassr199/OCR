@@ -118,9 +118,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -219,7 +217,14 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
  * so every screen renders immediately on frame 1 at full frame rate.
  */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier {
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier = glassCard({ shape }, null)
+
+/**
+ * 3.0.56: [corners] is read as the card is drawn: corners that move are drawn anew at each step, and nothing is made or laid out
+ * for them. While [ahead] draws, the card does not cut off what lies past its edge (what it is to open to, drawn unseen).
+ */
+@Composable
+private fun Modifier.glassCard(corners: () -> Shape, ahead: Early?): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val cardColor = scheme.surfaceContainer
@@ -232,9 +237,9 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUS
     val shineLow = Color.White.copy(alpha = if (dark) 0.02f else 0.08f)
     val shineEcho = Color.White.copy(alpha = if (dark) 0.15f else 0.44f)
     return this
-        .clip(shape)
+        .graphicsLayer { shape = corners(); clip = ahead?.now != true }
         .drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
+            val outline = corners().createOutline(size, layoutDirection, this)
             drawOutline(outline, fill)
             // Luminous top glass sheen fading cleanly into the translucent body.
             drawOutline(outline, Brush.verticalGradient(listOf(topSheen, Color.Transparent), 0f, size.height * 0.42f))
@@ -257,7 +262,7 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUS
 
 /**
  * A card's place in a [Deck]: whether it is the open one, what it is set to (shown under its title),
- * whether that is ready, how to open or close it, its shape in the deck and its mark. A [SectionCard]
+ * whether that is ready, how to open or close it, its corners in the deck and its mark. A [SectionCard]
  * under one becomes a card of the deck; the cards inside it are not.
  */
 class DeckSlot(
@@ -265,7 +270,8 @@ class DeckSlot(
     val summary: String,
     val ok: Boolean?,
     val onToggle: () -> Unit,
-    val shape: Shape = RoundedCornerShape(24.dp),
+    /** As they are now: read as the card is drawn. */
+    val corners: () -> Shape = { RoundedCornerShape(24.dp) },
     val icon: ImageVector? = null
 )
 
@@ -277,6 +283,9 @@ val LocalDeckSlot = androidx.compose.runtime.compositionLocalOf<DeckSlot?> { nul
  * the gaps on both sides of it widen to 14 dp and its corners round — while its content opens; the
  * one closing steps back in. Gaps, corners and sizes all move on the same spring. Opening a card
  * brings it into view.
+ *
+ * 3.0.56: the gaps are read as the deck is laid out and the corners as a card is drawn. (Read as the deck was made, every step
+ * of the movement made the deck and its cards anew, their titles and marks too.)
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -294,6 +303,7 @@ fun Deck(
     val small = 6.dp
     val requesters = remember(count) { List(count) { BringIntoViewRequester() } }
     var shown by remember { mutableStateOf(open) }
+    val toggle by rememberUpdatedState(onToggle)
     LaunchedEffect(open) {
         // only when a card is opened by hand, not when the tab first shows the deck
         if (open != shown && open in 0 until count) requesters[open].bringIntoView()
@@ -302,18 +312,16 @@ fun Deck(
     Column(modifier.fillMaxWidth()) {
         for (k in 0 until count) {
             if (k > 0) {
-                val gap by animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
-                Spacer(Modifier.height(gap))
+                val gap = animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
+                Spacer(Modifier.layout { _, c -> layout(c.minWidth, gap.value.roundToPx()) { } })
             }
-            val top by animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
-            val bottom by animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            val top = animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
+            val bottom = animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            val slot = remember(open == k, summaries[k], ready[k], icons[k], top, bottom) {
+                DeckSlot(open == k, summaries[k], ready[k], { toggle(k) }, { RoundedCornerShape(top.value, top.value, bottom.value, bottom.value) }, icons[k])
+            }
             Box(Modifier.bringIntoViewRequester(requesters[k])) {
-                CompositionLocalProvider(
-                    LocalDeckSlot provides DeckSlot(
-                        open == k, summaries[k], ready[k], { onToggle(k) },
-                        RoundedCornerShape(top, top, bottom, bottom), icons[k]
-                    )
-                ) { card(k) }
+                CompositionLocalProvider(LocalDeckSlot provides slot) { card(k) }
             }
         }
     }
@@ -360,9 +368,11 @@ fun SectionCard(
     var ownOpen by rememberSaveable(title) { mutableStateOf(true) }
     val open = slot?.open ?: ownOpen
     val folds = collapsible || slot != null
-    val chevron by animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
-    val shape = slot?.shape ?: RoundedCornerShape(24.dp)
-    Column(modifier.fillMaxWidth().glassCard(shape)) {
+    val chevron = animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
+    val round = RoundedCornerShape(24.dp)
+    val above = LocalEarly.current
+    val ahead = if (folds) remember(above) { Early(above) } else null
+    Column(modifier.fillMaxWidth().glassCard(slot?.corners ?: { round }, ahead)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -395,7 +405,7 @@ fun SectionCard(
             if (folds) {
                 Icon(
                     Icons.Filled.KeyboardArrowDown, null,
-                    Modifier.size(28.dp).rotate(chevron), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Modifier.size(28.dp).graphicsLayer { rotationZ = chevron.value }, tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -405,7 +415,7 @@ fun SectionCard(
                 CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
         }
-        if (folds) Fold(open, inside) else inside()
+        if (ahead != null) Fold(open, ahead, inside) else inside()
     }
 }
 
@@ -413,9 +423,13 @@ fun SectionCard(
  * 3.0.55: what a card opens to. It is made before it is asked for, while the app is [Quiet], and kept once made: opened, the card
  * unrolls what is there already, from the frame of the touch on. (Made in that frame, a card's whole content stood before the
  * first step of its opening.) Closed, it takes no room, is not drawn, not touched, and not told of.
+ *
+ * 3.0.56: made as soon as the first page has come in, before anything that is out of sight; and drawn once by then, unseen
+ * ([ahead]). The engine's card has five tiles of colours and a lens of glass that nothing else on the first page has: the first
+ * time it was opened after a start the graphics driver made its programs for them in the middle of the movement.
  */
 @Composable
-private fun Fold(open: Boolean, content: @Composable () -> Unit) {
+private fun Fold(open: Boolean, ahead: Early, content: @Composable () -> Unit) {
     val there = remember { mutableStateOf(open) }
     val fold = remember { Animatable(if (open) 1f else 0f) }
     val focus = LocalFocusManager.current
@@ -426,16 +440,23 @@ private fun Fold(open: Boolean, content: @Composable () -> Unit) {
         if (!open && typed[0]) focus.clearFocus()
         fold.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = 0.0008f))
     }
-    LaunchedEffect(Unit) { if (!there.value) { delay(1_600); Quiet.wait(); there.value = true } }
+    LaunchedEffect(Unit) {
+        if (there.value) return@LaunchedEffect
+        delay(520)
+        Quiet.inTurn { if (!there.value) { there.value = true; withFrameNanos { }; withFrameNanos { } } }
+        Quiet.ahead { ahead.draw() }
+    }
     if (there.value) Box(
         Modifier
-            .clipToBounds()
+            .graphicsLayer { clip = !ahead.now }
             .onFocusChanged { typed[0] = it.hasFocus }
             .layout { m, c ->
                 val p = m.measure(c.copy(minHeight = 0))
                 val f = fold.value.coerceIn(0f, 1f)
                 // closed too it keeps its place, unseen: what it looks like is not drawn up anew each time it opens
-                layout(p.width, (p.height * f).roundToInt()) { p.placeRelativeWithLayer(0, 0) { alpha = ((fold.value - 0.06f) / 0.6f).coerceIn(0f, 1f) } }
+                layout(p.width, (p.height * f).roundToInt()) {
+                    p.placeRelativeWithLayer(0, 0) { alpha = ((fold.value - 0.06f) / 0.6f).coerceIn(0f, 1f).coerceAtLeast(ahead.light) }
+                }
             }
             .then(HiddenElement(!open))
     ) { content() }
@@ -699,21 +720,21 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
  * updates (published every 300 ms) instead of jumping.
  */
 @Composable
-fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) {
+fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier, size: Dp = 118.dp) {
     val glide = animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
     // the ring glides as it is drawn; the figure is written again only when it reads otherwise
     val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(java.util.Locale.US, "%.1f%%", glide.value * 100) } }
-    Box(modifier.size(118.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             progress = { glide.value },
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 11.dp,
+            strokeWidth = if (size < 110.dp) 9.dp else 11.dp,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             strokeCap = StrokeCap.Round
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"))
+            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = if (size < 110.dp) 20.sp else 24.sp, fontFeatureSettings = "tnum"))
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -724,9 +745,11 @@ fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) 
 fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "bar")
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // each on one line, and beside one another where there is room for both: neither is cut short for the other
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center) {
+            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 10.dp))
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(

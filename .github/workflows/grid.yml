@@ -1,0 +1,73 @@
+name: two versions on one machine
+# 3.0.56: the published version and the one to come on the same emulator, one after the other and again: what the machine
+# itself draws otherwise is then told apart from what the app does (GridOnDeviceTest). "[two]" in the commit message, ui-shots
+# only; publishes to the branch mpv-check-results; releases nothing. OLD: a commit with the published version's code and this test.
+on:
+  push:
+    branches: [ui-shots]
+permissions:
+  contents: write
+jobs:
+  grid:
+    if: contains(github.event.head_commit.message, '[two]')
+    env:
+      OLD: 62d586245ead1f2a24f6936e7b40c67574404fed
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: The machine
+        run: grep -m1 "model name" /proc/cpuinfo
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build both, not for debugging
+        env:
+          THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
+        run: |
+          set -e
+          git fetch -q --depth 1 origin $OLD
+          git worktree add -q ../old FETCH_HEAD
+          cp app/src/androidTest/java/com/abdulrahman/hardsubocr/GridOnDeviceTest.kt ../old/app/src/androidTest/java/com/abdulrahman/hardsubocr/
+          mkdir -p apks
+          for v in new old; do
+            d=.; [ $v = new ] || d=../old
+            ( cd $d; chmod +x gradlew; bash tools/fonts.sh; bash native/rust/build_android.sh; bash native/film/build_android.sh
+              ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest )
+            cp $d/app/build/outputs/apk/bench/app-bench.apk apks/$v.apk
+            cp $d/app/build/outputs/apk/androidTest/bench/app-bench-androidTest.apk apks/$v-test.apk
+          done
+          curl -fsSL --retry 3 --max-time 120 -o clip.mp4 https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4
+          ls -l apks clip.mp4
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/two.sh
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out && cp -f frames/* out/ 2>/dev/null || true
+          grep -m1 "model name" /proc/cpuinfo > out/cpu.txt
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out && git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "two versions ${GITHUB_SHA}"
+          sleep $((RANDOM % 40))
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
