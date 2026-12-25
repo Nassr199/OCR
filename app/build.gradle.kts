@@ -41,7 +41,8 @@ android {
         }
         release {
             // the phones this app is for: mpv's libraries for the two ARM kinds only (the APK stays small)
-            ndk { abiFilters += listOf("x86_64") }
+            // (-PreleaseFor=x86_64: the same app for the emulator it is gone through on, tools/walk.sh)
+            ndk { abiFilters += (project.findProperty("releaseFor") as String?)?.split(",") ?: listOf("arm64-v8a", "armeabi-v7a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

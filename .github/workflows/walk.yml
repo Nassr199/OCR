@@ -1,15 +1,15 @@
-name: hunt
-# the released app itself, its names shrunk, gone through on the emulator ("[hunt]")
+name: walk
+# 3.0.55: the app as it is released (R8, its names shrunk), but for the emulator's processor, new on the emulator and gone through
+# from the guided setup to a written subtitle by the words on its screen (tools/walk.sh). Runs on ui-shots with "[walk]" in the
+# commit message; publishes its pictures to the branch mpv-check-results; releases nothing.
 on:
   push:
     branches: [ui-shots]
 permissions:
   contents: write
 jobs:
-  frames:
-    if: contains(github.event.head_commit.message, '[hunt]')
-    env:
-      REGION: '1'
+  walk:
+    if: contains(github.event.head_commit.message, '[walk]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -33,10 +33,9 @@ jobs:
         run: |
           bash native/rust/build_android.sh
           bash native/film/build_android.sh
-      - name: Build the app and its test, not for debugging
-        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: The app as it is released
+        run: ./gradlew --no-daemon -PreleaseFor=x86_64 :app:assembleRelease
       - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
-        if: env.REGION == '1'
         run: bash tools/films.sh
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -48,16 +47,16 @@ jobs:
           disable-animations: false
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash tools/hunt.sh
+          script: bash tools/walk.sh
       - name: Publish
         if: always()
         run: |
-          mkdir -p out && cp -f frames/* out/ 2>/dev/null || true
+          mkdir -p out && cp -f walk/* out/ 2>/dev/null || true
           echo "${GITHUB_SHA}" > out/commit.txt
           cd out && git init -q
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git checkout -q -b mpv-check-results
           git add -A
-          git commit -q -m "frames check ${GITHUB_SHA}"
+          git commit -q -m "walk ${GITHUB_SHA}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
