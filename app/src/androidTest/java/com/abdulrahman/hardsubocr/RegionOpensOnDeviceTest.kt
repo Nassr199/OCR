@@ -135,6 +135,9 @@ class RegionOpensOnDeviceTest {
             }
             Thread.sleep(1_500)
         }
+        // what ran is written down by the system now, for the app's baseline profile
+        android.os.Process.sendSignal(android.os.Process.myPid(), android.os.Process.SIGNAL_USR1)
+        Thread.sleep(5_000)
     }
 
     /** A finger along the film's time: from a quarter of it to four fifths, and back to the middle, in three seconds. */
@@ -166,7 +169,7 @@ class RegionOpensOnDeviceTest {
             val d = act.window.decorView
             val whole = b.copy(Bitmap.Config.ARGB_8888, false)
             val c = if (whole.width > d.width) Bitmap.createBitmap(whole, 0, 0, d.width, minOf(d.height, whole.height)) else whole
-            shots += at to Bitmap.createScaledBitmap(c, W, c.height * W / c.width, true)
+            shots += at to Bitmap.createScaledBitmap(c, W, c.height * W / c.width, true).also { it.density = Bitmap.DENSITY_NONE }
             Thread.sleep(if (at < 2_500) 30 else 250)
         }
         val place = Rect()
@@ -186,7 +189,7 @@ class RegionOpensOnDeviceTest {
         val seen = shots.firstOrNull { far(it.second, last) < 9 }?.first
         Log.i(TAG, String.format(Locale.US, "%-13s the film's picture stands in its place %d ms after the press (%d looks)", name, seen ?: -1, shots.size))
         val some = shots.filterIndexed { k, _ -> k < 11 } + shots.filter { it.first > 2_500 }.filterIndexed { k, _ -> k % 5 == 0 }.take(5)
-        val sheet = Bitmap.createBitmap(some.size * (W + 6), last.height, Bitmap.Config.ARGB_8888)
+        val sheet = Bitmap.createBitmap(some.size * (W + 6), last.height, Bitmap.Config.ARGB_8888).also { it.density = Bitmap.DENSITY_NONE }
         val c = Canvas(sheet)
         some.forEachIndexed { k, (_, b) -> c.drawBitmap(b, k * (W + 6f), 0f, null) }
         File(inst.targetContext.filesDir, "region_opens_$name.jpg").outputStream().use { sheet.compress(Bitmap.CompressFormat.JPEG, 86, it) }

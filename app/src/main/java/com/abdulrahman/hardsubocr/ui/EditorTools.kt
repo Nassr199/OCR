@@ -135,22 +135,6 @@ fun EditorToolsSheet(
     val openAnim = remember { Animatable(if (visible) 1f else 0f) }
     var flungVelocity by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(visible) {
-        if (visible) {
-            mounted = true
-            flungVelocity = 0f
-            openAnim.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
-        } else if (mounted) {
-            val v = flungVelocity
-            flungVelocity = 0f
-            try {
-                openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f), initialVelocity = v)
-            } finally {
-                if (!visible) mounted = false
-            }
-        }
-    }
-
     BackHandler(enabled = visible && tabShown) { dismissState.value() }
 
     val panel: @Composable () -> Unit = remember {
@@ -175,6 +159,23 @@ fun EditorToolsSheet(
                     tool.action()
                 }
             )
+        }
+    }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            mounted = true
+            flungVelocity = 0f
+            overlay.stands(panel)
+            openAnim.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+        } else if (mounted) {
+            val v = flungVelocity
+            flungVelocity = 0f
+            try {
+                openAnim.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f), initialVelocity = v)
+            } finally {
+                if (!visible) mounted = false
+            }
         }
     }
 
