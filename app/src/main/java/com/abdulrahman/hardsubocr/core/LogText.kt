@@ -5,18 +5,16 @@ package com.abdulrahman.hardsubocr.core
  * report made of it) keeps the picture's own name, «0_12_04_310__0_12_06_120», which inside an Arabic line was shown turned round.
  */
 object LogText {
-    enum class Kind { READ, KEPT, EMPTY, AGAIN, FAILED, PICTURE, WARN, NOTE }
+    enum class Kind { READ, KEPT, AGAIN, FAILED, PICTURE, WARN, NOTE }
 
     /** [at]: where in the film (ms), when the line says; [name]: the picture's name, when it does not say a time. */
     class Row(val kind: Kind, val at: Long?, val name: String?, val text: String)
 
     private val NAME = Regex("""^(\d+)_(\d\d)_(\d\d)_(\d{3})(?:_\S*)?""")
     private val SPAN = Regex("""^(\d\d):(\d\d):(\d\d)[,.](\d{3})\s*→\s*(\d\d):(\d\d):(\d\d)[,.](\d{3})\s*""")
-    private val MARKS = listOf("✓", "♻", "○", "↻", "✖", "🖼", "⚠")
+    private val MARKS = listOf("✓", "♻", "↻", "✖", "🖼", "⚠")
     /** Any other sign a line begins with: only the text is shown, beside the app's own mark. */
-    private val SIGN = Regex("""^[\p{So}\u2139\uFE0F]+\s*""")
-
-    private fun kindOf(mark: String?): Kind = when (mark) { "✓" -> Kind.READ; "♻" -> Kind.KEPT; "○" -> Kind.EMPTY; "↻" -> Kind.AGAIN; "✖" -> Kind.FAILED; "⚠" -> Kind.WARN; else -> Kind.NOTE }
+    private val SIGN = Regex("""^[\p{So}\uFE0F]+\s*""")
 
     private fun ms(g: List<String>, k: Int): Long = ((g[k].toLong() * 60 + g[k + 1].toLong()) * 60 + g[k + 2].toLong()) * 1000 + g[k + 3].toLong()
 
@@ -32,16 +30,17 @@ object LogText {
         val read = rest.indexOf("  ←  ")
         val said = rest.indexOf("  —  ")
         val cut = if (read >= 0) read else said
-        if (cut > 0 && (mark == "✓" || mark == "♻" || mark == "○" || mark == "↻" || mark == "✖")) {
+        if (cut > 0 && (mark == "✓" || mark == "♻" || mark == "↻" || mark == "✖")) {
             val name = rest.substring(0, cut).trim()
             val text = rest.substring(cut + 5).trim()
+            val kind = if (mark == "✓") Kind.READ else if (mark == "♻") Kind.KEPT else if (mark == "↻") Kind.AGAIN else Kind.FAILED
             val t = NAME.find(name)
-            return if (t != null) Row(kindOf(mark), ms(t.groupValues, 1), null, text) else Row(kindOf(mark), null, name, text)
+            return if (t != null) Row(kind, ms(t.groupValues, 1), null, text) else Row(kind, null, name, text)
         }
-        // 3.0.56: any other line that begins with a picture's name («0_12_04_310__0_12_06_120: …»): when it is, and what is said of it
-        if (mark != null) NAME.find(rest)?.let { t -> return Row(kindOf(mark), ms(t.groupValues, 1), null, rest.substring(t.range.last + 1).trim().trimStart(':', '—', ' ')) }
-        // (a word on the whole job: «✓ … جاهز», «○ تم تجاهل …»)
-        return Row(if (mark == "✓" || mark == "○") Kind.NOTE else kindOf(mark), null, null, rest)
+        return Row(
+            when (mark) { "↻" -> Kind.AGAIN; "✖" -> Kind.FAILED; "⚠" -> Kind.WARN; "♻" -> Kind.KEPT; else -> Kind.NOTE },
+            null, null, rest
+        )
     }
 
     /** What the job is doing: its stage («المرحلة 2 من 2»), the work itself, and what does it (an engine's model). */

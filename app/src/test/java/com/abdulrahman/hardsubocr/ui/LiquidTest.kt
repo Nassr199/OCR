@@ -1177,7 +1177,11 @@ class LiquidTest {
     fun process_log_renders_streaming_lines_cleanly() {
         var lines by mutableStateOf((1..8).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "🖼 00:00:0$k,000 → 00:00:0${k + 1},000 (1 إطار)") })
         rule.setContent {
-            AppTheme { LogPanel({ lines }, LogFilter.ALL, {}, Modifier.fillMaxSize()) }
+            AppTheme {
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                    logSection(lines, LogFilter.ALL) {}
+                }
+            }
         }
         rule.waitForIdle()
         lines = listOf(com.abdulrahman.hardsubocr.job.LogLine(9L, "🖼 00:00:09,000 → 00:00:10,000 (1 إطار)")) + lines
@@ -1194,7 +1198,7 @@ class LiquidTest {
     fun log_pane_follows_the_newest_lines_until_scrolled() {
         fun lines(top: Int) = (top downTo top - 80).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "✓ IMG_$k  ←  سطر رقم $k") }
         var shown by mutableStateOf(lines(100))
-        rule.setContent { AppTheme { LogPanel({ shown }, LogFilter.ALL, {}, Modifier.fillMaxSize()) } }
+        rule.setContent { AppTheme { LogPane(shown, LogFilter.ALL, {}, Modifier.fillMaxSize()) } }
         rule.waitForIdle()
         for (k in 101..140 step 3) { shown = lines(k); rule.waitForIdle() }
         rule.onNodeWithText("سطر رقم 139", substring = true).assertIsDisplayed()
