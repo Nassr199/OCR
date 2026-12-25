@@ -394,6 +394,17 @@ private val HD_COLOURS = ColorMatrix(floatArrayOf(
     0f, 0f, 0f, 1f, 0f
 ))
 
+/** The frame under the playhead, out of memory, over the player's picture; it leaves softly once the player shows the same one. */
+@Composable
+private fun BoxScope.HandPicture(hand: TimeHand) {
+    val covering by remember(hand) { derivedStateOf { hand.covering } }
+    val alpha by animateFloatAsState(if (covering) 1f else 0f, if (covering) snap() else tween(140), label = "hand")
+    Canvas(Modifier.matchParentSize()) {
+        val a = if (hand.covering) 1f else alpha
+        if (a > 0f) hand.cover()?.let { drawImage(it, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = a, filterQuality = FilterQuality.Medium) }
+    }
+}
+
 /** Draws [content] where none of [boxes] is. */
 private fun DrawScope.outside(boxes: List<Rect>, content: DrawScope.() -> Unit) {
     val b = boxes.firstOrNull() ?: return content()
@@ -680,17 +691,33 @@ private fun Presets(vm: MainViewModel) {
 /** The hand on the video's time, with the frames around it, for as long as the screen is shown. [across]: the strip's width. */
 @Composable
 private fun rememberTimeHand(vm: MainViewModel, slot: PlayerSlot?, across: Dp): TimeHand {
+    val ctx = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val uri = vm.video?.uri
-    val frames = rememberFrames(uri, across, vm.framesForTest)
+    val info = vm.videoInfo
+    val frames: NearFrames? = vm.framesForTest ?: remember(uri) {
+        if (uri == null || android.os.Build.FINGERPRINT.contains("robolectric")) null
+        else {
+            // as many frames as the strip shows when it is open, and some on either side; as large as this phone has room for
+            val most = (across.value / 5f * 1.35f).roundToInt().coerceIn(96, 260)
+            val memory = android.app.ActivityManager.MemoryInfo().also { (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(it) }.totalMem
+            val bytes = when { memory >= 7e9 -> 96e6; memory >= 5e9 -> 72e6; memory >= 3.3e9 -> 44e6; else -> 24e6 }
+            val shape = if (info != null && info.height > 0) info.width.toDouble() / info.height else 16.0 / 9
+            FrameReel(ctx.applicationContext, uri, most, kotlin.math.sqrt(bytes / most / 2 * shape).toInt().coerceIn(288, 960))
+        }
+    }
+    if (frames is FrameReel) {
+        DisposableEffect(frames) { onDispose { frames.close() } }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { frames.pause() }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { slot?.player?.pause() }
     return remember(slot, frames) {
         TimeHand(
             scope, slot, frames,
             stands = { slot?.player?.takeIf { it.loaded }?.let { (it.position * 1e6).roundToLong() } ?: vm.previewTimeUs },
             still = { vm.loadPreview(it) },
-            felt = { view.feel(it) }
+            felt = { strong -> view.performHapticFeedback(if (strong) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK) }
         ).also { vm.handForTest = it }
     }
 }

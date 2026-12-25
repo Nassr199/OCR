@@ -6,7 +6,7 @@ name: frames check
 # branch mpv-check-results; releases nothing.
 # "[region]" instead: the region screen on films of real pictures — a long one of high resolution opened, a finger on its time
 # (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest). "[player]": the editor's player on them (PlayerOnDeviceTest),
-# with "[rest]" only what is drawn at rest and the time under a finger.
+# with "[rest]" only what is drawn at rest and the time under a finger; with "[cursor]" only the cursor's mark.
 on:
   push:
     branches: [ui-shots]
@@ -19,7 +19,7 @@ jobs:
       REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]')) && '1' || '0' }}
       # "[ways]": the player's settings measured against one another too
       WAYS: ${{ contains(github.event.head_commit.message, '[ways]') && '1' || '0' }}
-      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest') || '' }}
+      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[cursor]') && 'CursorOnDeviceTest' || contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest CursorOnDeviceTest') || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
