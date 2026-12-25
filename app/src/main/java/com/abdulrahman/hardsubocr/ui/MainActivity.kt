@@ -292,6 +292,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
 
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
+        // under everything: the ground of the page covers it
+        WarmEffects()
         Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
             AppBackground()
             CompositionLocalProvider(
