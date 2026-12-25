@@ -27,7 +27,7 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
   adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
   adb shell cmd package compile -m speed-profile -f $P
-  for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
+  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     timeout 900 "$ADB" shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt
@@ -39,8 +39,6 @@ if [ "${REGION:-0}" = 1 ]; then
   timeout 600 "$ADB" shell am instrument -w -e pictures 1 -e class $P.PicturesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
   apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
   adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_region.txt 2>&1; wc -l frames/profile_region.txt
-  # what the app itself wrote down of its trouble, if any
-  adb shell "cat $D/diagnostics/*" 2>/dev/null | grep -a " W/\| E/\| F/\|إطارات منطقة" | tail -60 > frames/diagnostics.txt; wc -l frames/diagnostics.txt
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
   exit 0
 fi

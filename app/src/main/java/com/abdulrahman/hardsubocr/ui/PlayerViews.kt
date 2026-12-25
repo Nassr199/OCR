@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -89,7 +88,6 @@ import com.abdulrahman.hardsubocr.data.PLAYER_SUB_SIZE
 import com.abdulrahman.hardsubocr.data.PLAYER_SUB_Y
 import com.abdulrahman.hardsubocr.data.Settings
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -100,50 +98,21 @@ import kotlin.math.roundToInt
 // the subtitle on it (moved with a finger, sized with two), the seek bar (the picture follows the finger)
 // and the transport.
 
-/** A player for a place on the screen, or why there is none (no mpv on this device, say). */
+/** A player for [uri] while it is shown, or why there is none (no mpv on this device, say). */
 @Stable
-class PlayerSlot(made: MpvPlayer?, why: String?) {
-    private var made by mutableStateOf(made)
-    private var why by mutableStateOf(why)
-    /** 3.0.55: mpv is made away from the screen's thread: that it cannot run here is known a moment later. */
-    val player: MpvPlayer? get() = made?.takeIf { it.failed == null }
-    val problem: String? get() = why ?: made?.failed
-    internal fun begin(ctx: android.content.Context) { val (p, no) = MpvPlayer.create(ctx); made = p; why = no }
-    /** The player is let go; the place stays, for another ([begin]). */
-    fun release() { made?.release(); made = null }
-}
+class PlayerSlot(val player: MpvPlayer?, val problem: String?)
 
-/** [from]: where in the video it opens, in seconds, asked for when it is opened. */
 @Composable
-fun rememberPlayer(uri: Uri?, from: () -> Double = { 0.0 }): PlayerSlot? {
+fun rememberPlayer(uri: Uri?): PlayerSlot? {
     if (uri == null) return null
     val ctx = LocalContext.current
     val slot = remember {
         val (p, why) = MpvPlayer.create(ctx)
         PlayerSlot(p, why)
     }
-    DisposableEffect(slot) { onDispose { slot.release() } }
-    LaunchedEffect(slot, uri) { slot.player?.load(uri, from()) }
+    DisposableEffect(slot) { onDispose { slot.player?.release() } }
+    LaunchedEffect(slot, uri) { slot.player?.load(uri) }
     return slot
-}
-
-/**
- * 3.0.55: the player of a page that is made before it is asked for ([SlideStack]): there while that page is the one shown, from
- * when it has come to its place (a decoder and a picture's output opened on its way in took steps from its motion), and let go
- * when it has gone. Apart from the page, so that the page is not made over again for it: only what shows the player is.
- */
-@Composable
-fun PlayerWhileShown(slot: PlayerSlot, uri: Uri?, from: () -> Double) {
-    val ctx = LocalContext.current
-    val here = LocalTabShown.current
-    val stands = LocalPageStands.current
-    LaunchedEffect(slot, here, uri) {
-        if (!here || uri == null) return@LaunchedEffect
-        snapshotFlow { stands.value }.first { it }
-        slot.begin(ctx)
-        slot.player?.load(uri, from())
-    }
-    DisposableEffect(slot, here, uri) { onDispose { slot.release() } }
 }
 
 /**
@@ -186,7 +155,7 @@ fun VideoBox(
                                         surface = null
                                         return true
                                     }
-                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = player.drawn()
+                                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
                                 }
                             }
                         },

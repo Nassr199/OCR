@@ -610,7 +610,7 @@ class UiOnDeviceTest {
                 }
                 val madeBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.made
                 val openedBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened
-                if (tapText("ضبط التوقيت")) {
+                if (tapText("مزامنة التوقيت")) {
                     waitText("رجوع"); Thread.sleep(1200)
                     shot("dev_5e_editor_sync")
                     tapText("رجوع")
