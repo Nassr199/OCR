@@ -196,7 +196,7 @@ fun VideoBox(
                             }
                         },
                         // (a layer of its own: a new picture of the film is drawn anew alone, not the subtitle and the rest over it too)
-                        modifier = Modifier.fillMaxSize().graphicsLayer(),
+                        modifier = Modifier.fillMaxSize().then(if (PerfProbe.plainFilm) Modifier else Modifier.graphicsLayer()),
                         update = { it.keepScreenOn = lit }
                     )
                 }

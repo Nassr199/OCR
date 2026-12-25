@@ -667,6 +667,8 @@ fun FoldingBar(fold: () -> Float, openTabs: () -> androidx.compose.ui.unit.Dp, m
 
 /** Tests only (the device test): what to leave out to measure what a frame costs, and the bar to fold. */
 internal object PerfProbe {
+    /** The film's view with no layer of its own, as before 3.0.56. */
+    var plainFilm by mutableStateOf(false)
     var noGlass by mutableStateOf(false)
     var noTabs by mutableStateOf(false)
     var noAction by mutableStateOf(false)
