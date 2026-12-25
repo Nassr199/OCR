@@ -26,6 +26,8 @@ $F -stream_loop 5 -i src.mp4 -t 20 -an -vf scale=1280:720 -c:v libx265 -preset f
 # frames that do not come evenly
 $F -stream_loop 5 -i src.mp4 -t 20 -an -vf "scale=1280:720,setpts='PTS+if(gt(N,60),random(1)*0.028/TB,0)'" -fps_mode vfr -video_track_timescale 90000 -c:v libx264 -crf 20 -pix_fmt yuv420p films/clip_uneven.mp4
 for f in films/clip_*; do ffprobe -v error -select_streams v:0 -show_entries frame=best_effort_timestamp_time -of csv=p=0 "$f" > "$f.times"; wc -l "$f.times"; done
+# a minute with its sound, a key frame every ten seconds (the editor's player)
+$F -i src.mp4 -vf "scale=1280:-2" -map 0:v:0 -map 0:a:0? -c:v libx264 -crf 20 -g 240 -pix_fmt yuv420p -c:a copy films/talk.mp4
 # two hours, 3840 pixels wide, a key frame every 4 seconds: the minute over and over
 $F -i src.mp4 -vf "scale=3840:-2:flags=bicubic" -map 0:v:0 -map 0:a:0? -c:v libx264 -preset veryfast -crf 35 -g 96 -keyint_min 96 -sc_threshold 0 -bf 3 -c:a copy minute.mp4
 D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 minute.mp4)

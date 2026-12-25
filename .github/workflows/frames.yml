@@ -5,7 +5,7 @@ name: frames check
 # as text, for app/src/main/baseline-prof.txt. Runs on ui-shots with "[frames]" in the commit message; publishes to the
 # branch mpv-check-results; releases nothing.
 # "[region]" instead: the region screen on films of real pictures — a long one of high resolution opened, a finger on its time
-# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest).
+# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest). "[player]": the editor's player on them (PlayerOnDeviceTest).
 on:
   push:
     branches: [ui-shots]
@@ -13,9 +13,12 @@ permissions:
   contents: write
 jobs:
   frames:
-    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]')
+    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]')
     env:
-      REGION: ${{ contains(github.event.head_commit.message, '[region]') && '1' || '0' }}
+      REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]')) && '1' || '0' }}
+      # "[ways]": the player's settings measured against one another too
+      WAYS: ${{ contains(github.event.head_commit.message, '[ways]') && '1' || '0' }}
+      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && 'PlayerOnDeviceTest' || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
