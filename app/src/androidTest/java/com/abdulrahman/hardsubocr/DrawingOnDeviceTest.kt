@@ -81,8 +81,8 @@ class DrawingOnDeviceTest {
             }
             Thread.sleep(6_000)
             // as the glass was drawn before 3.0.55: its shader run over the whole screen
-            PerfProbe.wideGlass = InstrumentationRegistry.getArguments().getString("glass") == "wide"
             main {
+                PerfProbe.wideGlass = InstrumentationRegistry.getArguments().getString("glass") == "wide"
                 vm.editor.previewForTest("الحلقة 12", List(200) { k -> SubEntry(2_000L + k * 3_400L, 3_600L + k * 3_400L, "هذا سطر من الترجمة رقمه ${k + 1}") }, emptyList(), null)
             }
             try {
@@ -97,7 +97,24 @@ class DrawingOnDeviceTest {
                 main { Appearance.aura = Aura.NONE }; cost("EXTRACT, no glow")
                 main { PerfProbe.noGlass = true }; cost("EXTRACT, no glow and no bar")
                 main { tab = Tab.SETTINGS }; cost("SETTINGS, no glow and no bar")
-            } finally { main { PerfProbe.noGlass = false; PerfProbe.noTabs = false; PerfProbe.noAction = false; Appearance.aura = aura } }
+                // the glass looks the same either way, point by point
+                val auto = inst.getUiAutomation(android.app.UiAutomation.FLAG_DONT_USE_ACCESSIBILITY)
+                fun shot(wide: Boolean): android.graphics.Bitmap { main { PerfProbe.wideGlass = wide }; Thread.sleep(2_500); return auto.takeScreenshot().copy(android.graphics.Bitmap.Config.ARGB_8888, false) }
+                main { Appearance.aura = aura }
+                for (t in Tab.entries) {
+                    main { tab = t }; Thread.sleep(2_500)
+                    val a = shot(true); val b = shot(false)
+                    java.io.File(inst.targetContext.filesDir, "glass_$t.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                    var far = 0; var many = 0
+                    // (under the phone's clock)
+                    for (y in b.height / 16 until b.height) for (x in 0 until b.width) {
+                        val p = a.getPixel(x, y); val q = b.getPixel(x, y)
+                        val d = maxOf(kotlin.math.abs((p shr 16 and 255) - (q shr 16 and 255)), kotlin.math.abs((p shr 8 and 255) - (q shr 8 and 255)), kotlin.math.abs((p and 255) - (q and 255)))
+                        if (d > 0) many++; far = maxOf(far, d)
+                    }
+                    Log.i("HSFRAMES", "$t: the glass drawn where it is against over the whole screen: $many points differ, by $far of 255 at most")
+                }
+            } finally { main { PerfProbe.wideGlass = false; PerfProbe.noGlass = false; PerfProbe.noTabs = false; PerfProbe.noAction = false; Appearance.aura = aura } }
         }
     }
 }

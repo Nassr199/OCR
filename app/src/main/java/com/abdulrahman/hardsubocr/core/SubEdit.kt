@@ -263,7 +263,8 @@ object SubEdit {
 
     fun flags(list: List<SubEntry>, i: Int, arabic: Boolean = true): Set<Flag> {
         val e = list[i]
-        val f = HashSet<Flag>()
+        // (in the order they are written in, always)
+        val f = java.util.EnumSet.noneOf(Flag::class.java)
         val text = e.text.trim()
         if (text.isEmpty()) f.add(Flag.EMPTY)
         else if (arabic && text.count { Rtl.isRtlLetter(it) } < 2) f.add(Flag.NOT_ARABIC)
