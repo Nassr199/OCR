@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -169,7 +170,11 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 
     Box(Modifier.fillMaxSize()) {
     // 3.0.45: under the guided setup the app is out of reach of a screen reader too (only the setup is read)
-    Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
+    // 3.0.55: at the app's very first start the setup covers all of it: the setup is drawn first, and what is under it once that
+    // is on the screen (drawn together, they made the first picture wait for both)
+    var under by remember { mutableStateOf(!vm.setupOpen) }
+    if (!under) LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); under = true }
+    Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier).drawWithContent { if (under || !vm.setupOpen) drawContent() }) {
         // 3.0.55: the region screen slides over the tabs, which stay as they were under it. They were taken down when it had
         // come, and built again, every one of them, in the frame that went back to them.
         SlideStack(
