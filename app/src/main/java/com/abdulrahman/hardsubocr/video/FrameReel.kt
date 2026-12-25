@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.abdulrahman.hardsubocr.core.DiagLog
 import com.abdulrahman.hardsubocr.core.Reel
 import com.abdulrahman.hardsubocr.ui.NearFrames
 import java.io.IOException
@@ -93,22 +94,28 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
 
     /**
      * A small picture for each of [times] (the key frame before it), [high] pixels high, given to [got] on the screen's thread
-     * as it comes, and then [done]. A wish for frames goes before the next of them.
+     * as it comes, and then [done]. A wish for frames goes before the next of them. One that did not come (the decoder was
+     * taken away meanwhile, say) is asked for once more, after the others.
      */
     fun strip(times: LongArray, high: Int, got: (Int, Bitmap) -> Unit, done: () -> Unit = {}) {
         val since = turn
-        fun one(k: Int) {
+        val left = ArrayDeque(times.indices.toList())
+        val lost = ArrayList<Int>()
+        var again = false
+        fun one() {
             if (closed || since != turn) return
-            if (k >= times.size || fails >= 2) { main.post(done); return }
+            if (left.isEmpty() && !again) { again = true; left += lost }
+            val k = left.removeFirstOrNull()
+            if (k == null || fails >= 2) { main.post(done); return }
             hand.post {
                 if (since != turn) return@post
                 serve()
                 val b = guarded { source.keyFrame(times[k], high) }
-                if (b != null) main.post { if (!closed) got(k, b) }
-                one(k + 1)
+                if (b != null) main.post { if (!closed) got(k, b) } else if (!again) lost += k
+                one()
             }
         }
-        one(0)
+        one()
     }
     /** Counts the times it was let go: what was being fetched for the time before is not fetched on. */
     @Volatile private var turn = 0
@@ -141,6 +148,7 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
             if (e !is Exception && e !is OutOfMemoryError) throw e
             source.letGo()
             if (e is OutOfMemoryError) reel.clear()
+            DiagLog.w("Video", "إطارات منطقة الترجمة: ${e.message ?: e.javaClass.simpleName}")
             // a decoder the system took away is opened again; one that cannot be had is not asked for on and on
             if (++fails >= 2) main.post { failed = e.message ?: e.javaClass.simpleName }
             else if (wish != null) hand.post { serve() }

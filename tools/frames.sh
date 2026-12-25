@@ -39,6 +39,8 @@ if [ "${REGION:-0}" = 1 ]; then
   timeout 600 "$ADB" shell am instrument -w -e pictures 1 -e class $P.PicturesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
   apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
   adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_region.txt 2>&1; wc -l frames/profile_region.txt
+  # what the app itself wrote down of its trouble, if any
+  adb shell "cat $D/diagnostics/*" 2>/dev/null | grep -a " W/\| E/\| F/\|إطارات منطقة" | tail -60 > frames/diagnostics.txt; wc -l frames/diagnostics.txt
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
   exit 0
 fi
