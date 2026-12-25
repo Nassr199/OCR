@@ -822,7 +822,7 @@ class ScreenShots {
 
     private fun filmShot(
         name: String, select: Int? = null, full: Boolean = false, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
-        plays: Boolean = false, act: (TimeHand) -> Unit = {}
+        plays: Boolean = false, told: Int = 99, act: (TimeHand) -> Unit = {}
     ) {
         lateinit var vm: MainViewModel
         MpvPlayer.pretended = { it.pretend(length = 2_532.0, shape = 16f / 9f, at = 755.34, plays = plays) }
@@ -830,6 +830,7 @@ class ScreenShots {
             shot(name, Tab.EDITOR, look = look, setup = { v ->
                 vm = v
                 v.framesForTest = SceneFrames()
+                v.s.heldFilmTold = told
                 v.editor.previewForTest("الحلقة 12", filmLines, emptyList(), null)
                 v.editor.linkVideo(android.net.Uri.parse("content://sample/film.mp4"), "الحلقة 12.mp4")
             }) {
@@ -852,6 +853,7 @@ class ScreenShots {
     private fun heldOpen(@Suppress("UNUSED_PARAMETER") h: TimeHand) { fingerOnBar(0.31f); repeat(60) { rule.mainClock.advanceTimeByFrame() }; fingerBy(5f, 9); repeat(30) { rule.mainClock.advanceTimeByFrame() } }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_120_film() = filmShot("phone_120_film")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_120b_film_told() = filmShot("phone_120b_film_told", told = 0) { rule.mainClock.advanceTimeBy(900) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_121_film_line_open() = filmShot("phone_121_film_line_open", select = 283)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_122_film_time_open() = filmShot("phone_122_film_time_open") { heldOpen(it) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_123_film_time_open_light() = filmShot("phone_123_film_time_open_light", select = 283) { heldOpen(it) }

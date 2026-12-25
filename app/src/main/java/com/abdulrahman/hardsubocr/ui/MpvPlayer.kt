@@ -229,12 +229,14 @@ class MpvPlayer private constructor(private val ctx: Context) {
     }
 
     /** No mpv in it (the JVM's tests). */
-    private var pretends = false
+    internal var pretends = false; private set
     internal fun pretend(length: Double, shape: Float, at: Double, plays: Boolean = false): MpvPlayer {
         duration = length; aspect = shape; position = at; paused = !plays
         loaded = true; settled = true; begun = true
         return this
     }
+    /** The film has gone on to [seconds], as mpv tells of it. */
+    internal fun pretendAt(seconds: Double) = at(seconds)
 
     /** Released: every call after it does nothing (a view going away after the player was let go, say). */
     @Volatile private var released = false

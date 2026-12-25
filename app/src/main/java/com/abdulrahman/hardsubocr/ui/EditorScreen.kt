@@ -385,7 +385,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
     // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list,
     // nor for a while after: 3.0.56, whoever looks for a line while the film plays was taken back at the next one spoken)
-    LaunchedEffect(Unit) {
+    LaunchedEffect(hand) {
         var auto = false
         snapshotFlow { ed.playing }
             .collectLatest { now ->
@@ -393,13 +393,17 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 if (listState.isScrollInProgress && !auto) return@collectLatest
                 val pos = shown.indexOf(now)
                 if (pos < 0) return@collectLatest
+                // a finger is taking the film somewhere: the list comes to where it halts, not to every line on the way
+                if (hand?.held == true) kotlinx.coroutines.delay(90)
                 val visible = listState.layoutInfo.visibleItemsInfo
                 val first = visible.firstOrNull()?.index ?: 0
                 val last = visible.lastOrNull()?.index ?: 0
                 // one line before it stays in view, for its context
                 if (pos <= first || pos >= last - 1) {
                     auto = true
-                    try { listState.animateScrollToItem((pos - 1).coerceAtLeast(0)) } finally { auto = false }
+                    val to = (pos - 1).coerceAtLeast(0)
+                    // a place far from here is gone to at once (on its way there, line by line, it never came to a film being dragged)
+                    try { if (kotlin.math.abs(pos - first) > 30) listState.scrollToItem(to) else listState.animateScrollToItem(to) } finally { auto = false }
                 }
             }
     }

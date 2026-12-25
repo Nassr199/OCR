@@ -54,7 +54,7 @@ class VideoInfo(
     } + if (deep) " 10-bit" else ""
 
     val label: String
-        get() = listOf(shape, fps, com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',')).filter { it.isNotEmpty() }.joinToString(" • ")
+        get() = listOf(shape, fps, if (durationUs > 0) com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',') else "").filter { it.isNotEmpty() }.joinToString(" • ")
 }
 
 object VideoProbe {

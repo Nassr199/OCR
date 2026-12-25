@@ -1417,6 +1417,7 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: Subtit
                 OnItsWay(player, hand)
                 SignOnPicture { ui.sign }
                 TimeOnPicture(hand, top = if (full) 14.dp else 8.dp)
+                if (!full) HeldTold(vm, player, hand)
             }
         }
     }

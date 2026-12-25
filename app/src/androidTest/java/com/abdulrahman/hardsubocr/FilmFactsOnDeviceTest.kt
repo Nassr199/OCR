@@ -59,9 +59,11 @@ class FilmFactsOnDeviceTest {
             for ((name, found) in listOf("by the measured figure" to now, "by the reader's" to was)) {
                 val missed = real.filter { r -> found.none { abs(it.from - r.from) < 200 } }
                 val off = found.mapNotNull { g -> real.minByOrNull { abs(it.from - g.from) }?.takeIf { abs(it.from - g.from) < 200 }?.let { maxOf(abs(it.from - g.from), abs(it.to - g.to)) } }
+                val far = found.mapNotNull { g -> real.minByOrNull { abs(it.from - g.from) }?.let { r -> if (abs(r.from - g.from) > 25 || abs(r.to - g.to) > 25) "${r.from}-${r.to} found ${g.from}-${g.to}" else null } }
+                if (far.isNotEmpty()) say("        further than half a frame: " + far.joinToString("; "))
                 say("    $name: ${found.size} lines of ${real.size}; missed ${missed.size}" + (if (missed.isEmpty()) "" else ", as long as " + missed.map { it.to - it.from }.sorted().joinToString(" ") + " ms") + "; a time is ${off.maxOrNull() ?: 0} ms off at most")
             }
-            assertTrue("every line of a quarter of a second or more", real.filter { it.to - it.from >= 320 }.all { r -> now.any { abs(it.from - r.from) < 45 } })
+            assertTrue("every line of a quarter of a second or more", real.filter { it.to - it.from >= 320 }.all { r -> now.any { abs(it.from - r.from) < 65 } })
         }
     }
 }

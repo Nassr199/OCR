@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -203,11 +203,34 @@ internal fun BoxScope.SignOnPicture(sign: () -> Sign?) {
     }
 }
 
+/** What a finger that stays on the picture does, told over it as a film is opened: three times at most, and no more once it has been done. */
+@Composable
+internal fun BoxScope.HeldTold(vm: MainViewModel, player: MpvPlayer, hand: TimeHand) {
+    var told by remember(hand) { mutableStateOf(false) }
+    LaunchedEffect(hand, player.begun) {
+        if (!player.begun || vm.s.heldFilmTold >= 3) return@LaunchedEffect
+        delay(900)
+        told = true
+        vm.s.heldFilmTold++
+        delay(6_500)
+        told = false
+    }
+    LaunchedEffect(hand.fine) { if (hand.fine) { vm.s.heldFilmTold = 99; told = false } }
+    val a by animateFloatAsState(if (told) 1f else 0f, tween(if (told) 260 else 200), label = "heldTold")
+    if (told || a > 0f) Text(
+        "اضغط مطولًا على الصورة للتنقل إطارًا بإطار", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).graphicsLayer { alpha = a }.background(Color.Black.copy(alpha = 0.62f), CircleShape).padding(horizontal = 14.dp, vertical = 5.dp)
+    )
+}
+
 /** The film opens, or is long on its way to a place: said once it takes longer than a moment. */
 @Composable
 internal fun BoxScope.OnItsWay(player: MpvPlayer, hand: TimeHand) {
     var late by remember(player) { mutableStateOf(false) }
-    LaunchedEffect(player, hand) {
+    // (on a page that is not shown nothing turns: the screen would be drawn anew for it, frame after frame)
+    val here = LocalTabShown.current
+    LaunchedEffect(player, hand, here) {
+        if (!here) { late = false; return@LaunchedEffect }
         snapshotFlow { player.error == null && player.failed == null && (!player.begun || !player.settled && !hand.held && !hand.covering) }.collectLatest { waits ->
             if (waits) delay(if (player.begun) 700 else 350)
             late = waits

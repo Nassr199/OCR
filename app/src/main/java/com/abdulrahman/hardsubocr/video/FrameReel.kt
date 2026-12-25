@@ -49,7 +49,7 @@ import java.util.concurrent.TimeUnit
  */
 @Stable
 class FrameReel(
-    private val ctx: Context, private val uri: Uri, most: Int, private val wide: Int,
+    private val ctx: Context, private val uri: Uri, override val most: Int, private val wide: Int,
     /** How many points a frame may have, where that says how large it is kept: a film of any shape takes as much memory (0: [wide] says). */
     private val area: Int = 0
 ) : NearFrames {

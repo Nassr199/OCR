@@ -92,7 +92,15 @@ class EditorTimeOnDeviceTest {
             vm.closeSetup(); vm.setBackgroundCardForTest(true)
             vm.editor.previewForTest("الحلقة 12", lines, emptyList(), null)
         }
-        repeat(3) { if (node({ says(it, "إغلاق") || says(it, "الكل ${lines.size}") }) { true } != true) { press("التحرير"); Thread.sleep(2_500) } }
+        val there = wait(60_000) {
+            (node({ says(it, "إغلاق") || says(it, "الكل ${lines.size}") }) { true } == true).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } }
+        }
+        if (!there) {
+            shot("lost")
+            var all = ""
+            inst.runOnMainSync { all = root(a.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.mapNotNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text } }.toString() }
+            say("the editor is not there: ${all.take(900)}")
+        }
         inst.runOnMainSync { vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4") }
         assertTrue("the film did not open", wait(60_000) { vm.editor.playheadMs != null })
         Thread.sleep(4_000)

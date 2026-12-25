@@ -88,6 +88,8 @@ import kotlinx.coroutines.launch
 interface NearFrames {
     /** Why there are none to be had on this device. */
     val failed: String?
+    /** How many there is room for. */
+    val most: Int get() = 260
     /** All that are here, in order. */
     val shots: List<Reel.Shot<ImageBitmap>>
     fun at(us: Long): Reel.Shot<ImageBitmap>?
@@ -216,8 +218,8 @@ class TimeHand(
         if (fine) { span = fineSpan(); from = (now - span / 2).coerceIn(0, (length - span).coerceAtLeast(0)) }
     }
 
-    /** A frame every 5 dp: about three seconds on a phone. */
-    private fun fineSpan(): Long = (fewWide / (5f * density) * frame).toLong().coerceIn(400_000L, maxOf(400_000L, length / 2))
+    /** A frame every 5 dp, about three seconds on a phone; a wider strip shows no more of them than there is room for with some on either side. */
+    private fun fineSpan(): Long = (minOf(fewWide / (5f * density), (frames?.most ?: 260) / 1.35f) * frame).toLong().coerceIn(400_000L, maxOf(400_000L, length / 2))
     private fun perPx() = if (fine) span.toDouble() / fewWide else length.toDouble() / wholeWide
 
     // ------------------------------------------------------------------ the finger

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -168,7 +169,7 @@ fun VideoBox(
         // video pixels are never mirrored: the picture and what is on it are laid out left to right
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(Modifier.size(w, h).clip(shape).background(Color.Black)) {
-                if (player != null) {
+                if (player != null && !player.pretends) {
                     AndroidView(
                         factory = { c ->
                             TextureView(c).apply {
@@ -190,7 +191,8 @@ fun VideoBox(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxSize(),
+                        // (a layer of its own: a new picture of the film is drawn anew alone, not the subtitle and the rest over it too)
+                        modifier = Modifier.fillMaxSize().graphicsLayer(),
                         // the screen stays lit while the film plays, and goes out by itself again when it does not
                         update = { it.keepScreenOn = !player.paused }
                     )
