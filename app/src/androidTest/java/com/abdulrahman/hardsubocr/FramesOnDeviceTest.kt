@@ -154,6 +154,7 @@ class FramesOnDeviceTest {
                 vm.setBackgroundCardForTest(true)
                 a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
             }
+            InFront.wait(TAG, auto) { act }
             Thread.sleep(14_000)
             fun mark(t: String) = main { android.os.Trace.beginSection("HSMARK $t"); android.os.Trace.endSection() }
             for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) { mark("time $n: $t"); main { tab = t }; Thread.sleep(1_500) }
@@ -176,6 +177,7 @@ class FramesOnDeviceTest {
                 vm.setBackgroundCardForTest(true)
                 a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
             }
+            InFront.wait(TAG, auto) { act }
             Thread.sleep(5_000)
             val thread = HandlerThread("frames").apply { start() }
             val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
