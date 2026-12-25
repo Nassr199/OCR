@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.withLock
 
 /**
  * 3.0.55: the blurs of the glass, each drawn once while nothing else goes on, small and under the app's own ground, where
@@ -34,15 +33,13 @@ import kotlinx.coroutines.sync.withLock
  */
 @Composable
 fun WarmEffects() {
-    if (Build.VERSION.SDK_INT < 31 || !Quiet.warms) return
+    if (Build.VERSION.SDK_INT < 31) return
     val step = remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
-        delay(900)
-        try {
-            for (k in 0 until WIDTHS.size * 2) {
-                Quiet.one.withLock { Quiet.wait(); step.intValue = k; withFrameNanos { }; withFrameNanos { } }
-            }
-        } finally { step.intValue = -1 }
+        Quiet.ahead {
+            delay(900)
+            try { for (k in 0 until WIDTHS.size * 2) Quiet.inTurn { step.intValue = k; withFrameNanos { }; withFrameNanos { } } } finally { step.intValue = -1 }
+        }
     }
     Row {
         Blurred(step)

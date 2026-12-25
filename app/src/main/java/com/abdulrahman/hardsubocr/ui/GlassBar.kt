@@ -80,7 +80,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.tanh
-import kotlinx.coroutines.sync.withLock
 
 // ============================================================================ the bar on liquid glass
 //
@@ -335,13 +334,10 @@ fun LiquidTabs(
     // how far the lens is gone through ahead, a step at a time: its blur has a width of its own at every one of them
     val tried = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
-        if (!Quiet.warms) return@LaunchedEffect
-        kotlinx.coroutines.delay(900)
-        try {
-            for (k in 1..12) {
-                Quiet.one.withLock { Quiet.wait(); tried.floatValue = k / 12f; androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
-            }
-        } finally { tried.floatValue = 0f }
+        Quiet.ahead {
+            kotlinx.coroutines.delay(900)
+            try { for (k in 1..12) Quiet.inTurn { tried.floatValue = k / 12f; androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } } } finally { tried.floatValue = 0f }
+        }
     }
 
     val tabs: @Composable () -> Unit = {

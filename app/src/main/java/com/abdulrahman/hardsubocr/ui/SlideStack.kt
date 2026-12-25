@@ -250,9 +250,7 @@ class Early(private val above: Early?) {
     /** The light an unseen thing is drawn in. */
     val light: Float get() = if (on > 0) 1f / 255f else 0f
     private fun lit(more: Int) { on += more; above?.lit(more) }
-    suspend fun draw() = Quiet.one.withLock {
-        // one at a time
-        Quiet.wait()
+    suspend fun draw() = Quiet.inTurn {
         withFrameNanos { }
         lit(1)
         try { withFrameNanos { }; withFrameNanos { } } finally { lit(-1) }
@@ -266,7 +264,7 @@ val LocalEarly = androidx.compose.runtime.compositionLocalOf<Early?> { null }
 internal fun rememberEarly(): Early {
     val above = LocalEarly.current
     val e = remember(above) { Early(above) }
-    LaunchedEffect(e) { if (Quiet.warms) e.draw() }
+    LaunchedEffect(e) { Quiet.ahead { e.draw() } }
     return e
 }
 
@@ -285,10 +283,15 @@ internal fun AtTopAgain(scroll: androidx.compose.foundation.ScrollState) {
 
 /** When the app was last touched: what can wait waits until its movements are over. */
 object Quiet {
-    /** What waits for quiet comes one after another. */
-    val one = kotlinx.coroutines.sync.Mutex()
+    private val turn = kotlinx.coroutines.sync.Mutex()
     /** There is a graphics chip whose programs are worth making ahead (the JVM's tests have none). */
-    val warms = !android.os.Build.FINGERPRINT.contains("robolectric")
+    private val warms = !android.os.Build.FINGERPRINT.contains("robolectric")
+    /** How much is still to be drawn ahead: the tests that measure the first touches wait for it. */
+    @Volatile var left = 0; private set
+    /** Drawn ahead, all of what [run] draws. */
+    suspend fun ahead(run: suspend () -> Unit) { if (warms) { left++; try { run() } finally { left-- } } }
+    /** One step of it: what waits comes one after another, each once the app is quiet. */
+    suspend fun inTurn(step: suspend () -> Unit) = turn.withLock { wait(); step() }
     @Volatile private var touched = 0L
     fun touch() { touched = android.os.SystemClock.uptimeMillis() }
     /** Until nothing has touched the app for [ms]. */

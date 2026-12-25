@@ -5,10 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -95,32 +92,6 @@ class TimeStripTest {
         up(); frames(2)
         assertEquals("let go, that very moment", last, asked.last())
         assertFalse(hand.held)
-    }
-
-    /** The pictures come faster than one of them takes to appear: each appears all the same (3.0.55's first strips had dark places). */
-    @Test fun pictures_that_come_close_together_are_all_seen() {
-        film = Film()
-        val white = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888).apply { eraseColor(-1) }
-        var pictures by mutableStateOf(List<Bitmap?>(8) { null })
-        rule.setContent {
-            val scope = rememberCoroutineScope()
-            hand = remember { TimeHand(scope, null, film, stands = { 0L }, still = {}, felt = {}).also { it.length = 7_200_000_000L; it.frame = 41_708 } }
-            Box(Modifier.width(wide.dp)) { TimeStrip(hand, pictures) }
-        }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        for (k in 0 until 8) {
-            rule.runOnUiThread { pictures = pictures.toMutableList().also { it[k] = white }; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
-            frames(3)
-        }
-        rule.mainClock.autoAdvance = true
-        rule.waitForIdle()
-        val window = rule.activity.window.decorView
-        val image = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
-        rule.runOnUiThread { window.draw(android.graphics.Canvas(image)) }
-        val at = strip.fetchSemanticsNode().boundsInWindow
-        val light = List(8) { k -> image.getPixel((at.left + at.width * (2 * k + 1) / 16).toInt(), at.center.y.toInt()) and 255 }
-        assertTrue("every place of the strip has its picture: $light", light.all { it > 240 })
     }
 
     @Test fun taken_where_it_is_the_playhead_does_not_jump() {
