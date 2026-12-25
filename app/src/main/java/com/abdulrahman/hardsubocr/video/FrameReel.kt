@@ -148,6 +148,8 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
             if (e !is Exception && e !is OutOfMemoryError) throw e
             source.letGo()
             if (e is OutOfMemoryError) reel.clear()
+            // let go of in the middle of a picture: nothing is wrong
+            if (closed) return null
             DiagLog.w("Video", "إطارات منطقة الترجمة: ${e.message ?: e.javaClass.simpleName}")
             // a decoder the system took away is opened again; one that cannot be had is not asked for on and on
             if (++fails >= 2) main.post { failed = e.message ?: e.javaClass.simpleName }
