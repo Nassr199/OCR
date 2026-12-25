@@ -14,9 +14,7 @@ screen() { # the words on the screen, another program's «isn't responding» put
   for k in 1 2 3; do
     adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /dev/null 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
     grep -q "responding" u.xml || break
-    # another program is closed (told to wait, the emulator's launcher says it again at once), the app itself is waited for
-    p=$(place "=Close app"); grep -q "HardSub OCR isn" u.xml && p=$(place "=Wait")
-    say "a window in the way: $(grep -ao 'text="[^"]*responding"' u.xml | head -1)"; [ -n "$p" ] && adb shell input tap $p; sleep 4
+    p=$(place "=Wait"); say "a window in the way: $(grep -ao 'text="[^"]*responding"' u.xml | head -1)"; [ -n "$p" ] && adb shell input tap $p; sleep 4
   done
 }
 place() { # where a word is («=word»: that and nothing more)

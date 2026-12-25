@@ -9,8 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,10 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,12 +43,9 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.Timestamps
@@ -62,9 +60,6 @@ import java.util.Locale
  * The processing tab: the running job's dashboard, or the last job's result, with the log under it
  * (kept after the job ends). On a wide screen the dashboard and the log stand side by side, each
  * scrolling on its own.
- *
- * 3.0.56: under the dashboard too the log is a panel of its own ([LogPanel]): the page ends with the screen, and the log's lines
- * move inside their panel. It folds up to its title, and stays as it was left.
  */
 @Composable
 fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> Unit, onGoExtract: () -> Unit) {
@@ -94,11 +89,7 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
         }
     }
     val diag = DiagActions(save = { saveDiag.launch(vm.diagFileName()) }, share = { vm.shareDiagnostics(context) })
-    // read by the panel alone: a line more makes nothing around it anew
-    val log = remember(now) { derivedStateOf(referentialEqualityPolicy()) { (now.value as? JobState.Running)?.progress?.log ?: vm.lastLog } }
-    var logOpen by remember { mutableStateOf(vm.s.logOpen) }
-    // on a short screen the card says the same in less room, and leaves some to the log
-    val tight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < if (chrome.twoPane) 560 else 820
+    val log by remember(now) { derivedStateOf(referentialEqualityPolicy()) { (now.value as? JobState.Running)?.progress?.log ?: vm.lastLog } }
 
     // 3.0.54: what is being worked on here, the stage beside it; the card under it says the rest (the phase stood in both)
     val head by remember(now) {
@@ -116,90 +107,76 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
         }
     }
 
-    val header: @Composable () -> Unit = { TabHeader("المعالجة", head.first, head.second, modifier = Modifier.reveal(0), titleOver = true) }
-    val main: @Composable () -> Unit = {
-        AnimatedContent(
-            targetState = kind,
-            transitionSpec = { Motion.fadeThrough() using SizeTransform(clip = false) },
-            label = "jobState"
-        ) { k ->
-            // what goes away stays as it was
-            val last = remember { arrayOf(Snapshot.withoutReadObservation { now.value }) }
-            val st = now.value.takeIf { it::class == k } ?: last[0]
-            last[0] = st
-            when (st) {
-                is JobState.Running -> ProgressCard(st.progress, cardPad.reveal(1), tight)
-                is JobState.Done -> ResultCard(
-                    title = st.summary, good = !st.stopped, elapsed = st.elapsedSec, details = null,
-                    outputs = st.outputs, onEdit = onOpenEditor,
-                    onShare = { uri -> shareSrt(context, uri) }, onSave = onSave,
-                    onClose = { vm.dismissResult() }, diag = null, modifier = cardPad.reveal(1),
-                    offerImages = vm.imagesAfter != com.abdulrahman.hardsubocr.data.ImagesAfter.KEEP,
-                    deleting = vm.deletingImages, onDeleteImages = { vm.deleteImages(it) },
-                    onReadImages = { vm.readSavedImages(it); onGoExtract() }
-                )
-                is JobState.Error -> ResultCard(
-                    title = st.message, good = false, elapsed = null, details = st.details,
-                    outputs = st.outputs, onEdit = onOpenEditor,
-                    onShare = { uri -> shareSrt(context, uri) }, onSave = onSave,
-                    onClose = { vm.dismissResult() }, diag = diag, modifier = cardPad.reveal(1)
-                )
-                JobState.Idle -> EmptyJob(onGoExtract, cardPad.reveal(1))
+    val header: LazyListScope.() -> Unit = {
+        item(key = "header") { TabHeader("المعالجة", head.first, head.second, modifier = Modifier.reveal(0), titleOver = true) }
+    }
+    val main: LazyListScope.() -> Unit = {
+        item(key = "state") {
+            AnimatedContent(
+                targetState = kind,
+                transitionSpec = { Motion.fadeThrough() using SizeTransform(clip = false) },
+                label = "jobState"
+            ) { k ->
+                // what goes away stays as it was
+                val last = remember { arrayOf(Snapshot.withoutReadObservation { now.value }) }
+                val st = now.value.takeIf { it::class == k } ?: last[0]
+                last[0] = st
+                when (st) {
+                    is JobState.Running -> ProgressCard(st.progress, cardPad.reveal(1))
+                    is JobState.Done -> ResultCard(
+                        title = st.summary, good = !st.stopped, elapsed = st.elapsedSec, details = null,
+                        outputs = st.outputs, onEdit = onOpenEditor,
+                        onShare = { uri -> shareSrt(context, uri) }, onSave = onSave,
+                        onClose = { vm.dismissResult() }, diag = null, modifier = cardPad.reveal(1),
+                        offerImages = vm.imagesAfter != com.abdulrahman.hardsubocr.data.ImagesAfter.KEEP,
+                        deleting = vm.deletingImages, onDeleteImages = { vm.deleteImages(it) },
+                        onReadImages = { vm.readSavedImages(it); onGoExtract() }
+                    )
+                    is JobState.Error -> ResultCard(
+                        title = st.message, good = false, elapsed = null, details = st.details,
+                        outputs = st.outputs, onEdit = onOpenEditor,
+                        onShare = { uri -> shareSrt(context, uri) }, onSave = onSave,
+                        onClose = { vm.dismissResult() }, diag = diag, modifier = cardPad.reveal(1)
+                    )
+                    JobState.Idle -> EmptyJob(onGoExtract, cardPad.reveal(1))
+                }
             }
         }
     }
-    val hasLog by remember(now) { derivedStateOf { now.value is JobState.Running || log.value.isNotEmpty() } }
+    val hasLog = log.isNotEmpty() || kind == JobState.Running::class
+    val logs: LazyListScope.() -> Unit = {
+        if (hasLog) logSection(log, logFilter) { logFilter = it }
+    }
 
     // 3.0.54: the log stands beside the dashboard only when there is one to show, and fills the height of the screen
     if (chrome.twoPane && hasLog) {
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
             Box(Modifier.weight(0.46f).fillMaxHeight()) {
-                val page = rememberScrollState()
-                Column(
-                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { page.gone() }.verticalScroll(page).padding(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                val list = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
                 ) { header(); main() }
-                PageTitle("المعالجة", chrome.top, { page.gone() }, Modifier.reveal(0), at = 14.dp)
+                TabTitle("المعالجة", chrome.top, list)
             }
-            LogPanel(
-                { log.value }, logFilter, { logFilter = it },
+            LogPane(
+                log, logFilter, { logFilter = it },
                 Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 14.dp, bottom = chrome.bottom - 4.dp, end = 16.dp)
             )
         }
     } else {
         Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
-            val page = rememberScrollState()
-            FoldsBar(page)
-            BoxWithConstraints(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
-                CardAndPanel(
-                    screen = constraints.maxHeight, top = chrome.top + 8.dp, foot = (chrome.bottom - 10.dp).coerceAtLeast(12.dp), least = 244.dp,
-                    modifier = Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { page.gone() }.verticalScroll(page),
-                    card = { header(); main() }
-                ) {
-                    if (hasLog) LogPanel(
-                        { log.value }, logFilter, { logFilter = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        open = logOpen, onToggle = { logOpen = !logOpen; vm.s.logOpen = logOpen }, page = page
-                    )
-                }
-                PageTitle("المعالجة", chrome.top, { page.gone() }, Modifier.reveal(0), at = 14.dp)
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            FoldsBar(list)
+            Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                LazyColumn(
+                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                    state = list,
+                    contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+                ) { header(); main(); logs() }
+                TabTitle("المعالجة", chrome.top, list)
             }
-        }
-    }
-}
-
-/**
- * 3.0.56: a card and a panel under it: the panel has the room the card leaves on the screen ([screen] px high) and no more, so the
- * page ends with the screen whatever the panel holds. Where less than [least] is left it has that, and the page can be moved.
- */
-@Composable
-private fun CardAndPanel(screen: Int, top: Dp, foot: Dp, least: Dp, modifier: Modifier, card: @Composable () -> Unit, panel: @Composable () -> Unit) {
-    Layout(content = { Column { card() }; Box { panel() } }, modifier = modifier) { (a, b), c ->
-        val above = a.measure(c.copy(minWidth = c.maxWidth, minHeight = 0, maxHeight = Constraints.Infinity))
-        val from = top.roundToPx() + above.height
-        val room = maxOf(screen - from - foot.roundToPx(), least.roundToPx())
-        val under = b.measure(Constraints(minWidth = c.maxWidth, maxWidth = c.maxWidth, minHeight = 0, maxHeight = room))
-        layout(c.maxWidth, maxOf(from + under.height + foot.roundToPx(), c.minHeight)) {
-            above.place(0, top.roundToPx())
-            under.place(0, from)
         }
     }
 }

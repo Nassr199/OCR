@@ -11,8 +11,6 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import com.abdulrahman.hardsubocr.core.DiagLog
-import com.abdulrahman.hardsubocr.core.FrameRate
 import com.abdulrahman.hardsubocr.core.LumaGrid
 import com.abdulrahman.hardsubocr.core.Mp4Clock
 import com.abdulrahman.hardsubocr.data.RoiRect
@@ -23,38 +21,13 @@ class VideoInfo(
     val width: Int,
     val height: Int,
     val rotation: Int,
-    /** What the engine counts by: the file's own figure where its frames bear it out, else what they show ([FrameRate]). */
     val frameRate: Float,
-    val mime: String,
-    /** 3.0.56: what its frames show: how many a second, and whether they come evenly. Null: they were not to be read. */
-    val rate: FrameRate.Found? = null,
-    /** In bytes; 0: not known. */
-    val size: Long = 0,
-    /** Ten bits to a colour; and the wide range of light it is made for, if it is («HDR10», «HLG», «Dolby Vision»). */
-    val deep: Boolean = false,
-    val light: String? = null
+    val mime: String
 ) {
     val frameUs: Long get() = if (frameRate > 1f) (1_000_000f / frameRate).toLong() else 41_708L
-
-    /** As it is seen: a film held upright is taller than it is wide, however its file has it. */
-    val shape: String get() = if (rotation % 180 == 0) "$width×$height" else "$height×$width"
-
-    /** «25 fps»; «≈24.8 fps» of one whose frames do not come evenly. */
-    val fps: String get() = when {
-        rate != null -> (if (rate.steady) "" else "≈") + FrameRate.text(rate.fps, rate.steady) + " fps"
-        frameRate > 0 -> FrameRate.text(frameRate.toDouble()) + " fps"
-        else -> ""
-    }
-
-    /** How it is written, by the name people know it by. */
-    val codec: String get() = when (mime) {
-        "video/avc" -> "H.264"; "video/hevc" -> "H.265"; "video/av01" -> "AV1"; "video/x-vnd.on2.vp9" -> "VP9"; "video/x-vnd.on2.vp8" -> "VP8"
-        "video/mp4v-es" -> "MPEG-4"; "video/mpeg2" -> "MPEG-2"; "video/3gpp" -> "H.263"; "video/dolby-vision" -> "Dolby Vision"; "video/wvc1", "video/x-ms-wmv" -> "VC-1"
-        else -> mime.substringAfter('/').removePrefix("x-").uppercase(java.util.Locale.ROOT)
-    } + if (deep) " 10-bit" else ""
-
     val label: String
-        get() = listOf(shape, fps, if (durationUs > 0) com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',') else "").filter { it.isNotEmpty() }.joinToString(" • ")
+        get() = "${width}×$height • " + (if (frameRate > 0) "%.3f".format(java.util.Locale.US, frameRate).trimEnd('0').trimEnd('.') + " fps • " else "") +
+            com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',')
 }
 
 object VideoProbe {
@@ -89,60 +62,13 @@ object VideoProbe {
             var dur = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
             if (dur <= 0) dur = retrieverDurationUs(context, uri)
             val rot = if (f.containsKey(MediaFormat.KEY_ROTATION)) f.getInteger(MediaFormat.KEY_ROTATION) else 0
-            val said = frameRate(f)
-            val shown = runCatching { ex.selectTrack(idx); FrameRate.of(stretches(ex, dur)) }.getOrNull()
-            val by = FrameRate.countBy(said.toDouble(), shown).toFloat()
-            if (by != said) DiagLog.i("Video", "معدل الإطارات: يقول الملف $said، وأوقات إطاراته تدل على $by")
-            val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
             return VideoInfo(
-                dur, f.getInteger(MediaFormat.KEY_WIDTH), f.getInteger(MediaFormat.KEY_HEIGHT), rot, by, mime,
-                shown, com.abdulrahman.hardsubocr.data.Saf.size(context, uri).coerceAtLeast(0), deep(f, mime), light(f, mime)
+                dur, f.getInteger(MediaFormat.KEY_WIDTH), f.getInteger(MediaFormat.KEY_HEIGHT), rot,
+                frameRate(f), f.getString(MediaFormat.KEY_MIME) ?: ""
             )
         } finally {
             ex.release()
         }
-    }
-
-    /**
-     * The times of the video's frames, as the file has them: a stretch at its beginning, and one well into it (a film may begin
-     * with a title of another making). Nothing is decoded. A file that is slow to read is not waited for.
-     */
-    private fun stretches(ex: MediaExtractor, durationUs: Long): List<LongArray> {
-        val until = android.os.SystemClock.elapsedRealtime() + 1_500
-        fun from(us: Long, n: Int): LongArray {
-            ex.seekTo(us, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-            val t = LongArray(n)
-            var k = 0
-            while (k < n) {
-                val at = ex.sampleTime
-                if (at < 0) break
-                t[k++] = at
-                if (!ex.advance() || android.os.SystemClock.elapsedRealtime() > until) break
-            }
-            return t.copyOf(k)
-        }
-        val first = from(0, 160)
-        return if (durationUs > 60_000_000) listOf(first, from(durationUs * 2 / 5, 96)) else listOf(first)
-    }
-
-    private fun MediaFormat.int(key: String): Int = if (containsKey(key)) runCatching { getInteger(key) }.getOrDefault(-1) else -1
-
-    private fun deep(f: MediaFormat, mime: String): Boolean {
-        val p = f.int(MediaFormat.KEY_PROFILE)
-        return when (mime) {
-            "video/hevc" -> p == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 || p >= 0x1000
-            "video/avc" -> p == MediaCodecInfo.CodecProfileLevel.AVCProfileHigh10
-            "video/x-vnd.on2.vp9" -> p in intArrayOf(4, 8, 0x1000, 0x2000, 0x4000, 0x8000)
-            "video/av01" -> p == 2 || p >= 0x1000
-            else -> false
-        }
-    }
-
-    private fun light(f: MediaFormat, mime: String): String? = when {
-        mime == "video/dolby-vision" -> null // (its codec's name says it)
-        f.int(MediaFormat.KEY_COLOR_TRANSFER) == MediaFormat.COLOR_TRANSFER_ST2084 -> "HDR10"
-        f.int(MediaFormat.KEY_COLOR_TRANSFER) == MediaFormat.COLOR_TRANSFER_HLG -> "HLG"
-        else -> null
     }
 
     private fun retrieverDurationUs(context: Context, uri: Uri): Long {

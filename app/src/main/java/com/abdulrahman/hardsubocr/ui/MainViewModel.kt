@@ -73,7 +73,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var lastLog by mutableStateOf<List<com.abdulrahman.hardsubocr.job.LogLine>>(emptyList())
-        internal set
+        private set
 
     init {
         viewModelScope.launch { job.collect { if (it is JobState.Running) lastLog = it.progress.log } }
@@ -621,9 +621,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Tests only: the hand on the region screen's time. */
     @androidx.annotation.VisibleForTesting
     internal var handForTest: TimeHand? = null
-    /** And the one on the time of the editor's film. */
-    @androidx.annotation.VisibleForTesting
-    internal var editorHandForTest: TimeHand? = null
 
     fun loadPreview(timeUs: Long) {
         val v = video ?: return
