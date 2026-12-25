@@ -1,0 +1,66 @@
+name: hunt
+# the released app itself, its names shrunk, gone through on the emulator ("[hunt]")
+on:
+  push:
+    branches: [ui-shots]
+permissions:
+  contents: write
+jobs:
+  frames:
+    if: contains(github.event.head_commit.message, '[hunt]')
+    env:
+      REGION: '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: chmod +x ./gradlew
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: App font (Thmanyah Sans)
+        env:
+          THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
+        run: bash tools/fonts.sh
+      - name: Native libraries
+        run: |
+          bash native/rust/build_android.sh
+          bash native/film/build_android.sh
+      - name: Build the app and its test, not for debugging
+        run: ./gradlew --no-daemon :app:assembleRelease
+      - name: The release before it, built the same way
+        run: |
+          git fetch -q --depth 1 origin refs/tags/v3.0.54 && git worktree add -q --detach /tmp/before FETCH_HEAD
+          cp -r app/src/main/jniLibs /tmp/before/app/src/main/ && mkdir -p /tmp/before/app/src/main/assets && cp -r app/src/main/assets/type /tmp/before/app/src/main/assets/
+          sed -i 's/abiFilters += listOf("arm64-v8a", "armeabi-v7a")/abiFilters += listOf("x86_64")/' /tmp/before/app/build.gradle.kts && grep -n 'abiFilters\|versionName =' /tmp/before/app/build.gradle.kts
+          cd /tmp/before && chmod +x gradlew && ./gradlew --no-daemon :app:assembleRelease && cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/old.apk"
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/hunt.sh
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out && cp -f frames/* out/ 2>/dev/null || true
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out && git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "frames check ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results
