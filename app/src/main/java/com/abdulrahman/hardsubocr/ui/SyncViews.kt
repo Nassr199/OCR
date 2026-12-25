@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -319,7 +318,7 @@ private fun LiveTimingPreview(
                     "$negCount سطر قبل الصفر",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Amber.ink
+                    color = Amber
                 )
             }
         }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -67,11 +68,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.ui.theme.FitLabel
@@ -150,25 +148,6 @@ fun LiquidTabs(
     fold: () -> Float = { 0f },
     foldVelocity: () -> Float = { 0f },
     onUnfold: () -> Unit = {}
-) = LiquidTabs(backdrop, items, selected, onSelect, vertical, { extent }, maxExtent, modifier, fold, foldVelocity, onUnfold)
-
-/**
- * 3.0.55: with a width that changes on its way ([extent], when the button beside the bar comes or goes): it is read as the bar is
- * laid out and drawn, so a step of the way makes nothing anew. (Each step made the whole bar over again, its twelve tabs too.)
- */
-@Composable
-fun LiquidTabs(
-    backdrop: Backdrop,
-    items: List<NavItem>,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    vertical: Boolean,
-    extent: () -> Dp,
-    maxExtent: Dp,
-    modifier: Modifier = Modifier,
-    fold: () -> Float = { 0f },
-    foldVelocity: () -> Float = { 0f },
-    onUnfold: () -> Unit = {}
 ) {
     val dark = isDarkScheme()
     val scheme = MaterialTheme.colorScheme
@@ -184,12 +163,10 @@ fun LiquidTabs(
     val dir = if (vertical || isLtr) 1f else -1f
     val pad = 4.dp
     val cross = if (vertical) 72.dp else 64.dp
-    val extentNow by rememberUpdatedState(extent)
-    val lengthNow: () -> Dp = { extentNow() * count + pad * 2 }
-    val tabPx: () -> Float = { with(density) { extentNow().toPx() } }
-    val lengthPx: () -> Float = { with(density) { lengthNow().toPx() } }
-    val widestPx = with(density) { (maxExtent * count + pad * 2).toPx() }
-    val maxLengthPx: () -> Float = { max(lengthPx(), widestPx) }
+    val length = extent * count + pad * 2
+    val tabPx = with(density) { extent.toPx() }
+    val lengthPx = with(density) { length.toPx() }
+    val maxLengthPx = max(lengthPx, with(density) { (maxExtent * count + pad * 2).toPx() })
     val padPx = with(density) { pad.toPx() }
     val crossPx = with(density) { cross.toPx() }
     val select by rememberUpdatedState(onSelect)
@@ -236,10 +213,11 @@ fun LiquidTabs(
     val f01: () -> Float = { if (vertical) 0f else fold().coerceIn(0f, 1f) }
     val tabsAlpha: () -> Float = { (1f - f01() * 1.7f).coerceIn(0f, 1f) }
     val lensAlpha: () -> Float = { (1f - f01() * 2.6f).coerceIn(0f, 1f) }
-    val fullW: () -> Float = { if (vertical) crossPx else lengthPx() }
-    val fullH: () -> Float = { if (vertical) lengthPx() else crossPx }
-    val shownW: () -> Float = { val l = lengthPx(); if (vertical) crossPx else (l + (dropPx - l) * fold()).coerceIn(dropPx * 0.9f, l) }
-    val shownH: () -> Float = { if (vertical) lengthPx() else crossPx + (dropPx - crossPx) * f01() }
+    val selCentre = padPx + (selected + 0.5f) * tabPx
+    val fullW = if (vertical) crossPx else lengthPx
+    val fullH = if (vertical) lengthPx else crossPx
+    val shownW: () -> Float = { if (vertical) fullW else (lengthPx + (dropPx - lengthPx) * fold()).coerceIn(dropPx * 0.9f, lengthPx) }
+    val shownH: () -> Float = { if (vertical) fullH else crossPx + (dropPx - crossPx) * f01() }
 
     val latestTabPx by rememberUpdatedState(tabPx)
     val latestLengthPx by rememberUpdatedState(lengthPx)
@@ -247,11 +225,11 @@ fun LiquidTabs(
     val latestFullH by rememberUpdatedState(fullH)
 
     // where a finger on the bar means the lens to be, in tabs
-    fun indexAt(p: Offset, tPx: Float = tabPx(), lPx: Float = lengthPx()): Float {
+    fun indexAt(p: Offset, tPx: Float = tabPx, lPx: Float = lengthPx): Float {
         val along = if (vertical) p.y else if (dir > 0) p.x else lPx - p.x
         return ((along - padPx) / tPx - 0.5f).coerceIn(0f, (count - 1).toFloat())
     }
-    fun lensCentre(index: Float, tPx: Float = tabPx(), lPx: Float = lengthPx()): Offset {
+    fun lensCentre(index: Float, tPx: Float = tabPx, lPx: Float = lengthPx): Offset {
         val along = padPx + (index + 0.5f) * tPx
         return if (vertical) Offset(crossPx / 2f, along) else Offset(if (dir > 0) along else lPx - along, crossPx / 2f)
     }
@@ -260,13 +238,13 @@ fun LiquidTabs(
     val gestures = Modifier.pointerInput(vertical, dir, count) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            val downTabPx = latestTabPx()
-            val downLenPx = latestLengthPx()
+            val downTabPx = latestTabPx
+            val downLenPx = latestLengthPx
             val start = indexAt(down.position, downTabPx, downLenPx)
             val tappedIndex = start.roundToInt().coerceIn(0, count - 1)
             val onSelected = tappedIndex == latestSelected
             // Upstream surface rule (engine.ts): bar & lens take LIGHT alone on press, fixed at landing point.
-            barTouch.surfaceDown(down.position - Offset(latestFullW() / 2f, latestFullH() / 2f))
+            barTouch.surfaceDown(down.position - Offset(latestFullW / 2f, latestFullH / 2f))
             var dragging = onSelected
             if (onSelected) {
                 // On the selected tab, lens opens in place immediately (glass-lens.tsx).
@@ -283,11 +261,11 @@ fun LiquidTabs(
                     if (ev == null) {
                         // Held >= 100 ms on another tab: open the clear lens under the finger (glass-lens.tsx HOLD).
                         dragging = true
-                        val cur = indexAt(down.position, latestTabPx(), latestLengthPx())
+                        val cur = indexAt(down.position, latestTabPx, latestLengthPx)
                         lens.held = true
                         lens.drag = cur
                         lens.wake()
-                        lensTouch.surfaceDown(down.position - lensCentre(cur, latestTabPx(), latestLengthPx()))
+                        lensTouch.surfaceDown(down.position - lensCentre(cur, latestTabPx, latestLengthPx))
                         continue
                     }
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
@@ -297,15 +275,15 @@ fun LiquidTabs(
                     }
                     if (!dragging && ch.position.distanceTo(down.position) > slop) {
                         dragging = true
-                        val cur = indexAt(ch.position, latestTabPx(), latestLengthPx())
+                        val cur = indexAt(ch.position, latestTabPx, latestLengthPx)
                         lens.held = true
                         lens.drag = cur
                         lens.wake()
-                        lensTouch.surfaceDown(ch.position - lensCentre(cur, latestTabPx(), latestLengthPx()))
+                        lensTouch.surfaceDown(ch.position - lensCentre(cur, latestTabPx, latestLengthPx))
                     }
                     if (dragging && ch.positionChange() != Offset.Zero) {
                         ch.consume()
-                        val i = indexAt(ch.position, latestTabPx(), latestLengthPx())
+                        val i = indexAt(ch.position, latestTabPx, latestLengthPx)
                         lens.drag = i
                         lens.wake()
                         val r = i.roundToInt()
@@ -333,7 +311,7 @@ fun LiquidTabs(
 
     val tabs: @Composable () -> Unit = {
         items.forEachIndexed { i, item ->
-            LiquidTab(item, extentNow, vertical, onTap = {
+            LiquidTab(item, extent, vertical, onTap = {
                 lens.goal = i.toFloat()
                 lens.wake()
                 if (i != latestSelected) select(i)
@@ -352,7 +330,7 @@ fun LiquidTabs(
             )
             .layout { m, _ ->
                 // laid out whole, reported (and touched) as the part that shows, from the start side
-                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(fullW().roundToInt(), fullH().roundToInt()))
+                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(fullW.roundToInt(), fullH.roundToInt()))
                 val w = shownW().roundToInt()
                 val h = shownH().roundToInt()
                 layout(w, h) { p.placeRelative(0, (h - p.height) / 2) }
@@ -379,10 +357,9 @@ fun LiquidTabs(
                     val left = if (dir > 0) 0f else size.width - w
                     val c = Offset(left + w / 2f, size.height / 2f)
                     // Keep the layer sized to maxExtent so tab-width transitions never reallocate across 24 px buckets.
-                    val most = maxLengthPx()
-                    val barRoom = if (vertical) Rect(0f, 0f, size.width, most)
-                    else if (dir > 0) Rect(0f, 0f, most, size.height)
-                    else Rect(size.width - most, 0f, size.width, size.height)
+                    val barRoom = if (vertical) Rect(0f, 0f, size.width, maxLengthPx)
+                    else if (dir > 0) Rect(0f, 0f, maxLengthPx, size.height)
+                    else Rect(size.width - maxLengthPx, 0f, size.width, size.height)
                     drawKitGlass(
                         barParts, c, Size(w / 2f, h / 2f), crossPx / DESIGN_HEIGHT,
                         buttonGlass(0f, page, clarity.tint, clarity.frost, frostRim = clarity.rim), page, dark, touch = barTouch,
@@ -396,14 +373,13 @@ fun LiquidTabs(
             Modifier
                 .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
                 .wrapContentWidth(Alignment.Start, unbounded = true)
-                .sized { if (vertical) DpSize(cross, lengthNow()) else DpSize(lengthNow(), cross) }
+                .requiredSize(if (vertical) cross else length, if (vertical) length else cross)
                 .graphicsLayer {
                     val f = f01()
                     alpha = tabsAlpha()
                     if (f > 0f) {
                         // the tabs close in on the shown one, which comes to the circle's middle
-                        val selCentre = padPx + (selected + 0.5f) * tabPx()
-                        val frac = (selCentre / lengthPx()).coerceIn(0f, 1f)
+                        val frac = (selCentre / lengthPx).coerceIn(0f, 1f)
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (dir > 0) frac else 1f - frac, 0.5f)
                         scaleX = 1f - 0.72f * f
                         scaleY = 1f - 0.22f * f
@@ -425,7 +401,7 @@ fun LiquidTabs(
                 .clearAndSetSemantics {}
                 .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
                 .wrapContentWidth(Alignment.Start, unbounded = true)
-                .sized { if (vertical) DpSize(cross, lengthNow()) else DpSize(lengthNow(), cross) }
+                .requiredSize(if (vertical) cross else length, if (vertical) length else cross)
                 .alpha(0f)
                 .backdropSource(tabsBackdrop)
                 .padding(pad),
@@ -442,8 +418,8 @@ fun LiquidTabs(
                     val p = lens.pressed.coerceIn(-0.12f, 1.15f)
                     val pc = lens.pressed.coerceIn(0f, 1f)
                     val c = lensCentre(lens.at)
-                    val baseW = if (vertical) crossPx - padPx * 2f else tabPx()
-                    val baseH = if (vertical) tabPx() else crossPx - padPx * 2f
+                    val baseW = if (vertical) crossPx - padPx * 2f else tabPx
+                    val baseH = if (vertical) tabPx else crossPx - padPx * 2f
                     val hx = baseW / 2f * (1f + 0.12f * p)
                     val hy = baseH / 2f * (1f + 0.35f * p)
                     val highlight = GlassTokens.highlight(dark)
@@ -489,14 +465,14 @@ fun LiquidTabs(
                 .clearAndSetSemantics {}
                 .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
                 .wrapContentWidth(Alignment.Start, unbounded = true)
-                .sized { if (vertical) DpSize(cross, lengthNow()) else DpSize(lengthNow(), cross) }
+                .requiredSize(if (vertical) cross else length, if (vertical) length else cross)
                 .graphicsLayer {
                     val pc = lens.pressed.coerceIn(0f, 1f)
                     val p = lens.pressed.coerceIn(-0.12f, 1.15f)
                     alpha = ((1f - pc) * lensAlpha()).coerceIn(0f, 1f)
                     val c = lensCentre(lens.at)
-                    val hx = (if (vertical) crossPx - padPx * 2f else tabPx()) / 2f * (1f + 0.12f * p)
-                    val hy = (if (vertical) tabPx() else crossPx - padPx * 2f) / 2f * (1f + 0.35f * p)
+                    val hx = (if (vertical) crossPx - padPx * 2f else tabPx) / 2f * (1f + 0.12f * p)
+                    val hy = (if (vertical) tabPx else crossPx - padPx * 2f) / 2f * (1f + 0.35f * p)
                     shape = LensShape(Rect(c.x - hx, c.y - hy, c.x + hx, c.y + hy))
                     clip = true
                 }
@@ -539,13 +515,6 @@ private class LensShape(private val r: Rect) : androidx.compose.ui.graphics.Shap
     override fun hashCode() = r.hashCode()
 }
 
-/** As large as [size] says, read while laying out: a size on its way to another lays out anew, and makes nothing anew. */
-private fun Modifier.sized(size: () -> DpSize): Modifier = layout { m, c ->
-    val s = size()
-    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.constrainWidth(s.width.roundToPx()), c.constrainHeight(s.height.roundToPx())))
-    layout(p.width, p.height) { p.place(0, 0) }
-}
-
 /** A row along the bar, or a column down the rail. */
 @Composable
 private fun Lane(vertical: Boolean, modifier: Modifier, tint: Color, content: @Composable () -> Unit) {
@@ -557,11 +526,11 @@ private fun Lane(vertical: Boolean, modifier: Modifier, tint: Color, content: @C
 
 /** One tab: its icon (a ring of progress round it, a dot when something waits) and its label. */
 @Composable
-private fun LiquidTab(item: NavItem, extent: () -> Dp, vertical: Boolean, onTap: () -> Unit) {
+private fun LiquidTab(item: NavItem, extent: Dp, vertical: Boolean, onTap: () -> Unit) {
     val tint = androidx.compose.material3.LocalContentColor.current
     Column(
         Modifier
-            .sized { if (vertical) DpSize(64.dp, extent()) else DpSize(extent(), 56.dp) }
+            .then(if (vertical) Modifier.size(64.dp, extent) else Modifier.size(extent, 56.dp))
             .semantics(mergeDescendants = true) {
                 role = Role.Tab
                 onClick(action = { onTap(); true })
@@ -578,16 +547,15 @@ private fun LiquidTab(item: NavItem, extent: () -> Dp, vertical: Boolean, onTap:
     }
 }
 
-/** 3.0.55: [fraction] is read as the ring is drawn: a job's progress, several times a second, draws the ring and makes nothing anew. */
 @Composable
-private fun TabProgress(fraction: () -> Float, color: Color) {
+private fun TabProgress(fraction: Float, color: Color) {
     val track = color.copy(alpha = 0.25f)
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         val sw = 2.5.dp.toPx()
         val inset = sw / 2
         val arc = Size(size.width - sw, size.height - sw)
         drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-        drawArc(color, -90f, 360f * fraction().coerceIn(0f, 1f), false, Offset(inset, inset), arc,
+        drawArc(color, -90f, 360f * fraction.coerceIn(0f, 1f), false, Offset(inset, inset), arc,
             style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round))
     }
 }
