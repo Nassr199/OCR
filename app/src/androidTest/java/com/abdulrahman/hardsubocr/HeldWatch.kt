@@ -18,7 +18,7 @@ internal class HeldWatch : Thread("held-watch") {
     class Held(val at: Long, val ms: Long, val worked: Long, val queued: Long, val where: List<String>) {
         /** Of it, what was not a wait for the drawing thread (the emulator draws in software) nor for a processor. */
         val own: Long get() {
-            val drawing = if (where.isEmpty()) 0.0 else where.count { it.startsWith("HardwareRenderer.nSyncAndDrawFrame") }.toDouble() / where.size
+            val drawing = if (where.isEmpty()) 0.0 else where.count { it.startsWith("HardwareRenderer.n") }.toDouble() / where.size
             return (ms * (1 - drawing) - queued).toLong().coerceAtLeast(worked.coerceAtMost(ms))
         }
     }

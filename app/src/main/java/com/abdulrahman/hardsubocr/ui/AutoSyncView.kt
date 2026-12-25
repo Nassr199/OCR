@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -238,10 +237,10 @@ private fun Outcome(m: AutoSyncModel, modifier: Modifier, onPart: (AutoSync.Part
     ) { what ->
         when (what) {
             1 -> Working(m, modifier)
-            2 -> Told(Icons.Filled.Warning, Amber.ink, "تعذرت المزامنة", m.error ?: "", modifier)
+            2 -> Told(Icons.Filled.Warning, Amber, "تعذرت المزامنة", m.error ?: "", modifier)
             3 -> if (r != null) {
                 if (r.trust == AutoSync.Trust.NOTHING) Told(
-                    Icons.Filled.Close, Bad.ink, "لا يوجد تطابق",
+                    Icons.Filled.Close, Bad, "لا يوجد تطابق",
                     (if (r.bySound) "لا توافق أسطر الملف كلام هذا الفيديو." else "لا يظهر أن الملفين للعمل نفسه.") + " لم يتغير شيء في ملفك. إن كان المرجع صحيحًا فاضبط التوقيت من تبويب «النقاط».", modifier
                 ) else FoundCard(m, r, modifier, onPart)
             }
@@ -281,7 +280,7 @@ private fun Mark(icon: ImageVector, color: Color) {
 @Composable
 private fun FoundCard(m: AutoSyncModel, r: AutoSync.Result, modifier: Modifier, onPart: (AutoSync.Part) -> Unit) {
     val sure = r.trust == AutoSync.Trust.SURE
-    val color = (if (sure) Good else Amber).ink
+    val color = if (sure) Good else Amber
     var part by remember(r) { mutableIntStateOf(-1) }
     Column(modifier.fillMaxWidth().glassCard().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -311,7 +310,7 @@ private fun FoundCard(m: AutoSyncModel, r: AutoSync.Result, modifier: Modifier, 
                 Icon(AppIcons.Done, null, Modifier.size(20.dp)); Text("تطبيق المزامنة")
             }
             AutoSyncModel.Now.APPLIED -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = Good.ink)
+                Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = Good)
                 Spacer(Modifier.width(8.dp))
                 Text("طُبّقت على الملف المفتوح، وبقي حفظه", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 LiquidButton(onClick = { m.undo() }, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
@@ -436,7 +435,7 @@ private fun PartsList(m: AutoSyncModel, r: AutoSync.Result, chosen: Int, onPart:
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(24.dp).background((if (weak(p)) Amber else scheme.primary).copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
+                    Text("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber else scheme.primary)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -449,7 +448,7 @@ private fun PartsList(m: AutoSyncModel, r: AutoSync.Result, chosen: Int, onPart:
                         }, maxLines = 1
                     )
                 }
-                Text(Words.moved(p.shiftMs), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
+                Text(Words.moved(p.shiftMs), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber else scheme.primary)
             }
         }
         if (r.parts.size > 5) Text(
@@ -504,12 +503,12 @@ private fun MatchedLine(m: AutoSyncModel, r: AutoSync.Result, i: Int, beside: Bo
                 modifier = Modifier.background(scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text(Words.ltr(Timestamps.srt(after.startMs)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (after.startMs < 0) Amber.ink else scheme.onSurface, maxLines = 1)
+            Text(Words.ltr(Timestamps.srt(after.startMs)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (after.startMs < 0) Amber else scheme.onSurface, maxLines = 1)
             Spacer(Modifier.width(8.dp))
             if (after.startMs != e.startMs) Text(Words.ltr(Timestamps.srt(e.startMs)), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant.copy(alpha = 0.75f), maxLines = 1, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
             Spacer(Modifier.weight(1f))
             if (with < 0) Text(
-                if (r.bySound) "بلا كلام" else "بلا نظير", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Amber.ink,
+                if (r.bySound) "بلا كلام" else "بلا نظير", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Amber,
                 modifier = Modifier.background(Amber.copy(alpha = 0.15f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp)
             )
         }

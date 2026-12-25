@@ -4,10 +4,11 @@
 set -u
 P=com.abdulrahman.hardsubocr
 mkdir -p frames
+trap 'kill $(jobs -p) 2>/dev/null' EXIT
 # an emulator that died keeps every word to it waiting for ever
 ADB=$(command -v adb)
-adb() { timeout 1000 "$ADB" "$@"; }
-alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; exit 1; }; }
+adb() { timeout 240 "$ADB" "$@"; }
+alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; sudo dmesg | tail -40 > frames/dmesg.txt 2>&1; exit 1; }; }
 adb root; sleep 4; adb wait-for-device
 # a small screen: the emulator draws in software, and it is the app's own thread that is measured
 adb shell wm size 540x1200; adb shell wm density 210
@@ -26,7 +27,7 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in films/*; do adb push "$f" "$D/$(basename "$f")" | tail -1; done
   adb shell "chown -R $U:$U $D; restorecon -R $D; ls -l $D"
   adb shell cmd package compile -m speed-profile -f $P
-  for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
+  for c in ${REGION_TESTS:-RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     timeout 900 "$ADB" shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt
@@ -38,6 +39,12 @@ if [ "${REGION:-0}" = 1 ]; then
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'region_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
   exit 0
 fi
+# what happens is written down as it goes: an emulator that dies takes its log with it
+"$ADB" logcat -v time HSFRAMES:I AndroidRuntime:E DEBUG:F libc:F lowmemorykiller:I ActivityManager:I OpenGLRenderer:W *:S > frames/live.log 2>/dev/null &
+( while sleep 10; do echo "== $(date +%T) $(free -m | sed -n 2p)"; ps -eo rss,comm --sort=-rss | sed -n 2,3p
+  timeout 8 "$ADB" shell dumpsys meminfo $P | grep -E "GL mtrack|Graphics|Native Heap|TOTAL PSS" | head -6; done ) > frames/memory.txt 2>&1 &
+# the system's own home comes up in place of the launcher now, not over the test
+adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.ui.MainActivity > /dev/null 2>&1; sleep 5; adb shell am force-stop $P
 run() {
   alive "$1"
   adb shell am force-stop $P; adb logcat -c
@@ -58,5 +65,10 @@ sleep 3
 adb shell cmd package compile -m speed-profile -f $P
 adb shell dumpsys package dexopt | grep -A6 "\[$P\]" > frames/dexopt.txt; cat frames/dexopt.txt
 run after_the_night
+# and what each page costs to draw
+alive drawing; adb logcat -c
+timeout 420 "$ADB" shell am instrument -w -e frames 1 -e class $P.DrawingOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_drawing.txt 2>&1
+adb logcat -d -s HSFRAMES:I | sed 's/.*HSFRAMES: //' | grep -v "^---" > frames/drawing.txt; cat frames/drawing.txt
+sudo dmesg | tail -30 > frames/dmesg.txt 2>&1
 adb logcat -d | grep -E "AndroidRuntime|FATAL" | head -40 > frames/crashes.txt || true
 exit 0

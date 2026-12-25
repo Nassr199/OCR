@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -695,7 +694,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         androidx.compose.animation.AnimatedVisibility(result != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
             val r = result
             if (r != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (r.second) AppIcons.Done else Icons.Filled.Info, null, Modifier.size(16.dp), tint = if (r.second) Good.ink else scheme.onSurfaceVariant)
+                Icon(if (r.second) AppIcons.Done else Icons.Filled.Info, null, Modifier.size(16.dp), tint = if (r.second) Good else scheme.onSurfaceVariant)
                 Spacer(Modifier.width(6.dp))
                 Text(r.first, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
