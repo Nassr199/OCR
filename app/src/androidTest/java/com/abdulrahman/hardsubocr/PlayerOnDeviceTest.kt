@@ -109,6 +109,7 @@ class PlayerOnDeviceTest {
     /** Stopped and started again [turns] times. */
     private fun turns(name: String, p: MpvPlayer, m: MPVLib, turns: Int, still: Long, fps: Double) {
         val all = ArrayList<Turn>()
+        if (p.position > p.duration - 40) { inst.runOnMainSync { p.seek(4.0) }; wait(8_000) { p.settled }; Thread.sleep(1_000) }
         repeat(turns) {
             press()
             wait(3_000) { p.paused }
@@ -129,6 +130,107 @@ class PlayerOnDeviceTest {
         say(String.format(Locale.US, "%-34s first picture after %4d ms (%s) | then the longest between two %4d ms (%s) | pictures in the first second %4.1f of %.0f | the film went %.2f s in 2.4",
             name, mid(all.map { it.first }), all.joinToString(" ") { it.first.toString() }, mid(all.map { it.gap }), all.joinToString(" ") { it.gap.toString() }, all.map { it.count }.average(), fps, all.map { it.went }.average()))
         say("    sound from picture (ms), every 0.1 s: " + (0 until 24).joinToString(" ") { k -> val v = all.mapNotNull { it.apart.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) })
+    }
+
+    /**
+     * The player alone on the screen: the app's own drawing takes the emulator's processors from it, a fifth of a second for
+     * every frame. What may be set otherwise is measured here against what is set.
+     */
+    @Test fun alone_it_goes_on_after_a_pause() {
+        val args = InstrumentationRegistry.getArguments()
+        Assume.assumeTrue(args.getString("player") == "1")
+        val film = File(inst.targetContext.filesDir, "talk.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(ComponentActivity::class.java).use {
+            lateinit var p: MpvPlayer
+            InFront.put(TAG, auto) { a ->
+                act = a
+                p = MpvPlayer.create(a).first!!
+                val view = TextureView(a)
+                view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                    override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { p.attach(android.view.Surface(st)); p.resize(w, h) }
+                    override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = p.resize(w, h)
+                    override fun onSurfaceTextureDestroyed(st: SurfaceTexture) = true
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) { pictures += SystemClock.uptimeMillis(); p.drawn() }
+                }
+                val box = android.widget.FrameLayout(a)
+                box.addView(view, android.widget.FrameLayout.LayoutParams(480, 200))
+                a.setContentView(box)
+                p.load(Uri.fromFile(film))
+            }
+            check(wait(60_000) { p.loaded && p.begun }) { "did not open: ${p.error} ${p.failed}" }
+            Thread.sleep(2_000)
+            val m = lib(p)!!
+            val fps = m.getPropertyDouble("container-fps") ?: 24.0
+            fun main(run: () -> Unit) = inst.runOnMainSync(run)
+            // how long this device's sound is on its way, as it says itself
+            runCatching {
+                val t = android.media.AudioTrack.Builder().setBufferSizeInBytes(52_920).setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(44_100).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build()).build()
+                say("alone: the device's sound is ${android.media.AudioTrack::class.java.getMethod("getLatency").invoke(t)} ms on its way, by its own word"); t.release()
+            }.onFailure { say("alone: no latency told: $it") }
+
+            fun turns(name: String, turns: Int, still: Long, sayAll: Boolean = false) {
+                main { p.seek(4.0) }; wait(10_000) { p.settled }; Thread.sleep(300)
+                main { p.togglePause() }
+                wait(10_000) { p.position > 5.5 }
+                class T(val first: Long, val gap: Long, val at: Long, val half: Int, val sync: List<Double>, val times: List<Long>)
+                val all = ArrayList<T>()
+                repeat(turns) {
+                    main { p.pause() }
+                    Thread.sleep(still)
+                    pictures.clear()
+                    val t0 = SystemClock.uptimeMillis()
+                    main { p.togglePause() }
+                    val apart = ArrayList<Double>()
+                    while (SystemClock.uptimeMillis() - t0 < 2_600) {
+                        if (SystemClock.uptimeMillis() - t0 >= apart.size * 50L) apart += m.getPropertyDouble("avsync") ?: 9.0
+                        Thread.sleep(2)
+                    }
+                    val l = pictures.map { it - t0 }.filter { it >= 0 }.sorted()
+                    val steps = (listOf(0L) + l).zipWithNext { a, b -> a to b - a }.filter { it.first < 1_600 }
+                    val worst = steps.maxByOrNull { it.second } ?: (0L to -1L)
+                    all += T(l.firstOrNull() ?: -1, worst.second, worst.first, l.count { it <= 500 }, apart, l)
+                }
+                main { p.pause() }
+                say(String.format(Locale.US, "alone, %-26s first picture after %4d ms (%s) | the film stood still for %4d ms at most (%s) | pictures in the first half second %4.1f of %.0f",
+                    name, mid(all.map { it.first }), all.joinToString(" ") { it.first.toString() }, mid(all.map { it.gap }), all.joinToString(" ") { "${it.gap} at ${it.at}" }, all.map { it.half }.average(), fps / 2))
+                say("    sound from picture (ms), every 0.05 s: " + (0 until 50).joinToString(" ") { k -> val v = all.mapNotNull { it.sync.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) })
+                if (sayAll) say("    pictures at: " + all.first().times.take(40).joinToString(" "))
+            }
+            // it plays evenly to begin with
+            main { p.togglePause() }
+            wait(10_000) { p.position > 2.0 }
+            pictures.clear(); Thread.sleep(3_000)
+            val l = pictures.toList().sorted(); val gaps = l.zipWithNext { a, b -> b - a }.sorted()
+            say(String.format(Locale.US, "alone it plays: %.1f pictures a second, between two of them the middle %d ms, p95 %d, longest %d", l.size / 3.0, mid(gaps), gaps.getOrElse((gaps.size * 0.95).toInt()) { -1 }, gaps.lastOrNull() ?: -1))
+            main { p.pause() }
+
+            turns("as it is", 8, 900, sayAll = true)
+            turns("as it is, a long pause", 3, 6_000)
+            if (args.getString("ways") == "1") {
+                val was = m.getPropertyString("autosync") ?: "-1"
+                for (n in listOf("0", "5", "10", "15", "30", "100")) { m.setPropertyString("autosync", n); turns("autosync=$n", 6, 900, sayAll = n == "15") }
+                m.setPropertyString("autosync", was)
+                for (n in listOf("0.05", "0.5")) { m.setPropertyString("audio-buffer", n); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_500); turns("audio-buffer=$n", 5, 900) }
+                m.setPropertyString("audio-buffer", "0.2"); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_000)
+                for (ao in listOf("aaudio", "opensles")) {
+                    m.setPropertyString("ao", ao); runCatching { m.command(arrayOf("ao-reload")) }
+                    Thread.sleep(2_000)
+                    turns("ao=$ao (${m.getPropertyString("current-ao")})", 6, 900)
+                }
+                m.setPropertyString("ao", "audiotrack"); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_000)
+                m.setPropertyString("aid", "no"); Thread.sleep(800)
+                turns("no sound at all", 5, 900)
+            }
+            // at the film's end, started again
+            m.setPropertyString("aid", "auto")
+            main { p.seek(p.duration - 0.6) }; wait(10_000) { p.settled }
+            main { p.togglePause() }; Thread.sleep(2_500)
+            say("at the end: stands ${p.position} of ${p.duration}, paused ${p.paused}")
+            main { p.togglePause() }; Thread.sleep(2_000)
+            say("started again there: stands ${p.position}, paused ${p.paused}")
+            main { p.release() }
+        }
     }
 
     @Test fun goes_on_after_a_pause() {
@@ -172,23 +274,6 @@ class PlayerOnDeviceTest {
 
                 turns("as the app is", p, m, 6, 900, fps)
                 turns("as the app is, a long pause", p, m, 3, 6_000, fps)
-                // what may be set otherwise
-                if (args.getString("ways") == "1") {
-                    val was = m.getPropertyString("autosync") ?: "-1"
-                    say("autosync is $was, ao is ${m.getPropertyString("ao")}, audio-buffer ${m.getPropertyString("audio-buffer")}")
-                    for (n in listOf("0", "5", "10", "30")) { m.setPropertyString("autosync", n); turns("autosync=$n", p, m, 6, 900, fps) }
-                    m.setPropertyString("autosync", was)
-                    for (ao in listOf("aaudio", "opensles")) {
-                        m.setPropertyString("ao", ao); runCatching { m.command(arrayOf("ao-reload")) }
-                        Thread.sleep(2_500)
-                        say("sound out by ${m.getPropertyString("current-ao")}")
-                        turns("ao=$ao", p, m, 6, 900, fps)
-                    }
-                    m.setPropertyString("ao", "audiotrack"); runCatching { m.command(arrayOf("ao-reload")) }
-                    m.setPropertyString("aid", "no"); Thread.sleep(800)
-                    turns("no sound at all", p, m, 6, 900, fps)
-                    m.setPropertyString("aid", "auto"); Thread.sleep(800)
-                }
                 synchronized(log) { log.distinct().take(40).forEach { say("    mpv: $it") } }
                 auto.takeScreenshot()?.let { b -> File(inst.targetContext.filesDir, "player_$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             }

@@ -165,6 +165,36 @@ class FramesOnDeviceTest {
         }
     }
 
+    /** 3.0.56: the engine's card opened by a hand that did not wait: a moment after the app is on the screen. */
+    @Test fun theEngineCardAtOnce() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
+        for (after in longArrayOf(1_200, 2_500)) ActivityScenario.launch(ComponentActivity::class.java).use {
+            InFront.put(TAG, auto) { act = it }
+            val thread = HandlerThread("frames").apply { start() }
+            val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
+                frames += longArrayOf(
+                    m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION), m.getMetric(FrameMetrics.ANIMATION_DURATION),
+                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.TOTAL_DURATION),
+                    m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP), m.getMetric(FrameMetrics.SYNC_DURATION) + m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION)
+                )
+            }
+            main {
+                act.enableEdgeToEdge()
+                val vm = ViewModelProvider(act)[MainViewModel::class.java]
+                tab = Tab.EXTRACT
+                act.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+                act.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
+            }
+            val t = SystemClock.uptimeMillis()
+            while (at("محرك القراءة") == null && SystemClock.uptimeMillis() - t < 30_000) Thread.sleep(20)
+            Thread.sleep(after)
+            way("$after ms after the start: the engine card") { tap("محرك القراءة") }
+            way("    and closed") { tap("محرك القراءة") }
+            main { act.window.removeOnFrameMetricsAvailableListener(listener) }
+            thread.quitSafely()
+        }
+    }
+
     @Test fun everyMovement() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
         ActivityScenario.launch(ComponentActivity::class.java).use {
@@ -190,6 +220,8 @@ class FramesOnDeviceTest {
 
             // each tab, and each page of the settings, for the first time and then again
             Ahead.isDone(TAG)
+            // 3.0.56: each card of the extraction page, before anything else has been touched, and then again
+            for (n in 1..3) for (c in listOf("محرك القراءة" to "engine", "المصدر" to "source", "مكان حفظ الترجمات" to "place")) way("time $n: the ${c.second} card") { tap(c.first) }
             for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) way("time $n: $t") { main { tab = t } }
             main { tab = Tab.SETTINGS }; Thread.sleep(1_500)
             for (n in 1..2) for (p in listOf("المظهر", "القراءة والأداء", "الفيديو", "دمج المقاطع", "ملف الترجمة")) { way("time $n: $p") { tap(p) }; tap("رجوع"); Thread.sleep(1_200) }
