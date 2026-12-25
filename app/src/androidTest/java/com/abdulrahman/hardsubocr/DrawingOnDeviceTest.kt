@@ -61,6 +61,32 @@ class DrawingOnDeviceTest {
         Log.i("HSFRAMES", String.format(Locale.US, "drawn whole: %-34s %6.1f ms a frame", name, ms / maxOf(1, b - a)))
     }
 
+    @Test fun theEditorsList() {
+        val told = InstrumentationRegistry.getArguments()
+        Assume.assumeTrue(told.getString("soft") != null)
+        PerfProbe.soft = told.getString("soft")!!.toInt()
+        val auto = inst.getUiAutomation(android.app.UiAutomation.FLAG_DONT_USE_ACCESSIBILITY)
+        fun flick(up: Boolean) {
+            val t = android.os.SystemClock.uptimeMillis()
+            fun send(a: Int, y: Float) { val e = android.view.MotionEvent.obtain(t, android.os.SystemClock.uptimeMillis(), a, 270f, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }; auto.injectInputEvent(e, false); e.recycle() }
+            val a = if (up) 864f else 408f; val b = if (up) 408f else 864f
+            send(0, a); for (k in 1..22) { send(2, a + (b - a) * k / 22); Thread.sleep(8) }; send(1, b)
+        }
+        ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
+            sc.onActivity { a ->
+                a.enableEdgeToEdge()
+                val vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.setBackgroundCardForTest(true)
+                tab = Tab.EDITOR
+                a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
+                vm.editor.previewForTest("الحلقة 12", List(200) { k -> SubEntry(2_000L + k * 3_400L, 3_600L + k * 3_400L, "هذا سطر من الترجمة رقمه ${k + 1}") }, emptyList(), null)
+            }
+            Thread.sleep(7_000)
+            Log.i("HSFRAMES", "the editor's list is up")
+            repeat(8) { k -> flick(k % 4 < 2); Thread.sleep(2_000); Log.i("HSFRAMES", "flicked ${k + 1} times") }
+        }
+    }
+
     @Test fun aWholePage() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
         val aura = Appearance.aura
