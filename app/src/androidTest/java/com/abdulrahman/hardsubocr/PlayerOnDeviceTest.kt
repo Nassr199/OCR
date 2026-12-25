@@ -173,28 +173,32 @@ class PlayerOnDeviceTest {
                 main { p.seek(4.0) }; wait(10_000) { p.settled }; Thread.sleep(300)
                 main { p.togglePause() }
                 wait(10_000) { p.position > 5.5 }
-                class T(val first: Long, val gap: Long, val at: Long, val half: Int, val sync: List<Double>, val times: List<Long>)
+                class T(val first: Long, val gap: Long, val at: Long, val half: Int, val sync: List<Double>, val times: List<Long>, val went: List<Double>)
                 val all = ArrayList<T>()
                 repeat(turns) {
                     main { p.pause() }
                     Thread.sleep(still)
                     pictures.clear()
+                    val from = m.getPropertyDouble("time-pos") ?: 0.0
                     val t0 = SystemClock.uptimeMillis()
                     main { p.togglePause() }
                     val apart = ArrayList<Double>()
+                    val went = ArrayList<Double>()
                     while (SystemClock.uptimeMillis() - t0 < 2_600) {
-                        if (SystemClock.uptimeMillis() - t0 >= apart.size * 50L) apart += m.getPropertyDouble("avsync") ?: 9.0
+                        if (SystemClock.uptimeMillis() - t0 >= apart.size * 50L) { apart += m.getPropertyDouble("avsync") ?: 9.0; went += (m.getPropertyDouble("time-pos") ?: from) - from }
                         Thread.sleep(2)
                     }
                     val l = pictures.map { it - t0 }.filter { it >= 0 }.sorted()
                     val steps = (listOf(0L) + l).zipWithNext { a, b -> a to b - a }.filter { it.first < 1_600 }
                     val worst = steps.maxByOrNull { it.second } ?: (0L to -1L)
-                    all += T(l.firstOrNull() ?: -1, worst.second, worst.first, l.count { it <= 500 }, apart, l)
+                    all += T(l.firstOrNull() ?: -1, worst.second, worst.first, l.count { it <= 500 }, apart, l, went)
                 }
                 main { p.pause() }
                 say(String.format(Locale.US, "alone, %-26s first picture after %4d ms (%s) | the film stood still for %4d ms at most (%s) | pictures in the first half second %4.1f of %.0f",
                     name, mid(all.map { it.first }), all.joinToString(" ") { it.first.toString() }, mid(all.map { it.gap }), all.joinToString(" ") { "${it.gap} at ${it.at}" }, all.map { it.half }.average(), fps / 2))
                 say("    sound from picture (ms), every 0.05 s: " + (0 until 50).joinToString(" ") { k -> val v = all.mapNotNull { it.sync.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) })
+                // how far the film has gone by then, and how evenly: a stand is less than the time gone by, a jump is more
+                say("    the film has gone, ms (0.05 s, 0.1, 0.15 ...): " + (1 until 24).joinToString(" ") { k -> val v = all.mapNotNull { it.went.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) } + " | after 2.5 s: " + "%.0f".format(Locale.US, all.mapNotNull { it.went.getOrNull(50) }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] * 1000 }))
                 if (sayAll) say("    pictures at: " + all.first().times.take(40).joinToString(" "))
             }
             // it plays evenly to begin with
@@ -207,23 +211,54 @@ class PlayerOnDeviceTest {
 
             turns("as it is", 8, 900, sayAll = true)
             turns("as it is, a long pause", 3, 6_000)
-            if (args.getString("ways") == "1") {
-                val was = m.getPropertyString("autosync") ?: "-1"
-                for (n in listOf("0", "5", "10", "15", "30", "100")) { m.setPropertyString("autosync", n); turns("autosync=$n", 6, 900, sayAll = n == "15") }
-                m.setPropertyString("autosync", was)
-                for (n in listOf("0.05", "0.5")) { m.setPropertyString("audio-buffer", n); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_500); turns("audio-buffer=$n", 5, 900) }
-                m.setPropertyString("audio-buffer", "0.2"); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_000)
-                for (ao in listOf("aaudio", "opensles")) {
-                    m.setPropertyString("ao", ao); runCatching { m.command(arrayOf("ao-reload")) }
-                    Thread.sleep(2_000)
-                    turns("ao=$ao (${m.getPropertyString("current-ao")})", 6, 900)
+            /** A line played: to its beginning, and on from there at once. */
+            fun lines(name: String) {
+                val firsts = ArrayList<Long>(); val seconds = ArrayList<Long>(); val gone = ArrayList<Double>()
+                for (k in 0 until 6) {
+                    val at = 6_000L + k * 5_300L
+                    pictures.clear()
+                    val t0 = SystemClock.uptimeMillis()
+                    main { p.playSpan(at, at + 2_000) }
+                    wait(6_000) { (m.getPropertyDouble("time-pos") ?: 0.0) * 1000 > at + 60 }
+                    val began = SystemClock.uptimeMillis()
+                    Thread.sleep(700)
+                    val l = pictures.map { it - t0 }.sorted()
+                    firsts += l.firstOrNull() ?: -1
+                    seconds += pictures.map { it - began }.filter { it >= -200 }.sorted().zipWithNext { a, b -> b - a }.maxOrNull() ?: -1
+                    gone += (m.getPropertyDouble("time-pos") ?: 0.0) - at / 1000.0
+                    wait(4_000) { p.paused }
+                    Thread.sleep(300)
                 }
-                m.setPropertyString("ao", "audiotrack"); runCatching { m.command(arrayOf("ao-reload")) }; Thread.sleep(1_000)
-                m.setPropertyString("aid", "no"); Thread.sleep(800)
-                turns("no sound at all", 5, 900)
+                say(String.format(Locale.US, "alone, %-26s a line played: its first picture after %4d ms (%s), then the longest stand %4d ms (%s)", name, mid(firsts), firsts.joinToString(" "), mid(seconds), seconds.joinToString(" ")))
+            }
+            lines("as it is")
+            if (args.getString("ways") == "1") {
+                fun output(ao: String, vararg more: Pair<String, String>) {
+                    for ((k, v) in more) m.setPropertyString(k, v)
+                    m.setPropertyString("ao", ao); runCatching { m.command(arrayOf("ao-reload")) }
+                    Thread.sleep(1_500)
+                    say("sound out by ${m.getPropertyString("current-ao")} ${more.joinToString { "${it.first}=${it.second}" }}")
+                }
+                m.setPropertyString("autosync", "30"); turns("autosync=30", 8, 900); lines("autosync=30"); m.setPropertyString("autosync", "0")
+                for (ms in listOf("250", "150", "100", "60")) {
+                    output("null"); output("opensles", "opensles-buffer-size-in-ms" to ms)
+                    turns("opensles $ms", 8, 900, sayAll = ms == "100")
+                    if (ms == "100") turns("opensles $ms, a long pause", 3, 6_000)
+                    lines("opensles $ms")
+                    if (ms == "100" || ms == "150") { m.setPropertyString("autosync", "10"); turns("opensles $ms, autosync=10", 8, 900); m.setPropertyString("autosync", "0") }
+                }
+                // and how evenly it plays on, by each
+                for (ao in listOf("opensles", "audiotrack")) {
+                    output("null"); output(ao, "opensles-buffer-size-in-ms" to "100")
+                    main { p.seek(4.0) }; wait(10_000) { p.settled }; main { p.togglePause() }; wait(10_000) { p.position > 6 }
+                    val d0 = m.getPropertyInt("frame-drop-count") ?: 0
+                    pictures.clear(); Thread.sleep(8_000)
+                    val g = pictures.toList().sorted().zipWithNext { a, b -> b - a }.sorted()
+                    say(String.format(Locale.US, "alone it plays by %s: %.1f pictures a second, between two the middle %d ms, p95 %d, longest %d, dropped %d", ao, g.size / 8.0, mid(g), g.getOrElse((g.size * 0.95).toInt()) { -1 }, g.lastOrNull() ?: -1, (m.getPropertyInt("frame-drop-count") ?: 0) - d0))
+                    main { p.pause() }; Thread.sleep(300)
+                }
             }
             // at the film's end, started again
-            m.setPropertyString("aid", "auto")
             main { p.seek(p.duration - 0.6) }; wait(10_000) { p.settled }
             main { p.togglePause() }; Thread.sleep(2_500)
             say("at the end: stands ${p.position} of ${p.duration}, paused ${p.paused}")

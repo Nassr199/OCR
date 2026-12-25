@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.graphics.asImageBitmap
@@ -150,6 +151,7 @@ class ScreenShots {
                         vm.setBackgroundCardForTest(!bgCard)
                         // that shared Application also keeps what a test chose: Lens unless the test says
                         vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS)
+                        vm.s.logOpen = true
                         setup?.invoke(vm)
                         true
                     }
@@ -809,10 +811,10 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_000)
     }
 
-    /** 3.0.55: a film chosen: its kind after its name, its measures in their order. */
+    /** 3.0.55: a film chosen: its kind after its name, its measures in their order; 3.0.56: each on a tag of its own. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_34b_film_chosen() =
         shot("phone_34b_film_chosen", Tab.EXTRACT, setup = { vm ->
-            vm.showFilmForTest("الحلقة 12.mp4", com.abdulrahman.hardsubocr.video.VideoInfo(1_425_340_000L, 1920, 1080, 0, 23.976f, "video/avc"))
+            vm.showFilmForTest("مسلسل البئر المظلم الحلقة 1.mp4", com.abdulrahman.hardsubocr.video.VideoInfo(7_749_000_000L, 1920, 1080, 0, 25f, "video/avc", com.abdulrahman.hardsubocr.core.FrameRate.Found(25.0, true), 1_914_000_000L))
         }) {
             if (rule.onAllNodesWithText("حفظ الصور فقط").fetchSemanticsNodes().isEmpty()) {
                 rule.onNodeWithText("المصدر").performClick()
@@ -982,6 +984,49 @@ class ScreenShots {
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_2_running() = shot("phone_2_running", Tab.PROCESS, running)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_3_done() = shot("phone_3_done", Tab.PROCESS, done)
+    // ------------------------------------------------------------------ 3.0.56: the log in a panel of its own
+
+    private val said = listOf("سأنتقل إلى منزل أمي أسماء", "لماذا أتيت إلى هنا إذا يا سيدة فردا؟", "ولن أبيعكم الأرض", "سأستقر في كاراكويو", "وقلنا إن هذا هو المكان الأنسب للانتظار", "ليس لدينا أي عمل في الطابو", "- ماذا تعنين بلا عمل؟\n- أعني ما قلت", "هل اتصلت به؟")
+    /** As long as a log is kept. */
+    private val longLog = List(400) { k ->
+        val at = 7_612_000L - k * 3_140L
+        fun t(ms: Long) = String.format(java.util.Locale.US, "%d_%02d_%02d_%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+        val name = t(at) + "__" + t(at + 1_900)
+        LogLine(5_000L - k, when {
+            k % 23 == 3 -> "○ $name  —  لا توجد ترجمة"
+            k % 57 == 9 -> "↻ $name  —  إعادة المحاولة بعد 4 ث (429)"
+            k % 91 == 12 -> "✖ $name  —  انتهت مهلة الاتصال"
+            else -> "✓ $name  ←  " + said[k % said.size].replace('\n', ' ')
+        })
+    }
+    private val runningLong = JobState.Running(running.progress.copy(title = "مسلسل البئر المظلم الحلقة 1", log = longLog, phase = "المرحلة 2 من 2 · قراءة النصوص بـ Google Lens", retries = 0))
+    private val doneLong = JobState.Done(
+        outputs = listOf(done.outputs[0].let { JobOutput("مسلسل البئر المظلم الحلقة 1", it.uri, List(1990) { k -> SubEntry(k * 3_000L, k * 3_000L + 2_000, "سطر") }, savedIn = "Videos", folderForSave = null) }),
+        stopped = false, elapsedSec = 231.0, summary = "تم إنشاء 1990 مقطع ترجمة"
+    )
+    private val sandLight = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.SAND
+    private fun afterJob(vm: MainViewModel) { vm.lastLog = longLog }
+    private fun logMoved(by: Float) {
+        rule.onAllNodes(hasScrollToNodeAction()).onLast().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        rule.mainClock.advanceTimeBy(900)
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_2b_running_long_log() = shot("phone_2b_running_long_log", Tab.PROCESS, runningLong, look = sandLight, bars = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_2c_log_moved() = shot("phone_2c_log_moved", Tab.PROCESS, runningLong, look = sandLight, bars = true) { logMoved(4_000f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_2d_log_folded() = shot("phone_2d_log_folded", Tab.PROCESS, runningLong, bars = true) {
+        rule.onNodeWithText("سجل العمليات", substring = true, useUnmergedTree = true).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("نسخ السجل")) or androidx.compose.ui.test.hasText("سجل العمليات", substring = true)).performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(1_200)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_3b_done_long_log() = shot("phone_3b_done_long_log", Tab.PROCESS, doneLong, look = sandLight, bars = true, setup = ::afterJob)
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_7b_small_long_log() = shot("phone_7b_small_long_log", Tab.PROCESS, runningLong, bars = true)
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_7c_small_log_moved() = shot("phone_7c_small_log_moved", Tab.PROCESS, runningLong, bars = true) {
+        // a finger on the log first brings the whole panel in, then its lines move
+        rule.onRoot().performTouchInput { val x = width / 2f; down(androidx.compose.ui.geometry.Offset(x, height * 0.74f)); for (k in 1..12) moveBy(androidx.compose.ui.geometry.Offset(0f, -px(24).toFloat())); up() }
+        rule.mainClock.advanceTimeBy(1_200)
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_4b_running_long_log() = shot("land_4b_running_long_log", Tab.PROCESS, runningLong, look = sandLight, bars = true) { logMoved(2_000f) }
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_4_idle() = shot("phone_4_idle", Tab.PROCESS)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_5_settings() = shot("phone_5_settings", Tab.SETTINGS)
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_6_extract_light() = shot("phone_6_extract_light", Tab.EXTRACT)

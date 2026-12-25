@@ -73,7 +73,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var lastLog by mutableStateOf<List<com.abdulrahman.hardsubocr.job.LogLine>>(emptyList())
-        private set
+        internal set
 
     init {
         viewModelScope.launch { job.collect { if (it is JobState.Running) lastLog = it.progress.log } }

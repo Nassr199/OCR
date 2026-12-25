@@ -97,6 +97,8 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
     // read by the panel alone: a line more makes nothing around it anew
     val log = remember(now) { derivedStateOf(referentialEqualityPolicy()) { (now.value as? JobState.Running)?.progress?.log ?: vm.lastLog } }
     var logOpen by remember { mutableStateOf(vm.s.logOpen) }
+    // on a short screen the card says the same in less room, and leaves some to the log
+    val tight = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < if (chrome.twoPane) 560 else 820
 
     // 3.0.54: what is being worked on here, the stage beside it; the card under it says the rest (the phase stood in both)
     val head by remember(now) {
@@ -126,7 +128,7 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
             val st = now.value.takeIf { it::class == k } ?: last[0]
             last[0] = st
             when (st) {
-                is JobState.Running -> ProgressCard(st.progress, cardPad.reveal(1))
+                is JobState.Running -> ProgressCard(st.progress, cardPad.reveal(1), tight)
                 is JobState.Done -> ResultCard(
                     title = st.summary, good = !st.stopped, elapsed = st.elapsedSec, details = null,
                     outputs = st.outputs, onEdit = onOpenEditor,
@@ -169,7 +171,7 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
             FoldsBar(page)
             BoxWithConstraints(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                 CardAndPanel(
-                    screen = constraints.maxHeight, top = chrome.top + 8.dp, foot = (chrome.bottom - 10.dp).coerceAtLeast(12.dp), least = 296.dp,
+                    screen = constraints.maxHeight, top = chrome.top + 8.dp, foot = (chrome.bottom - 10.dp).coerceAtLeast(12.dp), least = 244.dp,
                     modifier = Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { page.gone() }.verticalScroll(page),
                     card = { header(); main() }
                 ) {
@@ -195,7 +197,7 @@ private fun CardAndPanel(screen: Int, top: Dp, foot: Dp, least: Dp, modifier: Mo
         val from = top.roundToPx() + above.height
         val room = maxOf(screen - from - foot.roundToPx(), least.roundToPx())
         val under = b.measure(Constraints(minWidth = c.maxWidth, maxWidth = c.maxWidth, minHeight = 0, maxHeight = room))
-        layout(c.maxWidth, from + under.height + foot.roundToPx()) {
+        layout(c.maxWidth, maxOf(from + under.height + foot.roundToPx(), c.minHeight)) {
             above.place(0, top.roundToPx())
             under.place(0, from)
         }

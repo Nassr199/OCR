@@ -44,9 +44,15 @@ jobs:
           bash native/film/build_android.sh
       - name: Build the app and its test, not for debugging
         run: ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest
+      - name: The films made in an earlier run
+        if: env.REGION == '1'
+        uses: actions/cache@v4
+        with:
+          path: films
+          key: films-${{ env.REGION_TESTS || 'all' }}-${{ hashFiles('tools/films.sh') }}
       - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
         if: env.REGION == '1'
-        run: bash tools/films.sh
+        run: ls films/talk.mp4 2>/dev/null || bash tools/films.sh
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

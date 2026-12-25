@@ -720,21 +720,21 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
  * updates (published every 300 ms) instead of jumping.
  */
 @Composable
-fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) {
+fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier, size: Dp = 118.dp) {
     val glide = animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
     // the ring glides as it is drawn; the figure is written again only when it reads otherwise
     val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(java.util.Locale.US, "%.1f%%", glide.value * 100) } }
-    Box(modifier.size(118.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
             progress = { glide.value },
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 11.dp,
+            strokeWidth = if (size < 110.dp) 9.dp else 11.dp,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             strokeCap = StrokeCap.Round
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"))
+            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = if (size < 110.dp) 20.sp else 24.sp, fontFeatureSettings = "tnum"))
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -746,8 +746,11 @@ fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "bar")
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            Text(
+                detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f).padding(start = 8.dp)
+            )
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(

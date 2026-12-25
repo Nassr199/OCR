@@ -63,6 +63,8 @@ import kotlinx.coroutines.launch
 
 private fun n(v: Int) = String.format(Locale.US, "%,d", v)
 
+private fun frames(k: Int) = Words.count(k, "إطار", "إطاران", "إطارات", "إطارًا", "إطار")
+
 /** A small fact with its mark: the speed, the time left. */
 @Composable
 internal fun MarkedLine(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
@@ -73,12 +75,13 @@ internal fun MarkedLine(icon: androidx.compose.ui.graphics.vector.ImageVector, t
     }
 }
 
+/** [tight]: the same in less room: a smaller ring, what came of the pictures on one line. */
 @Composable
-fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
+fun ProgressCard(p: Progress, modifier: Modifier = Modifier, tight: Boolean = false) {
     val phase = LogText.phase(p.phase)
     Column(modifier.fillMaxWidth().glassCard().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ProgressRing(p.fraction, "الإجمالي")
+            ProgressRing(p.fraction, "الإجمالي", size = if (tight) 98.dp else 118.dp)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(swashTitle(phase.work.ifEmpty { "تجهيز المهمة" }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -91,7 +94,9 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
                     },
                     style = MaterialTheme.typography.bodyMedium
                 )
+                val scans = p.speed <= 0 && p.framesPerSec > 0 && (p.decodeFraction ?: 1f) < 1f
                 if (p.speed > 0) MarkedLine(AppIcons.Bolt, String.format(Locale.US, "%.1f صورة في الثانية", p.speed))
+                else if (scans) MarkedLine(AppIcons.Bolt, frames(p.framesPerSec.roundToInt()) + " في الثانية")
                 MarkedLine(AppIcons.Clock, (if (p.etaSec.isNaN()) "" else (if (p.stage == 1) "بقي للصور " else "بقي ").plus(Timestamps.human(p.etaSec)).replace(' ', '\u00A0') + " • ") + ("مضى " + Timestamps.human(p.elapsedSec)).replace(' ', '\u00A0'))
             }
         }
@@ -99,9 +104,11 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(10.dp))
             ProgressLine(
                 if (p.stage > 0) "1 · استخراج الصور" else "تحليل الفيديو",
-                String.format(Locale.US, "%.1f%%", d.coerceIn(0f, 1f) * 100) +
+                // done, how fast it went no longer says anything
+                if (d >= 1f && p.frames > 0) "اكتمل • ${n(p.frames)} إطار"
+                else String.format(Locale.US, "%.1f%%", d.coerceIn(0f, 1f) * 100) +
                     (if (p.frames > 0) " • ${n(p.frames)} إطار" else "") +
-                    (if (p.framesPerSec > 0) String.format(Locale.US, " • %.0f في الثانية", p.framesPerSec) else ""),
+                    (if (p.framesPerSec > 0 && p.speed > 0) String.format(Locale.US, " • %.0f في الثانية", p.framesPerSec) else ""),
                 d, Amber
             )
             ProgressLine(
@@ -112,17 +119,28 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier) {
                 MaterialTheme.colorScheme.primary
             )
         }
-        Spacer(Modifier.height(12.dp))
-        RowSpaced {
+        Spacer(Modifier.height(if (tight) 10.dp else 12.dp))
+        val none = MaterialTheme.colorScheme.onSurface
+        if (tight) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            StatWord("ناجحة", n(p.ok), Good.ink); StatWord("فارغة", n(p.empty), Amber.ink); StatWord("فاشلة", n(p.failed), if (p.failed > 0) Bad.ink else none)
+        } else RowSpaced {
             StatTile("ناجحة", n(p.ok), Good.ink, Modifier.weight(1f))
             StatTile("فارغة", n(p.empty), Amber.ink, Modifier.weight(1f))
-            StatTile("فاشلة", n(p.failed), if (p.failed > 0) Bad.ink else MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+            StatTile("فاشلة", n(p.failed), if (p.failed > 0) Bad.ink else none, Modifier.weight(1f))
         }
         if (p.cached > 0 || p.retries > 0) {
             Spacer(Modifier.height(6.dp))
             Hint(listOfNotNull(if (p.cached > 0) "من ذاكرة الاستئناف: ${n(p.cached)}" else null, if (p.retries > 0) "إعادات المحاولة: ${n(p.retries)}" else null).joinToString("  •  "))
         }
     }
+}
+
+/** [StatTile] on a line with others. */
+@Composable
+private fun StatWord(label: String, value: String, color: androidx.compose.ui.graphics.Color) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(value, color = color, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold)
+    Spacer(Modifier.width(5.dp))
+    Hint(label)
 }
 
 enum class LogFilter { ALL, PROBLEMS, TEXT }
