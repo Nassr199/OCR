@@ -48,7 +48,11 @@ import java.util.concurrent.TimeUnit
  * the extraction reads at it.
  */
 @Stable
-class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, private val wide: Int) : NearFrames {
+class FrameReel(
+    private val ctx: Context, private val uri: Uri, override val most: Int, private val wide: Int,
+    /** How many points a frame may have, where that says how large it is kept: a film of any shape takes as much memory (0: [wide] says). */
+    private val area: Int = 0
+) : NearFrames {
 
     /** Counts the frames that came in: what draws them reads it. */
     var version by mutableIntStateOf(0); private set
@@ -193,7 +197,8 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
             var w = f.getInteger(MediaFormat.KEY_WIDTH)
             var h = f.getInteger(MediaFormat.KEY_HEIGHT)
             if (turned % 180 != 0) { val t = w; w = h; h = t }
-            val g = ReelGlass(w, h, wide, if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0).also { glass = it }
+            val across = if (area > 0) Math.sqrt(area.toDouble() * w / h.coerceAtLeast(1)).toInt().coerceIn(288, wide) else wide
+            val g = ReelGlass(w, h, across, if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0).also { glass = it }
             // colours the file says nothing of are read as the player reads them, by the picture's size (Android takes any film of
             // 3840 lines across for one of wide colours: the frame under the finger was redder than the player's)
             if (!f.containsKey(MediaFormat.KEY_COLOR_STANDARD) && !f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {

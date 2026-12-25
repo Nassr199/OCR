@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -49,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -78,7 +80,10 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -100,24 +105,30 @@ import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 3.0.29: what the editor's player shares between its parts: the finger's place on the seek bar while
- * it drags, whether the full screen shows its controls, and where the picture's place is laid out.
+ * 3.0.29: what the editor's player shares between its parts: whether the full screen shows its controls, and where the
+ * picture's place is laid out. 3.0.56: where its time lies, and the sign of a touch on the picture.
  * The picture itself is one view for the editor's whole life ([VideoLayer]): going full screen and back
  * moves it — it is never made again, so mpv never changes surface (which stalled it on the emulator).
  */
 @Stable
 class EditorPlayerUi {
-    var scrub by mutableStateOf<Double?>(null)
     var controls by mutableStateOf(true)
     /** True while the Liquid Glass speed selector overlay is open (keeps fullscreen controls visible). */
     var speedOpen by mutableStateOf(false)
     /** The editor's box and the picture's place in it, in root coordinates. */
     var origin by mutableStateOf(Offset.Zero)
     var spot by mutableStateOf<Rect?>(null)
+    /** The time's place in the deck that is shown. */
+    internal val place = TimePlace()
+    /** What a touch on the picture did. */
+    internal var sign by mutableStateOf<Sign?>(null)
+    /** How much of the whole screen the controls cover from its bottom (px): the subtitle stands above them. */
+    internal var covered by mutableFloatStateOf(0f)
 }
 
 private val PLAYBACK_SPEEDS = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
@@ -136,6 +147,7 @@ private val PLAYBACK_SPEEDS = listOf(0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 fun VideoPane(
     vm: MainViewModel,
     slot: PlayerSlot,
+    hand: TimeHand,
     ui: EditorPlayerUi,
     modifier: Modifier = Modifier,
     videoModifier: Modifier = Modifier,
@@ -144,29 +156,47 @@ fun VideoPane(
     controls: Boolean = true
 ) {
     val player = slot.player
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
-        // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
-        VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
-        if (player != null) AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .glassCard(RoundedCornerShape(if (compact) 20.dp else 22.dp))
-                    .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 5.dp else 7.dp)
-            ) {
-                PlayerDeck(
-                    vm = vm,
-                    player = player,
-                    ui = ui,
-                    compact = compact,
-                    light = false,
-                    fixedStrip = fill,
-                    onFullscreen = { ui.controls = true; vm.editor.fullscreen = true }
-                )
+    Box(modifier) {
+        Column(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)) {
+            // [fill]: the picture takes the height the controls leave (beside the lines on a phone on its side)
+            VideoSpot(slot, ui, Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier).then(videoModifier))
+            if (player != null) AnimatedVisibility(controls, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .glassCard(RoundedCornerShape(if (compact) 20.dp else 22.dp))
+                        .padding(horizontal = if (compact) 7.dp else 9.dp, vertical = if (compact) 5.dp else 7.dp)
+                ) {
+                    PlayerDeck(
+                        vm = vm,
+                        player = player,
+                        hand = hand,
+                        ui = ui,
+                        compact = compact,
+                        light = false,
+                        fixedStrip = fill,
+                        onFullscreen = { ui.controls = true; vm.editor.fullscreen = true }
+                    )
+                }
             }
         }
+        if (player != null && controls) FewSeconds(hand, ui.place, compact) { a, b -> linesOnStrip(vm.editor, a, b) }
     }
 }
+
+/** The subtitle's lines from [from] to [to] (µs), as the open strip shows them. */
+private fun linesOnStrip(ed: SubtitleEditor, from: Long, to: Long): List<LineOnStrip> {
+    val now = ed.showing
+    val open = ed.selected
+    return ed.within(from / 1000, to / 1000 + 1).mapNotNull { i ->
+        val e = ed.cues.getOrNull(i)?.e ?: return@mapNotNull null
+        LineOnStrip(e.startMs * 1000, e.endMs * 1000, plainWords(e.text), i in now, i == open)
+    }
+}
+
+private val TAGS = Regex("\\{\\\\[^}]*\\}|</?[^>]{1,24}>")
+/** A line's words without their marks, on one line. */
+internal fun plainWords(text: String): String = text.replace(TAGS, "").replace("\\N", " ").replace('\n', ' ').replace("\r", "").trim()
 
 /**
  * 3.0.42: Ultra-compact Liquid Glass studio player console for portrait, landscape split-pane,
@@ -181,6 +211,7 @@ fun VideoPane(
 private fun PlayerDeck(
     vm: MainViewModel,
     player: MpvPlayer,
+    hand: TimeHand,
     ui: EditorPlayerUi,
     compact: Boolean,
     light: Boolean,
@@ -199,75 +230,68 @@ private fun PlayerDeck(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = maxWidth
         val wide = width >= 600.dp
-        val tight = !wide && (compact || width < 360.dp)
+        val tight = !wide && (compact || width < 340.dp)
         val m = if (tight) DeckMetrics.Tight else if (wide) DeckMetrics.Wide else DeckMetrics.Regular
+        // 3.0.56: the clock and the bar are drawn as the film goes on, and nothing here is made anew for it
+        val clock: @Composable () -> Unit = { RunningClock({ hand.shown }, accent, m.clock) }
+        val bar: @Composable (Modifier) -> Unit = { mod -> WholeBar(hand, entries, { ed.playing }, ui.place, tight, light, mod) }
         Column(verticalArrangement = Arrangement.spacedBy(m.rowGap)) {
-            val seek: @Composable (Modifier) -> Unit = { mod ->
-                SeekBar(
-                    position = { ui.scrub ?: player.position },
-                    duration = player.duration,
-                    entries = entries,
-                    enabled = player.loaded,
-                    onScrub = { t -> ui.scrub = t; if (t != null) player.seek(t, exact = false) },
-                    onSeek = { player.seek(it) },
-                    modifier = mod,
-                    current = ed.playing,
-                    light = light,
-                    compact = tight
-                )
-            }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 if (wide) {
-                    // Wide studio / landscape fullscreen: full-span cinema SeekBar + 3-zone Liquid Glass transport
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TimeCode({ ui.scrub ?: player.position }, accent, m)
-                        Spacer(Modifier.width(8.dp))
-                        seek(Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Length(player.duration, ink, m)
-                        if (after > 0) {
-                            Spacer(Modifier.width(8.dp))
-                            AfterEndPill(after)
+                    // Wide studio / landscape fullscreen: full-span cinema bar + 3-zone Liquid Glass transport
+                    TimeFingers(hand, ui.place) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            clock()
+                            Spacer(Modifier.width(6.dp))
+                            bar(Modifier.weight(1f))
+                            Spacer(Modifier.width(6.dp))
+                            Length(player.duration, ink, m)
+                            if (after > 0) {
+                                Spacer(Modifier.width(8.dp))
+                                AfterEndPill(after)
+                            }
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.width(120.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.width(132.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SpeedChip(player, accent, ink, light, m) { speedMenu = true }
-                            InsertLineButton(vm, player, m, ink, light)
+                            InsertLineButton(vm, hand, player, m, ink, light)
                         }
                         Spacer(Modifier.weight(1f))
-                        TransportCapsule(vm, player, m, ink, accent, light, lines = true)
+                        TransportCapsule(vm, player, hand, m, ink, accent, light, lines = true)
                         Spacer(Modifier.weight(1f))
-                        Box(Modifier.width(120.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.width(132.dp), contentAlignment = Alignment.CenterEnd) {
                             FullscreenButton(vm, m, ink, light, onFullscreen)
                         }
                     }
                 } else {
-                    // Portrait & landscape split-pane: fused timeline block (zero gap between telemetry & SeekBar)
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                TimeCode({ ui.scrub ?: player.position }, accent, m)
-                                Text(
-                                    " / ",
-                                    color = ink.copy(alpha = 0.35f),
-                                    fontSize = m.clock * 0.88f,
-                                    fontWeight = FontWeight.Normal,
-                                    maxLines = 1
-                                )
-                                Length(player.duration, ink, m)
+                    // Portrait & landscape split-pane: fused timeline block (zero gap between the clock & the bar)
+                    TimeFingers(hand, ui.place) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    clock()
+                                    Text(
+                                        " / ",
+                                        color = ink.copy(alpha = 0.35f),
+                                        fontSize = m.clock * 0.88f,
+                                        fontWeight = FontWeight.Normal,
+                                        maxLines = 1
+                                    )
+                                    Length(player.duration, ink, m)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                if (after > 0) {
+                                    AfterEndPill(after)
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                SpeedChip(player, accent, ink, light, m, enabled = !hand.fine) { speedMenu = true }
                             }
-                            Spacer(Modifier.weight(1f))
-                            if (after > 0) {
-                                AfterEndPill(after)
-                                Spacer(Modifier.width(5.dp))
-                            }
-                            SpeedChip(player, accent, ink, light, m) { speedMenu = true }
+                            bar(Modifier.fillMaxWidth())
                         }
-                        seek(Modifier.fillMaxWidth())
                     }
                     // Symmetrical Liquid Glass wings keep TransportCapsule optically dead-center
                     val minWithLines = m.wing * 2 + m.button * 4 + m.play + m.gap * 4 + 22.dp
@@ -275,15 +299,15 @@ private fun PlayerDeck(
                         Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        InsertLineButton(vm, player, m, ink, light)
+                        InsertLineButton(vm, hand, player, m, ink, light)
                         Spacer(Modifier.weight(1f))
-                        TransportCapsule(vm, player, m, ink, accent, light, lines = width >= minWithLines)
+                        TransportCapsule(vm, player, hand, m, ink, accent, light, lines = width >= minWithLines)
                         Spacer(Modifier.weight(1f))
                         FullscreenButton(vm, m, ink, light, onFullscreen)
                     }
                 }
             }
-            LineStrip(vm, player, m, ink, accent, light, wide, fixed = fixedStrip)
+            LineStrip(vm, player, hand, m, ink, accent, light, wide, fixed = fixedStrip)
         }
     }
 
@@ -430,28 +454,12 @@ internal enum class DeckMetrics(
     val strip: Dp,
     val clock: androidx.compose.ui.unit.TextUnit
 ) {
-    Tight(28.dp, 16.5.dp, 34.dp, 19.5.dp, 30.dp, 1.dp, 3.dp, 27.dp, 11.sp),
-    Regular(32.dp, 18.5.dp, 40.dp, 22.dp, 34.dp, 2.dp, 4.dp, 32.dp, 12.sp),
-    Wide(34.dp, 20.dp, 42.dp, 23.dp, 36.dp, 4.dp, 5.dp, 34.dp, 12.5.sp),
+    // 3.0.56: a finger's room for every button (they were 28, 32 and 34 dp), as much as each place has
+    Tight(35.dp, 19.dp, 41.dp, 22.dp, 35.dp, 1.dp, 3.dp, 29.dp, 11.5.sp),
+    Regular(42.dp, 22.dp, 50.dp, 26.dp, 42.dp, 3.dp, 4.dp, 34.dp, 13.sp),
+    Wide(44.dp, 23.dp, 52.dp, 27.dp, 44.dp, 5.dp, 5.dp, 36.dp, 13.5.sp),
     /** 3.0.55: the region screen's: a few buttons, with a finger's room for each. */
     Roomy(42.dp, 23.dp, 48.dp, 26.dp, 42.dp, 4.dp, 6.dp, 36.dp, 14.sp)
-}
-
-/** The video's clock: hours, minutes and seconds, the milliseconds quieter. */
-@Composable
-private fun TimeCode(seconds: () -> Double, color: Color, m: DeckMetrics) {
-    val t = videoClock(seconds())
-    val cut = t.lastIndexOf('.')
-    Text(
-        androidx.compose.ui.text.buildAnnotatedString {
-            append(t.substring(0, cut))
-            pushStyle(androidx.compose.ui.text.SpanStyle(color = color.copy(alpha = 0.58f), fontSize = m.clock * 0.85f))
-            append(t.substring(cut))
-            pop()
-        },
-        color = color, maxLines = 1,
-        style = androidx.compose.ui.text.TextStyle(fontSize = m.clock, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    )
 }
 
 /** The video's length, quiet. */
@@ -459,13 +467,13 @@ private fun TimeCode(seconds: () -> Double, color: Color, m: DeckMetrics) {
 private fun Length(seconds: Double, ink: Color, m: DeckMetrics) {
     Text(
         videoClock(seconds).substringBeforeLast('.'), color = ink.copy(alpha = 0.55f), maxLines = 1,
-        style = androidx.compose.ui.text.TextStyle(fontSize = m.clock * 0.92f, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+        style = androidx.compose.ui.text.TextStyle(fontSize = m.clock * 0.92f, fontWeight = FontWeight.Medium, fontFamily = MaterialTheme.typography.labelLarge.fontFamily, fontFeatureSettings = "tnum")
     )
 }
 
 /**
  * One tactile round icon button inside the Liquid Glass transport capsule (spring press + radial touch light).
- * 3.0.55: with [repeats], held down it acts again and again until the finger lifts.
+ * 3.0.55: with [repeats], held down it acts again and again, every [every] ms, until the finger lifts.
  */
 @Composable
 internal fun DeckButton(
@@ -475,6 +483,7 @@ internal fun DeckButton(
     ink: Color,
     enabled: Boolean = true,
     repeats: Boolean = false,
+    every: Long = 75,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -489,7 +498,7 @@ internal fun DeckButton(
                 if (i !is PressInteraction.Press) return@collectLatest
                 again[0] = false
                 delay(360)
-                while (true) { again[0] = true; act(); delay(75) }
+                while (true) { again[0] = true; act(); delay(every) }
             }
         }
     }
@@ -579,6 +588,7 @@ private fun DeckWingButton(
 private fun TransportCapsule(
     vm: MainViewModel,
     player: MpvPlayer,
+    hand: TimeHand,
     m: DeckMetrics,
     ink: Color,
     accent: Color,
@@ -594,14 +604,14 @@ private fun TransportCapsule(
         horizontalArrangement = Arrangement.spacedBy(m.gap),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (lines) DeckButton(AppIcons.LineBack, "السطر السابق", m, ink, player.loaded) {
-            ed.neighbourCue(false)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+        if (lines) DeckButton(AppIcons.LineBack, "السطر السابق", m, ink, player.loaded, repeats = true, every = 170) {
+            ed.neighbourCue(false)?.let { hand.goTo(ed.cues[it].e.startMs * 1000) }
         }
-        DeckButton(AppIcons.FrameBack, "إطار للخلف", m, ink, player.loaded) { player.frameStep(false) }
+        DeckButton(AppIcons.FrameBack, "إطار للخلف", m, ink, player.loaded, repeats = true) { hand.step(false) }
         val onLight = accent == Color.White
         Spacer(Modifier.width(if (m == DeckMetrics.Tight) 2.dp else 4.dp))
         LiquidButton(
-            onClick = { player.togglePause() },
+            onClick = { playOrStop(player, hand) },
             enabled = player.loaded,
             material = GlassMaterial.Tinted,
             tint = if (onLight) Color.White else scheme.primary,
@@ -613,9 +623,9 @@ private fun TransportCapsule(
             Icon(if (player.paused) AppIcons.Play else AppIcons.Pause, if (player.paused) "تشغيل" else "إيقاف مؤقت", Modifier.size(m.playGlyph))
         }
         Spacer(Modifier.width(if (m == DeckMetrics.Tight) 2.dp else 4.dp))
-        DeckButton(AppIcons.FrameNext, "إطار للأمام", m, ink, player.loaded) { player.frameStep(true) }
-        if (lines) DeckButton(AppIcons.LineNext, "السطر التالي", m, ink, player.loaded) {
-            ed.neighbourCue(true)?.let { player.seek(ed.cues[it].e.startMs / 1000.0) }
+        DeckButton(AppIcons.FrameNext, "إطار للأمام", m, ink, player.loaded, repeats = true) { hand.step(true) }
+        if (lines) DeckButton(AppIcons.LineNext, "السطر التالي", m, ink, player.loaded, repeats = true, every = 170) {
+            ed.neighbourCue(true)?.let { hand.goTo(ed.cues[it].e.startMs * 1000) }
         }
     }
 }
@@ -628,6 +638,7 @@ private fun SpeedChip(
     ink: Color,
     light: Boolean,
     m: DeckMetrics,
+    enabled: Boolean = true,
     onOpen: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -635,7 +646,7 @@ private fun SpeedChip(
     val active = player.speed != 1.0
     val touch = remember { GlassTouch() }
     GlassTouchClock(touch, small = true)
-    val chipH = if (m == DeckMetrics.Tight) 24.dp else 27.dp
+    val chipH = if (m == DeckMetrics.Tight) 25.dp else 29.dp
     val fg = when {
         active && light -> Color.Black
         active -> scheme.onPrimary
@@ -658,10 +669,11 @@ private fun SpeedChip(
                 tint = if (light) Color.White else scheme.primary,
                 touch = touch
             )
-            .trackGlassPress(touch, enabled = true, small = true)
+            .trackGlassPress(touch, enabled = enabled, small = true)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                enabled = enabled,
                 role = Role.Button
             ) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -994,10 +1006,10 @@ private fun SpeedOptionPill(speed: Double, selected: Boolean, modifier: Modifier
 }
 
 @Composable
-private fun InsertLineButton(vm: MainViewModel, player: MpvPlayer, m: DeckMetrics, ink: Color, light: Boolean) {
+private fun InsertLineButton(vm: MainViewModel, hand: TimeHand, player: MpvPlayer, m: DeckMetrics, ink: Color, light: Boolean) {
     val ed = vm.editor
     DeckWingButton(AppIcons.Insert, "سطر جديد هنا", m, ink, light, player.loaded) {
-        val at = (player.position * 1000).toLong()
+        val at = hereMs(player, hand)
         ed.insertAt(at)
         vm.message = "سطر جديد عند ${com.abdulrahman.hardsubocr.core.Timestamps.srt(at)}"
     }
@@ -1015,6 +1027,9 @@ private fun FullscreenButton(vm: MainViewModel, m: DeckMetrics, ink: Color, ligh
     ) { if (ed.fullscreen) ed.fullscreen = false else onFullscreen() }
 }
 
+/** Where the film is (ms): the frame under the hand, or the player's place. */
+private fun hereMs(player: MpvPlayer, hand: TimeHand): Long = if (hand.busy) hand.shown / 1000 else (player.position * 1000).toLong()
+
 /**
  * Precision Liquid Glass cue timing bar matching Subtitle Edit's waveform/video timing workflow:
  * - تعيين البداية هنا (Set start)
@@ -1029,6 +1044,7 @@ private fun FullscreenButton(vm: MainViewModel, m: DeckMetrics, ink: Color, ligh
 private fun LineStrip(
     vm: MainViewModel,
     player: MpvPlayer,
+    hand: TimeHand,
     m: DeckMetrics,
     ink: Color,
     accent: Color,
@@ -1039,7 +1055,7 @@ private fun LineStrip(
     val ed = vm.editor
     val i = ed.selected
     val cue = i?.let { ed.cues.getOrNull(it) }
-    val here = { (player.position * 1000).toLong() }
+    val here = { hereMs(player, hand) }
     val tight = m == DeckMetrics.Tight
 
     val activeStrip: @Composable (Cue, Int) -> Unit = { c, k ->
@@ -1130,7 +1146,7 @@ private fun LineStrip(
                 accent = accent,
                 light = light,
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                onClick = { player.playSpan(c.e.startMs, c.e.endMs) }
+                onClick = { hand.plays(); player.playSpan(c.e.startMs, c.e.endMs) }
             )
         }
     }
@@ -1185,7 +1201,7 @@ private fun LineStrip(
                                 accent = accent,
                                 light = light,
                                 modifier = Modifier.weight(0.9f).fillMaxHeight(),
-                                onClick = { player.playSpan(liveCue.e.startMs, liveCue.e.endMs) }
+                                onClick = { hand.plays(); player.playSpan(liveCue.e.startMs, liveCue.e.endMs) }
                             )
                         } else {
                             Text(
@@ -1292,31 +1308,37 @@ private fun LineStripSegment(
 @Composable
 internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
     val aspect = (slot.player?.aspect?.takeIf { it > 0f } ?: 16f / 9f).coerceIn(0.3f, 4f)
-    fun publish(c: androidx.compose.ui.layout.LayoutCoordinates) {
-        if (!c.isAttached) return
+    // 3.0.56: one and the same for both, and it asks for the shape as it is called. References to a function in here are equal to
+    // Compose whatever shape they hold: one of the two went on with the shape taken before the film's own was known, each undid
+    // what the other had written, and the whole window was laid out and drawn anew, frame after frame, shown or not, for as long
+    // as a film of another shape than 16:9 was in the editor.
+    val shape = rememberUpdatedState(aspect)
+    val publish: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = remember(ui) { put@{ c ->
+        if (!c.isAttached) return@put
         val mw = c.size.width.toFloat()
         val mh = c.size.height.toFloat()
-        if (mw <= 0f || mh <= 0f) return
+        if (mw <= 0f || mh <= 0f) return@put
         val w: Float
         val h: Float
-        if (mw / aspect > mh) {
+        if (mw / shape.value > mh) {
             h = mh
-            w = (mh * aspect).coerceAtMost(mw)
+            w = (mh * shape.value).coerceAtMost(mw)
         } else {
             w = mw
-            h = (mw / aspect).coerceAtMost(mh)
+            h = (mw / shape.value).coerceAtMost(mh)
         }
         val pos = c.positionInRoot()
         val left = pos.x + (mw - w) / 2f
         val top = pos.y + (mh - h) / 2f
         val next = Rect(left, top, left + w, top + h)
-        if (ui.spot != next) ui.spot = next
-    }
+        val was = ui.spot
+        if (was == null || maxOf(abs(was.left - next.left), abs(was.top - next.top), abs(was.right - next.right), abs(was.bottom - next.bottom)) > 0.25f) ui.spot = next
+    } }
     Layout(
         content = {},
         modifier = modifier
-            .onPlaced(::publish)
-            .onGloballyPositioned(::publish)
+            .onPlaced(publish)
+            .onGloballyPositioned(publish)
     ) { _, constraints ->
         val mw = constraints.maxWidth
         val mh = if (constraints.hasBoundedHeight) constraints.maxHeight else (mw / aspect).roundToInt()
@@ -1340,11 +1362,19 @@ internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier)
  * The editor's picture with the subtitle on it: one view for as long as the editor shows a video, laid
  * over the editor where [VideoSpot] is, or over the whole screen. When [parked] (under a subpage such
  * as Sync or Point Sync), keeps the TextureView surface alive without tearing down mpv.
+ *
+ * 3.0.56: over the player's picture, the frame under the hand out of memory; a finger that stays on the picture goes over the
+ * film frame by frame; a tap plays or stops it, and says so. On the whole screen a tap shows the controls or puts them away, two
+ * at a side go five seconds back or on, and the subtitle stands above the controls while they are there.
  */
 @Composable
-fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: EditorPlayerUi, full: Boolean, parked: Boolean = false) {
+fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: SubtitleLook, ui: EditorPlayerUi, full: Boolean, parked: Boolean = false) {
     val ed = vm.editor
     val player = slot.player
+    // (open to the few seconds, the strip stands over the deck by that much more)
+    val more = with(LocalDensity.current) { 26.dp.toPx() }
+    val lifted by animateFloatAsState(if (full && ui.controls) ui.covered + (if (hand.fine) more else 0f) else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "lifted")
+    var high by remember { mutableFloatStateOf(0f) }
     Box(
         Modifier
             .fillMaxSize()
@@ -1365,8 +1395,10 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
                 val p = m.measure(Constraints.fixed(w, h))
                 layout(c.maxWidth, c.maxHeight) { p.place(r.left.roundToInt(), r.top.roundToInt()) }
             }
+            .onSizeChanged { high = it.height.toFloat() }
     ) {
         VideoBox(slot, Modifier.fillMaxSize(), shape = if (full) RectangleShape else RoundedCornerShape(18.dp)) {
+            HandPicture(hand)
             // 3.0.51: every line of this moment, each at its place: a second character's at the top ({\an8}); of two at
             // the bottom the later above the earlier, as players stack them
             val on = ed.showing.mapNotNull { ed.cues.getOrNull(it)?.e?.text }
@@ -1376,43 +1408,35 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, look: SubtitleLook, ui: Edit
                 look = look,
                 editable = player != null && !parked,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
-                onTap = { if (!parked) { if (full) ui.controls = !ui.controls else player?.togglePause() } },
-                rtl = ed.rtlMode
+                onTap = {
+                    if (!parked) {
+                        if (full) ui.controls = !ui.controls
+                        else if (player != null && player.loaded) { ui.sign = Sign(if (player.paused) AppIcons.Play else AppIcons.Pause, null, 0); playOrStop(player, hand) }
+                    }
+                },
+                rtl = ed.rtlMode,
+                hand = hand.takeIf { player != null && !parked },
+                sides = if (full && player != null) { side -> ui.sign = Sign(if (side < 0) AppIcons.Back5 else AppIcons.On5, null, side); hand.skip(side * 5_000_000L) } else null,
+                // the picture may end above the screen's end
+                covered = { h -> if (lifted <= 0f) 0f else (lifted - (high - h) / 2f).coerceAtLeast(0f) }
             )
+            if (player != null && !parked) {
+                OnItsWay(player, hand)
+                SignOnPicture { ui.sign }
+                TimeOnPicture(hand, top = if (full) 14.dp else 8.dp)
+                if (!full) HeldTold(vm, player, hand)
+            }
         }
-    }
-}
-
-/** The editor's player as a whole: the video's place into the editor (for the list), and a line opened takes the video there. */
-@Composable
-fun PlayerEffects(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
-    val ed = vm.editor
-    val player = slot.player ?: return
-    val scrubNow by rememberUpdatedState(ui)
-    // 3.0.51: the nearest millisecond, as a subtitle file's own times are written (cut down, a frame at 65.0657 s was
-    // still before a line that starts on it at 65,066: the line showed a frame late)
-    fun ms(at: Double) = Math.round(at * 1000)
-    LaunchedEffect(player) {
-        snapshotFlow { if (player.loaded) ms(scrubNow.scrub ?: player.position) else null }
-            .collect { ed.playheadMs = it }
-    }
-    DisposableEffect(player) {
-        // while it plays, in the same turn as the video's place itself
-        player.onPosition = { if (player.loaded && scrubNow.scrub == null) ed.playheadMs = ms(it) }
-        onDispose { player.onPosition = null; ed.playheadMs = null }
-    }
-    LaunchedEffect(player, ed.selected, player.loaded) {
-        val i = ed.selected ?: return@LaunchedEffect
-        if (player.loaded) ed.cues.getOrNull(i)?.let { player.seek(it.e.startMs / 1000.0) }
     }
 }
 
 /**
  * The whole screen's controls, over the picture ([VideoLayer] fills the screen; the phone's bars
  * hidden): a tap on the video shows or hides them, and they leave by themselves while it plays.
+ * 3.0.56: a wide film is seen on a phone lying on its side, whichever way the phone is held.
  */
 @Composable
-fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) {
+fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, ui: EditorPlayerUi) {
     val ed = vm.editor
     val player = slot.player
     TabBackHandler { ed.fullscreen = false }
@@ -1425,12 +1449,15 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
         c?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { c?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    LaunchedEffect(ui.controls, player?.paused, ui.scrub, ui.speedOpen) {
-        if (ui.controls && player?.paused == false && ui.scrub == null && !ui.speedOpen) {
+    LiesAsTheFilm(player?.aspect ?: 0f)
+    LaunchedEffect(ui.controls, player?.paused, hand.held, hand.fine, ui.speedOpen) {
+        if (ui.controls && player?.paused == false && !hand.held && !hand.fine && !ui.speedOpen) {
             delay(3200)
             ui.controls = false
         }
     }
+    // a finger that stays on the picture is shown its frames on the strip
+    LaunchedEffect(hand.fine) { if (hand.fine) ui.controls = true }
     Box(Modifier.fillMaxSize()) {
         // Bottom cinema scrim + dark Liquid Glass studio deck
         AnimatedVisibility(ui.controls && player != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
@@ -1440,7 +1467,9 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))))
                     .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp),
+                    .padding(start = 12.dp, end = 12.dp, top = 20.dp, bottom = 10.dp)
+                    // (from the deck's top to the screen's end)
+                    .onPlaced { c -> c.parentLayoutCoordinates?.let { ui.covered = c.size.height + (it.size.height - c.size.height - c.positionInParent().y) } },
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Column(
@@ -1462,13 +1491,13 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(onSurface = Color.White)) {
-                        PlayerDeck(vm, p, ui, compact = false, light = true, fixedStrip = false, onFullscreen = {})
+                        PlayerDeck(vm, p, hand, ui, compact = false, light = true, fixedStrip = false, onFullscreen = {})
                     }
                 }
             }
         }
-        // Top Liquid Glass exit button & video title pill
-        AnimatedVisibility(ui.controls, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
+        // Top Liquid Glass exit button & video title pill (while the picture goes frame by frame, its time stands there)
+        AnimatedVisibility(ui.controls && !hand.fine, Modifier.align(Alignment.TopStart), enter = fadeIn(), exit = fadeOut()) {
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -1481,7 +1510,7 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                 GlassTouchClock(exitTouch, small = true)
                 Box(
                     Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .graphicsLayer {
                             val s = 1f + 0.08f * exitTouch.press
                             scaleX = s
@@ -1494,7 +1523,7 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                         .clickable { ed.fullscreen = false },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(AppIcons.FullscreenExit, "خروج من ملء الشاشة", Modifier.size(20.dp), tint = Color.White)
+                    Icon(AppIcons.FullscreenExit, "خروج من ملء الشاشة", Modifier.size(21.dp), tint = Color.White)
                 }
                 if (!ed.videoName.isNullOrBlank()) {
                     Spacer(Modifier.width(10.dp))
@@ -1514,6 +1543,21 @@ fun FullscreenControls(vm: MainViewModel, slot: PlayerSlot, ui: EditorPlayerUi) 
                 }
             }
         }
+        if (player != null && ui.controls) FewSeconds(hand, ui.place, tight = false) { a, b -> linesOnStrip(ed, a, b) }
+    }
+}
+
+/** While the film fills a phone's screen, the screen lies as the film does; after it, as it did before. A tablet stays as it is held. */
+@Composable
+private fun LiesAsTheFilm(aspect: Float) {
+    val act = LocalView.current.context as? Activity ?: return
+    val phone = LocalConfiguration.current.smallestScreenWidthDp < 600
+    val lies = when { !phone || aspect <= 0f -> 0; aspect > 1.2f -> 1; aspect < 0.84f -> 2; else -> 0 }
+    DisposableEffect(act, lies) {
+        val was = act.requestedOrientation
+        if (lies != 0) act.requestedOrientation =
+            if (lies == 1) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+        onDispose { if (lies != 0) act.requestedOrientation = was }
     }
 }
 

@@ -125,6 +125,27 @@ class FrameCosts {
 
     private fun scroll(by: Float) = rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
 
+    /** 3.0.56: a film plays over a subtitle of two thousand lines in the editor: what each frame of it costs. */
+    @Test fun film() {
+        lateinit var p: MpvPlayer
+        MpvPlayer.pretended = { it.pretend(length = 7_740.0, shape = 16f / 9f, at = 600.0, plays = true).also { q -> p = q } }
+        try {
+            open { vm, go ->
+                val long = List(2_000) { k -> val s = 1_000L + k * 3_850L; SubEntry(s, s + 1_700 + k % 7 * 150, if (k % 3 == 0) "- هل أنت بخير يا هوليا؟\n- نعم، أنا بخير" else "هذا سطر من الترجمة رقم ${k + 1}") }
+                rule.runOnUiThread { vm.editor.previewForTest("الحلقة 12", long, emptyList(), null); vm.editor.linkVideo(Uri.parse("content://sample/film.mp4"), "الحلقة 12.mp4"); go(Tab.EDITOR) }
+                settle()
+                val v = rule.activity.window.decorView
+                var at = 600.0
+                fun plays(n: Int) = List(n) { rule.runOnUiThread { at += 1 / 60.0; p.pretendAt(at) }; frame(v) }
+                plays(900)
+                val c = plays(1_200)
+                fun mid(l: List<Double>) = l.sorted()[l.size / 2]
+                File("build/frames.txt").appendText(String.format(java.util.Locale.US, "a film plays, 2000 lines: a frame costs %.2f ms (compose %.2f, layout %.2f, draw %.2f); p95 %.2f, longest %.2f\n",
+                    mid(c.map { it.all }), mid(c.map { it.compose }), mid(c.map { it.layout }), mid(c.map { it.draw }), c.map { it.all }.sorted()[c.size * 95 / 100], c.maxOf { it.all }))
+            }
+        } finally { MpvPlayer.pretended = null }
+    }
+
     /** One change over and over, for a profiler to watch: -Pframes=1 -Pjfr=/tmp/x.jfr. */
     @Test fun over() = open { vm, go ->
         lines(vm, pictures = true)
