@@ -1025,17 +1025,25 @@ fun DrawScope.drawKitGlass(
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) { drawUnder() }
-            if (softRow > 0 && softLayer != null) translate(0f, softRow.toFloat()) { drawLayer(softLayer) }
-            if (wideRow > 0 && wideLayer != null) translate(0f, wideRow.toFloat()) { drawLayer(wideLayer) }
+            if (softRow > 0 && softLayer != null) within(0f, softRow.toFloat(), softLayer.size.width.toFloat(), softH.toFloat()) { drawLayer(softLayer) }
+            if (wideRow > 0 && wideLayer != null) within(0f, wideRow.toFloat(), wideLayer.size.width.toFloat(), wideH.toFloat()) { drawLayer(wideLayer) }
         } else {
             // tinted glass reads nothing under it, but its picture must hold something: an empty one is
             // skipped by the renderer, effect and all (3.0.39's first build drew no main button)
             drawRect(surface)
         }
     }
-    translate(left, topY) { drawLayer(parts.sampler) }
+    within(left, topY, w.toFloat(), h.toFloat()) { drawLayer(parts.sampler) }
     return Offset(left, topY)
 }
+
+/**
+ * Draws [content] at ([x], [y]), nothing of it past [w] by [h]. 3.0.55: Android runs a layer's effect over all of the room it may
+ * draw in, not over the layer: every glass, a small button too, had its shader run for the whole screen, on every frame drawn,
+ * to come out empty everywhere but on itself. Told where it ends, it is run there alone.
+ */
+private inline fun DrawScope.within(x: Float, y: Float, w: Float, h: Float, crossinline content: DrawScope.() -> Unit) =
+    translate(x, y) { clipRect(0f, 0f, w, h) { content() } }
 
 private fun pow2(x: Float): Float = Math.pow(2.0, x.toDouble()).toFloat()
 

@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -377,14 +379,14 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, selected, { selected = it }, vertical = false,
-                            extent = tabW, maxExtent = 76.dp,
+                            extent = { tabW }, maxExtent = 76.dp,
                             modifier = Modifier.semantics { testTag = "tabs_bar" }
                         )
                         ActionSlot(action, vertical = false) { a ->
@@ -468,12 +470,12 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, tab.ordinal, { tab = Tab.entries[it] },
-                            vertical = false, extent = tabW, maxExtent = 76.dp
+                            vertical = false, extent = { tabW }, maxExtent = 76.dp
                         )
                         ActionSlot(barAction, vertical = false) { a ->
                             LiquidAction(a, null, {})
@@ -1188,5 +1190,23 @@ class LiquidTest {
         rule.onNodeWithText(Words.clock(9_000, tenths = true)).assertExists()
         assertEquals(9, rule.onAllNodesWithText("صورة سطر • 1.0 ث • 1 إطار").fetchSemanticsNodes().size)
         rule.onNodeWithText("9 أسطر").assertExists()
+    }
+
+    /** 3.0.55: the log beside the dashboard keeps to its newest lines, and stays where it is once scrolled down to read. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun log_pane_follows_the_newest_lines_until_scrolled() {
+        fun lines(top: Int) = (top downTo top - 80).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "✓ IMG_$k  ←  سطر رقم $k") }
+        var shown by mutableStateOf(lines(100))
+        rule.setContent { AppTheme { LogPane(shown, LogFilter.ALL, {}, Modifier.fillMaxSize()) } }
+        rule.waitForIdle()
+        for (k in 101..140 step 3) { shown = lines(k); rule.waitForIdle() }
+        rule.onNodeWithText("سطر رقم 139", substring = true).assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 1_500f) }
+        rule.waitForIdle()
+        val before = rule.onAllNodesWithText("سطر رقم 12", substring = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        for (k in 142..150 step 2) { shown = lines(k); rule.waitForIdle() }
+        val after = rule.onAllNodesWithText("سطر رقم 12", substring = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertEquals("the lines being read stay where they are", before, after)
     }
 }
