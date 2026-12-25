@@ -22,7 +22,8 @@ import kotlin.math.abs
 /**
  * 3.0.56: a film whose head says 120 frames a second while it has 25 (tools/says120.py), on a real Android: what the phone's
  * reader tells of it, what the app shows, and what the engine finds in it of lines from three seconds down to a quarter of one,
- * counting by the reader's figure (as 3.0.55 did) and by the measured one. Beside it the same film with its head as it was.
+ * counting by the reader's figure (as 3.0.55 did), by 120 (as a phone's reader said of a film a user has; this one's says
+ * nothing), and by the measured one. Beside it the same film with its head as it was.
  */
 @RunWith(AndroidJUnit4::class)
 class FilmFactsOnDeviceTest {
@@ -56,7 +57,8 @@ class FilmFactsOnDeviceTest {
             assertTrue(info.label, info.label.contains("25 fps"))
             val now = scan(uri, info)
             val was = scan(uri, VideoInfo(info.durationUs, info.width, info.height, info.rotation, told, info.mime))
-            for ((name, found) in listOf("by the measured figure" to now, "by the reader's" to was)) {
+            val by120 = if (f === says) scan(uri, VideoInfo(info.durationUs, info.width, info.height, info.rotation, 120f, info.mime)) else null
+            for ((name, found) in listOfNotNull("by the measured figure" to now, "by the reader's" to was, by120?.let { "by 120" to it })) {
                 val missed = real.filter { r -> found.none { abs(it.from - r.from) < 200 } }
                 val off = found.mapNotNull { g -> real.minByOrNull { abs(it.from - g.from) }?.takeIf { abs(it.from - g.from) < 200 }?.let { maxOf(abs(it.from - g.from), abs(it.to - g.to)) } }
                 val far = found.mapNotNull { g -> real.minByOrNull { abs(it.from - g.from) }?.let { r -> if (abs(r.from - g.from) > 25 || abs(r.to - g.to) > 25) "${r.from}-${r.to} found ${g.from}-${g.to}" else null } }

@@ -105,6 +105,7 @@ import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -1307,31 +1308,37 @@ private fun LineStripSegment(
 @Composable
 internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
     val aspect = (slot.player?.aspect?.takeIf { it > 0f } ?: 16f / 9f).coerceIn(0.3f, 4f)
-    fun publish(c: androidx.compose.ui.layout.LayoutCoordinates) {
-        if (!c.isAttached) return
+    // 3.0.56: one and the same for both, and it asks for the shape as it is called. References to a function in here are equal to
+    // Compose whatever shape they hold: one of the two went on with the shape taken before the film's own was known, each undid
+    // what the other had written, and the whole window was laid out and drawn anew, frame after frame, shown or not, for as long
+    // as a film of another shape than 16:9 was in the editor.
+    val shape = rememberUpdatedState(aspect)
+    val publish: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = remember(ui) { put@{ c ->
+        if (!c.isAttached) return@put
         val mw = c.size.width.toFloat()
         val mh = c.size.height.toFloat()
-        if (mw <= 0f || mh <= 0f) return
+        if (mw <= 0f || mh <= 0f) return@put
         val w: Float
         val h: Float
-        if (mw / aspect > mh) {
+        if (mw / shape.value > mh) {
             h = mh
-            w = (mh * aspect).coerceAtMost(mw)
+            w = (mh * shape.value).coerceAtMost(mw)
         } else {
             w = mw
-            h = (mw / aspect).coerceAtMost(mh)
+            h = (mw / shape.value).coerceAtMost(mh)
         }
         val pos = c.positionInRoot()
         val left = pos.x + (mw - w) / 2f
         val top = pos.y + (mh - h) / 2f
         val next = Rect(left, top, left + w, top + h)
-        if (ui.spot != next) ui.spot = next
-    }
+        val was = ui.spot
+        if (was == null || maxOf(abs(was.left - next.left), abs(was.top - next.top), abs(was.right - next.right), abs(was.bottom - next.bottom)) > 0.25f) ui.spot = next
+    } }
     Layout(
         content = {},
         modifier = modifier
-            .onPlaced(::publish)
-            .onGloballyPositioned(::publish)
+            .onPlaced(publish)
+            .onGloballyPositioned(publish)
     ) { _, constraints ->
         val mw = constraints.maxWidth
         val mh = if (constraints.hasBoundedHeight) constraints.maxHeight else (mw / aspect).roundToInt()
