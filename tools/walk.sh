@@ -80,6 +80,8 @@ sleep 4; shot 13_result; say "the subtitle: ${f:-none}"
 find "=عرض وتعديل" 8; shot 14_editor
 adb shell am force-stop $P; sleep 3; begin; sleep 20; screen; shot 15_again
 
+# what the engine answered, picture by picture, as the app's own log has it
+adb shell "cat /data/data/$P/files/diagnostics/diag.log" | grep -a -E "lens|vision|Job" | grep -a -v -i -E "key|http" | cut -c1-900 > walk/answers.txt; wc -l walk/answers.txt
 adb shell dumpsys activity exit-info $P | grep -a -E "timestamp|reason=|description=" | sed 's/^ *//' | cut -c1-260 > walk/ends.txt; cat walk/ends.txt
 adb logcat -b all -d > l.txt
 grep -a -E "am_anr|am_crash|am_kill|am_proc_died|F DEBUG|Fatal signal|FATAL EXCEPTION|AndroidRuntime: |ANR in|hardsubocr|ClassNotFound|NoSuchMethodError|UnsatisfiedLink" l.txt | cut -c1-260 | tail -3000 > walk/log.txt
