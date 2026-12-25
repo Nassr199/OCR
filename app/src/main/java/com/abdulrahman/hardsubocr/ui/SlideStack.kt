@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
  * drawn directly again.
  */
 internal fun GraphicsLayerScope.onePicture(moving: Boolean) {
-    compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    compositingStrategy = if (moving && !PerfProbe.noPicture) CompositingStrategy.Offscreen else CompositingStrategy.Auto
 }
 
 /** Material 3's emphasized deceleration: what comes in arrives fast and settles slowly. */
@@ -224,7 +224,7 @@ private fun <T : Any> MadeAhead(ahead: List<T>, made: MutableList<T>) {
     if (ahead.isEmpty()) return
     LaunchedEffect(Unit) {
         delay(1_500)
-        for (p in ahead) if (p !in made) {
+        for (p in ahead) if (p !in made && !PerfProbe.noAhead) {
             Quiet.wait()
             if (p !in made) made.add(p)
             withFrameNanos { }

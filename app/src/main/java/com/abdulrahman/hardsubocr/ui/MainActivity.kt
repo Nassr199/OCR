@@ -654,6 +654,9 @@ internal object PerfProbe {
     var noGlass by mutableStateOf(false)
     var noTabs by mutableStateOf(false)
     var noAction by mutableStateOf(false)
+    @Volatile var noSoft = false
+    @Volatile var noPicture = false
+    @Volatile var noAhead = false
     var bar: BarFold? = null
 }
 

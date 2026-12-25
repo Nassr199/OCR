@@ -35,6 +35,7 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.job.LogLine
 import com.abdulrahman.hardsubocr.job.Progress
 import com.abdulrahman.hardsubocr.ui.MainViewModel
+import com.abdulrahman.hardsubocr.ui.PerfProbe
 import com.abdulrahman.hardsubocr.ui.Shell
 import com.abdulrahman.hardsubocr.ui.Tab
 import com.abdulrahman.hardsubocr.ui.theme.AppTheme
@@ -129,7 +130,10 @@ class FramesOnDeviceTest {
     )
 
     @Test fun everyMovement() {
-        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
+        val told = InstrumentationRegistry.getArguments()
+        Assume.assumeTrue(told.getString("frames") == "1")
+        // one thing left out, to see what it does
+        when (told.getString("without")) { "soft" -> PerfProbe.noSoft = true; "picture" -> PerfProbe.noPicture = true; "ahead" -> PerfProbe.noAhead = true }
         ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
             lateinit var vm: MainViewModel
             sc.onActivity { a ->

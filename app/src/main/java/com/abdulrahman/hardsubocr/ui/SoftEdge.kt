@@ -25,7 +25,7 @@ import kotlin.math.ceil
 fun Modifier.softTop(high: Dp, clear: Dp = 0.dp, amount: () -> Float): Modifier = drawWithContent {
     val a = amount().coerceIn(0f, 1f)
     val h = ceil(high.toPx()).coerceAtMost(size.height)
-    if (a <= 0.004f || h < 1f) { drawContent(); return@drawWithContent }
+    if (a <= 0.004f || h < 1f || PerfProbe.noSoft) { drawContent(); return@drawWithContent }
     clipRect(top = h) { this@drawWithContent.drawContent() }
     val strip = Rect(0f, 0f, size.width, h)
     drawIntoCanvas { c ->
