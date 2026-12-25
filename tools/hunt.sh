@@ -12,9 +12,7 @@ adb install -r -t app/build/outputs/apk/androidTest/bench/app-bench-androidTest.
 adb shell cmd package compile -m speed-profile -f $P
 adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.ui.MainActivity > /dev/null 2>&1; sleep 5; adb shell am force-stop $P
 "$ADB" logcat -v time > live.log 2>/dev/null &
-G=now; [ "$1" = wide ] && G=wide
-timeout 300 "$ADB" shell am instrument -w -e frames 1 -e glass $G -e class $P.DrawingOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > drawing.txt 2>&1
-timeout 420 "$ADB" shell am instrument -w -e frames 1 -e glass $G -e without "$1" -e class $P.FramesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
+timeout 300 "$ADB" shell am instrument -w -e soft "$1" -e class $P.DrawingOnDeviceTest#theEditorsList $P.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
 sleep 2
 echo "HUNT $1: the emulator is $(timeout 20 "$ADB" get-state 2>&1)"
 grep HSFRAMES live.log | sed 's/.*HSFRAMES[^:]*: //' | grep -v "not on" | cut -c1-240 | sed "s/^/HUNT $1: /"
