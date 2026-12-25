@@ -249,26 +249,22 @@ class PlayerOnDeviceTest {
                     say("sound out by ${m.getPropertyString("current-ao")} ${more.joinToString { "${it.first}=${it.second}" }}")
                     said("soft-buffer", "bufferSize", "BufferSizeInFrames", "device buffer", "latency")
                 }
-                for (s in listOf("0.4", "0.6", "1.0")) {
-                    output("audiotrack", "audio-buffer" to s)
-                    turns("audiotrack, buffer $s", 8, 900, sayAll = s == "0.6"); lines("audiotrack, buffer $s")
-                    if (s == "0.6") {
-                        turns("audiotrack, buffer $s, long pause", 3, 6_000)
-                        m.setPropertyString("autosync", "10"); turns("audiotrack, buffer $s, autosync=10", 8, 900); m.setPropertyString("autosync", "0")
-                    }
-                }
-                for (ms in listOf("250", "100")) {
-                    output("opensles", "audio-buffer" to "0.2", "opensles-buffer-size-in-ms" to ms)
-                    turns("opensles $ms", 8, 900, sayAll = ms == "100"); lines("opensles $ms")
-                }
+                // as it was in 3.0.55, on the same machine in the same minutes; and as it is once more
+                val even = m.getPropertyString("autosync") ?: "15"
+                output("audiotrack", "audio-buffer" to "0.2", "autosync" to "0")
+                turns("as it was", 8, 900, sayAll = true); lines("as it was")
+                output("audiotrack", "audio-buffer" to "0.5", "autosync" to even)
+                turns("as it is again", 8, 900, sayAll = true); lines("as it is again")
+                for (n in listOf("24", "8")) { m.setPropertyString("autosync", n); turns("as it is, autosync=$n", 6, 900) }
+                m.setPropertyString("autosync", even)
                 // and how evenly it plays on, by each
-                for (ao in listOf("opensles" to "0.2", "audiotrack" to "0.6")) {
-                    output(ao.first, "audio-buffer" to ao.second)
+                for (way in listOf("as it was" to "0", "as it is" to even)) {
+                    output("audiotrack", "audio-buffer" to (if (way.second == "0") "0.2" else "0.5"), "autosync" to way.second)
                     main { p.seek(4.0) }; wait(10_000) { p.settled }; main { p.togglePause() }; wait(10_000) { p.position > 6 }
                     val d0 = m.getPropertyInt("frame-drop-count") ?: 0
                     pictures.clear(); Thread.sleep(8_000)
                     val g = pictures.toList().sorted().zipWithNext { a, b -> b - a }.sorted()
-                    say(String.format(Locale.US, "alone it plays by %s: %.1f pictures a second, between two the middle %d ms, p95 %d, longest %d, dropped %d", ao.first, g.size / 8.0, mid(g), g.getOrElse((g.size * 0.95).toInt()) { -1 }, g.lastOrNull() ?: -1, (m.getPropertyInt("frame-drop-count") ?: 0) - d0))
+                    say(String.format(Locale.US, "alone it plays %s: %.1f pictures a second, between two the middle %d ms, p95 %d, longest %d, dropped %d", way.first, g.size / 8.0, mid(g), g.getOrElse((g.size * 0.95).toInt()) { -1 }, g.lastOrNull() ?: -1, (m.getPropertyInt("frame-drop-count") ?: 0) - d0))
                     main { p.pause() }; Thread.sleep(300)
                 }
             }

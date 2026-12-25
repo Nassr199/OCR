@@ -40,6 +40,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
     var settled by mutableStateOf(false); private set
     /** mpv has shown a picture of this video: until then there is nothing on the view. */
     var begun by mutableStateOf(false); private set
+    /** The film stands at its end: played again, it begins from its beginning. */
+    var ended by mutableStateOf(false); private set
     /** The picture's width over its height as shown (pixel aspect and rotation applied); 0 before it is known. */
     var aspect by mutableStateOf(0f); private set
 
@@ -92,7 +94,14 @@ class MpvPlayer private constructor(private val ctx: Context) {
             }
         }
         override fun eventProperty(property: String, value: Boolean) {
-            main.post { if (property == "pause") paused = value }
+            main.post {
+                when (property) {
+                    // (what it says of a word said a moment ago may be older than that word)
+                    "pause" -> if (value != paused) { if (android.os.SystemClock.uptimeMillis() - heldAt > 250) paused = value else { main.removeCallbacks(sure); main.postDelayed(sure, 260) } }
+                    // it stands at its end, whether or not it says that it was stopped there
+                    "eof-reached" -> { ended = value && loaded; if (ended && !paused) hold(true) }
+                }
+            }
         }
         override fun eventProperty(property: String, value: String) {
             main.post {
@@ -121,7 +130,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         override fun event(eventId: Int) {
             main.post {
                 when (eventId) {
-                    MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null }
+                    MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null; evenly() }
                     MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) error = "تعذّر فتح الفيديو"
                     MPVLib.MpvEvent.MPV_EVENT_SEEK -> {
                         onIt = true
@@ -174,6 +183,12 @@ class MpvPlayer private constructor(private val ctx: Context) {
         } catch (_: Exception) { true } finally { runCatching { ex.release() } }
     }
 
+    /** The picture comes to where the sound is within some 0.6 s, whatever the film's rate: mpv counts that in frames. */
+    private fun evenly() = call { m ->
+        val fps = m.getPropertyDouble("container-fps") ?: return@call
+        m.setPropertyString("autosync", (fps * 0.6).let { if (it.isNaN()) 15 else Math.round(it).toInt() }.coerceIn(12, 36).toString())
+    }
+
     private fun setup(mpv: MPVLib) {
         mpv.setOptionString("config", "no")
         mpv.setOptionString("vo", "gpu")
@@ -182,6 +197,13 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.setOptionString("hwdec", "mediacodec,mediacodec-copy")
         mpv.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
         mpv.setOptionString("ao", "audiotrack,opensles")
+        // 3.0.56: going on after a pause. mpv empties the phone's sound when it pauses, and filling it again takes 0.3 s of sound
+        // at once: more than the 0.2 s mpv keeps ready. Its sound ran dry every time the film went on, was begun anew, and the
+        // picture stood still for it. Half a second kept ready, it does not run dry.
+        mpv.setOptionString("audio-buffer", "0.5")
+        // …and what is left between sound and picture then (the sound thrown away at the pause; a delay the phone tells wrongly
+        // until it has played for a moment) is made up over a good half of a second, not in one leap: see [evenly]
+        mpv.setOptionString("autosync", "15")
         mpv.setOptionString("force-window", "no")
         mpv.setOptionString("idle", "yes")
         mpv.setOptionString("keep-open", "always")
@@ -197,12 +219,21 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
+        mpv.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         mpv.observeProperty("speed", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("video-params/dw", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/dh", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/rotate", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/primaries", MPVLib.MpvFormat.MPV_FORMAT_STRING)
         mpv.observeProperty("video-params/gamma", MPVLib.MpvFormat.MPV_FORMAT_STRING)
+    }
+
+    /** No mpv in it (the JVM's tests). */
+    private var pretends = false
+    internal fun pretend(length: Double, shape: Float, at: Double, plays: Boolean = false): MpvPlayer {
+        duration = length; aspect = shape; position = at; paused = !plays
+        loaded = true; settled = true; begun = true
+        return this
     }
 
     /** Released: every call after it does nothing (a view going away after the player was let go, say). */
@@ -279,8 +310,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
      * [from]: the place it opens at (3.0.55), its first picture that one: not the film's first, and then a way to it.
      */
     fun load(uri: Uri, from: Double = 0.0) {
-        if (released) return
-        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0; settled = false; begun = false
+        if (released || pretends) return
+        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0; settled = false; begun = false; ended = false
         want = null; sent = null; reached = false
         main.removeCallbacks(late); main.removeCallbacks(settle)
         if (from > 0) at(from)
@@ -307,15 +338,70 @@ class MpvPlayer private constructor(private val ctx: Context) {
         }
     }
 
+    /** When it was last told to play or to stop. */
+    private var heldAt = 0L
+    private val sure: Runnable = Runnable {
+        call { m -> val v = m.getPropertyBoolean("pause") ?: return@call; main.post { if (android.os.SystemClock.uptimeMillis() - heldAt > 250) paused = v } }
+    }
+
     private fun hold(now: Boolean) {
         stopAt = null
         paused = now
+        heldAt = android.os.SystemClock.uptimeMillis()
+        if (!now) sounds()
         call { it.setPropertyBoolean("pause", now) }
     }
-    fun togglePause() { if (!released) hold(!paused) }
-    fun pause() { if (!released) hold(true) }
+    fun togglePause() {
+        if (released) return
+        lent = false
+        if (paused && ended) seek(0.0)
+        hold(!paused)
+    }
+    fun pause() { if (!released) { lent = false; hold(true) } }
 
-    private class Want(val seconds: Double, val exact: Boolean)
+    // ------------------------------------------------------------------ among the phone's other sounds
+
+    private val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    /** Stopped by a sound that is soon over (a message read out, say): it goes on after it. */
+    private var lent = false
+    private var asked = false
+    private val focus = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA).setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
+        .setOnAudioFocusChangeListener({ change ->
+            when (change) {
+                // a call, or another player: this one stops
+                android.media.AudioManager.AUDIOFOCUS_LOSS -> { asked = false; pause() }
+                android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (!released && !paused) { hold(true); lent = true }
+                android.media.AudioManager.AUDIOFOCUS_GAIN -> if (!released && lent && paused) { lent = false; hold(false) }
+            }
+        }, main).build()
+    /** The earphones are pulled out: the film does not go on aloud. */
+    private val unplugged = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: android.content.Intent?) { if (!paused) pause() }
+    }
+    private var listens = false
+
+    /** It is about to be heard: what else the phone plays stops for it. */
+    private fun sounds() {
+        if (asked || pretends) return
+        asked = true
+        val first = !listens
+        listens = true
+        hand.post {
+            if (released) return@post
+            runCatching { audio.requestAudioFocus(focus) }
+            if (first) runCatching {
+                androidx.core.content.ContextCompat.registerReceiver(
+                    ctx, unplugged, android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY), null, main, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ places
+
+    /** [passing]: only looked at, a finger resting on its way: the next place does not wait for it. */
+    private class Want(val seconds: Double, val exact: Boolean, val passing: Boolean = false)
     /** Asked for last and not sent yet; sent and not reached yet. */
     private var want: Want? = null
     private var sent: Want? = null
@@ -340,12 +426,14 @@ class MpvPlayer private constructor(private val ctx: Context) {
      * To [seconds]: exactly, to the frame (Subtitle Edit), or — while a finger drags the seek bar — to the
      * nearest key frame, which a phone decodes at once.
      */
-    fun seek(seconds: Double, exact: Boolean = true) {
+    fun seek(seconds: Double, exact: Boolean = true, passing: Boolean = false) {
         if (released) return
         at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE))
-        want = Want(position, exact)
+        ended = false
+        if (pretends) { settled = false; return }
+        want = Want(position, exact || passing, passing)
         settled = false
-        if (sent == null) send()
+        if (sent?.passing != false) send()
     }
 
     private fun send() {
@@ -386,9 +474,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
         if (released) return
         seek(fromMs / 1000.0)
         if (want != null) send()
+        hold(false)
         stopAt = toMs / 1000.0
-        paused = false
-        call { it.setPropertyBoolean("pause", false) }
     }
 
     /**
@@ -399,11 +486,13 @@ class MpvPlayer private constructor(private val ctx: Context) {
         if (released) return
         released = true
         pending = null; want = null; sent = null
-        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom)
+        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom); main.removeCallbacks(sure)
         // what was still to be said is passed over (see call), the surfaces are let go, then mpv
         hand.post {
             val m = mpv
             mpv = null
+            if (asked) runCatching { audio.abandonAudioFocusRequest(focus) }
+            if (listens) runCatching { ctx.unregisterReceiver(unplugged) }
             runCatching { m?.removeObserver(observer) }
             runCatching { m?.destroy() }
             calls.quitSafely()
@@ -411,6 +500,9 @@ class MpvPlayer private constructor(private val ctx: Context) {
     }
 
     companion object {
+        /** The JVM's tests: a player with no mpv in it, as they set it; it shows what a player is told, at once. */
+        internal var pretended: ((MpvPlayer) -> MpvPlayer)? = null
+
         /** Tests: players made and videos opened so far (3.0.31: none again on going back to the editor). */
         @Volatile var made = 0
         @Volatile var opened = 0
@@ -419,7 +511,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         fun create(ctx: Context): Pair<MpvPlayer?, String?> {
             made++
             // the JVM's tests have no mpv at all
-            if (android.os.Build.FINGERPRINT.contains("robolectric")) return null to "تعذّر تشغيل mpv"
+            if (android.os.Build.FINGERPRINT.contains("robolectric")) return pretended?.let { it(MpvPlayer(ctx.applicationContext).apply { pretends = true }) } to if (pretended == null) "تعذّر تشغيل mpv" else null
             return MpvPlayer(ctx.applicationContext).also { it.begin() } to null
         }
 

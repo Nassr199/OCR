@@ -36,8 +36,14 @@ if [ "${REGION:-0}" = 1 ]; then
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
+  case "${REGION_TESTS:-}" in *PlayerOnDeviceTest*)
+    # the editor at a phone's full size, to look at
+    alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12; adb logcat -c
+    timeout 700 "$ADB" shell am instrument -w -e pictures 1 -e class $P.EditorTimeOnDeviceTest#looks $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
+    adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/looks.txt; cat frames/looks.txt; tail -20 frames/instrument_pictures.txt;;
+  esac
   for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
-  [ "${REGION_TESTS:-}" != PlayerOnDeviceTest ] || exit 0
+  case "${REGION_TESTS:-}" in *PlayerOnDeviceTest*) exit 0;; esac
   # the app at a phone's full size, to look at
   alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12
   timeout 600 "$ADB" shell am instrument -w -e pictures 1 -e class $P.PicturesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1

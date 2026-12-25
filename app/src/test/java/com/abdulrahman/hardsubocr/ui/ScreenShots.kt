@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import androidx.compose.ui.unit.dp
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -810,6 +811,75 @@ class ScreenShots {
         filmstrip("phone_34_strip_close", 9, 50) { rule.onNodeWithText("المصدر").performSemanticsAction(SemanticsActions.OnClick) }
         rule.mainClock.advanceTimeBy(1_000)
     }
+
+    // ------------------------------------------------------------------ 3.0.56: the editor's player
+
+    /** A long subtitle over a film of 42 minutes, the film at 12:35, a line every two or three seconds. */
+    private val filmLines: List<com.abdulrahman.hardsubocr.core.SubEntry> by lazy {
+        val said = listOf("لم أنظر إلى أحد غيرك قط", "أعرف ذلك", "كنا نظن أن الشتاء لن ينتهي\nلكن الربيع جاء في موعده", "هل رأيت إلى أين ذهب؟", "سأعود قبل أن تغيب الشمس", "شكرًا لك… لن أنسى هذا أبدًا", "انتبه! الحافة قريبة جدًّا")
+        List(940) { k -> val at = 1_200L + k * 2_620L + (k % 3) * 210L; com.abdulrahman.hardsubocr.core.SubEntry(at, at + 1_250 + (k % 4) * 260, said[k % said.size]) }
+    }
+
+    private fun filmShot(
+        name: String, select: Int? = null, full: Boolean = false, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        plays: Boolean = false, act: (TimeHand) -> Unit = {}
+    ) {
+        lateinit var vm: MainViewModel
+        MpvPlayer.pretended = { it.pretend(length = 2_532.0, shape = 16f / 9f, at = 755.34, plays = plays) }
+        try {
+            shot(name, Tab.EDITOR, look = look, setup = { v ->
+                vm = v
+                v.framesForTest = SceneFrames()
+                v.editor.previewForTest("الحلقة 12", filmLines, emptyList(), null)
+                v.editor.linkVideo(android.net.Uri.parse("content://sample/film.mp4"), "الحلقة 12.mp4")
+            }) {
+                rule.mainClock.autoAdvance = false
+                rule.runOnUiThread { vm.editorHandForTest!!.let { h -> h.frames!!.want(755_340_000, 753_000_000, 757_500_000); h.goTo(755_340_000) } }
+                rule.mainClock.advanceTimeBy(600)
+                if (select != null) { rule.runOnUiThread { vm.editorHandForTest!!.frames!!.want(742_900_000, 741_500_000, 745_000_000); vm.editor.selected = select }; rule.mainClock.advanceTimeBy(900) }
+                if (full) { rule.runOnUiThread { vm.editor.fullscreen = true }; rule.mainClock.advanceTimeBy(900) }
+                act(vm.editorHandForTest!!)
+            }
+        } finally { MpvPlayer.pretended = null }
+    }
+
+    private val timeBar get() = rule.onNode(androidx.compose.ui.test.hasContentDescription("الوقت في الفيديو"))
+    /** A finger where the bar lies in its place, [at] of its width. */
+    private fun fingerOnBar(at: Float) = timeBar.performTouchInput { down(androidx.compose.ui.geometry.Offset(width * at, height - 11.dp.toPx())) }
+    private fun fingerBy(dp: Float, times: Int) = repeat(times) { timeBar.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(dp.dp.toPx(), 0f)) }; rule.mainClock.advanceTimeByFrame() }
+
+    /** Held where the playhead is until the strip opens, then on by some frames. */
+    private fun heldOpen(@Suppress("UNUSED_PARAMETER") h: TimeHand) { fingerOnBar(0.31f); repeat(60) { rule.mainClock.advanceTimeByFrame() }; fingerBy(5f, 9); repeat(30) { rule.mainClock.advanceTimeByFrame() } }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_120_film() = filmShot("phone_120_film")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_121_film_line_open() = filmShot("phone_121_film_line_open", select = 283)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_122_film_time_open() = filmShot("phone_122_film_time_open") { heldOpen(it) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_123_film_time_open_light() = filmShot("phone_123_film_time_open_light", select = 283) { heldOpen(it) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_124_film_on_its_way() = filmShot("phone_124_film_on_its_way") { fingerOnBar(0.31f); rule.mainClock.advanceTimeByFrame(); fingerBy(14f, 9); repeat(12) { rule.mainClock.advanceTimeByFrame() } }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_125_film_small() = filmShot("phone_125_film_small", select = 283)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_20_film() = filmShot("land_20_film", select = 283)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_21_film_time_open() = filmShot("land_21_film_time_open") { heldOpen(it) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_22_film_whole_screen() = filmShot("land_22_film_whole_screen", full = true)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_23_film_whole_screen_open() = filmShot("land_23_film_whole_screen_open", full = true) { heldOpen(it) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_50_film() = filmShot("tablet_50_film", select = 283)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_51_film_time_open() = filmShot("tablet_51_film_time_open", select = 283) { heldOpen(it) }
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_52_film_upright() = filmShot("tablet_52_film_upright", select = 283) { heldOpen(it) }
+
+    // ------------------------------------------------------------------ 3.0.56: the grip at a long list's side
+
+    private val grip get() = rule.onNode(androidx.compose.ui.test.hasContentDescription("شريط التنقل السريع"))
+    /** The grip taken and pulled down by [dp]. */
+    private fun pulled(dp: Float) {
+        rule.mainClock.autoAdvance = false
+        grip.performTouchInput { down(center) }
+        repeat(30) { grip.performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, (dp / 30).dp.toPx())) }; rule.mainClock.advanceTimeByFrame() }
+        repeat(24) { rule.mainClock.advanceTimeByFrame() }
+    }
+    private val longSubtitle: (MainViewModel) -> Unit = { it.editor.previewForTest("الحلقة 12", filmLines, emptyList(), null) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_126_list_grip() = shot("phone_126_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(330f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_127_list_grip_rest() = shot("phone_127_list_grip_rest", Tab.EDITOR, setup = longSubtitle)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_24_list_grip() = shot("land_24_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(120f) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_53_list_grip() = shot("tablet_53_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(300f) }
 
     /** 3.0.55: a film chosen: its kind after its name, its measures in their order; 3.0.56: each on a tag of its own. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_34b_film_chosen() =

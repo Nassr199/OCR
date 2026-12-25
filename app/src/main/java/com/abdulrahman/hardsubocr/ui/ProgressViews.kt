@@ -307,6 +307,12 @@ private fun LogLines(shown: List<LogLine>, filter: LogFilter, page: androidx.com
             items(shown, key = { it.id }) { LogLineRow(it) }
             if (shown.isEmpty()) item(key = "logEmpty") { Hint("لا توجد أسطر هنا بعد.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         }
+        ListRail(list, remember(list) { RailHold() }, right = false, top = 6.dp, foot = 14.dp) { k ->
+            shown.getOrNull(k)?.let { l ->
+                val r = LogText.of(l.text)
+                (r.at?.let { Words.clock(it) } ?: r.name?.let { Words.apart(it) } ?: "السطر ${shown.size - k}") to "${shown.size - k} / ${shown.size}"
+            }
+        }
         androidx.compose.animation.AnimatedVisibility(
             away, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
             enter = androidx.compose.animation.fadeIn(Motion.quick()) + androidx.compose.animation.scaleIn(Motion.soft(), initialScale = 0.8f),
