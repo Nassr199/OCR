@@ -13,7 +13,7 @@ adb push films/clip_subs.mp4 /sdcard/Movies/clip_subs.mp4 | tail -1
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/clip_subs.mp4 | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
 at() { # where a word is on the screen
-  adb shell rm -f /sdcard/u.xml; adb shell uiautomator dump /sdcard/u.xml 2>&1 | grep -av "dumped to" >&2; adb shell cat /sdcard/u.xml > u.xml 2>/dev/null
+  adb shell rm -f /data/local/tmp/u.xml; adb shell uiautomator dump /data/local/tmp/u.xml 2>&1 | grep -av "dumped to" >&2; adb shell cat /data/local/tmp/u.xml > u.xml 2>/dev/null
   python3 - "$1" <<'PY'
 import re,sys
 x=open('u.xml',encoding='utf-8',errors='replace').read(); b=None
@@ -48,7 +48,7 @@ find "=اختيار فيديو" 8; shot 04_picker
 tap "clip_subs" 8; shot 05_chosen
 find "=حفظ الصور فقط" 3; shot 12_only
 adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 2; tap "=اختيار مجلد" 6
-tap "Movies" 4; tap "USE THIS FOLDER" 4; tap "ALLOW" 5; shot 15_folder
+tap "Movies" 5 8; tap "USE THIS FOLDER" 5 8; tap "ALLOW" 5 8; shot 15_folder
 tap "=حفظ الصور" 4; shot 16_started; for k in 1 2 3 4 5 6; do sleep 12; shot 17_going_$k; done
 adb shell ls -R /sdcard/Movies | head -60 | tee frames/saved.txt
 # again, the text too: read by Google Lens over the network, if it lets this machine
