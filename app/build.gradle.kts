@@ -14,8 +14,8 @@ android {
         applicationId = "com.abdulrahman.hardsubocr"
         minSdk = 26
         targetSdk = 35
-        versionCode = 76
-        versionName = "3.0.54"
+        versionCode = 77
+        versionName = "3.0.55"
         // 3.0.28: the device test of the video player (workflow "mpv check", on an emulator)
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -41,7 +41,7 @@ android {
         }
         release {
             // the phones this app is for: mpv's libraries for the two ARM kinds only (the APK stays small)
-            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+            ndk { abiFilters += listOf("x86_64") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -89,7 +89,7 @@ android {
                 it.systemProperty("hsocr.glassPaths", "1")
                 // the cost of every frame of the app's movements, only when asked for (FrameCosts)
                 (project.findProperty("frames") as String?)?.let { f -> it.systemProperty("hsocr.frames", f) }
-                (project.findProperty("jfr") as String?)?.let { f -> it.jvmArgs("-XX:StartFlightRecording=filename=$f,settings=profile,dumponexit=true") }
+                (project.findProperty("jfr") as String?)?.let { f -> it.jvmArgs("-XX:StartFlightRecording=filename=$f,settings=profile,dumponexit=true", "-XX:FlightRecorderOptions=stackdepth=256") }
                 it.maxHeapSize = "3g"
                 // 3.0.54: each class in a process of its own: a native library opens in one class loader only, and Robolectric's
                 // tests have theirs beside the plain ones (the real synchronization engine runs in both)
