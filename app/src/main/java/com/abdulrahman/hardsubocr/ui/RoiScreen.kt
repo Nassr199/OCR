@@ -756,6 +756,8 @@ private fun RoiEffects(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand) {
                     delay(200)
                     snapshotFlow { vm.previewLoading }.first { !it }
                 } else delay(500)
+                // the strip's own pictures first, which are seen already
+                withTimeoutOrNull(4_000) { snapshotFlow { vm.filmstrip.isNotEmpty() && vm.filmstrip.none { it == null } }.first { it } }
                 // for the buttons, and for a finger that comes: the frames about this one
                 hand.frames?.want(t, t - 1_000_000, t + 1_000_000)
             }

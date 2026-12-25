@@ -331,6 +331,29 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(1_200)
         }
 
+    /** 3.0.55: a page of the editor's tools scrolled part of the way: it fades under its title, and is not cut along a line. */
+    private fun drawnUp(by: Float = 0.17f) {
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, centerY + height * by / 2), Offset(centerX, centerY - height * by / 2), 900) }
+        rule.mainClock.advanceTimeBy(2_000)
+    }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_57b_editor_sync_scrolled() =
+        shot("phone_57b_editor_sync_scrolled", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+            openMenu()
+            rule.onNodeWithText("ضبط التوقيت").performClick()
+            rule.mainClock.advanceTimeBy(1_200)
+            rule.onNodeWithText("الإزاحة").performClick()
+            rule.mainClock.advanceTimeBy(1_000)
+            drawnUp()
+        }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_40b_multiple_replace_scrolled() =
+        shot("phone_40b_multiple_replace_scrolled", Tab.EDITOR, setup = { openReplaceSample(it) }) {
+            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.mainClock.advanceTimeBy(500)
+            rule.onNodeWithText("استبدال متعدد").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+            drawnUp()
+        }
+
     // ------------------------------------------------------------------ 3.0.54: automatic synchronization
 
     /** A conversation made up here, in two languages, and the two files it is in. */
@@ -1154,6 +1177,15 @@ class ScreenShots {
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_setup_processing() = setupShot("land_30_setup_processing", 0)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_setup_merge() = setupShot("land_31_setup_merge", 1)
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_30_setup_merge() = setupShot("tablet_30_setup_merge", 1)
+    /** 3.0.55: scrolled part of the way: what goes under the title and the button fades, and is not cut along a line. */
+    private val setupScrolled: () -> Unit = {
+        rule.onRoot().performTouchInput { swipe(Offset(centerX * 0.6f, centerY + height * 0.18f), Offset(centerX * 0.6f, centerY - height * 0.02f), 900) }
+        rule.mainClock.advanceTimeBy(2_000)
+    }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_87_setup_scrolled() =
+        setupShot("phone_87_setup_scrolled", 0, light = true, before = setupScrolled)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_32_setup_scrolled() =
+        setupShot("land_32_setup_scrolled", 0, before = setupScrolled)
 
     /** The settings list with the guided setup's row at the head of «المعالجة». */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_88_settings_setup_row() = shot("phone_88_settings_setup_row", Tab.SETTINGS)

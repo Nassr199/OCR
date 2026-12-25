@@ -47,6 +47,16 @@ internal val LARGE_TOP = 72.dp
 /** How far the page has gone (px); all the way as soon as its first item is out of sight. */
 internal fun LazyListState.gone(): Float = if (firstVisibleItemIndex > 0) 1e6f else firstVisibleItemScrollOffset.toFloat()
 internal fun ScrollState.gone(): Float = value.toFloat()
+/** How much of a list is still below its room (px). */
+internal fun LazyListState.left(): Float {
+    val i = layoutInfo
+    val last = i.visibleItemsInfo.lastOrNull() ?: return 0f
+    if (last.index < i.totalItemsCount - 1) return 1e6f
+    return (last.offset + last.size + i.afterContentPadding - i.viewportEndOffset).toFloat()
+}
+/** What scrolls up to a title or a row that stays over it fades away there. */
+internal fun Modifier.underHead(list: LazyListState): Modifier = softTop(16.dp) { list.gone() / 40f }
+internal fun Modifier.underHead(scroll: ScrollState): Modifier = softTop(16.dp) { scroll.gone() / 40f }
 
 /** The page's content fades away under its title's line ([line] high) and the phone's status bar: gone before it reaches the title, with room between them. */
 fun Modifier.underTop(statusBar: Dp, line: Dp, gone: () -> Float): Modifier =

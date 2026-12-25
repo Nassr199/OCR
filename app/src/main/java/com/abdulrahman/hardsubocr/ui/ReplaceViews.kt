@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -199,7 +200,8 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
     }
 
     val rulesList: @Composable (Modifier) -> Unit = { mod ->
-        LazyColumn(mod, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val list = rememberLazyListState()
+        LazyColumn(mod.underHead(list), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "how") {
                 // the patterns isolated left to right (U+2066 … U+2069), so "$1" does not read "1$"
                 Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن \u2066 +([.؟!،])\u2069 ويستبدل بـ \u2066$1\u2069 يزيل المسافة قبل علامة الترقيم.")
@@ -236,8 +238,9 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Text("الكل") }
                 TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Text("لا شيء") }
             }
+            val list = rememberLazyListState()
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth().softEnds(16.dp, { list.gone() / 40f }, { list.left() / 40f }), list,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {

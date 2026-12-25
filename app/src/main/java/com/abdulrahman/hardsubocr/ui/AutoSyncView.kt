@@ -116,17 +116,18 @@ internal fun AutoSyncPane(vm: MainViewModel, modifier: Modifier = Modifier) {
 
     if (chrome.twoPane) {
         Row(modifier.fillMaxSize()) {
-            LazyColumn(Modifier.weight(0.46f).fillMaxHeight(), contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            val first = rememberLazyListState()
+            LazyColumn(Modifier.weight(0.46f).fillMaxHeight().underHead(first), first, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
                 item(key = "reference") { reference(cardPad) }
                 item(key = "outcome") { outcome(cardPad) }
             }
-            LazyColumn(Modifier.weight(0.54f).fillMaxHeight(), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            LazyColumn(Modifier.weight(0.54f).fillMaxHeight().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
                 lines()
                 if (r == null || r.trust == AutoSync.Trust.NOTHING) item(key = "how") { HowItWorks(cardPad) }
             }
         }
     } else Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
             item(key = "reference") { reference(cardPad) }
             item(key = "outcome") { outcome(cardPad) }
             lines()
