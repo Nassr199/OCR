@@ -651,7 +651,6 @@ fun FoldingBar(fold: () -> Float, openTabs: () -> androidx.compose.ui.unit.Dp, m
 
 /** Tests only (the device test): what to leave out to measure what a frame costs, and the bar to fold. */
 internal object PerfProbe {
-    var soft by mutableStateOf(0)
     var noGlass by mutableStateOf(false)
     var noTabs by mutableStateOf(false)
     var noAction by mutableStateOf(false)

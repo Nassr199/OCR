@@ -2,18 +2,21 @@ package com.abdulrahman.hardsubocr.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.round
 
 /**
  * 3.0.55: what scrolls up to an edge of its room fades away toward it, in place of being cut along a line. Over the first
@@ -22,38 +25,43 @@ import kotlin.math.ceil
  *
  * Only that strip is drawn into a layer of its own, however tall the page is: the rest costs what it did.
  */
-fun Modifier.softTop(high: Dp, clear: Dp = 0.dp, amount: () -> Float): Modifier = drawWithContent {
-    val a = amount().coerceIn(0f, 1f)
+fun Modifier.softTop(high: Dp, clear: Dp = 0.dp, amount: () -> Float): Modifier = drawWithCache {
     val h = ceil(high.toPx()).coerceAtMost(size.height)
-    val way = PerfProbe.soft
-    if (a <= 0.004f || h < 1f || way == 9) { drawContent(); return@drawWithContent }
-    val room = if (way == 4) h else maxOf(h, 64f).coerceAtMost(size.height)
-    clipRect(top = room) { this@drawWithContent.drawContent() }
-    drawIntoCanvas { c ->
-        c.saveLayer(Rect(0f, 0f, size.width, room), Paint())
-        clipRect(bottom = room) { this@drawWithContent.drawContent() }
-        val gone = Color.Black.copy(alpha = 1f - a)
-        val from = (clear.toPx() / h).coerceIn(0f, 0.95f)
-        fun at(t: Float) = Color.Black.copy(alpha = (1f - a) + a * (t * t * (3f - 2f * t)))
-        when (way) {
-            1 -> { val k = h / room
-                drawRect(Brush.verticalGradient(0f to gone, from * k to gone, (from + (1f - from) * 0.25f) * k to at(0.25f), (from + (1f - from) * 0.5f) * k to at(0.5f), (from + (1f - from) * 0.75f) * k to at(0.75f), k to Color.Black, 1f to Color.Black, startY = 0f, endY = room), size = Size(size.width, room), blendMode = BlendMode.DstIn) }
-            2, 4 -> { var y = 0f
-                while (y < h) { val t = (((y + 0.5f) / h - from) / (1f - from)).coerceIn(0f, 1f); drawRect(at(t), androidx.compose.ui.geometry.Offset(0f, y), Size(size.width, 1f), blendMode = BlendMode.DstIn); y += 1f } }
-            3 -> { fun off(t: Float) = Color.Black.copy(alpha = a * (1f - t * t * (3f - 2f * t)))
-                drawRect(Brush.verticalGradient(from to off(0f), from + (1f - from) * 0.25f to off(0.25f), from + (1f - from) * 0.5f to off(0.5f), from + (1f - from) * 0.75f to off(0.75f), 1f to off(1f), startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstOut) }
-            else -> drawRect(
-                Brush.verticalGradient(
-                    0f to gone, from to gone,
-                    from + (1f - from) * 0.25f to at(0.25f), from + (1f - from) * 0.5f to at(0.5f), from + (1f - from) * 0.75f to at(0.75f), 1f to Color.Black,
-                    startY = 0f, endY = h
-                ),
-                size = Size(size.width, room), blendMode = BlendMode.DstIn
-            )
+    val from = clear.toPx().coerceIn(0f, h * 0.95f)
+    val all = fade(from, h, 1f)
+    onDrawWithContent {
+        val a = amount().coerceIn(0f, 1f)
+        if (a <= 0.004f || h < 1f) { drawContent(); return@onDrawWithContent }
+        clipRect(top = h) { this@onDrawWithContent.drawContent() }
+        drawIntoCanvas { c ->
+            c.saveLayer(Rect(0f, 0f, size.width, h), Paint())
+            clipRect(bottom = h) { this@onDrawWithContent.drawContent() }
+            for (f in if (a >= 1f) all else fade(from, h, a)) drawRect(f.brush, Offset(0f, f.top), Size(size.width, f.high), blendMode = BlendMode.DstIn)
+            c.restore()
         }
-        c.restore()
     }
 }
+
+/** Whole rows of the strip, from [top] on, and what is left of them. */
+private class Fade(val top: Float, val high: Float, val brush: Brush)
+
+/**
+ * From [from] to [to], eased at both ends, so no line is seen where it begins or ends; over it nothing is left ([a] of the way
+ * there). In pieces of two colours each, the simplest gradient there is. (One of all the colours looks them up in a table while
+ * it is drawn: Android's emulator, which draws in software, reads past the table there, and dies.)
+ */
+private fun fade(from: Float, to: Float, a: Float): List<Fade> = buildList {
+    fun left(t: Float) = Color.Black.copy(alpha = 1f - a + a * (t * t * (3f - 2f * t)))
+    val first = round(from)
+    if (first >= 1f) add(Fade(0f, first, SolidColor(left(0f))))
+    for (k in 0 until PIECES) {
+        val t0 = k.toFloat() / PIECES; val t1 = (k + 1f) / PIECES
+        val y0 = from + (to - from) * t0; val y1 = from + (to - from) * t1
+        val r0 = round(y0); val r1 = round(y1)
+        if (r1 > r0) add(Fade(r0, r1 - r0, Brush.verticalGradient(listOf(left(t0), left(t1)), startY = y0, endY = y1)))
+    }
+}
+private const val PIECES = 4
 
 /** How far a page has scrolled into its soft edge: all of it after [over] of the way. */
 fun ScrollState.into(over: Float): Float = if (over <= 0f) 1f else value / over
