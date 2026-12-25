@@ -49,11 +49,11 @@ tap "clip_subs" 8; shot 05_chosen
 find "=حفظ الصور فقط" 3; shot 12_only
 adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 2; tap "=اختيار مجلد" 6
 tap "Movies" 5 8; tap "USE THIS FOLDER" 5 8; tap "ALLOW" 5 8; shot 15_folder
-tap "=حفظ الصور" 4; shot 16_started; for k in 1 2 3 4 5 6; do sleep 12; shot 17_going_$k; done
+adb shell input swipe 540 900 540 1500 300; sleep 3; tap "=استخراج" 4; shot 16_asked; tap "=Allow" 4; shot 16_started; for k in 1 2 3 4 5 6; do sleep 12; shot 17_going_$k; done
 adb shell ls -R /sdcard/Movies | head -60 | tee frames/saved.txt
 # again, the text too: read by Google Lens over the network, if it lets this machine
 tap "=الاستخراج" 5; adb shell input swipe 540 900 540 1900 300; sleep 2; find "=استخراج كامل" 3; shot 30_full
-tap "=استخراج" 5; shot 31_started; for k in 1 2 3 4 5 6 7 8; do sleep 12; shot 32_going_$k; done
+adb shell input swipe 540 900 540 1500 300; sleep 3; tap "=استخراج" 5; shot 31_started; for k in 1 2 3 4 5 6 7 8; do sleep 12; shot 32_going_$k; done
 adb shell ls -R /sdcard/Movies | grep -a "srt" | tee -a frames/saved.txt; for f in $(adb shell ls /sdcard/Movies | tr -d '\r' | grep srt); do adb shell cat "/sdcard/Movies/$f" > "frames/$f.txt"; done
 adb shell input swipe 540 900 540 1900 300; sleep 2; shot 33_result; tap "=التحرير" 6; shot 34_editor
 adb shell input swipe 540 1600 540 900 400; sleep 3; shot 35_editor_scrolled
