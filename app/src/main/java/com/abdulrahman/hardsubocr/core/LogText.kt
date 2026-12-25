@@ -14,7 +14,7 @@ object LogText {
     private val SPAN = Regex("""^(\d\d):(\d\d):(\d\d)[,.](\d{3})\s*→\s*(\d\d):(\d\d):(\d\d)[,.](\d{3})\s*""")
     private val MARKS = listOf("✓", "♻", "○", "↻", "✖", "🖼", "⚠")
     /** Any other sign a line begins with: only the text is shown, beside the app's own mark. */
-    private val SIGN = Regex("""^[\p{So}\uFE0F]+\s*""")
+    private val SIGN = Regex("""^[\p{So}\u2139\uFE0F]+\s*""")
 
     private fun kindOf(mark: String?): Kind = when (mark) { "✓" -> Kind.READ; "♻" -> Kind.KEPT; "○" -> Kind.EMPTY; "↻" -> Kind.AGAIN; "✖" -> Kind.FAILED; "⚠" -> Kind.WARN; else -> Kind.NOTE }
 

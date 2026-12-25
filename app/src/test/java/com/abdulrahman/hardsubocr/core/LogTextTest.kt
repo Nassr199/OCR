@@ -52,6 +52,8 @@ class LogTextTest {
         assertEquals(LogText.Kind.NOTE, row("✓ Google Lens جاهز — المرحلة 1: استخراج صور الترجمة كلها").kind)
         assertEquals(LogText.Kind.NOTE, row("🖥 Vulkan على Adreno: مطابق").kind)
         assertEquals("Vulkan على Adreno: مطابق", row("🖥 Vulkan على Adreno: مطابق").text)
+        // (this one counts among the letters, not the signs)
+        assertEquals("شبكات عزل النص بطيئة", row("ℹ شبكات عزل النص بطيئة").text)
         assertEquals(LogText.Kind.WARN, row("⚠️ الشبكة بطيئة").kind)
         assertEquals("الشبكة بطيئة", row("⚠️ الشبكة بطيئة").text)
         assertEquals("", row("").text)
