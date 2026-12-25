@@ -3,6 +3,7 @@ package com.abdulrahman.hardsubocr.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,7 +137,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                 // a wide screen (a phone on its side, a tablet): the step on the start side with its buttons,
                 // its choices beside it
                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                    Column(Modifier.weight(0.44f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(0.44f).fillMaxHeight().softScroll(rememberScrollState())) {
                         header()
                         AnimatedContent(step, transitionSpec = { transition() }, label = "setupStepWide") { k ->
                             Box(Modifier.padding(horizontal = 16.dp)) { stepCard(k) }
@@ -146,7 +147,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     }
                     AnimatedContent(step, Modifier.weight(0.56f).fillMaxHeight(), transitionSpec = { transition() }, label = "setupChoicesWide") { k ->
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                            Modifier.fillMaxSize().softScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) { choices(k) }
                     }
@@ -156,7 +157,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     header()
                     AnimatedContent(step, Modifier.weight(1f), transitionSpec = { transition() }, label = "setupStep") { k ->
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            Modifier.fillMaxSize().softScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             stepCard(k)
@@ -168,6 +169,13 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
             }
         }
     }
+}
+
+/** 3.0.55: scrolls, and fades away under what stands over it (the title) and over what stands under it (the buttons). */
+@Composable
+private fun Modifier.softScroll(state: ScrollState): Modifier {
+    val over = with(LocalDensity.current) { 20.dp.toPx() }
+    return softEnds(20.dp, { state.into(over) }, { state.rest(over) }).verticalScroll(state)
 }
 
 /** The setup's steps before its last page («كل شيء جاهز»). */

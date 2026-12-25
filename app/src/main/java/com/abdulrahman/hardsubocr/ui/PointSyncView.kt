@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -321,7 +322,7 @@ private fun PointSyncMainBody(
             )
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier.weight(1f).fillMaxWidth().underHead(listState),
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)
             ) {
                 items(filtered, key = { ed.cues[it].id }) { idx ->
@@ -368,11 +369,13 @@ private fun PointSyncMainBody(
     if (wide) {
         Row(Modifier.fillMaxSize().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             linesPane(Modifier.weight(0.58f).fillMaxHeight())
+            val panel = rememberScrollState()
             Column(
                 Modifier
                     .weight(0.42f)
                     .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
+                    .underHead(panel)
+                    .verticalScroll(panel)
                     .padding(top = 4.dp, bottom = chrome.bottom)
             ) {
                 pointsPanel(Modifier.fillMaxWidth())
@@ -418,10 +421,12 @@ private fun PointSyncViaOtherBody(
     val scheme = MaterialTheme.colorScheme
 
     if (otherLines.isEmpty()) {
+        val page = rememberScrollState()
         Box(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .underHead(page)
+                .verticalScroll(page)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -588,7 +593,8 @@ private fun PointSyncViaOtherBody(
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Text("ترجمتك (${entries.size})", style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                     PointSearchBar(leftSearch, onLeftSearch, "بحث في ترجمتك…")
-                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
+                    val list = rememberLazyListState()
+                    LazyColumn(Modifier.weight(1f).underHead(list), list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
                         items(leftFiltered, key = { ed.cues[it].id }) { idx ->
                             PointSubtitleRow(
                                 index = idx,
@@ -605,7 +611,8 @@ private fun PointSyncViaOtherBody(
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Text("الترجمة المرجعية (${otherLines.size})", style = MaterialTheme.typography.labelLarge, color = scheme.tertiary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
                     PointSearchBar(rightSearch, onRightSearch, "بحث في المرجع…")
-                    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
+                    val list = rememberLazyListState()
+                    LazyColumn(Modifier.weight(1f).underHead(list), list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
                         items(rightFiltered, key = { "ref_$it" }) { idx ->
                             PointSubtitleRow(
                                 index = idx,
@@ -629,7 +636,8 @@ private fun PointSyncViaOtherBody(
             ) { onPortraitPane(it) }
             if (portraitPane == 0) {
                 PointSearchBar(leftSearch, onLeftSearch, "بحث في ترجمتك…", Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
+                val list = rememberLazyListState()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().underHead(list), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
                     items(leftFiltered, key = { ed.cues[it].id }) { idx ->
                         PointSubtitleRow(
                             index = idx,
@@ -644,7 +652,8 @@ private fun PointSyncViaOtherBody(
                 }
             } else {
                 PointSearchBar(rightSearch, onRightSearch, "بحث في الترجمة المرجعية…", Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
+                val list = rememberLazyListState()
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().underHead(list), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
                     items(rightFiltered, key = { "ref_$it" }) { idx ->
                         PointSubtitleRow(
                             index = idx,
@@ -744,7 +753,7 @@ private fun SetSyncPointDialog(
                         "⁦Δ $deltaLabel⁩",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (deltaMs == 0L) scheme.onSurfaceVariant else Good
+                        color = if (deltaMs == 0L) scheme.onSurfaceVariant else Good.ink
                     )
                 }
                 Text(
@@ -1156,7 +1165,7 @@ private fun PointSubtitleRow(
                 Text(
                     String.format(Locale.US, "فراغ %.1fث", gapAfterMs / 1000.0),
                     fontSize = 10.5.sp,
-                    color = Amber,
+                    color = Amber.ink,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .background(Amber.copy(alpha = 0.14f), RoundedCornerShape(50))

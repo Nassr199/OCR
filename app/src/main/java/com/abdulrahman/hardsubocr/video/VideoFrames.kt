@@ -26,7 +26,7 @@ class VideoInfo(
 ) {
     val frameUs: Long get() = if (frameRate > 1f) (1_000_000f / frameRate).toLong() else 41_708L
     val label: String
-        get() = "${width}×$height • " + (if (frameRate > 0) "%.3g fps • ".format(java.util.Locale.US, frameRate) else "") +
+        get() = "${width}×$height • " + (if (frameRate > 0) "%.3f".format(java.util.Locale.US, frameRate).trimEnd('0').trimEnd('.') + " fps • " else "") +
             com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',')
 }
 

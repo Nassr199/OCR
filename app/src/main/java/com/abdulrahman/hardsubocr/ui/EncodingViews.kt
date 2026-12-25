@@ -94,8 +94,9 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val list = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), list,
                 contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
             ) {
                 item(key = "read") {

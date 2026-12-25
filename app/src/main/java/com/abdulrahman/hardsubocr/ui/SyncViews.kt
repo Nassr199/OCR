@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,8 +134,9 @@ fun SyncPage(
 
         if (tab == SyncTab.AUTO) AutoSyncPane(vm, Modifier.weight(1f))
         else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            val list = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), list,
                 contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)
             ) {
                 when (tab) {
@@ -318,7 +321,7 @@ private fun LiveTimingPreview(
                     "$negCount سطر قبل الصفر",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Amber
+                    color = Amber.ink
                 )
             }
         }

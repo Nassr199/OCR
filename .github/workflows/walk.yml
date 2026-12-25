@@ -1,0 +1,62 @@
+name: walk
+# 3.0.55: the app as it is released (R8, its names shrunk), but for the emulator's processor, new on the emulator and gone through
+# from the guided setup to a written subtitle by the words on its screen (tools/walk.sh). Runs on ui-shots with "[walk]" in the
+# commit message; publishes its pictures to the branch mpv-check-results; releases nothing.
+on:
+  push:
+    branches: [ui-shots]
+permissions:
+  contents: write
+jobs:
+  walk:
+    if: contains(github.event.head_commit.message, '[walk]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: chmod +x ./gradlew
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: App font (Thmanyah Sans)
+        env:
+          THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
+        run: bash tools/fonts.sh
+      - name: Native libraries
+        run: |
+          bash native/rust/build_android.sh
+          bash native/film/build_android.sh
+      - name: The app as it is released
+        run: ./gradlew --no-daemon -PreleaseFor=x86_64 :app:assembleRelease
+      - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
+        run: bash tools/films.sh
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/walk.sh
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out && cp -f walk/* out/ 2>/dev/null || true
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out && git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "walk ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results

@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -79,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -135,7 +138,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
     val chrome = LocalChrome.current
     val results = vm.outputs().withIndex().filter { it.value.entries.isNotEmpty() }
     val open: LazyListScope.() -> Unit = {
-            item(key = "header") { TabHeader("التحرير", "ترجماتك: نصها وتوقيتها ومزامنتها", modifier = Modifier.reveal(0)) }
+            item(key = "header") { TabHeader("التحرير", "ترجماتك: نصها وتوقيتها ومزامنتها", modifier = Modifier.reveal(0), titleOver = true) }
             if (results.isNotEmpty()) item(key = "results") {
                 SectionCard("من آخر استخراج", "🎞", cardPad.reveal(1)) {
                     results.forEachIndexed { k, (i, o) ->
@@ -212,17 +215,25 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
     if (chrome.twoPane) {
         // what to open on one side, what to do with it on the other
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)) { open() }
-            LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)) { more() }
+            val first = rememberLazyListState()
+            val second = rememberLazyListState()
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                LazyColumn(Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { first.gone() }, first, contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)) { open() }
+                TabTitle("التحرير", chrome.top, first)
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { second.gone() }, second, contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)) { more() }
         }
     } else Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         FoldsBar(list)
-        LazyColumn(
-            Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(),
-            state = list,
-            contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-        ) { open(); more() }
+        Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
+                state = list,
+                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+            ) { open(); more() }
+            TabTitle("التحرير", chrome.top, list)
+        }
     }
 }
 
@@ -422,7 +433,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                 Column(Modifier.weight(1f - side).fillMaxHeight()) {
                                     bar()
                                     LazyColumn(
-                                        Modifier.weight(1f).fillMaxWidth().imePadding(),
+                                        Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f }.imePadding(),
                                         state = listState,
                                         contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
                                     ) {
@@ -459,7 +470,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                             Column(Modifier.weight(listShare).fillMaxHeight()) {
                                 bar()
                                 LazyColumn(
-                                    Modifier.weight(1f).fillMaxWidth(),
+                                    Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f },
                                     state = listState,
                                     contentPadding = PaddingValues(bottom = chrome.bottom)
                                 ) {
@@ -492,9 +503,20 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                             thickness = 14.dp
                                         )
                                     }
-                                    val sel = ed.selected
-                                    AnimatedContent(sel?.let { ed.cues.getOrNull(it)?.id }, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { id ->
-                                        val i = ed.cues.indexOfFirst { it.id == id }
+                                    // 3.0.55: the pane of the open line stays from line to line and takes the next one in, lit up
+                                    // quickly (it was made whole again for every line, tools and all)
+                                    val sel = ed.selected?.takeIf { it in ed.cues.indices }
+                                    var last by remember { mutableStateOf(0) }
+                                    if (sel != null && last != sel) last = sel
+                                    val arrival = remember { androidx.compose.animation.core.Animatable(1f) }
+                                    val lineId = sel?.let { ed.cues[it].id }
+                                    LaunchedEffect(lineId) {
+                                        if (lineId == null) return@LaunchedEffect
+                                        arrival.snapTo(0.4f)
+                                        arrival.animateTo(1f, androidx.compose.animation.core.tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                    }
+                                    AnimatedContent(sel != null, modifier = Modifier.weight(1f), transitionSpec = { Motion.fadeThrough() }, label = "cueDetail") { open ->
+                                        val i = if (open) (sel ?: last) else -1
                                         if (i < 0) EditorOverviewPane(
                                             vm = vm,
                                             review = review,
@@ -510,11 +532,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                                 .imePadding()
                                                 .padding(bottom = chrome.bottom)
                                         ) {
-                                            CueEditor(
-                                                vm, i, big = true,
-                                                stepMs = stepMs, onStepMs = { stepMs = it },
-                                                keepDuration = keepDuration, onKeepDuration = { keepDuration = it }
-                                            )
+                                            Box(Modifier.graphicsLayer { alpha = arrival.value }) {
+                                                CueEditor(
+                                                    vm, i, big = true,
+                                                    stepMs = stepMs, onStepMs = { stepMs = it },
+                                                    keepDuration = keepDuration, onKeepDuration = { keepDuration = it }
+                                                )
+                                            }
                                             if (roomy) {
                                                 Spacer(Modifier.height(20.dp))
                                                 EditorToolsCard(toolsOf(false))
@@ -548,7 +572,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     )
                                 }
                                 LazyColumn(
-                                    Modifier.weight(1f).fillMaxWidth().imePadding(),
+                                    Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f }.imePadding(),
                                     state = listState,
                                     contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
                                 ) {
@@ -906,7 +930,7 @@ private fun EditorBar(
                     title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else Words.apart(ed.name),
                     info = if (!hasLines) "لا أسطر بعد • ${Words.ltr(ed.format.title)}" else "${Words.ltr(ed.format.title)} • ${Words.lines(ed.cues.size)} • ترميز الحفظ ${Words.ltr(ed.saveEnc.title.replace(" مع ", " + "))}",
                     status = listOf(
-                        EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName ?: "فيديو" else "بلا فيديو", hasVideo),
+                        EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName?.let { Words.file(it) } ?: "فيديو" else "بلا فيديو", hasVideo),
                         EditorToolStatus(AppIcons.Image, if (hasPics) (if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else "مجلد صور") else "بلا صور", hasPics),
                         EditorToolStatus(AppIcons.Save, if (ed.dirty) "غير محفوظ" else if (ed.uri != null) "محفوظ" else "لم يُحفظ بعد", !ed.dirty && ed.uri != null)
                     ),
@@ -1095,7 +1119,7 @@ private fun CueMeta(i: Int, e: com.abdulrahman.hardsubocr.core.SubEntry, flags: 
             style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f)
         )
         if (short && flags.isNotEmpty()) {
-            Icon(Icons.Filled.Warning, flags.first().label, Modifier.size(13.dp), tint = Amber)
+            Icon(Icons.Filled.Warning, flags.first().label, Modifier.size(13.dp), tint = Amber.ink)
             Spacer(Modifier.width(6.dp))
         }
         Text(Words.seconds(e.endMs - e.startMs), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
@@ -1113,9 +1137,9 @@ private fun CueFlags(flags: Set<SubEdit.Flag>, modifier: Modifier = Modifier) {
                 Modifier.background(Amber.copy(alpha = 0.15f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Filled.Warning, null, Modifier.size(12.dp), tint = Amber)
+                Icon(Icons.Filled.Warning, null, Modifier.size(12.dp), tint = Amber.ink)
                 Spacer(Modifier.width(4.dp))
-                Text(f.label, color = Amber, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(f.label, color = Amber.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -1232,6 +1256,10 @@ private fun CueEditor(
     val longLine = lengths.any { it > SubEdit.MAX_LINE_LENGTH }
     val badDur = durMs < SubEdit.MIN_DISPLAY_MS || durMs > SubEdit.MAX_DISPLAY_MS
     val multiLine = field.text.contains('\n')
+    // 3.0.55: its text first, then the rest a part a frame, while the card is still opening: all of it in one frame held the
+    // screen for several
+    var made by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) { while (made < 3) { androidx.compose.runtime.withFrameNanos { }; made++ } }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (big) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1247,13 +1275,12 @@ private fun CueEditor(
         else if (big && ed.imagesFolder != null) DetailNoPicture(linked = true)
         if (!big) CueMeta(i, cue.e, ed.flags(i))
         val mappedHit = CueTextEdit.mapFindHit(ed.findHit, i, cue.e.text)
-        OutlinedTextField(
+        LineField(
             field,
             { v ->
                 field = v
                 ed.setText(i, CueTextEdit.fromEditable(v.text, hadEmbedding))
             },
-            modifier = Modifier.fillMaxWidth(),
             // match of find & replace lit in place
             visualTransformation = findHighlight(mappedHit, i, field.text, scheme.primary.copy(alpha = 0.32f)),
             // Natural content direction in the editing field so cursor & Backspace always match visual text order
@@ -1262,11 +1289,7 @@ private fun CueEditor(
                 textDirection = TextDirection.Content,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Start,
                 fontSize = if (big) 18.sp else 16.5.sp
-            ),
-            minLines = 1,
-            maxLines = 4,
-            shape = RoundedCornerShape(15.dp),
-            keyboardOptions = KeyboardOptions.Default
+            )
         )
 
         // Live Subtitle Edit telemetry (CPS + per-line character lengths) & smart Auto-Break / Unbreak
@@ -1334,6 +1357,7 @@ private fun CueEditor(
             )
         }
         // 3.0.54: beside the list they share one line: the times and the actions come up into view on a phone on its side
+        if (made < 1) return@Column
         val lines: List<@Composable () -> Unit> = if (big) listOf({ measures(); Spacer(Modifier.width(8.dp)); steps() }) else listOf(measures, steps)
         lines.forEach { line ->
             Row(
@@ -1395,7 +1419,7 @@ private fun CueEditor(
                 Text(
                     "المدة",
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (badDur) Amber else scheme.onSurfaceVariant,
+                    color = if (badDur) Amber.ink else scheme.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.weight(1f))
@@ -1405,7 +1429,7 @@ private fun CueEditor(
                         Text(
                             Words.seconds(durMs, 3),
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold, textDirection = TextDirection.Rtl),
-                            color = if (badDur) Amber else scheme.onSurface,
+                            color = if (badDur) Amber.ink else scheme.onSurface,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { editTimeDialog = true }
@@ -1416,11 +1440,13 @@ private fun CueEditor(
                 }
             }
         }
+        if (made < 2) return@Column
         if (big) BoxWithConstraints(Modifier.fillMaxWidth()) {
             val third = maxWidth >= 500.dp
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { span(third); if (!third) durationBar() }
         } else { span(false); durationBar() }
 
+        if (made < 3) return@Column
         if (pic != null && (pic.startMs != cue.e.startMs || pic.endMs != cue.e.endMs)) {
             LiquidButton(onClick = { ed.timesFromPicture(i) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                 Icon(AppIcons.Sync, null, Modifier.size(18.dp))
@@ -1507,6 +1533,35 @@ private fun CueEditor(
     }
 }
 
+/**
+ * 3.0.55: the field a line's text is edited in: the outline and the room of Material's outlined field, without its label's
+ * machinery — a third of what opening a line cost.
+ */
+@Composable
+private fun LineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, visualTransformation: androidx.compose.ui.text.input.VisualTransformation, textStyle: androidx.compose.ui.text.TextStyle) {
+    val scheme = MaterialTheme.colorScheme
+    val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by touches.collectIsFocusedAsState()
+    val edge by animateColorAsState(if (focused) scheme.primary else scheme.outline, Motion.quick(), label = "lineField")
+    val shape = RoundedCornerShape(15.dp)
+    androidx.compose.foundation.text.BasicTextField(
+        value, onChange,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        textStyle = textStyle.copy(color = scheme.onSurface),
+        visualTransformation = visualTransformation,
+        interactionSource = touches,
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
+        minLines = 1,
+        maxLines = 4,
+        decorationBox = { text ->
+            Box(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, edge, shape).padding(16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) { text() }
+        }
+    )
+}
+
 @Composable
 private fun CueMetricPill(text: String, warn: Boolean) {
     val scheme = MaterialTheme.colorScheme
@@ -1514,7 +1569,7 @@ private fun CueMetricPill(text: String, warn: Boolean) {
         text,
         fontSize = 11.sp,
         fontWeight = if (warn) FontWeight.Bold else FontWeight.Medium,
-        color = if (warn) Amber else scheme.onSurfaceVariant,
+        color = if (warn) Amber.ink else scheme.onSurfaceVariant,
         maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -1583,7 +1638,7 @@ private fun CueTimeCard(
             .padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = if (warn) Amber else scheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = if (warn) Amber.ink else scheme.onSurfaceVariant)
         Spacer(Modifier.height(1.dp))
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1594,7 +1649,7 @@ private fun CueTimeCard(
                         fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold,
                         textDirection = if (rtl) TextDirection.Rtl else TextDirection.Ltr
                     ),
-                    color = if (warn) Amber else scheme.onSurface,
+                    color = if (warn) Amber.ink else scheme.onSurface,
                     maxLines = 1,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
