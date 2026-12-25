@@ -42,9 +42,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.AwaitPointerEventScope
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -88,8 +85,6 @@ import kotlinx.coroutines.launch
 interface NearFrames {
     /** Why there are none to be had on this device. */
     val failed: String?
-    /** How many there is room for. */
-    val most: Int get() = 260
     /** All that are here, in order. */
     val shots: List<Reel.Shot<ImageBitmap>>
     fun at(us: Long): Reel.Shot<ImageBitmap>?
@@ -136,11 +131,7 @@ class TimeHand(
     /** How far (px) the playhead still is from its place, on its way there. */
     private val lag = Animatable(0f)
 
-    /** Where the whole video lies, and where the few seconds do: from where, and how wide (px, from the left of what the finger is on). */
-    private var wholeAt = 0f
-    private var wholeWide = 1f
-    private var fewAt = 0f
-    private var fewWide = 1f
+    private var width = 1f
     private var density = 1f
     private var fingerX = 0f
     private var anchorX = 0f
@@ -193,34 +184,26 @@ class TimeHand(
 
     // ------------------------------------------------------------------ places on the strip
 
-    private fun onWhole(us: Long) = wholeAt + if (length <= 0) 0f else (us.toDouble() / length * wholeWide).toFloat().coerceIn(0f, wholeWide)
-    private fun onFine(us: Long) = fewAt + ((us - from).toDouble() / span * fewWide).toFloat()
+    private fun onWhole(us: Long) = if (length <= 0) 0f else (us.toDouble() / length * width).toFloat().coerceIn(0f, width)
+    private fun onFine(us: Long) = ((us - from).toDouble() / span * width).toFloat()
     /** The playhead's place (px). */
     fun x(): Float {
         val t = now
         val z = open.value
         val a = onWhole(t)
-        val left = wholeAt + (fewAt - wholeAt) * z
-        val right = wholeAt + wholeWide + (fewAt + fewWide - wholeAt - wholeWide) * z
-        return ((if (z <= 0f) a else a + (onFine(t).coerceIn(fewAt, fewAt + fewWide) - a) * z) + lag.value).coerceIn(minOf(left, right), maxOf(left, right))
+        return ((if (z <= 0f) a else a + (onFine(t).coerceIn(0f, width) - a) * z) + lag.value).coerceIn(0f, width)
     }
 
-    /** The strip is one place, open or not: from its left edge, [widthPx] wide. */
-    fun laidOut(widthPx: Float, density: Float) = laidOut(0f, widthPx, 0f, widthPx, density)
-
-    fun laidOut(wholeAt: Float, wholeWide: Float, fewAt: Float, fewWide: Float, density: Float) {
+    fun laidOut(widthPx: Float, density: Float) {
         this.density = density
-        this.wholeAt = wholeAt
-        this.wholeWide = wholeWide.coerceAtLeast(1f)
-        this.fewAt = fewAt
-        if (fewWide == this.fewWide) return
-        this.fewWide = fewWide.coerceAtLeast(1f)
+        if (widthPx == width) return
+        width = widthPx.coerceAtLeast(1f)
         if (fine) { span = fineSpan(); from = (now - span / 2).coerceIn(0, (length - span).coerceAtLeast(0)) }
     }
 
-    /** A frame every 5 dp, about three seconds on a phone; a wider strip shows no more of them than there is room for with some on either side. */
-    private fun fineSpan(): Long = (minOf(fewWide / (5f * density), (frames?.most ?: 260) / 1.35f) * frame).toLong().coerceIn(400_000L, maxOf(400_000L, length / 2))
-    private fun perPx() = if (fine) span.toDouble() / fewWide else length.toDouble() / wholeWide
+    /** A frame every 5 dp: about three seconds on a phone. */
+    private fun fineSpan(): Long = (width / (5f * density) * frame).toLong().coerceIn(400_000L, maxOf(400_000L, length / 2))
+    private fun perPx() = (if (fine) span else length).toDouble() / width
 
     // ------------------------------------------------------------------ the finger
 
@@ -237,7 +220,6 @@ class TimeHand(
         put = t
         held = true
         moved = false
-        goes = fine
         fingerX = x; anchorX = x; enteredX = x
         toLeft = false; toRight = false
         if (abs(x - px) <= 24f * density) {
@@ -245,7 +227,7 @@ class TimeHand(
             anchorUs = t.toDouble()
             keep(t)
         } else {
-            anchorUs = (if (fine) from + (x - fewAt) * perPx() else (x - wholeAt) * perPx()).coerceIn(0.0, length.toDouble())
+            anchorUs = ((if (fine) from else 0L) + x * perPx()).coerceIn(0.0, length.toDouble())
             moved = true
             place(anchorUs)
             slideFrom(px)
@@ -262,15 +244,9 @@ class TimeHand(
         }
     }
 
-    /** The finger has set off: it goes with it from then on. */
-    private var goes = false
-
     fun move(x: Float, atMs: Long) {
         if (!held) return
         ms = atMs
-        // the way it made before it was known to go: the playhead is seen to come after it, not to jump
-        val behind = if (goes) Float.NaN else x()
-        goes = true
         if (x < enteredX - 8f * density) toLeft = true
         if (x > enteredX + 8f * density) toRight = true
         fingerX = x
@@ -280,7 +256,6 @@ class TimeHand(
         // past an end the finger pulls nothing: turned back, it moves at once
         if (c != t) { anchorUs = c; anchorX = x }
         place(c)
-        if (!behind.isNaN()) slideFrom(behind)
     }
 
     private fun place(us: Double) {
@@ -289,17 +264,13 @@ class TimeHand(
         put = t
         val p = player
         if (!fine) {
-            asked = -1
             if (p != null) { if (p.loaded) p.seek(t / 1_000_000.0, exact = false) } else still(t)
         } else if (changed) {
             if (ms - feltAt > 28) { feltAt = ms; felt(false) }
             near()
-            // this phone has no second decoder to give: the player itself goes along, one frame after another, as fast as it can
-            if (alone) { if (p != null) { if (p.loaded) p.seek(on / 1_000_000.0) } else still(on) }
         }
     }
     private var feltAt = 0L
-    private val alone: Boolean get() = frames == null || frames.failed != null
 
     /** Notes which frame is under the playhead; true when it is another than before. */
     private fun keep(t: Long): Boolean {
@@ -319,46 +290,21 @@ class TimeHand(
     /** The finger rests: the frames about it are fetched, before it is known whether it will stay. */
     fun rests() { if (held && !fine && length > 0) { val s = fineSpan(); frames?.want(now, now - s / 3, now + s / 2) } }
 
-    /** It stayed, at [x]: the strip opens up around the playhead. */
-    fun opens(x: Float) {
+    /** It stayed: the strip opens up around the playhead. */
+    fun opens() {
         if (!held || fine || length <= 0) return
         val t = now
         span = fineSpan()
         // around the playhead where it is, with some room on both sides of it
-        val px = ((onWhole(t) - fewAt) / fewWide).coerceIn(0.15f, 0.85f)
-        from = (t - (px * span).toLong()).coerceIn(0, (length - span).coerceAtLeast(0))
+        val px = onWhole(t).coerceIn(width * 0.15f, width * 0.85f)
+        from = (t - (px / width * span).toLong()).coerceIn(0, (length - span).coerceAtLeast(0))
         fine = true
-        goes = true
-        fingerX = x
-        anchorUs = t.toDouble(); anchorX = x; enteredX = x
+        anchorUs = t.toDouble(); anchorX = fingerX; enteredX = fingerX
         toLeft = false; toRight = false
         felt(true)
         near()
         scope.launch { open.animateTo(1f, spring(dampingRatio = 1f, stiffness = 340f)) }
     }
-
-    /** A finger rests on the picture itself: the frames about where the video is are fetched, in case it stays. */
-    fun mayHold() { if (!held && length > 0) { val s = fineSpan(); frames?.want(now, now - s / 3, now + s / 2) } }
-
-    /**
-     * It stayed on the picture, at [x]: the few seconds open up around where the video is, and the finger goes over them from
-     * there, as far for a frame as on the strip.
-     */
-    fun holds(x: Float, atMs: Long) {
-        if (length <= 0) return
-        ms = atMs
-        closing?.cancel()
-        val p = player
-        resume = p != null && p.loaded && !p.paused
-        if (resume) p?.pause()
-        put = shot(now)?.us ?: now
-        keep(put)
-        held = true; moved = false; goes = true
-        if (fine) { fingerX = x; anchorX = x; enteredX = x; anchorUs = put.toDouble(); toLeft = false; toRight = false; near(); felt(true) } else opens(x)
-    }
-
-    /** The finger rests on its way over the whole video: the picture is that very frame, no longer the key frame near it. */
-    fun waits() { if (held && !fine && moved) player?.let { if (it.loaded) { asked = now; it.seek(now / 1_000_000.0, passing = true) } } }
 
     /** Held still on a frame: the player shows it at its full size. */
     fun looksAt() { if (held && fine) shot(now)?.let { if (asked != it.us || player?.settled != true) ask(it.us) } }
@@ -369,8 +315,8 @@ class TimeHand(
         val zone = 40f * density
         val px = onFine(now)
         val push = when {
-            toRight && px > fewAt + fewWide - zone -> ((px - (fewAt + fewWide - zone)) / zone).coerceIn(0f, 1f)
-            toLeft && px < fewAt + zone -> -((fewAt + zone - px) / zone).coerceIn(0f, 1f)
+            toRight && px > width - zone -> ((px - (width - zone)) / zone).coerceIn(0f, 1f)
+            toLeft && px < zone -> -((zone - px) / zone).coerceIn(0f, 1f)
             else -> 0f
         }
         if (push == 0f) return
@@ -394,12 +340,11 @@ class TimeHand(
             val px = x()
             val t = (if (slipped) was else now).let { shot(it)?.us ?: it }
             keep(t); put = t
-            ask(t)
             slideFrom(px)
+            ask(t)
             closes(1_500)
         } else {
-            // (looked at already as the finger rested, it is there, or on its way)
-            if (moved) { if (asked != now) ask(now) } else put = -1
+            if (moved) ask(now) else put = -1
             if (resume) player?.togglePause()
         }
         resume = false
@@ -446,20 +391,15 @@ class TimeHand(
     fun goTo(us: Long) {
         if (length <= 0) return
         val px = x()
-        val t = us.coerceIn(0, (length - frame).coerceAtLeast(0)).let { w ->
-            // the player goes to the first frame that is not before it (by more than 5 ms): the one out of memory is to be the same
-            val s = shot(w)
-            if (s != null && w - s.us > 5_000) frames?.beside(w + 1_000, true)?.us ?: w else w
-        }
+        val t = us.coerceIn(0, (length - frame).coerceAtLeast(0))
         put = t
-        // (asked for before anything else: the hand is let go once the player stands still, and it still does)
-        ask(t)
         if (fine) {
             if (t < from || t > from + span) from = (t - span / 2).coerceIn(0, (length - span).coerceAtLeast(0))
             near()
             closes(1_500)
         }
         slideFrom(px)
+        ask(t)
     }
 
     /** The player has opened the video: what the hand asked for meanwhile is asked for now. */
@@ -481,92 +421,9 @@ class TimeHand(
     fun plays() { if (!held) { closing?.cancel(); if (fine) closes(0); put = -1; frames?.rest() } }
 }
 
-/** How long a finger stays before the frames there are fetched, for it may stay longer (ms). */
+/** How long a finger stays in one place before the frames there are fetched, and before the strip opens up (ms). */
 private const val RESTS = 110L
-/** What a finger did while the screen's thread was busy is told this much later at most: two of the screen's frames (ms). */
-private const val LATE = 34L
-/** How long it rests before the frame it is on is looked at: over the whole video, and with the strip open (ms). */
-private const val WAITS = 240L
-private const val LOOKS = 300L
-
-/**
- * A finger on the time ([takes]: whether what is there is the time's). It means one of two things, and which is settled once:
- *
- * - it stays where it came down, for as long as the phone's own long press takes: the few seconds open up, and it goes over
- *   them frame by frame;
- * - it sets off before that: it is on its way over the whole video, until it lifts. It may stop and go on as it likes: the
- *   strip does not open under it any more. (3.0.55 counted from wherever it last stood still, 0.3 s: a quick way to a far
- *   place, with a halt in it or on a busy screen, was at times taken for a long press.)
- */
-internal suspend fun androidx.compose.ui.input.pointer.PointerInputScope.fingerOnTime(hand: TimeHand, takes: (Offset) -> Boolean) = awaitEachGesture {
-    val down = awaitFirstDown()
-    if (!takes(down.position)) return@awaitEachGesture
-    down.consume()
-    hand.down(down.position.x, down.uptimeMillis)
-    var now = down.uptimeMillis
-    try {
-        var x = down.position.x
-        if (!hand.fine) {
-            when (meant(down, rests = { hand.rests() }) { now = it.uptimeMillis; x = it.position.x }) {
-                Means.LIFTS -> return@awaitEachGesture
-                Means.STAYS -> hand.opens(x)
-                // (a second finger beside it means nothing here)
-                Means.GOES, Means.MORE -> hand.move(x, now)
-            }
-        }
-        follow(hand, down.id, x, now) { now = it }
-    } finally {
-        // taken from it too (a call comes in, the screen is left), the finger is off it
-        hand.up(now)
-    }
-}
-
-/** What a finger that came down means: it stays, for as long as a long press takes; it sets off before that; it lifts; or another comes down beside it. */
-internal enum class Means { STAYS, GOES, LIFTS, MORE }
-
-/** What the finger of [down] means. [rests]: called once it has not moved for [after] ms, for it may stay; [told]: everything it does meanwhile. */
-internal suspend fun AwaitPointerEventScope.meant(down: PointerInputChange, after: Long = RESTS, rests: () -> Unit = {}, told: (PointerInputChange) -> Unit): Means {
-    val slop = viewConfiguration.touchSlop
-    val hold = (viewConfiguration.longPressTimeoutMillis - LATE).coerceAtLeast(after + 1)
-    /** How long it has been down, as far as is known. */
-    var t = 0L
-    var rested = false
-    while (true) {
-        if (!rested && t >= after) { rested = true; rests() }
-        if (t >= hold) return Means.STAYS
-        val until = if (rested) hold else after
-        val ev = withTimeoutOrNull(until - t) { awaitPointerEvent() }
-            // the time is up by the clock; what the finger did before that may still be on its way here
-            ?: (if (rested) withTimeoutOrNull(LATE) { awaitPointerEvent() } else null)
-        if (ev == null) { t = until; continue }
-        val c = ev.changes.firstOrNull { it.id == down.id } ?: return Means.LIFTS
-        told(c)
-        if (!c.pressed) return Means.LIFTS
-        if (ev.changes.any { it.id != down.id && it.pressed }) return Means.MORE
-        if ((c.position - down.position).getDistance() > slop) { c.consume(); return Means.GOES }
-        t = maxOf(t, c.uptimeMillis - down.uptimeMillis)
-    }
-}
-
-/** The finger [id] leads the playhead until it lifts; resting, the frame it is on is looked at. */
-internal suspend fun AwaitPointerEventScope.follow(hand: TimeHand, id: PointerId, from: Float, since: Long, told: (Long) -> Unit) {
-    val still = 1.75f * density
-    var at = from
-    var stood = since
-    var now = since
-    var looked = false
-    while (true) {
-        val left = stood + (if (hand.fine) LOOKS else WAITS) - now
-        val ev = if (looked) awaitPointerEvent() else if (left <= 0) null else withTimeoutOrNull(left) { awaitPointerEvent() }
-        if (ev == null) { looked = true; if (hand.fine) hand.looksAt() else hand.waits(); continue }
-        val c = ev.changes.firstOrNull { it.id == id } ?: return
-        now = c.uptimeMillis
-        told(now)
-        if (!c.pressed) return
-        if (abs(c.position.x - at) > still) { at = c.position.x; stood = now; looked = false }
-        if (c.position.x != c.previousPosition.x) { c.consume(); hand.move(c.position.x, now) }
-    }
-}
+private const val STAYS = 300L
 
 /**
  * The strip: [pictures] of the whole video, evenly spread (null: not here yet), or the frames of a few seconds; the playhead
@@ -588,7 +445,12 @@ fun TimeStrip(hand: TimeHand, pictures: List<Bitmap?>, modifier: Modifier = Modi
     val measurer = rememberTextMeasurer(24)
     val second by remember(hand) { derivedStateOf { hand.now / 1_000_000 } }
     val label = TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-    FlowsOn(hand)
+    // at an end of the strip the video goes on by itself, a little every frame of the screen
+    LaunchedEffect(hand.held && hand.fine) {
+        if (!hand.held || !hand.fine) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) withFrameNanos { t -> hand.flows(((t - last) / 1e9f).coerceAtMost(0.05f), t / 1_000_000); last = t }
+    }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Spacer(
             modifier
@@ -603,7 +465,45 @@ fun TimeStrip(hand: TimeHand, pictures: List<Bitmap?>, modifier: Modifier = Modi
                     progressBarRangeInfo = ProgressBarRangeInfo(second.toFloat().coerceIn(0f, whole), 0f..whole)
                     setProgress { hand.goTo((it * 1e6).toLong()); true }
                 }
-                .pointerInput(hand) { fingerOnTime(hand) { hand.laidOut(size.width.toFloat(), density); true } }
+                .pointerInput(hand) {
+                    val still = 3.5f * density
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        hand.laidOut(size.width.toFloat(), density)
+                        hand.down(down.position.x, down.uptimeMillis)
+                        // where the finger rests, and since when
+                        var at = down.position
+                        var since = down.uptimeMillis
+                        var now = since
+                        var rested = false
+                        var stayed = false
+                        try {
+                            while (true) {
+                                val wait = if (!rested) since + RESTS - now else if (!stayed) since + STAYS - now else Long.MAX_VALUE
+                                val ev = if (wait == Long.MAX_VALUE) awaitPointerEvent() else if (wait <= 0) null else withTimeoutOrNull(wait) { awaitPointerEvent() }
+                                if (ev == null) {
+                                    // nothing moved: the finger is where it was
+                                    now = since + if (!rested) RESTS else STAYS
+                                    if (!rested) { rested = true; if (!hand.fine) hand.rests() }
+                                    else if (hand.fine) { stayed = true; hand.looksAt() }
+                                    // open now; resting on, the finger looks at the frame it is on
+                                    else { hand.opens(); since = now; rested = false }
+                                    continue
+                                }
+                                val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                now = c.uptimeMillis
+                                if (!c.pressed) break
+                                // the strip opened: from there on a rest is a look at the frame
+                                if (abs(c.position.x - at.x) > (if (hand.fine) still / 2 else still)) { at = c.position; since = now; rested = false; stayed = false }
+                                if (c.position.x != c.previousPosition.x) { c.consume(); hand.move(c.position.x, now) }
+                            }
+                        } finally {
+                            // taken from it too (a call comes in, the screen is left), the finger is off it
+                            hand.up(now)
+                        }
+                    }
+                }
                 .drawWithCache {
                     val box = Rect(0f, HEAD.toPx(), size.width, HEAD.toPx() + high.toPx())
                     val shape = Path().apply { addRoundRect(RoundRect(box, CornerRadius(12.dp.toPx()))) }
@@ -637,16 +537,6 @@ fun TimeStrip(hand: TimeHand, pictures: List<Bitmap?>, modifier: Modifier = Modi
     }
 }
 
-/** At an end of the open strip the video goes on by itself, a little every frame of the screen. */
-@Composable
-internal fun FlowsOn(hand: TimeHand) {
-    LaunchedEffect(hand, hand.held && hand.fine) {
-        if (!hand.held || !hand.fine) return@LaunchedEffect
-        var last = withFrameNanos { it }
-        while (true) withFrameNanos { t -> hand.flows(((t - last) / 1e9f).coerceAtMost(0.05f), t / 1_000_000); last = t }
-    }
-}
-
 /** Room above and below the strip for the playhead's ends. */
 private val HEAD = 7.dp
 
@@ -670,7 +560,8 @@ private inline fun DrawScope.film(images: List<ImageBitmap?>, box: Rect, alpha: 
 }
 
 /** The few seconds: a frame for every stretch of them, the one in its middle; until it is here, the whole video's picture there, dimmed. */
-internal fun DrawScope.frames(hand: TimeHand, images: List<ImageBitmap?>, box: Rect, alpha: Float, n: Int = images.size.coerceAtLeast(4)) {
+private fun DrawScope.frames(hand: TimeHand, images: List<ImageBitmap?>, box: Rect, alpha: Float) {
+    val n = images.size.coerceAtLeast(4)
     val each = (hand.span / n).coerceAtLeast(1)
     var k = hand.from / each
     while (k * each < hand.from + hand.span) {
@@ -685,7 +576,7 @@ internal fun DrawScope.frames(hand: TimeHand, images: List<ImageBitmap?>, box: R
 }
 
 /** The marks of the frames: their lines and pens, kept from one drawing to the next. */
-internal class Marks(d: androidx.compose.ui.unit.Density) {
+private class Marks(d: androidx.compose.ui.unit.Density) {
     private var lines = FloatArray(1024)
     private var n = 0
     private val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeCap = android.graphics.Paint.Cap.ROUND; strokeWidth = with(d) { 1.2.dp.toPx() }; color = -1 }
@@ -703,7 +594,7 @@ internal class Marks(d: androidx.compose.ui.unit.Density) {
 }
 
 /** A mark for every frame, a taller one for every second with its time over it. */
-internal fun DrawScope.ruler(hand: TimeHand, box: Rect, alpha: Float, marks: Marks, measurer: TextMeasurer, style: TextStyle) {
+private fun DrawScope.ruler(hand: TimeHand, box: Rect, alpha: Float, marks: Marks, measurer: TextMeasurer, style: TextStyle) {
     val deep = 26.dp.toPx()
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f * alpha)), box.bottom - deep, box.bottom), Offset(0f, box.bottom - deep), Size(box.width, deep))
     val a = hand.from
@@ -740,16 +631,16 @@ internal fun DrawScope.ruler(hand: TimeHand, box: Rect, alpha: Float, marks: Mar
 }
 
 /** A line across the strip and a knob at its head, as the seek bar's; both a little larger under a finger. */
-internal fun DrawScope.playhead(x: Float, box: Rect, grown: Float, core: Color, seen: Float = 1f) {
+private fun DrawScope.playhead(x: Float, box: Rect, grown: Float, core: Color) {
     val r = (6.2.dp + 2.dp * grown).toPx()
     val cy = box.top
     val c = x.coerceIn(r * 0.6f, size.width - r * 0.6f)
     val foot = box.bottom + 3.dp.toPx()
     val w = (2.6.dp + 0.8.dp * grown).toPx()
-    drawLine(Color.Black.copy(alpha = 0.45f * seen), Offset(c, cy), Offset(c, foot), w + 2.4.dp.toPx(), StrokeCap.Round)
-    if (grown > 0.01f) drawCircle(Brush.radialGradient(listOf(core.copy(alpha = 0.38f * grown * seen), Color.Transparent), Offset(c, cy), r * 2.6f), r * 2.6f, Offset(c, cy))
-    drawLine(Color.White.copy(alpha = seen), Offset(c, cy), Offset(c, foot), w, StrokeCap.Round)
-    drawCircle(Color.Black.copy(alpha = 0.32f * seen), r + 1.2.dp.toPx(), Offset(c, cy + 0.8.dp.toPx()))
-    drawCircle(Brush.verticalGradient(listOf(Color.White.copy(alpha = seen), Color(0xFFE7ECF4).copy(alpha = seen)), cy - r, cy + r), r, Offset(c, cy))
-    drawCircle(core.copy(alpha = seen), r * 0.42f, Offset(c, cy))
+    drawLine(Color.Black.copy(alpha = 0.45f), Offset(c, cy), Offset(c, foot), w + 2.4.dp.toPx(), StrokeCap.Round)
+    if (grown > 0.01f) drawCircle(Brush.radialGradient(listOf(core.copy(alpha = 0.38f * grown), Color.Transparent), Offset(c, cy), r * 2.6f), r * 2.6f, Offset(c, cy))
+    drawLine(Color.White, Offset(c, cy), Offset(c, foot), w, StrokeCap.Round)
+    drawCircle(Color.Black.copy(alpha = 0.32f), r + 1.2.dp.toPx(), Offset(c, cy + 0.8.dp.toPx()))
+    drawCircle(Brush.verticalGradient(listOf(Color.White, Color(0xFFE7ECF4)), cy - r, cy + r), r, Offset(c, cy))
+    drawCircle(core, r * 0.42f, Offset(c, cy))
 }

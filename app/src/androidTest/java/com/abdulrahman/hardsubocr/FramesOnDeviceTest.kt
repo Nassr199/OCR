@@ -168,8 +168,9 @@ class FramesOnDeviceTest {
     /** 3.0.56: the engine's card opened by a hand that did not wait: a moment after the app is on the screen. */
     @Test fun theEngineCardAtOnce() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
-        for (after in longArrayOf(1_200, 2_500)) ActivityScenario.launch(ComponentActivity::class.java).use {
+        for (after in longArrayOf(600, 1_500, 3_000)) ActivityScenario.launch(ComponentActivity::class.java).use {
             InFront.put(TAG, auto) { act = it }
+            frames.clear()
             val thread = HandlerThread("frames").apply { start() }
             val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
                 frames += longArrayOf(
@@ -187,6 +188,9 @@ class FramesOnDeviceTest {
             }
             val t = SystemClock.uptimeMillis()
             while (at("محرك القراءة") == null && SystemClock.uptimeMillis() - t < 30_000) Thread.sleep(20)
+            // the app's first picture is on the screen (this machine takes seconds for it): a hand comes after that
+            while (frames.size < 2 && SystemClock.uptimeMillis() - t < 60_000) Thread.sleep(10)
+            Log.i(TAG, "the first picture ${SystemClock.uptimeMillis() - t} ms after the start")
             Thread.sleep(after)
             way("$after ms after the start: the engine card") { tap("محرك القراءة") }
             way("    and closed") { tap("محرك القراءة") }
