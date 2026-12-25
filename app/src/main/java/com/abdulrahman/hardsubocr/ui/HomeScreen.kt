@@ -100,6 +100,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import kotlinx.coroutines.flow.collectLatest
@@ -744,8 +745,7 @@ private fun SourceCard(
             }
             SourceMode.VIDEO -> {
                 val v = vm.video
-                PathChip(v?.name?.let { Words.file(it) } ?: "لم يتم اختيار فيديو", empty = v == null)
-                vm.videoInfo?.let { Hint(Words.ltr(it.label), Modifier.padding(top = 4.dp)) }
+                if (v == null) PathChip("لم يتم اختيار فيديو", empty = true) else FilmTile(Words.file(v.name), vm.videoInfo)
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
                     LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Movie, "اختيار فيديو") }
@@ -788,6 +788,43 @@ private fun SourceCard(
         }
     }
 }
+
+/**
+ * 3.0.56: the film chosen: its name, and under it what is known of it, each thing by itself: the size of its picture, its frames
+ * a second, how it is written, how long it is and how much room it takes. Their place is kept while they are read.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FilmTile(name: String, info: com.abdulrahman.hardsubocr.video.VideoInfo?) {
+    val scheme = MaterialTheme.colorScheme
+    val seen by androidx.compose.animation.core.animateFloatAsState(if (info != null) 1f else 0f, Motion.quick(), label = "filmFacts")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(scheme.surfaceContainerHighest, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 11.dp)
+    ) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(9.dp))
+        androidx.compose.foundation.layout.FlowRow(
+            Modifier.graphicsLayer { alpha = seen },
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val facts = if (info == null) listOf("1920×1080") else listOfNotNull(
+                info.shape, info.fps.ifEmpty { null }, info.codec.ifEmpty { null }, info.light,
+                if (info.durationUs > 0) Words.clock(info.durationUs / 1000) else null, if (info.size > 0) fileSize(info.size) else null
+            )
+            for (f in facts) Text(
+                Words.ltr(f), color = scheme.onSurfaceVariant, maxLines = 1,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                modifier = Modifier.background(scheme.onSurface.copy(alpha = 0.07f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
+    }
+}
+
+/** «1.42 GB», «716 MB»: thousands, as phones and sites count them. */
+private fun fileSize(b: Long): String = if (b >= 1_000_000_000) String.format(Locale.US, "%.2f GB", b / 1e9) else String.format(Locale.US, "%d MB", Math.round(b / 1e6).coerceAtLeast(1))
 
 @Composable
 private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, modifier: Modifier = Modifier) {

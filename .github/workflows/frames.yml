@@ -5,7 +5,8 @@ name: frames check
 # as text, for app/src/main/baseline-prof.txt. Runs on ui-shots with "[frames]" in the commit message; publishes to the
 # branch mpv-check-results; releases nothing.
 # "[region]" instead: the region screen on films of real pictures — a long one of high resolution opened, a finger on its time
-# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest). "[player]": the editor's player on them (PlayerOnDeviceTest).
+# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest). "[player]": the editor's player on them (PlayerOnDeviceTest),
+# with "[rest]" only what is drawn at rest and the time under a finger.
 on:
   push:
     branches: [ui-shots]
@@ -18,7 +19,7 @@ jobs:
       REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]')) && '1' || '0' }}
       # "[ways]": the player's settings measured against one another too
       WAYS: ${{ contains(github.event.head_commit.message, '[ways]') && '1' || '0' }}
-      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && 'PlayerOnDeviceTest' || '' }}
+      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest') || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -44,9 +45,15 @@ jobs:
           bash native/film/build_android.sh
       - name: Build the app and its test, not for debugging
         run: ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest
+      - name: The films made in an earlier run
+        if: env.REGION == '1'
+        uses: actions/cache@v4
+        with:
+          path: films
+          key: films-${{ env.REGION_TESTS && 'player' || 'all' }}-${{ hashFiles('tools/films.sh', 'tools/says120.py', 'bench/rust/*.ass') }}
       - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
         if: env.REGION == '1'
-        run: bash tools/films.sh
+        run: ls films/talk.mp4 2>/dev/null || bash tools/films.sh
       - name: Run on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
