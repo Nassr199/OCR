@@ -35,7 +35,7 @@ find() { # brought into the middle of the screen first, by drawing the page up
 shot() { adb exec-out screencap -p > "frames/release_$1.png"; echo "$(date -u +%H:%M:%S) shot $1 $(stat -c %s frames/release_$1.png) front: $(adb shell dumpsys activity activities | grep -a -m1 topResumedActivity | grep -ao 'com[^ ]*')"; }
 
 adb logcat -G 16M
-adb push films/long4k.mp4 /sdcard/Movies/long4k.mp4 | tail -1
+
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
 sleep 20
 NEW=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$NEW"
@@ -44,21 +44,18 @@ tap "لاحقًا" 5 10; shot 02_home
 find "اكتشاف تلقائي" 4; shot 03_video
 find "=اختيار فيديو" 8; shot 04_picker
 tap "clip_subs" 8; shot 05_chosen
-find "=منطقة الترجمة" 1; shot 06_region_at_once; sleep 10; shot 07_region
-p=$(at "الوقت في الفيديو"); echo "strip $p"
-if [ -n "$p" ]; then set -- $p; adb shell input swipe $1 $2 $1 $2 5000 & sleep 3; shot 08_held; wait $!; sleep 4; shot 09_after; adb shell input swipe $1 $2 900 $2 1500; sleep 4; shot 10_moved; fi
-tap "=تم" 4; shot 11_done
-find "حفظ الصور فقط" 3; shot 12_only
-adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 2; tap "=اختيار مجلد" 6; shot 13_tree
-tap "Movies" 4; shot 14_movies; tap "USE THIS FOLDER" 4; tap "ALLOW" 5; shot 15_folder
-tap "=حفظ الصور" 6; shot 16_started; sleep 20; shot 17_going; sleep 40; shot 18_later; sleep 60; shot 19_end
-adb shell ls -R /sdcard/Movies | head -40 | tee frames/saved.txt
-tap "=الاستخراج" 4; adb shell input swipe 540 900 540 1900 400; sleep 2
-find "=اختيار فيديو" 8; tap "long4k" 8; shot 20_long
-find "=منطقة الترجمة" 1; shot 21_long_at_once; sleep 10; shot 22_long_region
-tap "=تم" 4; tap "=الإعدادات" 4; shot 23_settings
-# again from the beginning, as after a day: what was chosen is remembered
-adb shell am force-stop $P; sleep 3; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15; shot 24_again
+find "=حفظ الصور فقط" 3; shot 12_only
+adb shell input swipe 540 900 540 1900 300; adb shell input swipe 540 900 540 1900 300; sleep 2; tap "=اختيار مجلد" 6
+tap "Movies" 4; tap "USE THIS FOLDER" 4; tap "ALLOW" 5; shot 15_folder
+tap "=حفظ الصور" 4; shot 16_started; for k in 1 2 3 4 5 6; do sleep 12; shot 17_going_$k; done
+adb shell ls -R /sdcard/Movies | head -60 | tee frames/saved.txt
+# again, the text too: read by Google Lens over the network, if it lets this machine
+tap "=الاستخراج" 5; adb shell input swipe 540 900 540 1900 300; sleep 2; find "=استخراج كامل" 3; shot 30_full
+tap "=استخراج" 5; shot 31_started; for k in 1 2 3 4 5 6 7 8; do sleep 12; shot 32_going_$k; done
+adb shell ls -R /sdcard/Movies | grep -a "srt" | tee -a frames/saved.txt; for f in $(adb shell ls /sdcard/Movies | tr -d '\r' | grep srt); do adb shell cat "/sdcard/Movies/$f" > "frames/$f.txt"; done
+adb shell input swipe 540 900 540 1900 300; sleep 2; shot 33_result; tap "=التحرير" 6; shot 34_editor
+adb shell input swipe 540 1600 540 900 400; sleep 3; shot 35_editor_scrolled
+adb shell am force-stop $P; sleep 3; adb shell am start -W -n $P/.ui.MainActivity | grep TotalTime; sleep 15; shot 36_again
 adb shell dumpsys activity exit-info $P | grep -a -E "timestamp|reason=|description=" | head -40 > frames/exits.txt; cat frames/exits.txt
 adb logcat -b all -d > l.txt
 grep -a -E "am_anr|am_crash|am_kill|am_proc_died|F DEBUG|Fatal signal|FATAL EXCEPTION|AndroidRuntime: |ANR in|hardsubocr|OpenGLRenderer|ClassNotFound|NoSuchMethodError|UnsatisfiedLink" l.txt | cut -c1-260 | tail -3000 > frames/log.txt; wc -l frames/log.txt
