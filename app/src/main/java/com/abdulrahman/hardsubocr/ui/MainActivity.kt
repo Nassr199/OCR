@@ -474,7 +474,6 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
         for (t in composed.toList()) {
             androidx.compose.runtime.key(t) {
                 val shown = t == motion.to
-                val early = drawnOnce(shown)
                 // 3.0.33: the same chain of modifiers shown or hidden — only a flag in it changes. A chain that
                 // changed (semantics and touches added or taken off) drew the whole tab anew in the frame of
                 // the change: the most of that frame's work, the editor's long list above all.
@@ -482,7 +481,7 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
                     Modifier
                         .fillMaxSize()
                         .zIndex(if (shown) 2f else if (t == motion.from) 1f else 0f)
-                        .graphicsLayer { motion.place(this, t, early.value) }
+                        .graphicsLayer { motion.place(this, t) }
                         .then(HiddenElement(!shown))
                 ) {
                     CompositionLocalProvider(LocalTabShown provides shown) { content(t) }
@@ -526,8 +525,7 @@ private class TabMotion(first: Tab) {
     private fun enterOffset(p: Float) = way * 0.2f * (1f - Emphasized.transform(p))
     private fun enterAlpha(p: Float) = androidx.compose.animation.core.FastOutSlowInEasing.transform(((p - 0.08f) / 0.55f).coerceIn(0f, 1f))
 
-    /** [early]: the light one not shown is drawn in ([drawnOnce]). */
-    fun place(scope: androidx.compose.ui.graphics.GraphicsLayerScope, t: Tab, early: Float) = with(scope) {
+    fun place(scope: androidx.compose.ui.graphics.GraphicsLayerScope, t: Tab) = with(scope) {
         val p = progress.value
         onePicture(from != null && (t == to || t == from))
         when (t) {
@@ -541,7 +539,7 @@ private class TabMotion(first: Tab) {
                 translationX = (leaveAt + (-way * 0.2f - leaveAt) * e) * size.width
             }
             else -> {
-                alpha = early
+                alpha = 0f
                 translationX = 0f
             }
         }
