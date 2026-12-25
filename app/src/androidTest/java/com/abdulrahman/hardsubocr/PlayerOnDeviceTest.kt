@@ -101,6 +101,10 @@ class PlayerOnDeviceTest {
     private fun lib(p: MpvPlayer): MPVLib? = MpvPlayer::class.java.getDeclaredField("mpv").apply { isAccessible = true }.get(p) as? MPVLib
 
     private fun say(s: String) { Log.i(TAG, s) }
+
+    /** What mpv says of itself. */
+    private val heard = ConcurrentLinkedQueue<String>()
+    private fun said(vararg of: String) { for (l in heard.toList().filter { l -> of.any { it in l } }.distinct().take(8)) say("    mpv: $l") }
     private fun mid(l: List<Long>) = if (l.isEmpty()) -1 else l.sorted()[l.size / 2]
     private fun wait(ms: Long, until: () -> Boolean): Boolean { val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { if (until()) return true; Thread.sleep(20) }; return false }
 
@@ -163,6 +167,7 @@ class PlayerOnDeviceTest {
             val m = lib(p)!!
             val fps = m.getPropertyDouble("container-fps") ?: 24.0
             fun main(run: () -> Unit) = inst.runOnMainSync(run)
+            m.addLogObserver(object : MPVLib.LogObserver { override fun logMessage(prefix: String, level: Int, text: String) { heard += "$prefix: ${text.trim()}" } })
             // how long this device's sound is on its way, as it says itself
             runCatching {
                 val t = android.media.AudioTrack.Builder().setBufferSizeInBytes(52_920).setAudioFormat(android.media.AudioFormat.Builder().setEncoding(android.media.AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(44_100).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_STEREO).build()).build()
@@ -197,6 +202,7 @@ class PlayerOnDeviceTest {
                 say(String.format(Locale.US, "alone, %-26s first picture after %4d ms (%s) | the film stood still for %4d ms at most (%s) | pictures in the first half second %4.1f of %.0f",
                     name, mid(all.map { it.first }), all.joinToString(" ") { it.first.toString() }, mid(all.map { it.gap }), all.joinToString(" ") { "${it.gap} at ${it.at}" }, all.map { it.half }.average(), fps / 2))
                 say("    sound from picture (ms), every 0.05 s: " + (0 until 50).joinToString(" ") { k -> val v = all.mapNotNull { it.sync.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) })
+                said("underrun"); say("    ran dry ${heard.count { "underrun detected" in it }} times in $turns turns"); heard.clear()
                 // how far the film has gone by then, and how evenly: a stand is less than the time gone by, a jump is more
                 say("    the film has gone, ms (0.05 s, 0.1, 0.15 ...): " + (1 until 24).joinToString(" ") { k -> val v = all.mapNotNull { it.went.getOrNull(k) }; if (v.isEmpty()) "-" else "%.0f".format(Locale.US, v.sorted()[v.size / 2] * 1000) } + " | after 2.5 s: " + "%.0f".format(Locale.US, all.mapNotNull { it.went.getOrNull(50) }.sorted().let { if (it.isEmpty()) 0.0 else it[it.size / 2] * 1000 }))
                 if (sayAll) say("    pictures at: " + all.first().times.take(40).joinToString(" "))
@@ -234,27 +240,35 @@ class PlayerOnDeviceTest {
             lines("as it is")
             if (args.getString("ways") == "1") {
                 fun output(ao: String, vararg more: Pair<String, String>) {
+                    m.setPropertyString("ao", "null"); runCatching { m.command(arrayOf("ao-reload")) }
+                    Thread.sleep(700)
                     for ((k, v) in more) m.setPropertyString(k, v)
+                    heard.clear()
                     m.setPropertyString("ao", ao); runCatching { m.command(arrayOf("ao-reload")) }
                     Thread.sleep(1_500)
                     say("sound out by ${m.getPropertyString("current-ao")} ${more.joinToString { "${it.first}=${it.second}" }}")
+                    said("soft-buffer", "bufferSize", "BufferSizeInFrames", "device buffer", "latency")
                 }
-                m.setPropertyString("autosync", "30"); turns("autosync=30", 8, 900); lines("autosync=30"); m.setPropertyString("autosync", "0")
-                for (ms in listOf("250", "150", "100", "60")) {
-                    output("null"); output("opensles", "opensles-buffer-size-in-ms" to ms)
-                    turns("opensles $ms", 8, 900, sayAll = ms == "100")
-                    if (ms == "100") turns("opensles $ms, a long pause", 3, 6_000)
-                    lines("opensles $ms")
-                    if (ms == "100" || ms == "150") { m.setPropertyString("autosync", "10"); turns("opensles $ms, autosync=10", 8, 900); m.setPropertyString("autosync", "0") }
+                for (s in listOf("0.4", "0.6", "1.0")) {
+                    output("audiotrack", "audio-buffer" to s)
+                    turns("audiotrack, buffer $s", 8, 900, sayAll = s == "0.6"); lines("audiotrack, buffer $s")
+                    if (s == "0.6") {
+                        turns("audiotrack, buffer $s, long pause", 3, 6_000)
+                        m.setPropertyString("autosync", "10"); turns("audiotrack, buffer $s, autosync=10", 8, 900); m.setPropertyString("autosync", "0")
+                    }
+                }
+                for (ms in listOf("250", "100")) {
+                    output("opensles", "audio-buffer" to "0.2", "opensles-buffer-size-in-ms" to ms)
+                    turns("opensles $ms", 8, 900, sayAll = ms == "100"); lines("opensles $ms")
                 }
                 // and how evenly it plays on, by each
-                for (ao in listOf("opensles", "audiotrack")) {
-                    output("null"); output(ao, "opensles-buffer-size-in-ms" to "100")
+                for (ao in listOf("opensles" to "0.2", "audiotrack" to "0.6")) {
+                    output(ao.first, "audio-buffer" to ao.second)
                     main { p.seek(4.0) }; wait(10_000) { p.settled }; main { p.togglePause() }; wait(10_000) { p.position > 6 }
                     val d0 = m.getPropertyInt("frame-drop-count") ?: 0
                     pictures.clear(); Thread.sleep(8_000)
                     val g = pictures.toList().sorted().zipWithNext { a, b -> b - a }.sorted()
-                    say(String.format(Locale.US, "alone it plays by %s: %.1f pictures a second, between two the middle %d ms, p95 %d, longest %d, dropped %d", ao, g.size / 8.0, mid(g), g.getOrElse((g.size * 0.95).toInt()) { -1 }, g.lastOrNull() ?: -1, (m.getPropertyInt("frame-drop-count") ?: 0) - d0))
+                    say(String.format(Locale.US, "alone it plays by %s: %.1f pictures a second, between two the middle %d ms, p95 %d, longest %d, dropped %d", ao.first, g.size / 8.0, mid(g), g.getOrElse((g.size * 0.95).toInt()) { -1 }, g.lastOrNull() ?: -1, (m.getPropertyInt("frame-drop-count") ?: 0) - d0))
                     main { p.pause() }; Thread.sleep(300)
                 }
             }
