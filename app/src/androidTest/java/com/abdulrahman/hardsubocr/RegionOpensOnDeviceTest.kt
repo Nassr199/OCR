@@ -39,7 +39,7 @@ import kotlin.math.abs
  * 3.0.55: the region screen opened in the app itself on a film of two hours, 3840 pixels wide, and a finger drawn along its
  * time: how long the screen's thread is held at a time and by what, and when the film's picture is seen. The same test runs on
  * 3.0.54, whose player was made and spoken to on that thread. (.github/workflows/frames.yml, "[region]"; the figures go to the
- * log under HSREGION, nothing is asserted.)
+ * log under HSREGION.)
  */
 @RunWith(AndroidJUnit4::class)
 class RegionOpensOnDeviceTest {
@@ -138,6 +138,55 @@ class RegionOpensOnDeviceTest {
         // what ran is written down by the system now, for the app's baseline profile
         android.os.Process.sendSignal(android.os.Process.myPid(), android.os.Process.SIGNAL_USR1)
         Thread.sleep(5_000)
+    }
+
+    /**
+     * Opened while its first picture and its strip are still being fetched, at several moments of that: the player's picture
+     * comes each time, and every picture of the strip.
+     */
+    @Test fun opened_as_soon_as_the_film_is_chosen() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("region") == "1")
+        val film = File(inst.targetContext.filesDir, "long4k.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(MainActivity::class.java).use { sc ->
+            lateinit var vm: MainViewModel
+            fun choose() = vm.useVideoForTest(Uri.fromFile(film), film.name)
+            sc.onActivity { a ->
+                act = a
+                vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.closeSetup()
+                vm.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.VIDEO)
+                choose()
+            }
+            Thread.sleep(6_000)
+            val told = ArrayList<String>()
+            for (wait in longArrayOf(100, 700, 1_500, 2_500, 4_000)) {
+                inst.runOnMainSync { choose() }
+                Thread.sleep(wait)
+                var had = 0
+                inst.runOnMainSync { had = vm.filmstrip.count { it != null } }
+                val button = button("منطقة الترجمة") ?: throw AssertionError("no button")
+                val t0 = press(button)
+                var strip = -1L; var player = -1L
+                while (SystemClock.elapsedRealtime() - t0 < 30_000 && (strip < 0 || player < 0)) {
+                    inst.runOnMainSync {
+                        val now = SystemClock.elapsedRealtime() - t0
+                        if (strip < 0 && vm.filmstrip.isNotEmpty() && vm.filmstrip.all { it != null }) strip = now
+                        if (player < 0 && now > 600) texture(act.window.decorView)?.takeIf { it.isAvailable }?.getBitmap(64, 36)?.let { b ->
+                            val dots = IntArray(64 * 36).also { b.getPixels(it, 0, 64, 0, 0, 64, 36) }
+                            if (dots.any { Color.red(it) + Color.green(it) + Color.blue(it) > 90 }) player = now
+                        }
+                    }
+                    Thread.sleep(60)
+                }
+                val line = "long4k.mp4    opened $wait ms after it was chosen, with $had of the strip's pictures: the player's picture after $player ms, the whole strip after $strip ms"
+                Log.i(TAG, line)
+                if (strip < 0 || player < 0) told += line
+                back()
+                Thread.sleep(2_500)
+            }
+            org.junit.Assert.assertTrue(told.joinToString("\n"), told.isEmpty())
+        }
     }
 
     /** A finger along the film's time: from a quarter of it to four fifths, and back to the middle, in three seconds. */

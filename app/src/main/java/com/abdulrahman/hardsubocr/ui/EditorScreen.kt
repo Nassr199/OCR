@@ -930,7 +930,7 @@ private fun EditorBar(
                     title = if (ed.uri == null && !hasLines) "ترجمة جديدة" else Words.apart(ed.name),
                     info = if (!hasLines) "لا أسطر بعد • ${Words.ltr(ed.format.title)}" else "${Words.ltr(ed.format.title)} • ${Words.lines(ed.cues.size)} • ترميز الحفظ ${Words.ltr(ed.saveEnc.title.replace(" مع ", " + "))}",
                     status = listOf(
-                        EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName ?: "فيديو" else "بلا فيديو", hasVideo),
+                        EditorToolStatus(AppIcons.Movie, if (hasVideo) ed.videoName?.let { Words.file(it) } ?: "فيديو" else "بلا فيديو", hasVideo),
                         EditorToolStatus(AppIcons.Image, if (hasPics) (if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else "مجلد صور") else "بلا صور", hasPics),
                         EditorToolStatus(AppIcons.Save, if (ed.dirty) "غير محفوظ" else if (ed.uri != null) "محفوظ" else "لم يُحفظ بعد", !ed.dirty && ed.uri != null)
                     ),

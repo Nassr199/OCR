@@ -597,13 +597,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 // (and on its way to the graphics chip already: the first frame of the screen has nothing to carry over)
                 if (b != null && preview == null && previewTimeUs == t && video?.uri == uri) { b.prepareToDraw(); preview = b; recomputeMask() }
             }
-            if (video?.uri != uri || job.value is JobState.Running || filmstrip.any { it != null }) return@launch
+            if (video?.uri != uri || onRegion || job.value is JobState.Running || filmstrip.any { it != null }) return@launch
             FrameReel(ctx, uri, 1, 288).let { fetching = it; loadFilmstrip(STRIP, it) }
         }
     }
     /** The decoder the strip's pictures are fetched with before the region screen is opened; let go when they are here, or when it is. */
     private var fetching: FrameReel? = null
     private fun stopFetching() { fetching?.close(); fetching = null }
+
+    private var onRegion = false
+    /**
+     * The region screen comes ([here]) or goes. Its player is to have the phone's decoder first: where there is one alone for a
+     * picture of this size, a player that finds it taken decodes on the processor. What the strip still misses is fetched on
+     * the screen, once the player's picture is there.
+     */
+    fun regionShown(here: Boolean) { onRegion = here; if (here) stopFetching() }
     override fun onCleared() { stopFetching(); super.onCleared() }
 
     // ================================================================== ROI screen
@@ -665,6 +673,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         video = PickedFile(uri, name)
         forgetFrames()
         loadVideoInfo(uri)
+    }
+
+    /** Tests only: a film chosen, and what its file says of it (no video file in a test). */
+    @androidx.annotation.VisibleForTesting
+    internal fun showFilmForTest(name: String, info: VideoInfo) {
+        sourceMode = SourceMode.VIDEO
+        video = PickedFile(Uri.EMPTY, name)
+        videoInfo = info
     }
 
     /** Tests only: the region screen with a given frame, video and strip (no video file in a test). */

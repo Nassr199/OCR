@@ -337,10 +337,10 @@ fun TabHeader(
 }
 
 private fun sourceSummary(vm: MainViewModel): String = when (vm.sourceMode) {
-    SourceMode.IMAGE -> vm.image?.name?.let { iso(it) } ?: "لم تُختر صورة"
+    SourceMode.IMAGE -> vm.image?.name?.let { Words.file(it) } ?: "لم تُختر صورة"
     SourceMode.FOLDER -> vm.folder?.let { f -> iso(f.name) + (vm.folderImages?.let { " • " + Words.pictures(it) } ?: "") } ?: "لم يُختر مجلد"
     SourceMode.MULTI -> if (vm.multi.isEmpty()) "لا توجد مجلدات" else "${Words.count(vm.multi.size, "مجلد واحد", "مجلدان", "مجلدات", "مجلدًا", "مجلد")} • ${Words.pictures(vm.multi.sumOf { it.images.coerceAtLeast(0) })}"
-    SourceMode.VIDEO -> vm.video?.name?.let { iso(it) } ?: "لم يُختر فيديو"
+    SourceMode.VIDEO -> vm.video?.name?.let { Words.file(it) } ?: "لم يُختر فيديو"
 }
 
 /**
@@ -696,7 +696,7 @@ private fun SourceCard(
         Spacer(Modifier.height(12.dp))
         when (vm.sourceMode) {
             SourceMode.IMAGE -> {
-                PathChip(vm.image?.name ?: "لم يتم اختيار صورة", empty = vm.image == null)
+                PathChip(vm.image?.name?.let { Words.file(it) } ?: "لم يتم اختيار صورة", empty = vm.image == null)
                 Spacer(Modifier.height(8.dp))
                 LiquidButton(onClick = onPickImage, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
                 Hint("إذا كان اسم الصورة يحمل التوقيت (مثل 0_00_10_000__0_00_12_000.png، صيغة VideoSubFinder) يُنشأ ملف SRT، وإلا يُعرض النص فقط.", Modifier.padding(top = 4.dp))
@@ -744,8 +744,8 @@ private fun SourceCard(
             }
             SourceMode.VIDEO -> {
                 val v = vm.video
-                PathChip(v?.name ?: "لم يتم اختيار فيديو", empty = v == null)
-                vm.videoInfo?.let { Hint(it.label, Modifier.padding(top = 4.dp)) }
+                PathChip(v?.name?.let { Words.file(it) } ?: "لم يتم اختيار فيديو", empty = v == null)
+                vm.videoInfo?.let { Hint(Words.ltr(it.label), Modifier.padding(top = 4.dp)) }
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
                     LiquidButton(onClick = onPickVideo, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Movie, "اختيار فيديو") }

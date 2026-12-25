@@ -735,7 +735,7 @@ private fun RoiEffects(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand) {
     SideEffect { hand.length = length; hand.frame = info?.frameUs ?: 41_708L }
     // kept for the next time once it has gone: nothing of the video is held meanwhile
     val here = LocalTabShown.current
-    LaunchedEffect(here, hand) { if (!here) hand.leaves() }
+    LaunchedEffect(here, hand) { vm.regionShown(here); if (!here) hand.leaves() }
     // no player to be had on this device: the frame the detector is given, alone
     val none = here && (slot == null || slot.problem != null)
     if (p == null) LaunchedEffect(hand, none) { if (none && vm.preview == null) vm.loadPreview(vm.previewTimeUs) }

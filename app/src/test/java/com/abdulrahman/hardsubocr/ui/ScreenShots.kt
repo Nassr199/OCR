@@ -786,6 +786,23 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(1_000)
     }
 
+    /** 3.0.55: a film chosen: its kind after its name, its measures in their order. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_34b_film_chosen() {
+        var model: MainViewModel? = null
+        shot("phone_34b_film_chosen", Tab.EXTRACT, setup = { vm ->
+            model = vm
+            vm.showFilmForTest("الحلقة 12.mp4", com.abdulrahman.hardsubocr.video.VideoInfo(1_425_340_000L, 1920, 1080, 0, 23.976f, "video/avc"))
+        }) {
+            if (rule.onAllNodesWithText("حفظ الصور فقط").fetchSemanticsNodes().isEmpty()) {
+                rule.onNodeWithText("المصدر").performClick()
+                rule.mainClock.advanceTimeBy(1_500)
+            }
+            rule.onNodeWithText("حفظ الصور فقط").performScrollTo()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+        model?.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.FOLDER)
+    }
+
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_8_home() = shot("land_8_home", Tab.EXTRACT)
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_10_upright_home() = shot("tablet_10_upright_home", Tab.EXTRACT)
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_11_home_light() = shot("tablet_11_home_light", Tab.EXTRACT, setup = folderChosen)
