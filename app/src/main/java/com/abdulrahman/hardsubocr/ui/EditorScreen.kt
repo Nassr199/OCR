@@ -373,26 +373,37 @@ private fun EditorWorkspace(vm: MainViewModel) {
     PauseWhenHidden(slot)
     val look = remember { SubtitleLook(vm.s) }
     val ui = remember { EditorPlayerUi() }
-    if (slot != null) PlayerEffects(vm, slot, ui)
+    val hand = if (slot != null) rememberEditorHand(vm, slot) else null
+    if (slot != null && hand != null) EditorHandEffects(vm, slot, hand)
     val full = page == 0 && slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()
-    // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list)
-    LaunchedEffect(Unit) {
+    // 3.0.56: the grip at the list's side, and what it says of the line it is at
+    val rail = remember { RailHold() }
+    val railSays: (Int) -> Pair<String, String>? = { at ->
+        shown.getOrNull(at)?.let { i -> ed.cues.getOrNull(i)?.let { "السطر ${i + 1}" to videoClock(it.e.startMs / 1000.0).substringBefore('.') } }
+    }
+    // the line on the video is brought into view as it plays or as the seek bar moves (not while a finger scrolls the list,
+    // nor for a while after: 3.0.56, whoever looks for a line while the film plays was taken back at the next one spoken)
+    LaunchedEffect(hand) {
         var auto = false
         snapshotFlow { ed.playing }
             .collectLatest { now ->
-                if (now == null || ed.marking) return@collectLatest
+                if (now == null || ed.marking || !rail.lets) return@collectLatest
                 if (listState.isScrollInProgress && !auto) return@collectLatest
                 val pos = shown.indexOf(now)
                 if (pos < 0) return@collectLatest
+                // a finger is taking the film somewhere: the list comes to where it halts, not to every line on the way
+                if (hand?.held == true) kotlinx.coroutines.delay(90)
                 val visible = listState.layoutInfo.visibleItemsInfo
                 val first = visible.firstOrNull()?.index ?: 0
                 val last = visible.lastOrNull()?.index ?: 0
                 // one line before it stays in view, for its context
                 if (pos <= first || pos >= last - 1) {
                     auto = true
-                    try { listState.animateScrollToItem((pos - 1).coerceAtLeast(0)) } finally { auto = false }
+                    val to = (pos - 1).coerceAtLeast(0)
+                    // a place far from here is gone to at once (on its way there, line by line, it never came to a film being dragged)
+                    try { if (kotlin.math.abs(pos - first) > 30) listState.scrollToItem(to) else listState.animateScrollToItem(to) } finally { auto = false }
                 }
             }
     }
@@ -423,7 +434,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
             FoldsBar(listState)
             Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.origin = it.positionInRoot() }) {
                 if (!full) {
-                    if (slot != null && chrome.wide && chrome.short) {
+                    if (slot != null && hand != null && chrome.wide && chrome.short) {
                         // 3.0.29: a phone on its side with a video: the lines (opened in place) beside the video, the
                         // border between them dragged to give either more room
                         var side by remember { mutableStateOf(vm.s.editorVideoSide.coerceIn(0.32f, 0.68f)) }
@@ -432,20 +443,24 @@ private fun EditorWorkspace(vm: MainViewModel) {
                             Row(Modifier.fillMaxSize()) {
                                 Column(Modifier.weight(1f - side).fillMaxHeight()) {
                                     bar()
-                                    LazyColumn(
-                                        Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f }.imePadding(),
-                                        state = listState,
-                                        contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
-                                    ) {
-                                        items(shown, key = { ed.cues[it].id }) { i ->
-                                            CueCard(
-                                                vm, i,
-                                                stepMs = stepMs, onStepMs = { stepMs = it },
-                                                keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
+                                    Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                                        LazyColumn(
+                                            Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f },
+                                            state = listState,
+                                            contentPadding = PaddingValues(top = 2.dp, bottom = chrome.bottom)
+                                        ) {
+                                            items(shown, key = { ed.cues[it].id }) { i ->
+                                                CueCard(
+                                                    vm, i,
+                                                    stepMs = stepMs, onStepMs = { stepMs = it },
+                                                    keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
+                                                    modifier = Modifier.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
+                                                )
+                                            }
+                                            if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                         }
-                                        if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                                        // (on its other side is the border that is dragged)
+                                        ListRail(listState, rail, right = true, foot = 8.dp, says = railSays)
                                     }
                                 }
                                 SplitHandle(
@@ -455,7 +470,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     thickness = 16.dp
                                 )
                                 VideoPane(
-                                    vm, slot, ui,
+                                    vm, slot, hand, ui,
                                     Modifier.weight(side).fillMaxHeight().padding(top = chrome.top + 4.dp, bottom = 6.dp, end = 12.dp),
                                     fill = true, compact = true
                                 )
@@ -469,15 +484,18 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         Row(Modifier.fillMaxSize()) {
                             Column(Modifier.weight(listShare).fillMaxHeight()) {
                                 bar()
-                                LazyColumn(
-                                    Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f },
-                                    state = listState,
-                                    contentPadding = PaddingValues(bottom = chrome.bottom)
-                                ) {
-                                    items(shown, key = { ed.cues[it].id }) { i ->
-                                        CueRow(vm, i, Modifier.padding(start = 12.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), short = chrome.short)
+                                Box(Modifier.weight(1f).fillMaxWidth()) {
+                                    LazyColumn(
+                                        Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f },
+                                        state = listState,
+                                        contentPadding = PaddingValues(bottom = chrome.bottom)
+                                    ) {
+                                        items(shown, key = { ed.cues[it].id }) { i ->
+                                            CueRow(vm, i, Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), short = chrome.short)
+                                        }
+                                        if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                     }
-                                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                                    ListRail(listState, rail, right = true, foot = chrome.bottom, says = railSays)
                                 }
                             }
                             SplitHandle(
@@ -494,8 +512,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                 val colH = maxHeight
                                 Column(Modifier.fillMaxSize()) {
                                     // 3.0.28: the video above the open line; 3.0.29: its height dragged by the bar under it
-                                    if (slot != null) {
-                                        VideoPane(vm, slot, ui, Modifier.fillMaxWidth(), videoModifier = Modifier.heightIn(max = colH * share))
+                                    if (slot != null && hand != null) {
+                                        VideoPane(vm, slot, hand, ui, Modifier.fillMaxWidth(), videoModifier = Modifier.heightIn(max = colH * share))
                                         SplitHandle(
                                             vertical = true,
                                             onDrag = { d -> share = (share + d / with(density) { colH.toPx() }).coerceIn(0.2f, 0.7f) },
@@ -556,11 +574,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
                             Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                                 bar()
                                 // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
-                                if (slot != null) {
+                                if (slot != null && hand != null) {
                                     // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
                                     // the video's surface): the lines found keep their room under the find bar
                                     VideoPane(
-                                        vm, slot, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                        vm, slot, hand, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                                         videoModifier = Modifier.heightIn(max = screenH * share),
                                         controls = !searching
                                     )
@@ -571,28 +589,32 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                         thickness = 12.dp
                                     )
                                 }
-                                LazyColumn(
-                                    Modifier.weight(1f).fillMaxWidth().softTop(16.dp) { listState.gone() / 40f }.imePadding(),
-                                    state = listState,
-                                    contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
-                                ) {
-                                    items(shown, key = { ed.cues[it].id }) { i ->
-                                        CueCard(
-                                            vm, i,
-                                            stepMs = stepMs, onStepMs = { stepMs = it },
-                                            keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                                        )
+                                Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                                    LazyColumn(
+                                        Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f },
+                                        state = listState,
+                                        contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
+                                    ) {
+                                        items(shown, key = { ed.cues[it].id }) { i ->
+                                            CueCard(
+                                                vm, i,
+                                                stepMs = stepMs, onStepMs = { stepMs = it },
+                                                keepDuration = keepDuration, onKeepDuration = { keepDuration = it },
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                        if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
                                     }
-                                    if (shown.isEmpty()) item(key = "none") { EmptyFilter(filter) }
+                                    // on the left: the finger on it lies over the lines' ends, not over their words
+                                    ListRail(listState, rail, right = false, foot = chrome.bottom, says = railSays)
                                 }
                             }
                         }
                     }
                 }
-                if (slot != null) {
-                    VideoLayer(vm, slot, look, ui, full, parked = page != 0)
-                    if (full) FullscreenControls(vm, slot, ui)
+                if (slot != null && hand != null) {
+                    VideoLayer(vm, slot, hand, look, ui, full, parked = page != 0)
+                    if (full) FullscreenControls(vm, slot, hand, ui)
                 }
             }
         }

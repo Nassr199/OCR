@@ -277,6 +277,16 @@ class Settings(context: Context) {
         get() = sp.getBoolean("knows_fine_time", false)
         set(v) = sp.edit().putBoolean("knows_fine_time", v).apply()
 
+    /** 3.0.56: how many times the editor's player has told what a finger that stays on the picture does; many, once it has been done. */
+    var heldFilmTold: Int
+        get() = sp.getInt("held_film_told", 0)
+        set(v) = sp.edit().putInt("held_film_told", v).apply()
+
+    /** 3.0.56: the job's log stands open under its card, or folded up to its title. */
+    var logOpen: Boolean
+        get() = sp.getBoolean("log_open", true)
+        set(v) = putBool("log_open", v)
+
     var overwrite: Boolean
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)

@@ -19,6 +19,22 @@ class LogTextTest {
         assertEquals(LogText.Kind.KEPT, row("♻ 0_12_13_200__0_12_15_000  ←  أريد أمي").kind)
     }
 
+    @Test fun aPictureWithNoSubtitleSaysItsTimeToo() {
+        // (its name stood in the line, turned round by the Arabic beside it)
+        val r = row("○ 2_08_02_708__2_08_03_740_000  —  لا توجد ترجمة")
+        assertEquals(LogText.Kind.EMPTY, r.kind)
+        assertEquals(7_682_708L, r.at)
+        assertNull(r.name)
+        assertEquals("لا توجد ترجمة", r.text)
+        val a = row("↻ 0_12_04_310__0_12_06_120: لم يُعِد النموذج نصًا، تُقرأ الصورة مرة أخرى")
+        assertEquals(LogText.Kind.AGAIN, a.kind); assertEquals(724_310L, a.at); assertEquals("لم يُعِد النموذج نصًا، تُقرأ الصورة مرة أخرى", a.text)
+        // a word on the whole job is a note, whatever its mark
+        assertEquals(LogText.Kind.NOTE, row("○ تم تجاهل 3 صورة بدون توقيت في الاسم").kind)
+        assertEquals("تم تجاهل 3 صورة بدون توقيت في الاسم", row("○ تم تجاهل 3 صورة بدون توقيت في الاسم").text)
+        // a line that begins with a dash keeps it
+        assertEquals("- هوليا", row("✓ 0_12_04_310__0_12_06_120  ←  - هوليا").text)
+    }
+
     @Test fun aPictureOfAnotherNameKeepsIt() {
         val r = row("✓ IMG_2031  ←  بخير أجل أنا بخير")
         assertNull(r.at)

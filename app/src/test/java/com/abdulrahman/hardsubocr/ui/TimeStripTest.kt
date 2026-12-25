@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -70,10 +73,18 @@ class TimeStripTest {
         rule.setContent {
             val scope = rememberCoroutineScope()
             hand = remember { TimeHand(scope, null, film, stands = { stands }, still = { asked += it }, felt = {}).also { it.length = length; it.frame = 41_708 } }
-            Box(Modifier.width(wide.dp)) { TimeStrip(hand, List<Bitmap?>(8) { null }) }
+            CompositionLocalProvider(LocalViewConfiguration provides phone) { Box(Modifier.width(wide.dp)) { TimeStrip(hand, List<Bitmap?>(8) { null }) } }
         }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
+    }
+
+    /** A phone's own measures (the ones the tests' Android tells are others). */
+    private val phone = object : ViewConfiguration {
+        override val longPressTimeoutMillis = 400L
+        override val doubleTapTimeoutMillis = 300L
+        override val doubleTapMinTimeMillis = 40L
+        override val touchSlop = 24f
     }
 
     private fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
@@ -90,7 +101,7 @@ class TimeStripTest {
         for (k in 1..40) { by(-4f); frames(1) }
         assertFalse(hand.fine)
         assertEquals("160 dp back", 5_400.0 - 160 / wide * 7_200, hand.now / 1e6, 25.0)
-        assertTrue("the frame under it is asked for as it goes: ${asked.size}", asked.size >= 40)
+        assertTrue("the frame under it is asked for as it goes: ${asked.size}", asked.size >= 37)
         val last = hand.now
         up(); frames(2)
         assertEquals("let go, that very moment", last, asked.last())
@@ -132,10 +143,81 @@ class TimeStripTest {
         assertFalse(hand.busy)
     }
 
+    /** 3.0.56: a quick way to a far place, with a halt in it: it was taken for a long press, and the strip opened under it. */
+    @Test fun a_finger_on_its_way_may_stop_and_go_on() {
+        show()
+        down(1 / 3f); frames(1)
+        for (k in 1..4) { by(18f); frames(1) }
+        assertTrue(hand.held)
+        // it stops, longer than any long press, and goes on
+        frames(60)
+        assertFalse("still on its way over the whole video", hand.fine)
+        val halt = hand.now
+        assertEquals("72 dp on", 2_400.0 + 72 / wide * 7_200, halt / 1e6, 1.0)
+        for (k in 1..5) { by(16f); frames(1) }
+        assertFalse(hand.fine)
+        assertEquals("80 dp more", halt / 1e6 + 80 / wide * 7_200, hand.now / 1e6, 1.0)
+        // and slowly, and back
+        for (k in 1..30) { by(-1f); frames(4) }
+        assertFalse(hand.fine)
+        up(); frames(2)
+        assertEquals(hand.now, asked.last())
+    }
+
+    /** The first moments of a slow way: the finger is not still, it has not come far yet. */
+    @Test fun a_finger_that_sets_off_just_in_time_does_not_open_it() {
+        show()
+        down(1 / 3f); frames(18)
+        by(12f); frames(1)
+        assertFalse(hand.fine)
+        frames(60)
+        assertFalse(hand.fine)
+        assertEquals("12 dp on", 2_400.0 + 12 / wide * 7_200, hand.now / 1e6, 1.0)
+        up()
+    }
+
+    /** The screen's thread was busy: the time is up before what the finger did is told. */
+    @Test fun a_way_told_late_is_a_way() {
+        show()
+        down(1 / 3f)
+        rule.mainClock.advanceTimeBy(380, ignoreFrameDuration = true)
+        assertFalse("not yet", hand.fine)
+        by(30f); frames(60)
+        assertFalse(hand.fine)
+        assertEquals("30 dp on", 2_400.0 + 30 / wide * 7_200, hand.now / 1e6, 1.0)
+        up()
+    }
+
+    /** A finger is never quite still: that much is no way, and moves nothing. */
+    @Test fun a_finger_that_trembles_stays() {
+        show()
+        down(1 / 3f); frames(2)
+        for (k in 1..5) { by(if (k % 2 == 0) 3f else -3f); frames(2); assertEquals("the time stays", 2_400_000_000L, hand.now) }
+        assertFalse(hand.fine)
+        frames(24)
+        assertTrue("held for as long as a long press takes", hand.fine)
+        assertEquals("the time did not change", 2_400_000_000L, hand.now)
+        up()
+    }
+
+    /** Seen as it sets off, the playhead comes after the finger and does not jump to it. */
+    @Test fun setting_off_it_does_not_jump() {
+        show()
+        down(1 / 3f); frames(2)
+        val at = hand.x()
+        by(24f)
+        assertEquals("where it was", at, hand.x(), 2f)
+        frames(30)
+        assertEquals("then under the finger", at + 24 * rule.activity.resources.displayMetrics.density, hand.x(), 2f)
+        up()
+    }
+
     @Test fun held_still_the_strip_opens_and_goes_frame_by_frame() {
         show()
-        down(1 / 3f); frames(40)
-        assertTrue("held 0.6 s: open", hand.fine)
+        down(1 / 3f); frames(22)
+        assertFalse("held 0.35 s: not yet", hand.fine)
+        frames(26)
+        assertTrue("held 0.75 s: open", hand.fine)
         assertEquals(1f, hand.open.value, 0.03f)
         assertEquals("the time did not change", 2_400_000_000L, hand.now)
         assertTrue("about three seconds of it: ${hand.span / 1e6}", hand.span in 2_500_000..4_000_000)
@@ -219,6 +301,26 @@ class TimeStripTest {
         for (k in 1..80) { by(4f); frames(1) }
         frames(60)
         assertEquals("not past its end", film.length, hand.now)
+    }
+
+    /** 3.0.56: a phone that has no second decoder to give: the strip opens all the same, and the player goes along. */
+    @Test fun without_frames_the_player_goes_along() {
+        film = Film()
+        rule.setContent {
+            val scope = rememberCoroutineScope()
+            hand = remember { TimeHand(scope, null, null, stands = { stands }, still = { asked += it }, felt = {}).also { it.length = 7_200_000_000L; it.frame = 41_708 } }
+            CompositionLocalProvider(LocalViewConfiguration provides phone) { Box(Modifier.width(wide.dp)) { TimeStrip(hand, List<Bitmap?>(8) { null }) } }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        down(1 / 3f); frames(50)
+        assertTrue(hand.fine)
+        asked.clear()
+        for (k in 1..30) { by(1.6f); frames(1) }
+        assertTrue("a frame for every 5 dp of 48: ${asked.size}", asked.size in 9..10)
+        assertTrue("one after another", asked.zipWithNext().all { (a, b) -> b - a == 41_708L })
+        up(); frames(2)
+        assertEquals("and stands where it was left", hand.now, asked.last())
     }
 
     @Test fun steps_of_one_frame_come_out_of_memory() {

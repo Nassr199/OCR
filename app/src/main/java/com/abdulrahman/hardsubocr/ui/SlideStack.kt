@@ -18,8 +18,12 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +43,13 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 
@@ -53,6 +60,40 @@ import kotlinx.coroutines.sync.withLock
  */
 internal fun GraphicsLayerScope.onePicture(moving: Boolean) {
     compositingStrategy = if (moving) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+}
+
+/**
+ * 3.0.56: what is being written in is let go of in the turn its page begins to leave ([shown] is another one). The mark under a
+ * cursor, by which it is moved, stands in a window of its own over the whole screen; a page is kept once made, and a field in it
+ * kept the cursor: the mark stayed where it was over whatever came next.
+ */
+@Composable
+internal fun WritingEnds(shown: Any?) {
+    val focus = LocalFocusManager.current
+    DisposableEffect(shown) { onDispose { focus.clearFocus(force = true) } }
+}
+
+/**
+ * 3.0.56: and with the keyboard put away: the cursor goes with it, and its mark, instead of standing on the page with nothing to
+ * write by. Not while another window has the screen (a keyboard chosen from the phone's list comes back to the same field).
+ */
+@Composable
+internal fun WritingEndsWithTheKeyboard() {
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    val focus = LocalFocusManager.current
+    val window = LocalWindowInfo.current
+    LaunchedEffect(ime, density) {
+        var was = false
+        snapshotFlow { ime.getBottom(density) > 0 }.collectLatest { up ->
+            if (was && !up) {
+                // put away for another (the phone was turned, say), it is back in a moment
+                delay(160)
+                if (window.isWindowFocused) focus.clearFocus()
+            }
+            was = up
+        }
+    }
 }
 
 /** Material 3's emphasized deceleration: what comes in arrives fast and settles slowly. */
@@ -98,6 +139,9 @@ fun <T : Any> SlideStack(
     MadeAhead(ahead, made)
     // a page no longer to be had is not kept
     LaunchedEffect(ahead) { made.removeAll { it !in ahead && it != shown } }
+    WritingEnds(page)
+    // and as a hand begins to draw it back
+    WritingEnds(held)
     val under = rememberEarly()
 
     LaunchedEffect(page) {
@@ -313,6 +357,7 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
     val made = remember { mutableStateListOf(page) }
     if (page !in made) made.add(page)
     MadeAhead(ahead, made)
+    WritingEnds(page)
     var to by remember { mutableStateOf(page) }
     var from by remember { mutableStateOf<T?>(null) }
     val on = remember { Animatable(1f) }
