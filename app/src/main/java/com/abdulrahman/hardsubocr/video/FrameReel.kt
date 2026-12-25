@@ -274,16 +274,24 @@ class FrameReel(private val ctx: Context, private val uri: Uri, most: Int, priva
             }
         }
 
-        override fun take(): ImageBitmap { codec!!.releaseOutputBuffer(slot, true); return glass!!.take() }
+        /** The frame in hand is drawn into the texture. Its own time is told apart from every other's: one drawn twice is two. */
+        private fun show() = codec!!.releaseOutputBuffer(slot, System.nanoTime())
+        override fun take(): ImageBitmap { show(); return glass!!.take() }
         override fun pass() { codec!!.releaseOutputBuffer(slot, false) }
+
+        /** The key frame drawn last, and where it stands: in a short film two places of the strip have the same one before them. */
+        private var key: Bitmap? = null
+        private var keyAt = Long.MIN_VALUE
+        private var keyHigh = 0
 
         fun keyFrame(us: Long, high: Int): Bitmap {
             // the decoder is taken elsewhere: the reel does not go on from where it stood
             reel.stopped()
             jump(us)
+            key?.let { if (keyAt == syncAt && keyHigh == high) return it }
             if (next { !closed } < 0) throw IOException("no frame there")
-            codec!!.releaseOutputBuffer(slot, true)
-            return glass!!.small(high)
+            show()
+            return glass!!.small(high).also { key = it; keyAt = syncAt; keyHigh = high }
         }
     }
 }

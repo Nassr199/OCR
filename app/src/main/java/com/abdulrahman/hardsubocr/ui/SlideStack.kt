@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * 3.0.55: while a page moves it is one picture, drawn once into a layer of its own and then only moved: its text, its glass and its
@@ -158,6 +159,7 @@ fun <T : Any> SlideStack(
 
         for (p in made.toList()) key(p) {
             val here = p == shown
+            val early = drawnOnce(here)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -165,7 +167,7 @@ fun <T : Any> SlideStack(
                     .zIndex(if (here) 1f else -1f)
                     .graphicsLayer {
                         translationX = if (here) from * width * away.value else 0f
-                        alpha = if (here) 1f else 0f
+                        alpha = if (here) 1f else early.value
                     }
                     // its edge over the page under casts a soft shadow
                     .drawBehind {
@@ -233,6 +235,26 @@ private fun <T : Any> MadeAhead(ahead: List<T>, made: MutableList<T>) {
     }
 }
 
+/**
+ * 3.0.55: what is made ahead is drawn once as well, while nothing else goes on, and nobody sees it (a 255th of it, under the page
+ * shown): its letters, its icons and its effects are with the graphics chip then, and its first way in costs what a later one
+ * does. The light it is drawn in: 0 but for that moment. Of [here], a page shown as it was made, nothing.
+ */
+@Composable
+internal fun drawnOnce(here: Boolean): androidx.compose.runtime.State<Float> {
+    val light = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        if (here) return@LaunchedEffect
+        // one at a time
+        Quiet.one.withLock {
+            Quiet.wait()
+            withFrameNanos { }
+            try { light.floatValue = 1f / 255f; withFrameNanos { }; withFrameNanos { } } finally { light.floatValue = 0f }
+        }
+    }
+    return light
+}
+
 /** 3.0.55: this page is the one open in its stack, whether its tab is the one shown or not. */
 val LocalPageOpen = androidx.compose.runtime.compositionLocalOf { true }
 
@@ -248,6 +270,8 @@ internal fun AtTopAgain(scroll: androidx.compose.foundation.ScrollState) {
 
 /** When the app was last touched: what can wait waits until its movements are over. */
 object Quiet {
+    /** What waits for quiet comes one after another. */
+    val one = kotlinx.coroutines.sync.Mutex()
     @Volatile private var touched = 0L
     fun touch() { touched = android.os.SystemClock.uptimeMillis() }
     /** Until nothing has touched the app for [ms]. */
@@ -283,6 +307,7 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
     Box(Modifier.fillMaxSize()) {
         for (p in made.toList()) key(p) {
             val here = p == to
+            val early = drawnOnce(here)
             Box(
                 Modifier
                     .fillMaxSize()
@@ -297,7 +322,7 @@ fun <T : Any> KeptPages(page: T, ahead: List<T>, content: @Composable (T) -> Uni
                                 translationY = 14.dp.toPx() * (1f - e)
                             }
                             from -> alpha = 1f - (t / 0.3f).coerceIn(0f, 1f)
-                            else -> alpha = 0f
+                            else -> alpha = early.value
                         }
                     }
                     .then(HiddenElement(!here))

@@ -104,13 +104,27 @@ class FramesOnDeviceTest {
         repeat(turns) { k -> run(k); Thread.sleep(settle) }
         val l = frames.toList()
         val whole = l.map { it[4] / 1e6 }.sorted()
-        for (f in l) f[4] = 0
+        for (f in l) { f[4] = 0; f[5] = 0; f[6] = 0 }
         val ui = l.map { it.sum() / 1e6 }.sorted()
         if (ui.isEmpty()) { Log.i(TAG, "$name: no frames"); return }
         fun q(p: Double) = ui[((ui.size - 1) * p).toInt()]
         val worst = l.maxBy { it.sum() }
         Log.i(TAG, String.format(Locale.US, "%-26s frames %4d | middle %5.1f  p90 %5.1f  p99 %5.1f  worst %5.1f (input %.1f anim %.1f layout %.1f draw %.1f) | over 8.3 ms %3d  over 16.7 ms %3d | each turn %6.1f ms, %4.1f frames, whole ones (drawing too) middle %5.1f p90 %5.1f",
             name, ui.size, q(0.5), q(0.9), q(0.99), ui.last(), worst[0] / 1e6, worst[1] / 1e6, worst[2] / 1e6, worst[3] / 1e6, ui.count { it > 8.3 }, ui.count { it > 16.7 }, ui.sum() / turns, ui.size.toDouble() / turns, whole[(whole.size - 1) / 2], whole[((whole.size - 1) * 0.9).toInt()]))
+    }
+
+    /** One movement alone, from the touch: when its first frame was on the screen, the longest the screen stood still, its frames. */
+    private fun way(name: String, run: () -> Unit) {
+        frames.clear()
+        val t0 = SystemClock.uptimeMillis()
+        run()
+        Thread.sleep(1_400)
+        val l = frames.toList()
+        val ends = l.map { (it[5] + it[4]) / 1e6 - t0 }.sorted()
+        if (ends.isEmpty()) { Log.i(TAG, "$name: no frames"); return }
+        val gap = ends.zipWithNext { a, b -> b - a }.maxOrNull() ?: 0.0
+        Log.i(TAG, String.format(Locale.US, "%-38s first on the screen after %4.0f ms, longest between two %4.0f ms, %3d frames | the first five, by the app %s, by the drawing thread %s",
+            name, ends.first(), gap, l.size, l.take(5).joinToString(" ") { "%.0f".format(Locale.US, (it[0] + it[1] + it[2] + it[3]) / 1e6) }, l.take(5).joinToString(" ") { "%.0f".format(Locale.US, it[6] / 1e6) }))
     }
 
     private val talk = List(500) { k ->
@@ -144,12 +158,19 @@ class FramesOnDeviceTest {
             val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
                 frames += longArrayOf(
                     m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION), m.getMetric(FrameMetrics.ANIMATION_DURATION),
-                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.TOTAL_DURATION)
+                    m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.TOTAL_DURATION),
+                    m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP), m.getMetric(FrameMetrics.SYNC_DURATION) + m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION)
                 )
             }
             main { act.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
             fun go(name: String, turns: Int, settle: Long = 650, run: (Int) -> Unit) = measured(name, turns, settle, run)
 
+            // each tab, and each page of the settings, for the first time and then again
+            Thread.sleep(9_000)
+            for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) way("time $n: $t") { main { tab = t } }
+            main { tab = Tab.SETTINGS }; Thread.sleep(1_500)
+            for (n in 1..2) for (p in listOf("المظهر", "القراءة والأداء", "الفيديو", "دمج المقاطع", "ملف الترجمة")) { way("time $n: $p") { tap(p) }; tap("رجوع"); Thread.sleep(1_200) }
+            main { tab = Tab.EXTRACT }; Thread.sleep(1_200)
             // the first time each thing is shown, as after an update
             go("first: settings", 1, 1_200) { main { tab = Tab.SETTINGS } }
             go("first: process", 1, 1_200) { main { tab = Tab.PROCESS } }
