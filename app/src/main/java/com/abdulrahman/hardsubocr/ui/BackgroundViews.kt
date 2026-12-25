@@ -1,6 +1,5 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -139,7 +138,7 @@ fun rememberBackgroundSetup(): BackgroundSetup {
 private fun StatusRow(ok: Boolean, title: String, okText: String, needText: String, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            if (ok) Icon(Icons.Filled.CheckCircle, null, tint = Good.ink, modifier = Modifier.size(20.dp))
+            if (ok) Icon(Icons.Filled.CheckCircle, null, tint = Good, modifier = Modifier.size(20.dp))
             else Box(Modifier.size(10.dp).background(Amber, CircleShape))
         }
         Spacer(Modifier.width(10.dp))

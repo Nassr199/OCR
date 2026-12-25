@@ -16,54 +16,19 @@ import dev.jdtech.mpv.MPVLib
  * (PlayerViews.kt), so it can be moved and sized by touch, at once, and follows every edit without
  * rewriting a file. mpv shows no subtitle track of its own (sid=no), and reports the picture's size.
  * Also the region screen's player.
- *
- * 3.0.55: every word to mpv is said on a thread of the player's own ([calls]), its making too. mpv answers a call when it is
- * done with the frame in hand, and with a large picture or a long way between key frames that is a good part of a second:
- * said on the screen's thread, opening a film and dragging its time held the whole screen for as long. What the screen shows
- * ([position], [paused]) changes at once; mpv follows. Of the places asked for while a finger drags only the newest is sent,
- * one at a time.
  */
 @androidx.compose.runtime.Stable
-class MpvPlayer private constructor(private val ctx: Context) {
+class MpvPlayer private constructor(private val ctx: Context, private val mpv: MPVLib) {
     var position by mutableStateOf(0.0); private set
     var duration by mutableStateOf(0.0); private set
     var paused by mutableStateOf(true); private set
     var speed by mutableStateOf(1.0); private set
     var loaded by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
-    /** mpv cannot run here, and why: known a moment after the player is made. */
-    var failed by mutableStateOf<String?>(null); private set
-    /**
-     * The picture of the place asked for last is on the view: false from the asking (or the opening) until then. What
-     * covers the video meanwhile — the same frame from the reel, say — is taken away on it, and nothing is seen to change.
-     */
-    var settled by mutableStateOf(false); private set
-    /** mpv has shown a picture of this video: until then there is nothing on the view. */
-    var begun by mutableStateOf(false); private set
     /** The picture's width over its height as shown (pixel aspect and rotation applied); 0 before it is known. */
     var aspect by mutableStateOf(0f); private set
 
     private val main = Handler(Looper.getMainLooper())
-    private val calls = android.os.HandlerThread("mpv-calls").apply { start() }
-    private val hand = Handler(calls.looper)
-    /** Touched on [calls] alone; null until mpv is made, and once it is let go. */
-    private var mpv: MPVLib? = null
-
-    private fun call(say: (MPVLib) -> Unit) { if (!released) hand.post { if (!released) mpv?.let(say) } }
-
-    private fun begin() {
-        hand.post {
-            if (released) return@post
-            try {
-                val lib = MPVLib.create(ctx) ?: throw IllegalStateException("mpv_create")
-                setup(lib)
-                mpv = lib
-            } catch (t: Throwable) {
-                main.post { failed = "تعذّر تشغيل mpv: ${t.message ?: t.javaClass.simpleName}" }
-            }
-        }
-    }
-
     /**
      * 3.0.51: told of every change of [position] in the same turn of the main thread as it: the subtitle over the video
      * changes with the picture, not a turn or two after it.
@@ -94,24 +59,14 @@ class MpvPlayer private constructor(private val ctx: Context) {
         override fun eventProperty(property: String, value: Boolean) {
             main.post { if (property == "pause") paused = value }
         }
-        override fun eventProperty(property: String, value: String) {
-            main.post {
-                when (property) {
-                    "video-params/primaries" -> primaries = value
-                    "video-params/gamma" -> gamma = value
-                    else -> return@post
-                }
-                colours()
-            }
-        }
+        override fun eventProperty(property: String, value: String) {}
         override fun eventProperty(property: String, value: Double) {
             main.post {
                 when (property) {
                     "time-pos" -> {
-                        // on the way to a place asked for, mpv tells of others: the playhead stays where it was put
-                        if (sent != null) return@post
-                        at(value)
-                        stopAt?.let { if (value >= it) { stopAt = null; call { m -> m.setPropertyBoolean("pause", true) } } }
+                        position = value
+                        onPosition?.invoke(value)
+                        stopAt?.let { if (value >= it) { stopAt = null; mpv.setPropertyBoolean("pause", true) } }
                     }
                     "duration" -> duration = value
                     "speed" -> speed = value
@@ -123,58 +78,12 @@ class MpvPlayer private constructor(private val ctx: Context) {
                 when (eventId) {
                     MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null }
                     MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) error = "تعذّر فتح الفيديو"
-                    MPVLib.MpvEvent.MPV_EVENT_SEEK -> {
-                        onIt = true
-                        // the picture is on its way again, in its right colours: that one is waited for
-                        if (tinted) { tinted = false; reached = false; main.removeCallbacks(settle) }
-                    }
-                    // a place reached before mpv turned to the one sent last is an older one's, or the opening's
-                    MPVLib.MpvEvent.MPV_EVENT_PLAYBACK_RESTART -> if (sent == null || onIt) there()
                 }
             }
         }
     }
 
-    private fun at(seconds: Double) { position = seconds; onPosition?.invoke(seconds) }
-
-    // ------------------------------------------------------------------ its colours
-
-    private var primaries = ""
-    private var gamma = ""
-    private var video: Uri? = null
-    /** This video's colours are said to be the ordinary ones. */
-    private var plain = false
-    /** Its first picture is in the wrong ones, and is not shown: the same one is on its way again ([colours]). */
-    private var tinted = false
-
-    /**
-     * Android's decoders say of any film of 3840 points across, when its file says nothing of its colours, that they are the
-     * wide ones (BT.2020), and mpv made them stronger for it: reds and greens no other player shows, and not those of the
-     * frames under the finger on the region screen. Ordinary ones, as mpv itself takes them everywhere else.
-     */
-    private fun colours() {
-        val uri = video ?: return
-        if (plain || !loaded || primaries != "bt.2020" || gamma != "bt.1886") return
-        plain = true; tinted = true
-        call { m ->
-            val wrong = !saysColours(uri)
-            if (wrong) m.setPropertyString("vf", "format:primaries=bt.709:colormatrix=bt.709")
-            main.postDelayed({ if (tinted) { tinted = false; if (reached) settle.run() } }, if (wrong) 1_500 else 0)
-        }
-    }
-
-    /** The file itself says what its colours are. */
-    private fun saysColours(uri: Uri): Boolean {
-        val ex = android.media.MediaExtractor()
-        return try {
-            ex.setDataSource(ctx, uri, null)
-            (0 until ex.trackCount).map { ex.getTrackFormat(it) }
-                .firstOrNull { it.getString(android.media.MediaFormat.KEY_MIME)?.startsWith("video/") == true }
-                ?.containsKey(android.media.MediaFormat.KEY_COLOR_STANDARD) == true
-        } catch (_: Exception) { true } finally { runCatching { ex.release() } }
-    }
-
-    private fun setup(mpv: MPVLib) {
+    private fun setup() {
         mpv.setOptionString("config", "no")
         mpv.setOptionString("vo", "gpu")
         mpv.setOptionString("gpu-context", "android")
@@ -186,8 +95,6 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.setOptionString("idle", "yes")
         mpv.setOptionString("keep-open", "always")
         mpv.setOptionString("hr-seek", "yes")
-        // it opens paused, and says so from its first word (its own default stood on the button for a moment)
-        mpv.setOptionString("pause", "yes")
         // the subtitle is the app's: no track of the file's own on the picture
         mpv.setOptionString("sid", "no")
         mpv.setOptionString("sub-auto", "no")
@@ -201,12 +108,10 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.observeProperty("video-params/dw", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/dh", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/rotate", MPVLib.MpvFormat.MPV_FORMAT_INT64)
-        mpv.observeProperty("video-params/primaries", MPVLib.MpvFormat.MPV_FORMAT_STRING)
-        mpv.observeProperty("video-params/gamma", MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
 
     /** Released: every call after it does nothing (a view going away after the player was let go, say). */
-    @Volatile private var released = false
+    private var released = false
 
     // ------------------------------------------------------------------ the surface
 
@@ -216,17 +121,15 @@ class MpvPlayer private constructor(private val ctx: Context) {
         // surface first, while it is still alive, and starts drawing anew on this one
         if (surface != null && surface !== s) detach(surface)
         surface = s
-        call { m ->
-            m.attachSurface(s)
-            m.setOptionString("force-window", "yes")
-            m.setPropertyString("vo", "gpu")
-        }
-        pending?.let { pending = null; open(it.first, it.second) }
+        mpv.attachSurface(s)
+        mpv.setOptionString("force-window", "yes")
+        mpv.setPropertyString("vo", "gpu")
+        pending?.let { pending = null; open(it) }
     }
 
     fun resize(width: Int, height: Int) {
         if (released) return
-        call { it.setPropertyString("android-surface-size", "${width}x$height") }
+        mpv.setPropertyString("android-surface-size", "${width}x$height")
         // 3.0.38: paused, mpv's output does not wake to the new size (its last picture stays at the old
         // size, smaller, in a corner, until it plays): once the size has settled it is woken by a change of
         // the zoom too small to see, then the zoom put back — the same frame drawn again, nothing decoded
@@ -236,10 +139,10 @@ class MpvPlayer private constructor(private val ctx: Context) {
 
     private val redraw = Runnable {
         if (released || !loaded || !paused) return@Runnable
-        call { it.setPropertyDouble("video-zoom", 0.000001) }
+        mpv.setPropertyDouble("video-zoom", 0.000001)
         main.postDelayed(unzoom, 32)
     }
-    private val unzoom = Runnable { call { it.setPropertyDouble("video-zoom", 0.0) } }
+    private val unzoom = Runnable { if (!released) mpv.setPropertyDouble("video-zoom", 0.0) }
 
     /**
      * The view of [s] went away (its texture already freed with it, so mpv's drawing there fails at
@@ -251,8 +154,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
     fun viewGone(s: Surface) {
         main.post {
             if (!released) detach(s)
-            // once mpv has let go of it
-            if (released || !hand.post { s.release() }) s.release()
+            s.release()
         }
     }
 
@@ -260,81 +162,39 @@ class MpvPlayer private constructor(private val ctx: Context) {
     fun detach(s: Surface? = null) {
         if (released || (s != null && s !== surface)) return
         surface = null
-        call { m ->
-            m.setPropertyString("vo", "null")
-            m.setOptionString("force-window", "no")
-            m.detachSurface()
-        }
+        mpv.setPropertyString("vo", "null")
+        mpv.setOptionString("force-window", "no")
+        mpv.detachSurface()
     }
 
     // ------------------------------------------------------------------ playing
 
-    /** A video waiting for a surface to draw on (mpv cannot open its video output without one), and where in it to begin. */
-    private var pending: Pair<Uri, Double>? = null
+    /** A video waiting for a surface to draw on (mpv cannot open its video output without one). */
+    private var pending: Uri? = null
 
     /**
      * A video by its content uri: mpv reads it through a file descriptor it closes itself. Opened once
      * the view's surface is there: opened before, mpv fails to open its video output and drops the
      * video («No video or audio streams selected»), as the region screen showed on the emulator.
-     * [from]: the place it opens at (3.0.55), its first picture that one: not the film's first, and then a way to it.
      */
-    fun load(uri: Uri, from: Double = 0.0) {
+    fun load(uri: Uri) {
         if (released) return
-        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0; settled = false; begun = false
-        want = null; sent = null; reached = false
-        main.removeCallbacks(late); main.removeCallbacks(settle)
-        if (from > 0) at(from)
-        if (surface == null) { pending = uri to from; return }
+        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0
+        if (surface == null) { pending = uri; return }
         pending = null
-        open(uri, from)
+        open(uri)
     }
 
-    private fun open(uri: Uri, from: Double) {
+    private fun open(uri: Uri) {
         opened++
-        video = uri; primaries = ""; gamma = ""
-        val asItWas = plain
-        plain = false; tinted = false
-        call { m ->
-            if (asItWas) m.setPropertyString("vf", "")
-            val fd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.detachFd() }.getOrNull()
-            if (fd == null) main.post { error = "تعذّر فتح الفيديو" }
-            else {
-                m.setPropertyString("start", if (from > 0) String.format(java.util.Locale.US, "%.6f", from) else "none")
-                m.setPropertyBoolean("pause", true)
-                m.command(arrayOf("loadfile", "fdclose://$fd"))
-                m.setPropertyBoolean("pause", true)
-            }
-        }
+        val fd = runCatching { ctx.contentResolver.openFileDescriptor(uri, "r")?.detachFd() }.getOrNull()
+        if (fd == null) { error = "تعذّر فتح الفيديو"; return }
+        mpv.command(arrayOf("loadfile", "fdclose://$fd"))
+        mpv.setPropertyBoolean("pause", true)
     }
 
-    private fun hold(now: Boolean) {
-        stopAt = null
-        paused = now
-        call { it.setPropertyBoolean("pause", now) }
-    }
-    fun togglePause() { if (!released) hold(!paused) }
-    fun pause() { if (!released) hold(true) }
-
-    private class Want(val seconds: Double, val exact: Boolean)
-    /** Asked for last and not sent yet; sent and not reached yet. */
-    private var want: Want? = null
-    private var sent: Want? = null
-    /** mpv has turned to the place sent last. */
-    private var onIt = false
-    /** Reached, its picture not on the view yet as far as is known. */
-    private var reached = false
-    /**
-     * A place mpv does not say it reached (a broken part, a video that cannot be sought in) does not keep the next one
-     * waiting. While it is still on its way there — a large picture, far from a key frame — it is waited for.
-     */
-    private val late = object : Runnable {
-        override fun run() { if (onIt && want == null && paused && ++waited < 8) main.postDelayed(this, 4_000) else there() }
-    }
-    private var waited = 0
-    private val settle = Runnable { if (!tinted) { reached = false; if (sent == null) { settled = true; begun = true } } }
-
-    /** The view shows a new picture of mpv's. */
-    fun drawn() { if (reached) { main.removeCallbacks(settle); settle.run() } }
+    fun togglePause() { if (released) return; stopAt = null; mpv.setPropertyBoolean("pause", !paused) }
+    fun pause() { if (released) return; stopAt = null; mpv.setPropertyBoolean("pause", true) }
 
     /**
      * To [seconds]: exactly, to the frame (Subtitle Edit), or — while a finger drags the seek bar — to the
@@ -342,53 +202,21 @@ class MpvPlayer private constructor(private val ctx: Context) {
      */
     fun seek(seconds: Double, exact: Boolean = true) {
         if (released) return
-        at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE))
-        want = Want(position, exact)
-        settled = false
-        if (sent == null) send()
+        position = seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE)
+        onPosition?.invoke(position)
+        mpv.command(arrayOf("seek", position.toString(), if (exact) "absolute+exact" else "absolute+keyframes"))
     }
 
-    private fun send() {
-        val w = want ?: return
-        want = null; sent = w; reached = false; onIt = false; waited = 0
-        main.removeCallbacks(late)
-        main.postDelayed(late, if (w.exact) 4_000 else 1_200)
-        call { it.command(arrayOf("seek", w.seconds.toString(), if (w.exact) "absolute+exact" else "absolute+keyframes")) }
-    }
+    fun frameStep(forward: Boolean) { if (released) return; stopAt = null; mpv.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
 
-    /** mpv is at the place sent last: the newest one asked for since is sent now, or the playhead stands on the frame shown. */
-    private fun there() {
-        val s = sent
-        sent = null
-        main.removeCallbacks(late)
-        if (want != null) { send(); return }
-        reached = true
-        main.removeCallbacks(settle)
-        main.postDelayed(settle, 150)
-        // the frame's own time, asked for now: what mpv told of on the way may be older
-        if (s != null && s.exact) call { m ->
-            val t = m.getPropertyDouble("time-pos") ?: return@call
-            main.post { if (!released && sent == null && paused) at(t) }
-        }
-    }
-
-    fun frameStep(forward: Boolean) {
-        if (released) return
-        stopAt = null
-        // steps after a place still on its way count from it
-        call { it.command(arrayOf(if (forward) "frame-step" else "frame-back-step")) }
-    }
-
-    fun changeSpeed(s: Double) = call { it.setPropertyDouble("speed", s) }
+    fun changeSpeed(s: Double) { if (!released) mpv.setPropertyDouble("speed", s) }
 
     /** From [fromMs] to [toMs], then a pause (Subtitle Edit's «play selected lines»). */
     fun playSpan(fromMs: Long, toMs: Long) {
         if (released) return
         seek(fromMs / 1000.0)
-        if (want != null) send()
         stopAt = toMs / 1000.0
-        paused = false
-        call { it.setPropertyBoolean("pause", false) }
+        mpv.setPropertyBoolean("pause", false)
     }
 
     /**
@@ -398,38 +226,24 @@ class MpvPlayer private constructor(private val ctx: Context) {
     fun release() {
         if (released) return
         released = true
-        pending = null; want = null; sent = null
-        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom)
-        // what was still to be said is passed over (see call), the surfaces are let go, then mpv
-        hand.post {
-            val m = mpv
-            mpv = null
-            runCatching { m?.removeObserver(observer) }
-            runCatching { m?.destroy() }
-            calls.quitSafely()
-        }
+        pending = null
+        runCatching { mpv.removeObserver(observer) }
+        val m = mpv
+        Thread({ runCatching { m.destroy() } }, "mpv-release").start()
     }
 
     companion object {
+        /** A player, or null with the reason when mpv cannot start here (no native library, say). */
         /** Tests: players made and videos opened so far (3.0.31: none again on going back to the editor). */
         @Volatile var made = 0
         @Volatile var opened = 0
 
-        /** A player, being made; or null with the reason. That mpv cannot start here is told later, by [failed]. */
-        fun create(ctx: Context): Pair<MpvPlayer?, String?> {
+        fun create(ctx: Context): Pair<MpvPlayer?, String?> = try {
             made++
-            // the JVM's tests have no mpv at all
-            if (android.os.Build.FINGERPRINT.contains("robolectric")) return null to "تعذّر تشغيل mpv"
-            return MpvPlayer(ctx.applicationContext).also { it.begin() } to null
+            val lib = MPVLib.create(ctx) ?: return null to "تعذّر تشغيل mpv"
+            MpvPlayer(ctx.applicationContext, lib).also { it.setup() } to null
+        } catch (t: Throwable) {
+            null to "تعذّر تشغيل mpv: ${t.message ?: t.javaClass.simpleName}"
         }
-
-        /** mpv's libraries (some 30 MB) read ahead, when a video is chosen: the first player is then made at once. */
-        fun warm() {
-            if (warmed || android.os.Build.FINGERPRINT.contains("robolectric")) return
-            warmed = true
-            Thread({ runCatching { Class.forName("dev.jdtech.mpv.MPVLib") } }, "mpv-warm").apply { priority = Thread.MIN_PRIORITY }.start()
-        }
-        @Volatile private var warmed = false
-
     }
 }

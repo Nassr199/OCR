@@ -769,6 +769,7 @@ fun LiquidDialog(
     GlassTouchClock(paneTouch, small = false)
 
     var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
     val scale by animateFloatAsState(
         if (visible) 1f else 0.92f,
         spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
@@ -798,12 +799,10 @@ fun LiquidDialog(
     ) {
         // 3.0.45: a dialog is a window of its own: it votes for the screen's full rate too (ScreenRate.kt)
         ScreenRateEffect()
-        // 3.0.55: it comes in once its window is up and drawn, not while that is being made
-        LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; visible = true }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.36f * fade)) }
+                .background(Color.Black.copy(alpha = 0.36f * fade))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

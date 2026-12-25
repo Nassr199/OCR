@@ -165,12 +165,15 @@ class FramesOnDeviceTest {
             go("settings flicked", 8, 900) { k -> flick(k % 2 == 0) }
             main { tab = Tab.EXTRACT }; Thread.sleep(900)
             go("extraction card", 12, 700) { tap("محرك القراءة") }
+            // (with its cards closed the page is shorter than the screen, and nothing moves)
+            if (at("Cloud Vision API") == null) { tap("محرك القراءة"); Thread.sleep(1_500) }
+            Log.i(TAG, "the card is open: ${at("Cloud Vision API") != null}")
             go("extraction flicked", 8, 900) { k -> flick(k % 2 == 0) }
             main { tab = Tab.EDITOR }; Thread.sleep(900)
             go("editor list flicked", 10, 1_100) { k -> flick(k % 4 < 2) }
             go("a line opened and closed", 12, 700) { k -> main { vm.editor.selected = if (k % 2 == 0) 3 + k else null } }
             main { vm.editor.selected = null }; Thread.sleep(700)
-            go("the tools sheet", 12, 800) { k -> if (k % 2 == 0) tap("المزيد") else tap("إغلاق") }
+            go("the tools sheet", 12, 1_200) { k -> if (k % 2 == 0) tap("المزيد") else tap("إغلاق") }
             Thread.sleep(600)
             go("the sync page", 10, 900) { k -> if (k % 2 == 0) main { vm.syncOnOpen = true } else tap("رجوع") }
             Thread.sleep(600)

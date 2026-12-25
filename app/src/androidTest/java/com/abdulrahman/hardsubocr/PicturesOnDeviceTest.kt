@@ -62,6 +62,11 @@ class PicturesOnDeviceTest {
         return true
     }
 
+    /** To a tab, known by a word on it: where the bar is folded, the first touch only opens it. */
+    private fun tab(t: String, has: String) {
+        repeat(3) { if (node({ says(it, has) }) { true } != true) { press(t); Thread.sleep(2_500) } }
+    }
+
     private fun send(action: Int, down: Long, x: Float, y: Float) {
         val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
         auto.injectInputEvent(e, false); e.recycle()
@@ -99,10 +104,10 @@ class PicturesOnDeviceTest {
                 if (side.isNotEmpty()) turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
                 shot("extract$side")
                 pull(0.4f, 0.75f); shot("extract_scrolled$side")
-                press("الإعدادات"); Thread.sleep(2_500); shot("settings$side")
+                tab("الإعدادات", "المظهر"); shot("settings$side")
                 pull(0.4f, 0.75f); shot("settings_scrolled$side")
-                if (press("الفيديو")) { Thread.sleep(2_500); pull(0.3f, 0.35f); shot("settings_page_scrolled$side"); press("رجوع"); Thread.sleep(1_500) }
-                press("الاستخراج"); Thread.sleep(2_000)
+                if (press("الفيديو")) { Thread.sleep(2_500); shot("settings_page$side"); pull(0.3f, 0.35f); shot("settings_page_scrolled$side"); press("رجوع"); Thread.sleep(1_500) }
+                tab("الاستخراج", "المصدر")
                 if (press("منطقة الترجمة") || press("المصدر") && run { Thread.sleep(2_000); press("منطقة الترجمة") }) {
                     Thread.sleep(11_000); shot("region$side")
                     val strip = node({ says(it, "الوقت في الفيديو") && it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) != null }) { it.boundsInWindow } ?: Rect.Zero
