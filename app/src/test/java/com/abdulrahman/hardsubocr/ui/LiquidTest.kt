@@ -379,14 +379,14 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, selected, { selected = it }, vertical = false,
-                            extent = tabW, maxExtent = 76.dp,
+                            extent = { tabW }, maxExtent = 76.dp,
                             modifier = Modifier.semantics { testTag = "tabs_bar" }
                         )
                         ActionSlot(action, vertical = false) { a ->
@@ -470,12 +470,12 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, tab.ordinal, { tab = Tab.entries[it] },
-                            vertical = false, extent = tabW, maxExtent = 76.dp
+                            vertical = false, extent = { tabW }, maxExtent = 76.dp
                         )
                         ActionSlot(barAction, vertical = false) { a ->
                             LiquidAction(a, null, {})

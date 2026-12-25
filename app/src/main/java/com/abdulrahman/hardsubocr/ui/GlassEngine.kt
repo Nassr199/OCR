@@ -1043,7 +1043,7 @@ fun DrawScope.drawKitGlass(
  * to come out empty everywhere but on itself. Told where it ends, it is run there alone.
  */
 private inline fun DrawScope.within(x: Float, y: Float, w: Float, h: Float, crossinline content: DrawScope.() -> Unit) =
-    translate(x, y) { if (PerfProbe.wideGlass) content() else clipRect(0f, 0f, w, h) { content() } }
+    translate(x, y) { clipRect(0f, 0f, w, h) { content() } }
 
 private fun pow2(x: Float): Float = Math.pow(2.0, x.toDouble()).toFloat()
 

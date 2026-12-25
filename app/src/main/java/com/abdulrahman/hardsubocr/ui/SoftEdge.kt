@@ -24,24 +24,25 @@ import kotlin.math.ceil
  */
 fun Modifier.softTop(high: Dp, clear: Dp = 0.dp, amount: () -> Float): Modifier = drawWithContent {
     val a = amount().coerceIn(0f, 1f)
-    val h = ceil(high.toPx()).coerceAtMost(size.height).let { if (PerfProbe.soft == 1) maxOf(it, 64f) else it }
-    if (a <= 0.004f || h < 1f || PerfProbe.soft == 9) { drawContent(); return@drawWithContent }
-    if (PerfProbe.soft != 4) clipRect(top = h) { this@drawWithContent.drawContent() }
-    if (PerfProbe.soft == 2) { clipRect(bottom = h) { this@drawWithContent.drawContent() }; return@drawWithContent }
-    val strip = Rect(0f, 0f, size.width, h)
+    val h = ceil(high.toPx()).coerceAtMost(size.height)
+    if (a <= 0.004f || h < 1f) { drawContent(); return@drawWithContent }
+    // (the strip is never lower than this: Android's emulator, which draws in software, dies of a fade in one of 21 points)
+    val room = maxOf(h, 64f).coerceAtMost(size.height)
+    clipRect(top = room) { this@drawWithContent.drawContent() }
     drawIntoCanvas { c ->
-        c.saveLayer(strip, Paint())
-        clipRect(bottom = h) { this@drawWithContent.drawContent() }
-        if (PerfProbe.soft == 3) { c.restore(); return@drawWithContent }
+        c.saveLayer(Rect(0f, 0f, size.width, room), Paint())
+        clipRect(bottom = room) { this@drawWithContent.drawContent() }
         val gone = Color.Black.copy(alpha = 1f - a)
         val from = (clear.toPx() / h).coerceIn(0f, 0.95f)
         // eased at both ends, so no line is seen where it begins or ends
         fun at(t: Float) = Color.Black.copy(alpha = (1f - a) + a * (t * t * (3f - 2f * t)))
-        val stops = arrayOf(0f to gone, from to gone, from + (1f - from) * 0.25f to at(0.25f), from + (1f - from) * 0.5f to at(0.5f), from + (1f - from) * 0.75f to at(0.75f), 1f to Color.Black)
         drawRect(
-            // (nothing kept clear, the two first are one: said twice at the same place, the emulator's graphics died of it)
-            Brush.verticalGradient(*(if (from > 0f) stops else stops.copyOfRange(1, stops.size)), startY = 0f, endY = h),
-            size = Size(size.width, h), blendMode = BlendMode.DstIn
+            Brush.verticalGradient(
+                0f to gone, from to gone,
+                from + (1f - from) * 0.25f to at(0.25f), from + (1f - from) * 0.5f to at(0.5f), from + (1f - from) * 0.75f to at(0.75f), 1f to Color.Black,
+                startY = 0f, endY = h
+            ),
+            size = Size(size.width, room), blendMode = BlendMode.DstIn
         )
         c.restore()
     }

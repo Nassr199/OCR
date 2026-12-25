@@ -188,7 +188,7 @@ class RegionTimeOnDeviceTest {
                 val stop = mark()
                 // every word of the finger has come to the hand
                 var stood = -1L
-                do { stood = hand.shown; Thread.sleep(400) } while (hand.shown != stood)
+                do { stood = hand.shown; Thread.sleep(1_800) } while (hand.shown != stood)
                 send(MotionEvent.ACTION_UP, down, x, y)
                 val up = mark()
                 val p = SystemClock.elapsedRealtime()

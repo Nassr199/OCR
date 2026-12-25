@@ -358,10 +358,10 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             val tabTarget = if (!hasAction) maxTabW
             else ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
             // Critically damped spring matching ActionSlot's expand/shrink so total width changes monotonically with zero jump.
-            val tabW by androidx.compose.animation.core.animateDpAsState(tabTarget, spring(1f, 460f), label = "tabW")
+            val tabW = androidx.compose.animation.core.animateDpAsState(tabTarget, spring(1f, 460f), label = "tabW")
             FoldingBar(
                 fold = { bar.value },
-                openTabs = tabW * 4 + 8.dp,
+                openTabs = { tabW.value * 4 + 8.dp },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -369,9 +369,9 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
                 if (!PerfProbe.noTabs) LiquidTabs(
-                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW, maxExtent = maxTabW,
+                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = { tabW.value }, maxExtent = maxTabW,
                     fold = { bar.value }, foldVelocity = { bar.velocity }, onUnfold = { bar.open() }
-                ) else Box(Modifier.size(tabW * 4 + 8.dp, 64.dp))
+                ) else Box(Modifier.size(tabTarget * 4 + 8.dp, 64.dp))
                 // 3.0.33: folded, a touch on the button first opens the bar (as X does); open, it acts
                 if (!PerfProbe.noAction) ActionSlot(barAction, vertical = false) { a ->
                     LiquidAction(a, label, { if (bar.value > 0.5f) bar.open() else action() })
@@ -624,9 +624,9 @@ fun FoldsBar(state: androidx.compose.foundation.gestures.ScrollableState) {
  * smoothly to 0 px with no single-frame snap when the button unmounts.
  */
 @Composable
-fun FoldingBar(fold: () -> Float, openTabs: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val openTabsPx = with(LocalDensity.current) { openTabs.roundToPx() }
+fun FoldingBar(fold: () -> Float, openTabs: () -> androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val openTabsPx = openTabs().roundToPx()
         val loose = c.copy(minWidth = 0, minHeight = 0)
         val placeables = measurables.map { it.measure(loose) }
         val tabs = placeables[0]
@@ -654,10 +654,6 @@ internal object PerfProbe {
     var noGlass by mutableStateOf(false)
     var noTabs by mutableStateOf(false)
     var noAction by mutableStateOf(false)
-    @Volatile var soft = 0
-    @Volatile var noPicture = false
-    @Volatile var noAhead = false
-    var wideGlass by mutableStateOf(false)
     var bar: BarFold? = null
 }
 
