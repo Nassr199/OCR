@@ -543,7 +543,8 @@ private class TabMotion(first: Tab) {
             }
             else -> {
                 alpha = early.light
-                translationX = 0f
+                // (between two points of the screen, as it is on its way: another program than for one that stands on them)
+                translationX = if (early.now) 0.4f else 0f
             }
         }
     }

@@ -167,7 +167,7 @@ fun <T : Any> SlideStack(
                     // made and not shown, it lies under everything and draws nothing
                     .zIndex(if (here) 1f else -1f)
                     .graphicsLayer {
-                        translationX = if (here) from * width * away.value else 0f
+                        translationX = if (here) from * width * away.value else if (early.now) 0.4f else 0f
                         alpha = if (here) 1f else early.light
                     }
                     // its edge over the page under casts a soft shadow

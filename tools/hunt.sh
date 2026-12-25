@@ -17,7 +17,7 @@ adb install -r -t app/build/outputs/apk/androidTest/bench/app-bench-androidTest.
 adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.ui.MainActivity > /dev/null 2>&1; sleep 5; adb shell am force-stop $P
 adb shell cmd package compile -m speed-profile -f $P
 adb shell atrace --list_categories | head -40
-for turn in 1 2; do
+for turn in 1; do
   adb shell am force-stop $P
   # the first turn as after an update, nothing of the graphics driver's kept; the second as any later start
   [ $turn = 1 ] && adb shell "rm -rf /data/data/$P/code_cache/*"

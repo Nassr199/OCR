@@ -1,18 +1,27 @@
 package com.abdulrahman.hardsubocr.ui
 
 import android.os.Build
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.IntState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -22,8 +31,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * 3.0.55: the blurs of the glass, each drawn once while nothing else goes on, small and under the app's own ground, where
- * nobody sees them.
+ * 3.0.55: the blurs of the glass, the circle that spreads under a touch and the soft edge of a scrolled page, each drawn once
+ * while nothing else goes on, small and under the app's own ground, where nobody sees them.
  *
  * The phone's graphics driver makes a program for every width of blur the first time that width is drawn (two: along and
  * across), and that takes a frame or several; and a lens of glass goes through one width after another on its way from frosted
@@ -35,18 +44,37 @@ import kotlinx.coroutines.delay
 fun WarmEffects() {
     if (Build.VERSION.SDK_INT < 31) return
     val step = remember { mutableIntStateOf(-1) }
+    val edge = remember { mutableStateOf(false) }
+    val touches = remember { List(3) { MutableInteractionSource() } }
     LaunchedEffect(Unit) {
         Quiet.ahead {
             delay(900)
+            // what the first touch and the first scroll need, before the rest
+            Quiet.inTurn {
+                val p = touches.map { it to PressInteraction.Press(Offset(20f, 20f)) }
+                try {
+                    edge.value = true
+                    for ((s, t) in p) s.emit(t)
+                    repeat(6) { withFrameNanos { } }
+                } finally { edge.value = false; for ((s, t) in p) s.tryEmit(PressInteraction.Release(t)) }
+            }
             try { for (k in 0 until WIDTHS.size * 2) Quiet.inTurn { step.intValue = k; withFrameNanos { }; withFrameNanos { } } } finally { step.intValue = -1 }
         }
     }
     Row {
         Blurred(step)
+        // a row of a card, a row with square corners, a round button
+        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).indication(touches[0], ripple()))
+        Box(Modifier.size(56.dp).indication(touches[1], ripple()))
+        Box(Modifier.size(56.dp).indication(touches[2], ripple(bounded = false, radius = 20.dp)))
+        Edge(edge)
         // and in a picture of its own, as in a page that moves: another program
-        Box(Modifier.graphicsLayer { compositingStrategy = if (step.intValue >= 0) CompositingStrategy.Offscreen else CompositingStrategy.Auto }) { Blurred(step) }
+        Row(Modifier.graphicsLayer { compositingStrategy = if (step.intValue >= 0 || edge.value) CompositingStrategy.Offscreen else CompositingStrategy.Auto }) { Blurred(step); Edge(edge) }
     }
 }
+
+@Composable
+private fun Edge(on: State<Boolean>) = Spacer(Modifier.size(56.dp).softTop(24.dp, 4.dp) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
 
 /** Large enough for a middle no edge comes into: the edges and the middle are drawn by programs of their own. */
 @Composable
