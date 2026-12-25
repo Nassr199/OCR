@@ -277,6 +277,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean("knows_fine_time", false)
         set(v) = sp.edit().putBoolean("knows_fine_time", v).apply()
 
+    /** 3.0.56: the job's log stands open under its card, or folded up to its title. */
+    var logOpen: Boolean
+        get() = sp.getBoolean("log_open", true)
+        set(v) = putBool("log_open", v)
+
     var overwrite: Boolean
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)

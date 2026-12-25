@@ -30,7 +30,8 @@ if [ "${REGION:-0}" = 1 ]; then
   adb shell cmd package compile -m speed-profile -f $P
   for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
-    timeout 1500 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
+    of=$c; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
+    for t in $of; do timeout 900 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
