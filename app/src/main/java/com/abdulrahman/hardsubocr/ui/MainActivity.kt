@@ -657,6 +657,7 @@ internal object PerfProbe {
     @Volatile var noSoft = false
     @Volatile var noPicture = false
     @Volatile var noAhead = false
+    @Volatile var wideGlass = false
     var bar: BarFold? = null
 }
 

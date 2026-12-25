@@ -134,6 +134,7 @@ class FramesOnDeviceTest {
         Assume.assumeTrue(told.getString("frames") == "1")
         // one thing left out, to see what it does
         when (told.getString("without")) { "soft" -> PerfProbe.noSoft = true; "picture" -> PerfProbe.noPicture = true; "ahead" -> PerfProbe.noAhead = true }
+        PerfProbe.wideGlass = told.getString("glass") == "wide"
         ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
             lateinit var vm: MainViewModel
             sc.onActivity { a ->

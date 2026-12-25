@@ -153,8 +153,9 @@ private enum class Grip { TOP, BOTTOM, LEFT, RIGHT, TOP_LEFT, TOP_RIGHT, BOTTOM_
 fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
     // 3.0.29: the source video plays here on mpv, under the region (the frame picture where mpv cannot run)
     // 3.0.55: the screen is made before it is asked for (AppRoot); its player only while it is shown
-    val slot = remember { PlayerSlot(null, null) }
-    PlayerWhileShown(slot, vm.video?.uri) { vm.previewTimeUs / 1e6 }
+    val place = remember { PlayerSlot(null, null) }
+    val slot = place.takeIf { vm.video != null }
+    PlayerWhileShown(place, vm.video?.uri) { vm.previewTimeUs / 1e6 }
     Scaffold(
         topBar = {
             TopAppBar(

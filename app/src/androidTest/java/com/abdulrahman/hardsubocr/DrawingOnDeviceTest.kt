@@ -80,6 +80,8 @@ class DrawingOnDeviceTest {
                 }
             }
             Thread.sleep(6_000)
+            // as the glass was drawn before 3.0.55: its shader run over the whole screen
+            PerfProbe.wideGlass = InstrumentationRegistry.getArguments().getString("glass") == "wide"
             main {
                 vm.editor.previewForTest("الحلقة 12", List(200) { k -> SubEntry(2_000L + k * 3_400L, 3_600L + k * 3_400L, "هذا سطر من الترجمة رقمه ${k + 1}") }, emptyList(), null)
             }

@@ -10,12 +10,12 @@ ADB=$(command -v adb)
 adb() { timeout 240 "$ADB" "$@"; }
 alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; sudo dmesg | tail -40 > frames/dmesg.txt 2>&1; exit 1; }; }
 adb root; sleep 4; adb wait-for-device
-# a small screen: the emulator draws in software, and it is the app's own thread that is measured
-adb shell wm size 540x1200; adb shell wm density 210
+# (before the screen's size: the system reads it as that changes. The emulator's launcher, too slow for the new size, put its
+# «isn't responding» over the app)
 adb shell settings put global hide_error_dialogs 1
+# a small screen: the emulator draws in software, and it is the app's own thread that is measured
+adb shell wm size 540x1200; adb shell wm density 210; sleep 12
 adb shell settings put secure immersive_mode_confirmations confirmed
-# the emulator's own launcher, too slow for the new size, put its «isn't responding» over the app: it is not needed here
-adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb install -r -t app/build/outputs/apk/bench/app-bench.apk
 adb install -r -t app/build/outputs/apk/androidTest/bench/app-bench-androidTest.apk
@@ -43,7 +43,6 @@ fi
 "$ADB" logcat -v time HSFRAMES:I AndroidRuntime:E DEBUG:F libc:F lowmemorykiller:I ActivityManager:I OpenGLRenderer:W *:S > frames/live.log 2>/dev/null &
 ( while sleep 10; do echo "== $(date +%T) $(free -m | sed -n 2p)"; ps -eo rss,comm --sort=-rss | sed -n 2,3p
   timeout 8 "$ADB" shell dumpsys meminfo $P | grep -E "GL mtrack|Graphics|Native Heap|TOTAL PSS" | head -6; done ) > frames/memory.txt 2>&1 &
-# the system's own home comes up in place of the launcher now, not over the test
 adb shell input keyevent 3; sleep 4; adb shell am start -W -n $P/.ui.MainActivity > /dev/null 2>&1; sleep 5; adb shell am force-stop $P
 run() {
   alive "$1"

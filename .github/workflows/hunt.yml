@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        without: [nothing, soft, picture, ahead]
+        without: [nothing, wide, soft, picture]
     steps:
       - uses: actions/checkout@v4
       - run: chmod +x ./gradlew
