@@ -142,6 +142,29 @@ class FramesOnDeviceTest {
         )
     )
 
+    /** The first touches after a start, for the system's own trace of what the drawing thread does (tools/hunt.sh). */
+    @Test fun firstTouches() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("first") == "1")
+        ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
+            lateinit var vm: MainViewModel
+            sc.onActivity { a ->
+                act = a
+                a.enableEdgeToEdge()
+                vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.setBackgroundCardForTest(true)
+                a.setContent { AppTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Shell(vm, tab, onTab = { tab = it }, onOpenRoi = {}, onOpenEditor = {}) } } }
+            }
+            Thread.sleep(14_000)
+            fun mark(t: String) = main { android.os.Trace.beginSection("HSMARK $t"); android.os.Trace.endSection() }
+            for (n in 1..2) for (t in listOf(Tab.SETTINGS, Tab.PROCESS, Tab.EDITOR, Tab.EXTRACT)) { mark("time $n: $t"); main { tab = t }; Thread.sleep(1_500) }
+            main { tab = Tab.SETTINGS }; Thread.sleep(1_500)
+            for (n in 1..2) for (p in listOf("المظهر", "الفيديو")) { mark("time $n: ${if (p == "المظهر") "appearance" else "video"}"); tap(p); Thread.sleep(1_500); mark("back"); tap("رجوع"); Thread.sleep(1_200) }
+            mark("time 1: flick"); flick(true); Thread.sleep(1_500); mark("time 1: flick down"); flick(false); Thread.sleep(1_500)
+            mark("time 2: flick"); flick(true); Thread.sleep(1_500); mark("time 2: flick down"); flick(false); Thread.sleep(1_500)
+            mark("end")
+        }
+    }
+
     @Test fun everyMovement() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("frames") == "1")
         ActivityScenario.launch(ComponentActivity::class.java).use { sc ->
