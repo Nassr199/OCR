@@ -1290,7 +1290,7 @@ fun cardGlass(
 
 /**
  * The kit's dialog glass (glass-dialog.tsx): deeper frosted pane (`frostMix = 0.89`, `saturation = 1.5`,
- * radial rim pull, crisp directional border + drop shadow) so text stays effortless to read over any page.
+ * radial rim pull, the kit's frame of light + drop shadow) so text stays effortless to read over any page.
  */
 fun dialogGlass(
     dark: Boolean,
@@ -1315,13 +1315,12 @@ fun dialogGlass(
     rim = 0f,
     caustic = 0f,
     inner = 0f,
-    topRefl = if (dark) 0.08f else 0.14f,
+    topRefl = 0f,
     topBase = 0f,
     fresnel = 0f,
     mirror = 0f,
-    borderColor = if (dark) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.08f),
-    borderWidthDp = if (dark) 0.7f else 0.5f,
-    bezelShine = if (dark) 0.30f else 0.50f,
+    // 3.0.57: the frame every opened surface has in the kit's version 4: light from straight above, a fine dark line outside
+    frame = GlassFrame.of(dark),
     shadow = 0.16f,
     shadowSoftness = 40f,
     shadowOffset = 22f,

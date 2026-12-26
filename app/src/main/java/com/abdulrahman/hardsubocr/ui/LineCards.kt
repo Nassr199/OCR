@@ -119,8 +119,9 @@ internal fun LinesInPlace(
             val cue = i?.let { cues.getOrNull(it) }
             if (i != null && cue != null) {
                 val line = if (places.isCard(k)) null else places.line(cue.id)
-                if (line != null) OpenCard(vm, i, line, steps, shown.getOrNull(pos - 1), shown.getOrNull(pos + 1), Modifier.padding(around))
-                else LineCard(vm, i, cue, Modifier.outOf(gate, cue.id).padding(around))
+                // (what is said of a line is asked here: a card is made anew only when its own line has changed, not at every letter written)
+                if (line != null) OpenCard(vm, i, line, steps, shown.getOrNull(pos - 1), shown.getOrNull(pos + 1), remember(around) { Modifier.padding(around) })
+                else LineCard(vm, i, cue, ed.flags(i), remember(cue.id, around) { Modifier.outOf(gate, cue.id).padding(around) })
             }
         }
         if (shown.isEmpty()) item(key = "none") { none() }
@@ -132,7 +133,7 @@ private val CARD = RoundedCornerShape(24.dp)
 /** A line's card: touched, it opens; held, the picking of lines begins (3.0.28, Subtitle Edit's selection), and then a touch picks. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LineCard(vm: MainViewModel, i: Int, cue: Cue, modifier: Modifier) {
+private fun LineCard(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag>, modifier: Modifier) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     val marked by remember(i, cue.id) { derivedStateOf { ed.marking && ed.isMarked(i) } }
@@ -157,7 +158,7 @@ private fun LineCard(vm: MainViewModel, i: Int, cue: Cue, modifier: Modifier) {
             SubPicture(pic, Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
         }
-        LineWords(vm, i, cue)
+        LineWords(vm, i, cue, flags)
     }
 }
 
@@ -183,19 +184,19 @@ private fun OpenCard(vm: MainViewModel, i: Int, line: OpenLine, steps: LineSteps
             vm, i, beside = false,
             stepMs = steps.stepMs, onStepMs = steps.onStepMs, keepDuration = steps.keepDuration, onKeepDuration = steps.onKeepDuration,
             before = before, after = after, onDone = { ed.selected = null }, opens = line,
-            face = if (line.faced) { { ed.cues.getOrNull(i)?.let { LineWords(vm, i, it) } } } else null
+            face = if (line.faced) { { ed.cues.getOrNull(i)?.let { LineWords(vm, i, it, ed.flags(i)) } } } else null
         )
     }
 }
 
 /** What a card says of its line: its number, its times, what to look at in it, and its text. */
 @Composable
-private fun LineWords(vm: MainViewModel, i: Int, cue: Cue) {
+private fun LineWords(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag>) {
     val ed = vm.editor
     val marked by remember(i, cue.id) { derivedStateOf { if (ed.marking) ed.isMarked(i) else null } }
     val now by remember(i) { derivedStateOf { ed.playing == i } }
     Column(Modifier.fillMaxWidth()) {
-        LineMeta(i, cue.e, ed.flags(i), mark = marked, now = now)
+        LineMeta(i, cue.e, flags, mark = marked, now = now)
         Spacer(Modifier.height(4.dp))
         LineText(cue.e.text, rtl = ed.rtlMode)
     }
@@ -230,7 +231,7 @@ internal fun LinesBeside(vm: MainViewModel, shown: List<Int>, list: LazyListStat
         items(shown.size, key = { k -> shown.getOrNull(k)?.let { cues.getOrNull(it)?.id } ?: "gone$k" }) { k ->
             val i = shown.getOrNull(k)
             val cue = i?.let { cues.getOrNull(it) }
-            if (i != null && cue != null) LineRow(vm, i, cue, Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), short)
+            if (i != null && cue != null) LineRow(vm, i, cue, ed.flags(i), Modifier.padding(start = 14.dp, end = 4.dp, top = 3.dp, bottom = 3.dp), short)
         }
         if (shown.isEmpty()) item(key = "none") { none() }
     }
@@ -239,7 +240,7 @@ internal fun LinesBeside(vm: MainViewModel, shown: List<Int>, list: LazyListStat
 /** A line of the list beside the open one ([short]: a phone on its side, less said). Its ground is drawn by the list. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LineRow(vm: MainViewModel, i: Int, cue: Cue, modifier: Modifier, short: Boolean) {
+private fun LineRow(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag>, modifier: Modifier, short: Boolean) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     val marked by remember(i, cue.id) { derivedStateOf { if (ed.marking) ed.isMarked(i) else null } }
@@ -262,7 +263,7 @@ private fun LineRow(vm: MainViewModel, i: Int, cue: Cue, modifier: Modifier, sho
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            LineMeta(i, cue.e, ed.flags(i), mark = marked, now = now, short = short)
+            LineMeta(i, cue.e, flags, mark = marked, now = now, short = short)
             LineText(cue.e.text, maxLines = 2, rtl = ed.rtlMode)
         }
         ed.picFor(cue.e)?.let { pic ->

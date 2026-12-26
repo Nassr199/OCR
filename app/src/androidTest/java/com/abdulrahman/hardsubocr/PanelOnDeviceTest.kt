@@ -167,6 +167,7 @@ class PanelOnDeviceTest {
 
     private lateinit var vm: MainViewModel
     private fun main(run: () -> Unit) = inst.runOnMainSync(run)
+    private fun watch(thread: HandlerThread) { val a = act; main { a.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) } }
     private fun turn(way: Int) { val a = act; main { a.requestedOrientation = way }; Thread.sleep(8_000) }
     private fun wait(ms: Long, until: () -> Boolean): Boolean { val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { if (until()) return true; Thread.sleep(60) }; return false }
 
@@ -183,7 +184,7 @@ class PanelOnDeviceTest {
             }
             wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
             Thread.sleep(4_000)
-            main { act.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)) }
+            watch(thread)
             // at their own speed
             measured("the tools grow out of the dots", 8, 1_000) { tap("الأدوات"); Thread.sleep(900); frames.removeIf { false }; back() }
             tap("الأدوات"); Thread.sleep(1_500)
@@ -209,11 +210,12 @@ class PanelOnDeviceTest {
                 Thread.sleep(1_500); shot("line_$of")
                 strip("line_next_$of", 20, 0.30f, 10) { tap("السطر التالي") }
                 Thread.sleep(1_500)
+                if (tap("البداية 0") || tap("النهاية 0")) { Thread.sleep(2_500); shot("dialog_$of"); tap("إلغاء"); Thread.sleep(1_500) }
                 strip("line_shuts_$of", 20, 0.30f, 10) { main { vm.editor.selected = null } }
                 Thread.sleep(1_500)
             }
             turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
-            main { act.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper)); vm.editor.selected = 4 }; Thread.sleep(3_000)
+            watch(thread); main { vm.editor.selected = 4 }; Thread.sleep(3_000)
             shot("side_line_light")
             measured("on its side: the tools", 8, 1_000) { tap("الأدوات"); Thread.sleep(900); back() }
             measured("on its side: the next line", 10, 700) { tap("السطر التالي") }

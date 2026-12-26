@@ -399,7 +399,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("المزامنة التلقائية", "محرك التطبيق بلغة Rust، بُني بعد دراسة ثلاثة مشاريع مفتوحة المصدر: \u2066alass\u2069 (Kaegi) و\u2066ffsubsync\u2069 (Stephen Macke) و\u2066AutoSubSync\u2069 (Deniz Şafak). وتُحدَّد مواضع الكلام بشبكة \u2066Silero VAD\u2069 بترخيص MIT.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
-                PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")
+                PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen) حتى إصداره \u20664.0.5\u2069، بترخيص MIT.")
                 if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
                     PointLine("خط الواجهة", "ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
                 }
