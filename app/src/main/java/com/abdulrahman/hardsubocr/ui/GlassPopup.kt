@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,9 +66,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -75,7 +78,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -85,6 +87,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 import kotlin.math.sqrt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 // ============================================================================ what a button opens (3.0.57)
 //
@@ -251,6 +254,8 @@ class PopupAnchor {
     /** How far a held finger has drawn it after itself, px. */
     internal var pull by mutableStateOf(Offset.Zero)
     internal var face: PopupFace? = null
+    /** A finger on the button while its glass is on the way back to it: it opens again, from where it is. */
+    internal var again: () -> Unit = {}
     /** Whether its glass is away, in what it opened. */
     val away: Boolean get() = motion.up && motion.t > 0f
 
@@ -314,6 +319,7 @@ internal fun PopupButton(
     LaunchedEffect(anchor) { snapshotFlow { pull }.collect { anchor.pull = it } }
     val able by rememberUpdatedState(enabled)
     val open by rememberUpdatedState(onOpen)
+    SideEffect { anchor.again = { if (able) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); m.go(1f); open() } } }
     Box(
         modifier
             .semantics(mergeDescendants = true) { contentDescription = name; role = Role.Button; if (!enabled) disabled() }
@@ -450,12 +456,13 @@ internal fun GlassPopup(visible: Boolean, anchor: PopupAnchor, onDismiss: () -> 
     val overlay = LocalShellOverlay.current
     val tabShown = LocalTabShown.current
     val dismiss by rememberUpdatedState(onDismiss)
+    val there = rememberUpdatedState(visible)
     val body by rememberUpdatedState(content)
     val how by rememberUpdatedState(look)
     val m = anchor.motion
     LaunchedEffect(tabShown) { if (!tabShown && visible) dismiss() }
     BackHandler(enabled = visible && tabShown) { dismiss() }
-    val panel: @Composable () -> Unit = remember(anchor) { { PopupSurface(anchor, how, onDismiss = { dismiss() }) { body() } } }
+    val panel: @Composable () -> Unit = remember(anchor) { { PopupSurface(anchor, how, there, onDismiss = { dismiss() }) { body() } } }
     if (overlay != null) {
         var made by remember { mutableStateOf(false) }
         LaunchedEffect(overlay) { delay(700); Quiet.inTurn { made = true; withFrameNanos { }; withFrameNanos { } } }
@@ -477,8 +484,10 @@ private data class Cut(val rect: Rect, val radius: Float) : Shape {
 }
 
 @Composable
-private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Boolean>, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val m = anchor.motion
+    // open, or on its way there: only then can it be touched and read
+    val live = m.up && there.value
     m.bounce = look.bounce
     val scheme = MaterialTheme.colorScheme
     val dark = look.onFilm || isDarkScheme()
@@ -491,11 +500,12 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, onDismiss: () -> 
         snapshotFlow { m.wakes }.collectLatest {
             var last = 0L
             // (as slow as the phone's own setting for movements has it; with none wanted, it is there at once)
-            val slow = kotlin.coroutines.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            val pace = kotlin.coroutines.coroutineContext[MotionDurationScale]
             while (true) {
                 val now = withFrameNanos { it }
+                val slow = pace?.scaleFactor ?: 1f
                 // (a frame that came late goes on from where the last one was, not past it)
-                val dt = if (slow <= 0f) 4f else (if (last == 0L) 1f / 120f else ((now - last) / 1e9f).coerceIn(0.001f, 1f / 40f)) / slow
+                val dt = if (slow <= 0f) 4f else if (last == 0L) 1f / 120f / slow else ((now - last) / 1e9f / slow).coerceIn(0.0002f, 1f / 40f)
                 last = now
                 val away = m.up
                 if (!m.step(dt)) {
@@ -552,7 +562,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, onDismiss: () -> 
                 .fillMaxSize()
                 .onGloballyPositioned { if (it.isAttached) origin = it.positionInRoot() }
                 // (kept ahead and shut, it is not there for whoever reads the screen either)
-                .then(if (m.up) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier.clearAndSetSemantics { })
+                .then(if (live) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier.clearAndSetSemantics { })
                 .drawBehind {
                     if (!anchor.away) return@drawBehind
                     val t = m.t.coerceIn(0f, 1f)
@@ -600,6 +610,17 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, onDismiss: () -> 
                             renderEffect = if (soft > 1.5f && GlassShader.available) BlurEffect(soft, soft, TileMode.Decal) else null
                         }
                     ) { content() }
+                    // on its way back nothing in it takes a touch: a finger that comes down where the button is means the button
+                    if (m.up && !live) Box(
+                        Modifier.matchParentSize().pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                down.consume()
+                                val on = held(size.width.toFloat(), size.height.toFloat()) + down.position
+                                if (waitForUpOrCancellation() != null && anchor.at?.translate(-origin)?.inflate(6.dp.toPx())?.contains(on) == true) anchor.again()
+                            }
+                        }
+                    )
                 }
             }
         ) { measurables, c ->

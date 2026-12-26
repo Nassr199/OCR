@@ -107,8 +107,8 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                 item(key = "save") {
                     SectionCard("ترميز الحفظ", "💾", cardPad, subtitle = "الترميز الذي يُكتب به الملف عند الحفظ") {
                         val options = buildList {
-                            add(ChoiceItem(TextEnc.Utf8WithBom, TextEnc.Utf8WithBom.title, "المعتمد اليوم: يقرؤه أندرويد وويندوز والمشغّلات الحديثة"))
-                            add(ChoiceItem(TextEnc.Utf8WithoutBom, TextEnc.Utf8WithoutBom.title, "UTF-8 بلا علامة في أوله، لأدوات ومواقع لا تريدها"))
+                            add(ChoiceItem(TextEnc.Utf8WithBom, TextEnc.Utf8WithBom.title, "الموصى به: يدعمه أندرويد وويندوز والمشغّلات الحديثة"))
+                            add(ChoiceItem(TextEnc.Utf8WithoutBom, TextEnc.Utf8WithoutBom.title, "بدون علامة BOM في بداية الملف، للأدوات والمواقع التي لا تدعمها"))
                             if (read != null && !read.isUtf8) add(ChoiceItem(read, read.title, "ترميز الملف الأصلي، لبرامج قديمة لا تقرأ UTF-8"))
                             val s = ed.saveEnc
                             if (!s.isUtf8 && s != read) add(ChoiceItem(s, s.title, "⁦${s.javaName}⁩"))
@@ -117,7 +117,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                         if (missing > 0) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "$missing حرف في الترجمة لا يحمله هذا الترميز وسيُكتب «?». UTF-8 يحمل كل الحروف.",
+                                "حروف لا يدعمها هذا الترميز: $missing، وستُحفظ «?». يدعم UTF-8 كل الحروف.",
                                 color = scheme.error, fontSize = 13.sp, lineHeight = 18.sp
                             )
                         }
@@ -130,7 +130,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                     }
                 }
                 item(key = "manual") {
-                    SectionCard("قراءة بترميز مختار يدويًا", "🔤", cardPad, subtitle = "إن ظهرت حروف الملف طلاسم") {
+                    SectionCard("إعادة فتح الملف بترميز آخر", "🔤", cardPad, subtitle = "إذا ظهرت حروف الملف غير مفهومة") {
                         if (!ed.canReread) {
                             Hint("للملفات المفتوحة من الجهاز: هذه الترجمة لم تُقرأ من ملف (أو كتبها التطبيق UTF-8).")
                         } else {
@@ -162,7 +162,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                                 onClick = { if (ed.dirty) confirmReread = true else reread(vm, pick) },
                                 material = GlassMaterial.Tinted,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Label("قراءة الملف بهذا الترميز") }
+                            ) { Label("إعادة فتح الملف بهذا الترميز") }
                         }
                     }
                 }
@@ -173,8 +173,8 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
     if (confirmReread) {
         LiquidDialog(
             onDismissRequest = { confirmReread = false },
-            title = swashTitle("قراءة الملف من جديد"),
-            description = "يُقرأ «${ed.fileName}» من جديد بـ «${pick.title}»، وتضيع التعديلات منذ فتحه كما عند فتحه مرة أخرى.",
+            title = swashTitle("إعادة فتح الملف؟"),
+            description = "يُعاد فتح «${ed.fileName}» بترميز «${pick.title}»، وتُفقد التعديلات التي أُجريت منذ فتحه.",
             actions = listOf(
                 LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmReread = false },
                 LiquidDialogAction("قراءة", DialogActionStyle.Destructive) { confirmReread = false; reread(vm, pick) }

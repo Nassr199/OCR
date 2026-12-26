@@ -117,7 +117,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
     val chrome = LocalChrome.current
     val results = vm.outputs().withIndex().filter { it.value.entries.isNotEmpty() }
     val open: LazyListScope.() -> Unit = {
-            item(key = "header") { TabHeader("التحرير", "ترجماتك: نصها وتوقيتها ومزامنتها", modifier = Modifier.reveal(0), titleOver = true) }
+            item(key = "header") { TabHeader("التحرير", "تحرير النص والتوقيت والمزامنة", modifier = Modifier.reveal(0), titleOver = true) }
             if (results.isNotEmpty()) item(key = "results") {
                 SectionCard("من آخر استخراج", "🎞", cardPad.reveal(1)) {
                     results.forEachIndexed { k, (i, o) ->
@@ -183,11 +183,11 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
                 }
             }
             item(key = "how") {
-                SectionCard("كيف تراجع", "🔍", cardPad.reveal(5)) {
-                    HowLine("1", "كل سطر فوق صورته: الصورة هي ما كان على الشاشة في وقته، فلا حاجة للفيديو.")
-                    HowLine("2", "«للمراجعة» يجمع ما يستحق نظرة: بلا نص، بلا حروف عربية، قصير جدًا، متداخل، أو أكثر من سطرين.")
-                    HowLine("3", "دمج وتقسيم وموازنة الأسطر وتعديل التوقيت والمدة بدقة، وكل خطوة قابلة للتراجع.")
-                    HowLine("4", if (chrome.wide) "زر الحفظ في الشريط الجانبي يكتب الملف بصيغته الحالية؛ و«حفظ باسم» يصدّره بصيغة أخرى مع تحويل الوسوم تلقائيًا." else "زر الحفظ أسفل الشاشة يكتب الملف بصيغته الحالية؛ و«حفظ باسم» يصدّره بصيغة أخرى مع تحويل الوسوم تلقائيًا.")
+                SectionCard("طريقة المراجعة", "🔍", cardPad.reveal(5)) {
+                    HowLine("1", "تظهر مع كل سطر صورته من الفيديو، فتقارن النص بما كان على الشاشة.")
+                    HowLine("2", "تجمع قائمة «للمراجعة» الأسطر التي قد تحتاج إلى تصحيح: بلا نص، أو بلا حروف عربية، أو قصيرة جدًا، أو متداخلة، أو أكثر من سطرين.")
+                    HowLine("3", "يمكن دمج الأسطر وتقسيمها وموازنتها، وتعديل التوقيت والمدة بدقة، والتراجع عن كل خطوة.")
+                    HowLine("4", if (chrome.wide) "زر الحفظ في الشريط الجانبي يحفظ الملف بصيغته الحالية، و«حفظ باسم» يصدّره بصيغة أخرى مع تحويل الوسوم تلقائيًا." else "زر الحفظ أسفل الشاشة يحفظ الملف بصيغته الحالية، و«حفظ باسم» يصدّره بصيغة أخرى مع تحويل الوسوم تلقائيًا.")
                 }
             }
     }
@@ -322,14 +322,14 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 EditorToolGroup("النص", listOf(
                     EditorTool(Icons.Filled.Search, "بحث واستبدال", enabled = hasLines) { if (!searching) searching = true },
                     EditorTool(AppIcons.FindReplace, "استبدال متعدد", enabled = hasLines, opens = ToolOpens.PAGE) { page = 1 },
-                    EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines, value = if (ed.rtlMode) "من اليمين" else "كما في الملف", opens = ToolOpens.PANEL, panel = PanelTool.DIRECTION),
+                    EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.DIRECTION),
                     EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING)
                 )),
                 EditorToolGroup("الفيديو والصور", listOf(
                     if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(arrayOf("video/*")) }
                     else EditorTool(AppIcons.VideoLink, "فتح فيديو", primary = hasLines && !hasPics) { pickVideo.launch(arrayOf("video/*")) },
-                    if (hasPics) EditorTool(AppIcons.Image, "صور السطور", value = if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else null, undoName = "إغلاق مجلد الصور", undo = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" }) { pickImages.launch(null) }
-                    else EditorTool(AppIcons.Image, "ربط صور السطور") { pickImages.launch(null) }
+                    if (hasPics) EditorTool(AppIcons.Image, "مجلد الصور", value = if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else null, undoName = "إغلاق مجلد الصور", undo = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" }) { pickImages.launch(null) }
+                    else EditorTool(AppIcons.Image, "ربط مجلد الصور") { pickImages.launch(null) }
                 ))
             )
         )
@@ -766,7 +766,7 @@ private fun EditorBar(
 private fun EmptyFilter(filter: Int) {
     CenterNote(
         when {
-            filter == 1 -> "لا شيء للمراجعة: كل سطر فيه نص عربي بطول معقول، بلا تداخل."
+            filter == 1 -> "لا توجد أسطر تحتاج إلى مراجعة."
             else -> "لا توجد أسطر."
         }
     )
@@ -997,45 +997,20 @@ private fun EditorOverviewPane(
             }
 
             if (ed.cues.isNotEmpty()) {
-                if (!hasVideo) {
-                    LiquidButton(
-                        onClick = onPickVideo,
-                        material = GlassMaterial.Tinted,
-                        minHeight = 44.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(AppIcons.VideoLink, null, Modifier.size(18.dp))
-                        Label("فتح فيديو للمعاينة")
-                    }
-                } else {
-                    LiquidButton(
-                        onClick = { ed.selected = 0 },
-                        material = GlassMaterial.Tinted,
-                        minHeight = 44.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(AppIcons.EditNote, null, Modifier.size(18.dp))
-                        Label("تعديل أول سطر")
-                    }
+                // what comes next here, and beside it the one other thing there is to begin with
+                val first = { ed.selected = if (reviewCount > 0) review.first() else 0 }
+                val firstName = if (reviewCount > 0) "بدء المراجعة" else "بدء التحرير"
+                val firstIcon = if (reviewCount > 0) Icons.Filled.Warning else AppIcons.EditNote
+                LiquidButton(onClick = if (hasVideo) first else onPickVideo, material = GlassMaterial.Tinted, minHeight = 44.dp, modifier = Modifier.fillMaxWidth()) {
+                    Icon(if (hasVideo) firstIcon else AppIcons.VideoLink, null, Modifier.size(18.dp))
+                    Label(if (hasVideo) firstName else "فتح فيديو للمعاينة")
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LiquidButton(
-                        onClick = { ed.selected = if (reviewCount > 0) review.first() else 0 },
-                        material = GlassMaterial.Clear,
-                        minHeight = 40.dp,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(if (reviewCount > 0) Icons.Filled.Warning else AppIcons.EditNote, null, Modifier.size(16.dp))
-                        Label(if (reviewCount > 0) "أول مراجعة" else "بدء التحرير", fontSize = 12.5.sp)
+                    if (!hasVideo) LiquidButton(onClick = first, material = GlassMaterial.Clear, minHeight = 40.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
+                        Icon(firstIcon, null, Modifier.size(16.dp))
+                        Label(firstName, fontSize = 12.5.sp)
                     }
-                    LiquidButton(
-                        onClick = onAutoSync,
-                        material = GlassMaterial.Clear,
-                        minHeight = 40.dp,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
+                    LiquidButton(onClick = onAutoSync, material = GlassMaterial.Clear, minHeight = 40.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
                         Icon(AppIcons.Sync, null, Modifier.size(16.dp))
                         Label("مزامنة تلقائية", fontSize = 12.5.sp)
                     }

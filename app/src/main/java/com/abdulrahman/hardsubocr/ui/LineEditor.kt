@@ -147,7 +147,7 @@ internal fun LineEditor(
                         if (flag != null) { withStyle(SpanStyle(color = amber, fontWeight = FontWeight.SemiBold)) { append(flag.label) }; append(" • ") }
                         withStyle(if (cps > SubEdit.MAX_CPS) SpanStyle(color = amber) else SpanStyle()) { append(String.format(Locale.US, "\u2066%.1f\u2069 حرف/ث", cps)) }
                         append(" • ")
-                        withStyle(if (lengths.any { it > SubEdit.MAX_LINE_LENGTH }) SpanStyle(color = amber) else SpanStyle()) { append("طول \u2066${lengths.joinToString("/")}\u2069") }
+                        withStyle(if (lengths.any { it > SubEdit.MAX_LINE_LENGTH }) SpanStyle(color = amber) else SpanStyle()) { append("الطول \u2066${lengths.joinToString("/")}\u2069") }
                     },
                     turn, MaterialTheme.typography.labelMedium.copy(fontSize = 11.5.sp), scheme.onSurfaceVariant, Modifier.fillMaxWidth()
                 )

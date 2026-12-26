@@ -98,9 +98,9 @@ class PanelOnDeviceTest {
     private fun shot(name: String) { auto.takeScreenshot()?.let { b -> file("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
     private fun speed(of: Int) { auto.executeShellCommand("settings put global animator_duration_scale $of").close(); Thread.sleep(1_200) }
 
-    /** [act] slowed ten times, photographed as fast as the emulator lets it: [frames] pictures, side by side at [part] of their size. */
-    private fun strip(name: String, frames: Int, part: Float, columns: Int, run: () -> Unit) {
-        speed(10)
+    /** [run] slowed [slow] times, photographed as fast as the emulator lets it: [frames] pictures, side by side at [part] of their size. */
+    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, run: () -> Unit) {
+        speed(slow)
         val shots = ArrayList<Pair<Long, Bitmap>>()
         val t0 = SystemClock.uptimeMillis()
         run()
@@ -113,15 +113,16 @@ class PanelOnDeviceTest {
             if (rest > 0) Thread.sleep(rest)
         }
         speed(1)
+        Thread.sleep(1_500)
         if (shots.isEmpty()) return
         val w = shots[0].second.width; val h = shots[0].second.height
         val rows = (shots.size + columns - 1) / columns
         val out = Bitmap.createBitmap(columns * (w + 8), rows * (h + 40), Bitmap.Config.ARGB_8888)
         val c = Canvas(out); c.drawColor(Color.WHITE)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = Color.BLACK }
-        shots.forEachIndexed { k, (t, b) -> val x = (k % columns) * (w + 8f); val y = (k / columns) * (h + 40f); c.drawText("${t / 10} ms", x + 6, y + 28, p); c.drawBitmap(b, x, y + 36, null) }
+        shots.forEachIndexed { k, (t, b) -> val x = (k % columns) * (w + 8f); val y = (k / columns) * (h + 40f); c.drawText("${t / slow} ms", x + 6, y + 28, p); c.drawBitmap(b, x, y + 36, null) }
         file("$name.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 88, it) }
-        say("strip $name: ${shots.size} pictures of ${shots.last().first / 10} ms")
+        say("strip $name: ${shots.size} pictures of ${shots.last().first / slow} ms")
     }
 
     private val frames = ConcurrentLinkedQueue<LongArray>()
@@ -171,25 +172,57 @@ class PanelOnDeviceTest {
     private fun turn(way: Int) { val a = act; main { a.requestedOrientation = way }; Thread.sleep(8_000) }
     private fun wait(ms: Long, until: () -> Boolean): Boolean { val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { if (until()) return true; Thread.sleep(60) }; return false }
 
+    private fun editor() {
+        Thread.sleep(4_000)
+        val a = act
+        main {
+            vm = ViewModelProvider(a)[MainViewModel::class.java]
+            vm.closeSetup(); vm.setBackgroundCardForTest(true)
+            vm.editor.previewForTest("الحلقة 12", talk, strips(), null)
+        }
+        wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
+        Thread.sleep(4_000)
+    }
+
+    /** The same on a tablet (tools/frames.sh gives the screen its size), on its side and upright: out of the dots, and out of a row of the page's own card. */
+    @Test fun on_a_tablet() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+        Assume.assumeTrue("a tablet's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp >= 600)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            editor()
+            for (side in listOf(true, false)) {
+                turn(if (side) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+                val of = if (side) "side" else "upright"
+                main { Appearance.mode = if (side) ThemeMode.DARK else ThemeMode.LIGHT; vm.editor.selected = 4 }; Thread.sleep(5_000)
+                shot("tablet_$of")
+                strip("tablet_${of}_open", 15, 0.25f, if (side) 3 else 5, slow = 40) { tap("الأدوات") }
+                Thread.sleep(2_000); shot("tablet_${of}_menu")
+                strip("tablet_${of}_shut", 12, 0.25f, if (side) 3 else 4, slow = 40) { back() }
+                Thread.sleep(2_000)
+                strip("tablet_${of}_next", 12, 0.25f, if (side) 3 else 4, slow = 40) { tap("السطر التالي") }
+                Thread.sleep(2_000)
+                // (on the page's own card: the lowest that says it)
+                strip("tablet_${of}_row", 12, 0.25f, if (side) 3 else 4, slow = 40) { tap("إزاحة التوقيت") }
+                Thread.sleep(2_000); shot("tablet_${of}_shift"); back(); Thread.sleep(2_000)
+            }
+            main { Appearance.mode = ThemeMode.SYSTEM }
+            say("✓ photographed as a tablet")
+        }
+    }
+
     @Test fun first_frame_to_last() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+        Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
         val thread = HandlerThread("frames").apply { start() }
         ActivityScenario.launch(MainActivity::class.java).use {
-            Thread.sleep(4_000)
-            val a = act
-            main {
-                vm = ViewModelProvider(a)[MainViewModel::class.java]
-                vm.closeSetup(); vm.setBackgroundCardForTest(true)
-                vm.editor.previewForTest("الحلقة 12", talk, strips(), null)
-            }
-            wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
-            Thread.sleep(4_000)
+            editor()
             watch(thread)
             // at their own speed
-            measured("the tools grow out of the dots", 8, 1_000) { tap("الأدوات"); Thread.sleep(900); frames.removeIf { false }; back() }
+            measured("the tools grow out of the dots", 6, 2_500) { tap("الأدوات"); Thread.sleep(2_000); back() }
             tap("الأدوات"); Thread.sleep(1_500)
             measured("a small tool and back", 8, 900) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع") }
-            back(); Thread.sleep(1_200)
+            back(); Thread.sleep(2_500)
+            say("lines are being picked by hand: ${vm.editor.marking}")
             measured("a line opens and shuts", 8, 900) { k -> main { vm.editor.selected = if (k % 2 == 0) 2 else null } }
             main { vm.editor.selected = 4 }; Thread.sleep(1_500)
             measured("the next line", 10, 700) { tap("السطر التالي") }
@@ -217,7 +250,7 @@ class PanelOnDeviceTest {
             turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
             watch(thread); main { vm.editor.selected = 4 }; Thread.sleep(3_000)
             shot("side_line_light")
-            measured("on its side: the tools", 8, 1_000) { tap("الأدوات"); Thread.sleep(900); back() }
+            measured("on its side: the tools", 6, 2_500) { tap("الأدوات"); Thread.sleep(2_000); back() }
             measured("on its side: the next line", 10, 700) { tap("السطر التالي") }
             strip("side_open", 24, 0.32f, 6) { tap("الأدوات") }
             Thread.sleep(1_500); shot("side_menu_light"); back(); Thread.sleep(1_500)

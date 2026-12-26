@@ -924,6 +924,33 @@ class LiquidTest {
         assertTrue(open.value)
     }
 
+    /** On the emulator a second touch on the dots, while the glass was still on its way back to them, chose the tool that lay over them. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun on_its_way_back_the_glass_takes_no_touch_and_its_button_opens_it_again() {
+        val open = mutableStateOf(false)
+        var ran = 0
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        rule.waitForIdle()
+        val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        // (the frame of the touch that shuts it, and the one in which it learns of it)
+        for (wait in listOf(2, 5, 9)) {
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            repeat(wait) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue("it is on its way back", !open.value)
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertEquals("nothing that lay there was chosen, $wait frames after", 0, ran)
+            assertTrue("the button opened it again, $wait frames after", open.value)
+            rule.onNodeWithText("الترميز").assertExists()
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
     @Test
     @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
     fun editor_overview_pane_shows_smart_actions_not_image_link_in_landscape() {
@@ -950,7 +977,7 @@ class LiquidTest {
         rule.waitForIdle()
         rule.onNodeWithText("فتح فيديو للمعاينة").assertExists()
         rule.onNodeWithText("مزامنة تلقائية").assertExists()
-        rule.onNodeWithText("ربط صور السطور").assertDoesNotExist()
+        rule.onNodeWithText("ربط مجلد الصور").assertDoesNotExist()
     }
 
     @Test

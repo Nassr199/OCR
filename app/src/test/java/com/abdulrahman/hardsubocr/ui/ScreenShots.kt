@@ -697,8 +697,8 @@ class ScreenShots {
         shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
             openMenu()
             tool("الترميز")
-            tool("قراءة الملف بترميز آخر")
-            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
+            tool("إعادة فتح الملف بترميز آخر")
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("إعادة فتح الملف بهذا الترميز"))
             rule.mainClock.advanceTimeBy(800)
         }
 

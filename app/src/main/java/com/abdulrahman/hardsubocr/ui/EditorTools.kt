@@ -393,15 +393,15 @@ private fun ShiftTool(vm: MainViewModel, onMore: () -> Unit) {
         }
     }
     Segmented(listOf(100L to "0.1", 250L to "0.25", 500L to "0.5", 1000L to "1", 5000L to "5"), step) { size(it) }
-    if (picked.isNotEmpty()) Segmented(listOf(SyncTools.Scope.ALL to "الكل", SyncTools.Scope.SELECTED to "المحدد", SyncTools.Scope.SELECTED_AND_FORWARD to "وما بعده"), scope) { scope = it }
+    if (picked.isNotEmpty()) Segmented(listOf(SyncTools.Scope.ALL to "الكل", SyncTools.Scope.SELECTED to "المحدد", SyncTools.Scope.SELECTED_AND_FORWARD to "المحدد وما بعده"), scope) { scope = it }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LiquidButton(onClick = { shift(-1) }, material = GlassMaterial.Clear, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) { Label("تقديم") }
         LiquidButton(onClick = { shift(1) }, material = GlassMaterial.Tinted, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) { Label("تأخير") }
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (total == 0L) (if (picked.isEmpty()) Words.lines(ed.cues.size) else "${Words.ofLines(picked.size)} من المحدد")
-            else "المجموع " + Words.ltr((if (total < 0) "−" else "+") + String.format(Locale.US, "%.3f", abs(total) / 1000.0)) + "\u00A0ث",
+            if (total == 0L) (if (picked.isEmpty()) Words.lines(ed.cues.size) else "المحدد: ${Words.lines(picked.size)}")
+            else "إجمالي الإزاحة: " + Words.ltr((if (total < 0) "−" else "+") + String.format(Locale.US, "%.3f", abs(total) / 1000.0)) + "\u00A0ث",
             Modifier.weight(1f).padding(horizontal = 6.dp), fontSize = 13.sp, color = if (total == 0L) scheme.onSurfaceVariant else scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis
         )
         IconButton(onClick = { ed.undo(); if (total != 0L) total = 0L }, enabled = ed.canUndo, modifier = Modifier.size(36.dp)) { Icon(AppIcons.Undo, "تراجع", Modifier.size(20.dp)) }
@@ -425,9 +425,9 @@ private fun StepRound(sign: String, onClick: () -> Unit) {
 private fun DirectionTool(vm: MainViewModel, onDone: () -> Unit) {
     val ed = vm.editor
     val picked = ed.marking && ed.marked.isNotEmpty()
-    SwitchRow("العرض من اليمين", if (ed.rtlMode) "كما يُقرأ العربي، في التطبيق فقط" else "كما هو في الملف، وكما تعرضه المشغّلات", ed.rtlMode) { vm.s.editorRtl = it; ed.rtlMode = it }
+    SwitchRow("من اليمين إلى اليسار (RTL)", "لعرض النص داخل المحرر فقط، ولا يغيّر الملف", ed.rtlMode) { vm.s.editorRtl = it; ed.rtlMode = it }
     Text(
-        if (picked) "إصلاح ${Words.ofLines(ed.marked.size)} من المحدد" else "إصلاح كل الأسطر (${ed.cues.size})",
+        if (picked) "إصلاح الأسطر المحددة (${ed.marked.size})" else "إصلاح كل الأسطر (${ed.cues.size})",
         Modifier.padding(horizontal = 6.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary
     )
     for (t in RtlTool.entries) PanelChoice(t.title, t.note, on = false) {
@@ -445,17 +445,17 @@ private fun EncodingTool(vm: MainViewModel, onAll: () -> Unit, onReadIn: () -> U
     val read = ed.readEnc
     val missing = remember(ed.saveEnc, ed.cues.toList(), ed.format) { ed.unmappable() }
     val now = ed.saveEnc
-    PanelChoice("UTF-8 مع BOM", "المعتمد في أندرويد وويندوز", now == TextEnc.Utf8WithBom) { ed.saveIn(TextEnc.Utf8WithBom) }
-    PanelChoice("UTF-8 بلا BOM", "لأدوات لا تريد العلامة", now == TextEnc.Utf8WithoutBom) { ed.saveIn(TextEnc.Utf8WithoutBom) }
+    PanelChoice("UTF-8 مع BOM", "الموصى به، ويدعمه أندرويد وويندوز", now == TextEnc.Utf8WithBom) { ed.saveIn(TextEnc.Utf8WithBom) }
+    PanelChoice("UTF-8 بدون BOM", "بدون علامة BOM في بداية الملف", now == TextEnc.Utf8WithoutBom) { ed.saveIn(TextEnc.Utf8WithoutBom) }
     if (read != null && !read.isUtf8) PanelChoice(read.title, "ترميز الملف الأصلي", now == read) { ed.saveIn(read) }
     if (!now.isUtf8 && now != read) PanelChoice(now.title, Words.ltr(now.javaName), true) { }
     if (missing > 0) Text(
-        "$missing حرف لا يحمله هذا الترميز، ويُكتب «?».", Modifier.padding(horizontal = 6.dp),
+        "حروف لا يدعمها هذا الترميز: $missing، وستُحفظ «?».", Modifier.padding(horizontal = 6.dp),
         color = MaterialTheme.colorScheme.error, fontSize = 12.5.sp, lineHeight = 18.sp
     )
     Column(Modifier.fillMaxWidth()) {
         PanelRow(EditorTool(AppIcons.Encoding, "ترميز آخر", opens = ToolOpens.PANEL)) { onAll() }
-        PanelRow(EditorTool(AppIcons.Eye, "قراءة الملف بترميز آخر", opens = ToolOpens.PAGE)) { onReadIn() }
+        PanelRow(EditorTool(AppIcons.Eye, "إعادة فتح الملف بترميز آخر", opens = ToolOpens.PAGE)) { onReadIn() }
     }
 }
 

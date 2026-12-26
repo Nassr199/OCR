@@ -40,6 +40,12 @@ if [ "${REGION:-0}" = 1 ]; then
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
+  case "${REGION_TESTS:-}" in *PanelOnDeviceTest*)
+    # the same on a tablet's screen
+    alive tablet; adb shell am force-stop $P; adb shell wm size 1600x2560; adb shell wm density 320; sleep 15; adb logcat -c
+    timeout 900 "$ADB" shell am instrument -w -e player 1 -e class $P.PanelOnDeviceTest#on_a_tablet $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_tablet.txt 2>&1
+    adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/tablet.txt; cat frames/tablet.txt; tail -20 frames/instrument_tablet.txt;;
+  esac
   case "${REGION_TESTS:-}" in *EditorTimeOnDeviceTest*)
     # the editor at a phone's full size, to look at
     alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12; adb logcat -c
