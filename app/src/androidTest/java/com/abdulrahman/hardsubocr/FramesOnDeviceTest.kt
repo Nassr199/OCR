@@ -97,6 +97,13 @@ class FramesOnDeviceTest {
         send(MotionEvent.ACTION_UP, t, x, b)
     }
 
+    /** A touch at the foot of the page: whatever is open over it shuts. */
+    private fun flickBeside() {
+        val d = act.window.decorView
+        val t = SystemClock.uptimeMillis()
+        send(MotionEvent.ACTION_DOWN, t, d.width * 0.5f, d.height * 0.8f); Thread.sleep(40); send(MotionEvent.ACTION_UP, t, d.width * 0.5f, d.height * 0.8f)
+    }
+
     private val frames = ConcurrentLinkedQueue<LongArray>()
 
     private fun measured(name: String, turns: Int, settle: Long, run: (Int) -> Unit) {
@@ -253,7 +260,10 @@ class FramesOnDeviceTest {
             go("editor list flicked", 10, 1_100) { k -> flick(k % 4 < 2) }
             go("a line opened and closed", 12, 700) { k -> main { vm.editor.selected = if (k % 2 == 0) 3 + k else null } }
             main { vm.editor.selected = null }; Thread.sleep(700)
-            go("the tools sheet", 12, 1_200) { k -> if (k % 2 == 0) tap("المزيد") else tap("إغلاق") }
+            main { vm.editor.selected = 5 }; Thread.sleep(900)
+            go("from line to line", 12, 700) { tap("السطر التالي") }
+            main { vm.editor.selected = null }; Thread.sleep(700)
+            go("the tools", 12, 1_200) { k -> if (k % 2 == 0) tap("الأدوات") else flickBeside() }
             Thread.sleep(600)
             go("the sync page", 10, 900) { k -> if (k % 2 == 0) main { vm.syncOnOpen = true } else tap("رجوع") }
             Thread.sleep(600)

@@ -69,6 +69,10 @@ class SwashTest {
         assertEquals(null, pick(""))
         assertEquals(null, pick("المصدر")) // ر has no swash form in Thmanyah Sans
         assertEquals(null, pick("جاهز للاستخراج"))
+        assertEquals(null, pick("10 م.ث")) // a unit is no word
+        assertEquals(null, pick("1 ث"))
+        assertEquals(null, pick("من")) // a particle is slighter than its tail
+        assertEquals("الملف", pick("من الملف"))
     }
 
     @Test

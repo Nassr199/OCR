@@ -438,7 +438,7 @@ private fun PartsList(m: AutoSyncModel, r: AutoSync.Result, chosen: Int, onPart:
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(24.dp).background((if (weak(p)) Amber else scheme.primary).copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
+                    Label("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {

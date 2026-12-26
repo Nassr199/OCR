@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -354,16 +355,27 @@ internal fun ReadAhead(ed: SubtitleEditor, at: Int?, widthPx: Int) {
     }
 }
 
+/** The figures of one writing, each laid out once: for all that is written with them. */
+@Stable
+internal class Figures(private val measurer: TextMeasurer, private val style: TextStyle) {
+    private val faces = HashMap<Char, TextLayoutResult>()
+    fun face(c: Char) = faces.getOrPut(c) { measurer.measure(c.toString(), style, softWrap = false, maxLines = 1) }
+}
+
+@Composable
+internal fun rememberFigures(style: TextStyle): Figures {
+    val measurer = rememberTextMeasurer(0)
+    val plain = style.copy(color = Color.Unspecified, fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr)
+    return remember(plain, measurer) { Figures(measurer, plain) }
+}
+
 /**
  * Figures that turn over as they change, each in its own place, up for more and down for less; the ones that stay, stay. [text] is
  * read from the left (a time, a number).
  */
 @Composable
-internal fun RollText(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    val measurer = rememberTextMeasurer(0)
-    val plain = style.copy(color = Color.Unspecified, fontFeatureSettings = "tnum", textDirection = TextDirection.Ltr)
-    val faces = remember(plain, measurer) { HashMap<Char, TextLayoutResult>() }
-    fun face(c: Char) = faces.getOrPut(c) { measurer.measure(c.toString(), plain, softWrap = false, maxLines = 1) }
+internal fun RollText(text: String, figures: Figures, color: Color, modifier: Modifier = Modifier) {
+    fun face(c: Char) = figures.face(c)
     val on = remember { mutableFloatStateOf(1f) }
     val was = remember { arrayOf(text, text) }   // before, now
     var turns by remember { mutableIntStateOf(0) }

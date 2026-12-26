@@ -48,12 +48,15 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.Design
 import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import com.abdulrahman.hardsubocr.ui.theme.ThemeMode
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlin.math.max
@@ -102,8 +105,9 @@ internal fun AppearancePage(s: Settings) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             val slot = minOf(66.dp, maxWidth / Design.entries.size)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                val names = rememberLabels(Design.entries.map { it.title }, MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
                 Design.entries.forEach { d ->
-                    DesignOrb(d, d == Appearance.design, inUseDark, slot) { Appearance.design = d; s.design = d }
+                    DesignOrb(d, names, d == Appearance.design, inUseDark, slot) { Appearance.design = d; s.design = d }
                 }
             }
         }
@@ -313,7 +317,7 @@ private fun PhoneChoice(design: Design, dark: Boolean, black: Boolean, label: St
 
 /** A look as a colour orb (its primary over its secondary and tertiary), its name under it. */
 @Composable
-private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, slot: androidx.compose.ui.unit.Dp = 66.dp, onClick: () -> Unit) {
+private fun DesignOrb(d: Design, names: LabelSet, selected: Boolean, dark: Boolean, slot: androidx.compose.ui.unit.Dp = 66.dp, onClick: () -> Unit) {
     // every size in proportion to the slot (66 dp when there is room): the ring stays round at any width
     val k = slot / 66.dp
     val c = remember(d, dark) { d.scheme(dark) }
@@ -360,8 +364,8 @@ private fun DesignOrb(d: Design, selected: Boolean, dark: Boolean, slot: android
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(swashTitle(d.title), style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
-        Text(d.note.substringAfter(": ").substringBefore(" و"), fontSize = 10.sp, color = app.onSurfaceVariant, maxLines = 1)
+        Label(d.title, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, align = TextAlign.Center, among = names)
+        Label(d.note.substringAfter(": ").substringBefore(" و"), fontSize = 10.sp, color = app.onSurfaceVariant, align = TextAlign.Center, lines = 2, tail = false)
     }
 }
 

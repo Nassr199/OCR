@@ -230,3 +230,26 @@ private class LabelPolicy(val alone: LabelSet, val among: LabelSet?, val lines: 
     override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = laid(width).size.height
     override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = laid(width).size.height
 }
+
+/** What there is to say of something, the most of it first: the first of [texts] that its place holds whole. The last one ends in dots where even it is too long. */
+@Composable
+fun OneOf(texts: List<String>, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) {
+    val ink = color.takeOrElse { style.color.takeOrElse { LocalContentColor.current } }
+    val plain = style.merge(TextStyle(color = Color.Unspecified))
+    val measurer = rememberTextMeasurer(texts.size + 1)
+    val shown = remember { mutableStateOf<TextLayoutResult?>(null) }
+    val said = remember(texts) { AnnotatedString(texts.first()) }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Layout(
+        content = {},
+        modifier = modifier
+            .semantics { this.text = said; getTextLayoutResult { all -> shown.value?.let { all.add(it) } ?: false } }
+            .drawBehind { shown.value?.let { drawText(it, ink, Offset(if (rtl) size.width - it.size.width else 0f, 0f)) } }
+    ) { _, c ->
+        val most = c.maxWidth
+        val r = texts.firstNotNullOfOrNull { t -> measurer.measure(t, plain, softWrap = false, maxLines = 1).takeIf { it.size.width <= most } }
+            ?: measurer.measure(texts.last(), plain, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = most))
+        if (shown.value !== r) shown.value = r
+        layout(c.constrainWidth(r.size.width), c.constrainHeight(r.size.height), mapOf(FirstBaseline to r.firstBaseline.roundToInt(), LastBaseline to r.lastBaseline.roundToInt())) {}
+    }
+}

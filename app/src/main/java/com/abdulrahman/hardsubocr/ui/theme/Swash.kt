@@ -60,6 +60,8 @@ object Swash {
         val prev = if (p >= start) text[p] else null
         val joined = prev != null && (isArabicLetter(prev) || prev == TATWEEL) && prev !in NO_LEFT_JOIN
         if (!(if (joined) last in FINAL else last in ALONE)) return false
+        // a letter by itself is no word: a unit (ث, م.ث), a sign
+        if (prev == null || !isArabicLetter(prev) && prev != TATWEEL) return false
         // a ك before the end would take a second swash in the same word
         for (k in start until j) if (text[k] == 'ك') return false
         return true

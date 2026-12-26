@@ -134,10 +134,10 @@ internal fun LineEditor(
         Row(Modifier.fillMaxWidth().headOf(opens).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 val title = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                Row(Modifier.clearAndSetSemantics { contentDescription = "السطر ${i + 1} من ${ed.cues.size}" }, verticalAlignment = Alignment.CenterVertically) {
-                    Text("السطر ", style = title, maxLines = 1)
-                    RollText("${i + 1}", title, scheme.primary)
-                    Text(" من ${ed.cues.size}", style = title, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.clearAndSetSemantics { contentDescription = "السطر ${i + 1} من ${ed.cues.size}" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("السطر", style = title, maxLines = 1)
+                    RollText("${i + 1}", rememberFigures(title), scheme.primary)
+                    Text("من ${ed.cues.size}", style = title, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 // what to look at in it, and what it measures: how fast it is read, how long its rows are
                 val amber = Amber.ink
@@ -274,17 +274,18 @@ private fun StepsRow(stepMs: Long, onStepMs: (Long) -> Unit, keepDuration: Boole
 private fun LineTimes(ed: SubtitleEditor, i: Int, stepMs: Long, keepDuration: Boolean, warn: Boolean, onValue: () -> Unit) {
     val e = ed.cues.getOrNull(i)?.e ?: return
     val durMs = (e.endMs - e.startMs).coerceAtLeast(0L)
+    val figures = rememberFigures(MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // 3.0.57: the three of them side by side wherever there is room (a phone on its side has its actions in view then)
         val three = maxWidth >= 300.dp
         val shape = if (!three || maxWidth >= 560.dp) TimeShape.SIDES else TimeShape.NARROW
         fun said(ms: Long) = Timestamps.srt(ms)
         val start: @Composable (Modifier) -> Unit = { m ->
-            TimeCard("البداية", said(e.startMs), null, m, false, shape, onValue, { if (keepDuration) ed.setStartKeepDuration(i, (e.startMs - stepMs).coerceAtLeast(0)) else ed.nudge(i, -stepMs, 0) }, { if (keepDuration) ed.setStartKeepDuration(i, e.startMs + stepMs) else ed.nudge(i, stepMs, 0) })
+            TimeCard("البداية", said(e.startMs), null, figures, m, false, shape, onValue, { if (keepDuration) ed.setStartKeepDuration(i, (e.startMs - stepMs).coerceAtLeast(0)) else ed.nudge(i, -stepMs, 0) }, { if (keepDuration) ed.setStartKeepDuration(i, e.startMs + stepMs) else ed.nudge(i, stepMs, 0) })
         }
-        val end: @Composable (Modifier) -> Unit = { m -> TimeCard("النهاية", said(e.endMs), null, m, false, shape, onValue, { ed.nudge(i, 0, -stepMs) }, { ed.nudge(i, 0, stepMs) }) }
+        val end: @Composable (Modifier) -> Unit = { m -> TimeCard("النهاية", said(e.endMs), null, figures, m, false, shape, onValue, { ed.nudge(i, 0, -stepMs) }, { ed.nudge(i, 0, stepMs) }) }
         val span: @Composable (Modifier, TimeShape) -> Unit = { m, s ->
-            TimeCard("المدة", String.format(Locale.US, "%.3f", durMs / 1000.0), "ث", m, warn, s, onValue, { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }, { ed.setDuration(i, durMs + stepMs) })
+            TimeCard("المدة", String.format(Locale.US, "%.3f", durMs / 1000.0), "ث", figures, m, warn, s, onValue, { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }, { ed.setDuration(i, durMs + stepMs) })
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (three) 6.dp else 8.dp)) { start(Modifier.weight(1f)); end(Modifier.weight(1f)); if (three) span(Modifier.weight(1f), shape) }
@@ -372,7 +373,7 @@ private enum class TimeShape { SIDES, NARROW, ROW }
 
 /** A time and the touches that move it; on the time itself, it is written by hand. */
 @Composable
-private fun TimeCard(name: String, value: String, unit: String?, modifier: Modifier, warn: Boolean, shape: TimeShape, onValue: () -> Unit, onLess: () -> Unit, onMore: () -> Unit) {
+private fun TimeCard(name: String, value: String, unit: String?, figures: Figures, modifier: Modifier, warn: Boolean, shape: TimeShape, onValue: () -> Unit, onLess: () -> Unit, onMore: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val corners = RoundedCornerShape(15.dp)
@@ -380,14 +381,13 @@ private fun TimeCard(name: String, value: String, unit: String?, modifier: Modif
     val w by animateFloatAsState(if (warn) 1f else 0f, Motion.quick(), label = "timeWarns")
     val ink = lerp(scheme.onSurface, Amber.ink, w)
     val quiet = lerp(scheme.onSurfaceVariant, Amber.ink, w)
-    val figures = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
     val label: @Composable (Modifier) -> Unit = { m -> Label(name, m, fontSize = if (shape == TimeShape.ROW) 12.5.sp else 11.5.sp, fontWeight = FontWeight.Medium, color = quiet, align = if (shape == TimeShape.ROW) TextAlign.Start else TextAlign.Center) }
     val time: @Composable (Modifier) -> Unit = { m ->
         Row(
             m.clip(RoundedCornerShape(8.dp)).clickable(onClick = onValue).padding(horizontal = if (shape == TimeShape.ROW) 8.dp else 2.dp, vertical = 3.dp).clearAndSetSemantics { contentDescription = "$name $value" + (unit?.let { " $it" } ?: "") },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
         ) {
-            if (unit != null) { Text(unit, style = figures, color = ink, maxLines = 1); Spacer(Modifier.width(4.dp)) }
+            if (unit != null) { Text(unit, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = ink, maxLines = 1); Spacer(Modifier.width(4.dp)) }
             RollText(value, figures, ink, Modifier.weight(1f, fill = false))
         }
     }

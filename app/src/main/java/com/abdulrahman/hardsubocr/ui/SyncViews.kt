@@ -124,7 +124,7 @@ fun SyncPage(
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(if (chrome.twoPane) Modifier else Modifier.weight(1f)) {
                 Label("مزامنة التوقيت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 1)
+                Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 2)
             }
             if (chrome.twoPane) Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
             IconButton(onClick = { ed.undo() }, enabled = ed.canUndo) { Icon(AppIcons.Undo, "تراجع") }
@@ -864,7 +864,7 @@ private fun RateTile(label: String, value: Double, modifier: Modifier, onClick: 
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Label(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -1060,12 +1060,11 @@ private fun AdjustDurationCard(
 @Composable
 private fun PresetChip(label: String, active: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Text(
+    Label(
         label,
         fontSize = 12.sp,
         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
         color = if (active) scheme.onPrimary else scheme.onSurface,
-        maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(if (active) scheme.primary else scheme.surfaceContainerHighest.copy(alpha = 0.78f))

@@ -375,7 +375,8 @@ fun SectionCard(
             Column(Modifier.weight(1f)) {
                 Label(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = if (slot != null) 1 else 2)
                 val sub = slot?.summary ?: subtitle
-                if (sub != null) Hint(sub, maxLines = 1)
+                // (what a folded card is set to keeps to its line; what a card is about is said in full)
+                if (sub != null) Hint(sub, maxLines = if (slot != null) 1 else 2)
             }
             trailing?.invoke()
             val ok = slot?.ok
@@ -512,7 +513,7 @@ fun SettingsRow(icon: ImageVector, title: String, summary: String, divider: Bool
         Column(Modifier.weight(1f)) {
             Label(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = scheme.onSurfaceVariant)
@@ -689,7 +690,7 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), maxLines = 1)
+        Label(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), tail = false)
         Label(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

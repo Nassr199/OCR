@@ -78,6 +78,7 @@ import com.abdulrahman.hardsubocr.core.SyncTools
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.OneOf
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
 
@@ -712,14 +713,11 @@ private fun EditorBar(
                             Box(Modifier.size(7.dp).background(Amber, CircleShape)); Spacer(Modifier.width(6.dp))
                         }
                     }
-                    Hint(
-                        "${Words.ltr(ed.format.title)} • ${Words.lines(ed.cues.size)}" + when {
-                            ed.picsLoading -> " • تحميل الصور…"
-                            ed.pics.isNotEmpty() -> " • " + Words.pictures(ed.pics.size)
-                            else -> ""
-                        } + (ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • \u2066${it.javaName}\u2069" } ?: ""),
-                        maxLines = 1
-                    )
+                    val lines = Words.lines(ed.cues.size)
+                    val kind = "${Words.ltr(ed.format.title)} • $lines"
+                    val pics = when { ed.picsLoading -> " • تحميل الصور…"; ed.pics.isNotEmpty() -> " • " + Words.pictures(ed.pics.size); else -> "" }
+                    val code = ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • \u2066${it.javaName}\u2069" } ?: ""
+                    OneOf(listOf(kind + pics + code, kind + pics, kind, lines).distinct(), Modifier, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.width(8.dp))

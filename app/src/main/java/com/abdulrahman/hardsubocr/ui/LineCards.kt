@@ -60,6 +60,7 @@ import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
+import com.abdulrahman.hardsubocr.ui.theme.OneOf
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -367,9 +368,12 @@ private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolea
         }
         Spacer(Modifier.width(8.dp))
         // times read left to right, as the file has them
-        Text(
-            if (short) Words.clock(e.startMs, tenths = true) else Words.ltr("${Timestamps.srt(e.startMs)} → ${Timestamps.srt(e.endMs)}"),
-            style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.weight(1f)
+        OneOf(
+            remember(e.startMs, e.endMs, short) {
+                val whole = Words.ltr("${Timestamps.srt(e.startMs)} → ${Timestamps.srt(e.endMs)}")
+                if (short) listOf(Words.clock(e.startMs, tenths = true)) else listOf(whole, Words.ltr(Timestamps.srt(e.startMs)), Words.clock(e.startMs, tenths = true))
+            },
+            Modifier.weight(1f), MaterialTheme.typography.labelMedium, scheme.onSurfaceVariant
         )
         if (short && flags.isNotEmpty()) {
             Icon(Icons.Filled.Warning, flags.first().label, Modifier.size(13.dp), tint = Amber.ink)

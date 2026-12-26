@@ -777,7 +777,7 @@ private fun OptionChip(sign: String, label: String, on: Boolean, enabled: Boolea
             style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
         )
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface, maxLines = 1)
+        Label(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface)
     }
 }
 

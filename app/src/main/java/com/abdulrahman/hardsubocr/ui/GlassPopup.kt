@@ -37,6 +37,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -489,10 +490,12 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, onDismiss: () -> 
     LaunchedEffect(m) {
         snapshotFlow { m.wakes }.collectLatest {
             var last = 0L
+            // (as slow as the phone's own setting for movements has it; with none wanted, it is there at once)
+            val slow = kotlin.coroutines.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
             while (true) {
                 val now = withFrameNanos { it }
                 // (a frame that came late goes on from where the last one was, not past it)
-                val dt = if (last == 0L) 1f / 120f else ((now - last) / 1e9f).coerceIn(0.001f, 1f / 40f)
+                val dt = if (slow <= 0f) 4f else (if (last == 0L) 1f / 120f else ((now - last) / 1e9f).coerceIn(0.001f, 1f / 40f)) / slow
                 last = now
                 val away = m.up
                 if (!m.step(dt)) {

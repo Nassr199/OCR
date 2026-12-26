@@ -387,7 +387,8 @@ private fun ShiftTool(vm: MainViewModel, onMore: () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             StepRound("−") { size(step - if (step > 1000) 500 else 100) }
-            Label(Words.seconds(step, 3), Modifier.width(132.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, align = TextAlign.Center, tail = false)
+            // (the figure and then its unit, as the page is read)
+            Label("\u2067${Words.seconds(step, 3)}\u2069", Modifier.width(132.dp), fontSize = 22.sp, fontWeight = FontWeight.Bold, align = TextAlign.Center, tail = false)
             StepRound("+") { size(step + if (step >= 1000) 500 else 100) }
         }
     }

@@ -335,6 +335,7 @@ private fun SpeedButton(player: MpvPlayer, anchor: PopupAnchor, m: DeckMetrics, 
                 modifier = Modifier.fillMaxWidth(), axis = LensAxis.Horizontal, corner = high / 2 - pad, growX = 0.06f, growY = 0.16f
             ) {
                 val g = glass
+                val all = rememberLabels(remember { PLAYBACK_SPEEDS.map { "${fmt(it)}×" } }, style, tail = false)
                 Row(Modifier.fillMaxWidth().height(high).padding(pad)) {
                     PLAYBACK_SPEEDS.forEachIndexed { i, s ->
                         val on = i == at
@@ -343,7 +344,7 @@ private fun SpeedButton(player: MpvPlayer, anchor: PopupAnchor, m: DeckMetrics, 
                             contentAlignment = Alignment.Center
                         ) {
                             val plain = if (light) Color.White.copy(alpha = 0.86f) else scheme.onSurface
-                            Text("${fmt(s)}×", style = style, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) lerp(onAccent, plain, g) else plain, maxLines = 1, softWrap = false)
+                            Label("${fmt(s)}×", style = style, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, color = if (on) lerp(onAccent, plain, g) else plain, among = all, tail = false)
                         }
                     }
                 }
