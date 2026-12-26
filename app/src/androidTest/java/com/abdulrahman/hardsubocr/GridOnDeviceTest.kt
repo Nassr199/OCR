@@ -25,9 +25,11 @@ import org.junit.runner.RunWith
 import java.io.File
 
 /**
- * 3.0.56: thin black lines over a small film in the editor, a point wide, where it is enlarged by 127 to 80 (seen once on the
- * emulator, .github/workflows/mpv-check.yml): on which machine, and with which of the player's settings, they are drawn. It
- * stands on what 3.0.55 has too, so that the two are looked at by the same eye.
+ * 3.0.56: thin black lines over a small film, a point wide, that the emulator draws now and then (.github/workflows/grid.yml).
+ * Two versions by turns on one machine, thirty openings of each on five machines: 3.0.55 as it was published drew them in one,
+ * 3.0.56 in none; in other runs 3.0.56 drew them too. A player has them from its first picture to its last or not at all, and
+ * the next one, by the same code, has none: it is the emulator's own drawing on a processor, not what the app asks for. The
+ * test stands on what 3.0.55 has too, so that any two versions can be looked at by the same eye.
  */
 @RunWith(AndroidJUnit4::class)
 class GridOnDeviceTest {
@@ -68,12 +70,7 @@ class GridOnDeviceTest {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         val film = File(inst.targetContext.filesDir, "clip.mp4")
         Assume.assumeTrue(film.exists())
-        // (a setting only the newer version has: the film's view without a layer of its own)
-        val probe = Class.forName("com.abdulrahman.hardsubocr.ui.PerfProbe")
-        val it0 = probe.getField("INSTANCE").get(null)
-        val plain = runCatching { probe.getMethod("setPlainFilm", Boolean::class.javaPrimitiveType) }.getOrNull()
-        for (way in if (plain == null) listOf("as published", "as published again") else listOf("a layer of its own", "without the layer")) {
-            plain?.invoke(it0, way == "without the layer")
+        for (way in listOf("once", "again")) {
             ActivityScenario.launch(MainActivity::class.java).use { sc ->
                 sc.onActivity { act = it }
                 Thread.sleep(3_000)
