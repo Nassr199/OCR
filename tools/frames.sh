@@ -4,6 +4,8 @@
 set -u
 P=com.abdulrahman.hardsubocr
 mkdir -p frames
+# (the emulator draws on this machine's processor, and not every one of them counts to the last digit alike)
+grep -m1 "model name" /proc/cpuinfo | tee frames/cpu.txt; grep -m1 "^flags" /proc/cpuinfo | tr ' ' '\n' | grep -E "^(avx|avx2|fma|avx512f|sse4_1)$" | tr '\n' ' ' >> frames/cpu.txt
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 # an emulator that died keeps every word to it waiting for ever
 ADB=$(command -v adb)
@@ -30,11 +32,26 @@ if [ "${REGION:-0}" = 1 ]; then
   adb shell cmd package compile -m speed-profile -f $P
   for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
-    timeout 900 "$ADB" shell am instrument -w -e region 1 -e class $P.$c $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_$c.txt 2>&1
-    adb logcat -d -s HSREGION:I | sed 's/.*HSREGION: //' | grep -v "^---" > frames/$c.txt
+    # at a phone's full size
+    [ $c != GridOnDeviceTest ] || { adb shell wm size reset; adb shell wm density reset; sleep 12; }
+    of=$c; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
+    for t in $of; do timeout 900 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
+    adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
+  case "${REGION_TESTS:-}" in *EditorTimeOnDeviceTest*)
+    # the editor at a phone's full size, to look at
+    alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12; adb logcat -c
+    timeout 700 "$ADB" shell am instrument -w -e pictures 1 -e class $P.EditorTimeOnDeviceTest#looks $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
+    adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/looks.txt; cat frames/looks.txt; tail -20 frames/instrument_pictures.txt;;
+  esac
+  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
+  if [ -n "${REGION_TESTS:-}" ]; then
+    apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
+    adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_player.txt 2>&1; wc -l frames/profile_player.txt
+    exit 0
+  fi
   # the app at a phone's full size, to look at
   alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12
   timeout 600 "$ADB" shell am instrument -w -e pictures 1 -e class $P.PicturesOnDeviceTest $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1

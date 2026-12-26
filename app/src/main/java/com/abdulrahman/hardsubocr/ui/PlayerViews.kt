@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -168,7 +169,11 @@ fun VideoBox(
         // video pixels are never mirrored: the picture and what is on it are laid out left to right
         androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(Modifier.size(w, h).clip(shape).background(Color.Black)) {
-                if (player != null) {
+                if (player != null && !player.pretends) {
+                    // the screen stays lit while the film plays. Said a moment after it goes on, and taken back a while after it
+                    // stops: the window is laid out anew for it, and the film's first pictures are not to wait for that
+                    var lit by remember(player) { mutableStateOf(false) }
+                    LaunchedEffect(player, player.paused) { delay(if (player.paused) 15_000 else 1_200); lit = !player.paused }
                     AndroidView(
                         factory = { c ->
                             TextureView(c).apply {
@@ -190,7 +195,9 @@ fun VideoBox(
                                 }
                             }
                         },
-                        modifier = Modifier.fillMaxSize()
+                        // (a layer of its own: a new picture of the film is drawn anew alone, not the subtitle and the rest over it too)
+                        modifier = Modifier.fillMaxSize().graphicsLayer(),
+                        update = { it.keepScreenOn = lit }
                     )
                 }
                 content()
@@ -243,16 +250,6 @@ class SubtitleLook(private val s: Settings) {
     fun reset() { size = PLAYER_SUB_SIZE; x = 0.5f; y = PLAYER_SUB_Y; rawX = x; save() }
 }
 
-/** The line of [entries] shown at [ms] (the first that covers it), from where the last one was found. */
-fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
-    if (entries.isEmpty()) return null
-    val h = hint.coerceIn(0, entries.size - 1)
-    // the next lines first: playing moves forward
-    for (k in h until minOf(entries.size, h + 4)) { val e = entries[k]; if (ms >= e.startMs && ms < e.endMs) return k }
-    for (k in entries.indices) { val e = entries[k]; if (ms >= e.startMs && ms < e.endMs) return k }
-    return null
-}
-
 /**
  * The subtitle drawn over the video, as Subtitle Edit previews it (bold white, a black outline and a
  * soft shadow; 3.0.38: each line as it is in the file, laid out from the left as players and Subtitle
@@ -263,15 +260,22 @@ fun cueAt(entries: List<SubEntry>, ms: Long, hint: Int = 0): Int? {
  * video size it (and move it), without limit in steps; a tap elsewhere is [onTap]. While it is being
  * adjusted and nothing is shown at this time, [ghost] stands in for it. 3.0.51: [top], the lines of this moment written
  * for the top of the picture ({\an8}), there in the same size, as far from its edge as the others are from the bottom's.
+ * 3.0.56: a finger that stays on the picture itself takes its time ([hand]) and goes over it frame by frame; [sides]: a second tap
+ * at the picture's left (-1) or right (1) — with it, a tap there waits a moment for it. [covered]: how much of the picture's
+ * bottom (px, of a picture so high) lies under the player's controls: the subtitle stands above them.
  */
 @Composable
-fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false, top: String? = null) {
+fun BoxScope.SubtitleLayer(
+    text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false, top: String? = null,
+    hand: TimeHand? = null, sides: ((Int) -> Unit)? = null, covered: (Float) -> Float = { 0f }
+) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val slop = LocalViewConfiguration.current.touchSlop
     // where the subtitle was placed last (written while laying out, read by the gestures)
     val placed = remember { RectRef() }
     val tap by rememberUpdatedState(onTap)
+    val side by rememberUpdatedState(sides)
     // the guides stay a moment after the fingers leave
     var touching by remember { mutableStateOf(false) }
     LaunchedEffect(touching) {
@@ -282,7 +286,7 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
     BoxWithConstraints(
         Modifier
             .matchParentSize()
-            .pointerInput(editable) {
+            .pointerInput(editable, hand) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val w = size.width.toFloat().coerceAtLeast(1f)
@@ -290,7 +294,24 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
                     val reach = 22.dp.toPx()
                     val b = placed.rect
                     val onSub = editable && b != Rect.Zero && b.inflate(reach).contains(down.position)
-                    var moved = false
+                    var gone = false
+                    if (hand != null && editable && !onSub && !down.isConsumed) {
+                        // on the picture itself: a finger that stays takes the film's time
+                        var at = down
+                        var other = false
+                        when (meant(down, after = 190, rests = { hand.mayHold() }) { at = it; if (it.isConsumed) other = true }) {
+                            Means.STAYS -> if (!other) {
+                                var now = at.uptimeMillis
+                                hand.holds(at.position.x, now)
+                                try { follow(hand, down.id, at.position.x, now) { now = it } } finally { hand.up(now) }
+                                return@awaitEachGesture
+                            }
+                            Means.LIFTS -> { if (!other) tapped(at.position.x / w, side, tap); return@awaitEachGesture }
+                            Means.GOES -> gone = true
+                            Means.MORE -> {}
+                        }
+                    }
+                    var moved = gone
                     var two = false
                     var started = false
                     fun start() {
@@ -386,7 +407,9 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
                 val p = measurables.first().measure(Constraints(maxWidth = (wPx * 0.94f).roundToInt().coerceAtLeast(1)))
                 layout(cons.maxWidth, cons.maxHeight) {
                     val px = (look.x * wPx - p.width / 2f).coerceIn(0f, (wPx - p.width).coerceAtLeast(0f))
-                    val py = (look.y * hPx - p.height).coerceIn(0f, (hPx - p.height).coerceAtLeast(0f))
+                    val under = if (look.adjusting) 0f else covered(hPx)
+                    val low = if (under > 0f) minOf(look.y * hPx, hPx - under - 6.dp.toPx()) else look.y * hPx
+                    val py = (low - p.height).coerceIn(0f, (hPx - p.height).coerceAtLeast(0f))
                     placed.rect = Rect(px, py, px + p.width, py + p.height)
                     p.place(px.roundToInt(), py.roundToInt())
                 }
@@ -420,6 +443,23 @@ fun BoxScope.SubtitleLayer(text: String?, look: SubtitleLook, editable: Boolean,
 }
 
 private class RectRef { var rect: Rect = Rect.Zero }
+
+/** A tap at [at] of the picture's width. Where the sides mean something ([sides]), one there is waited for a moment: a second one is no tap but that. */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.tapped(at: Float, sides: ((Int) -> Unit)?, tap: () -> Unit) {
+    fun sideOf(x: Float) = if (x < 0.3f) -1 else if (x > 0.7f) 1 else 0
+    val side = sideOf(at)
+    if (sides == null || side == 0) { tap(); return }
+    var more = 0
+    while (true) {
+        val next = withTimeoutOrNull(if (more == 0) 250L else 650L) { awaitFirstDown(requireUnconsumed = false) } ?: break
+        val same = sideOf(next.position.x / size.width.coerceAtLeast(1)) == side
+        while (awaitPointerEvent().changes.any { it.pressed }) Unit
+        if (!same) break
+        more++
+        sides(side)
+    }
+    if (more == 0) tap()
+}
 
 /** SubRip text as styled text: <i>, <b>, <u> kept; other tags and ASSA override blocks dropped. */
 internal fun subtitleText(src: String): AnnotatedString = buildAnnotatedString {
@@ -462,193 +502,13 @@ private inline fun AnnotatedString.Builder.withStyle(style: SpanStyle, block: An
     try { block() } finally { pop(i) }
 }
 
-// ============================================================================ the seek bar
-
-/**
- * Time on a line, left to right as on every video: the played part, the subtitle's lines as marks in
- * a lane under it, and a knob. A finger on it moves the video with it at once ([onScrub], to the
- * nearest key frame), a bubble over the knob saying where; lifted, the video lands on the exact frame
- * ([onSeek]).
- *
- * 3.0.36: drawn inside its own bounds — a line past the video's end (a subtitle longer than the video)
- * is not drawn, and one running past it stops at the end ([linesAfterEnd] counts them for the
- * caller) — and its lines are worked out once per change of the lines, not on every frame.
- */
-@Composable
-fun SeekBar(
-    position: () -> Double,
-    duration: Double,
-    entries: List<SubEntry>,
-    enabled: Boolean,
-    onScrub: (Double?) -> Unit,
-    onSeek: (Double) -> Unit,
-    modifier: Modifier = Modifier,
-    current: Int? = null,
-    light: Boolean = false,
-    compact: Boolean = false
-) {
-    val scheme = MaterialTheme.colorScheme
-    val dark = isDarkScheme()
-    val haptic = LocalHapticFeedback.current
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val dur = duration.coerceAtLeast(0.001)
-    val grow by animateFloatAsState(if (dragging != null) 1f else 0f, Motion.quick(), label = "seekGrow")
-    val scrub by rememberUpdatedState(onScrub)
-    val seek by rememberUpdatedState(onSeek)
-    val ink = if (light) Color.White else scheme.onSurface
-    val mark = if (light) Color.White.copy(alpha = 0.52f) else scheme.tertiary.copy(alpha = 0.56f)
-    val track = ink.copy(alpha = if (light) 0.24f else if (dark) 0.16f else 0.13f)
-    val trackRim = Color.White.copy(alpha = if (light) 0.22f else if (dark) 0.10f else 0.45f)
-    val played = if (light) Color.White else scheme.primary
-    val knobCore = scheme.primary
-    // the lines as fractions of the video, those inside it only (once per change of the lines or the video)
-    val spans = remember(entries, duration) { lineSpans(entries, duration) }
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val bubbleStyle = TextStyle(color = scheme.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
-    val barHeight = if (compact) 20.dp else 24.dp
-    androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Canvas(
-            modifier
-                .fillMaxWidth()
-                .height(barHeight)
-                .pointerInput(enabled, dur) {
-                    if (!enabled) return@pointerInput
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        val pad = 9.dp.toPx()
-                        fun at(x: Float) = ((x - pad) / (size.width - 2 * pad).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                        dragging = at(down.position.x)
-                        scrub(dragging!! * dur)
-                        while (true) {
-                            val ev = awaitPointerEvent()
-                            val c = ev.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!c.pressed) break
-                            if (c.positionChange() != Offset.Zero) {
-                                c.consume()
-                                dragging = at(c.position.x)
-                                scrub(dragging!! * dur)
-                            }
-                        }
-                        val end = dragging ?: 0f
-                        seek(end * dur)
-                        scrub(null)
-                        dragging = null
-                    }
-                }
-        ) {
-            // the place is read while drawing: the bar redraws as the video plays, nothing else recomposes
-            val f = dragging ?: (position() / dur).toFloat().coerceIn(0f, 1f)
-            val pad = 9.dp.toPx()
-            val w = (size.width - 2 * pad).coerceAtLeast(1f)
-            val cy = if (spans.isNotEmpty()) size.height * 0.36f else size.height * 0.5f
-            val th = ((if (compact) 3.4.dp else 4.0.dp) + 1.8.dp * grow).toPx()
-            val tr = CornerRadius(th / 2f)
-            // Recessed glass channel with delicate specular top highlight
-            drawRoundRect(track, Offset(pad, cy - th / 2f), Size(w, th), tr)
-            drawRoundRect(trackRim, Offset(pad, cy - th / 2f), Size(w, th), tr, style = Stroke(0.6.dp.toPx()))
-            // the subtitle's lines, in a crisp lane directly under the track
-            if (spans.isNotEmpty()) {
-                val my = cy + th / 2f + (if (compact) 3.0.dp else 3.8.dp).toPx()
-                val mh = (if (compact) 2.2.dp else 2.6.dp).toPx()
-                val mr = CornerRadius(mh / 2f)
-                for (k in spans.indices step 2) {
-                    val x0 = pad + spans.from(k) * w
-                    val x1 = pad + spans.to(k) * w
-                    val now = spans.index(k) == current
-                    val barH = if (now) mh + 1.4.dp.toPx() else mh
-                    val barY = if (now) my - 0.7.dp.toPx() else my
-                    drawRoundRect(if (now) knobCore else mark, Offset(x0, barY), Size((x1 - x0).coerceAtLeast(2f), barH), mr)
-                }
-            }
-            if (w * f > 0.5f) {
-                drawRoundRect(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(played.copy(alpha = 0.84f), played),
-                        startX = pad,
-                        endX = pad + w * f
-                    ),
-                    Offset(pad, cy - th / 2f),
-                    Size(w * f, th),
-                    tr
-                )
-            }
-            // Liquid Glass crystal thumb: frosted orb at rest -> luminous magnifying lens on drag
-            val r = ((if (compact) 5.8.dp else 6.6.dp) + 3.2.dp * grow).toPx()
-            val kx = pad + w * f
-            if (grow > 0.02f) {
-                drawCircle(
-                    androidx.compose.ui.graphics.Brush.radialGradient(
-                        listOf(knobCore.copy(alpha = 0.30f * grow), Color.Transparent),
-                        Offset(kx, cy),
-                        r + 7.dp.toPx() * grow
-                    ),
-                    r + 7.dp.toPx() * grow,
-                    Offset(kx, cy)
-                )
-            }
-            drawCircle(Color.Black.copy(alpha = 0.28f), r + 1.1.dp.toPx(), Offset(kx, cy + 1.1.dp.toPx()))
-            val bodyAlpha = 0.96f - 0.28f * grow
-            drawCircle(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = bodyAlpha), Color(0xFFE7ECF4).copy(alpha = bodyAlpha)),
-                    cy - r,
-                    cy + r
-                ),
-                r,
-                Offset(kx, cy)
-            )
-            // Specular crystal rim around the thumb
-            drawCircle(
-                androidx.compose.ui.graphics.Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.70f)),
-                    Offset(kx - r, cy - r),
-                    Offset(kx + r, cy + r)
-                ),
-                r - 0.6.dp.toPx(),
-                Offset(kx, cy),
-                style = Stroke(1.15.dp.toPx())
-            )
-            drawCircle(knobCore.copy(alpha = 0.95f - 0.25f * grow), r * (0.38f - 0.08f * grow), Offset(kx, cy))
-            // while a finger holds it: crisp Liquid Glass floating timecode pill cleanly above the knob
-            if (dragging != null && grow > 0.01f) {
-                val label = measurer.measure(videoClock(f * dur).substringBeforeLast('.').removePrefix("00:"), bubbleStyle)
-                val bw = label.size.width + 14.dp.toPx()
-                val bh = label.size.height + 6.dp.toPx()
-                val bx = (kx - bw / 2f).coerceIn(0f, (size.width - bw).coerceAtLeast(0f))
-                val by = cy - r - bh - 6.dp.toPx()
-                val br = CornerRadius(bh / 2f)
-                drawRoundRect(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(
-                            androidx.compose.ui.graphics.lerp(knobCore, Color.White, 0.12f).copy(alpha = grow),
-                            androidx.compose.ui.graphics.lerp(knobCore, Color.Black, 0.10f).copy(alpha = grow)
-                        ),
-                        by,
-                        by + bh
-                    ),
-                    Offset(bx, by),
-                    Size(bw, bh),
-                    br
-                )
-                drawRoundRect(
-                    Color.White.copy(alpha = 0.42f * grow),
-                    Offset(bx + 0.5.dp.toPx(), by + 0.5.dp.toPx()),
-                    Size(bw - 1.dp.toPx(), bh - 1.dp.toPx()),
-                    br,
-                    style = Stroke(0.9.dp.toPx())
-                )
-                drawText(label, topLeft = Offset(bx + 7.dp.toPx(), by + 3.dp.toPx()), alpha = grow)
-            }
-        }
-    }
-}
+// ============================================================================ the lines on a bar
 
 /** The lines of a subtitle as fractions of a video [duration] s long: (from, to) for each that starts inside it, flat, and its index. */
 @Stable
 class LineSpans(private val v: FloatArray, private val idx: IntArray) {
     val indices: IntRange get() = 0 until v.size
+    val count: Int get() = idx.size
     fun isNotEmpty() = v.isNotEmpty()
     fun from(k: Int) = v[k]
     fun to(k: Int) = v[k + 1]
