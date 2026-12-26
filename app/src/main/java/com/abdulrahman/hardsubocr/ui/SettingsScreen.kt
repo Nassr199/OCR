@@ -3,18 +3,11 @@
 package com.abdulrahman.hardsubocr.ui
 
 import com.abdulrahman.hardsubocr.BuildConfig
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -26,22 +19,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -52,32 +34,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.data.Choice
-import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.core.LetterTrack
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.core.ScanParams
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
@@ -312,7 +286,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 ) { u.gpu = it; s.gpu = it }
                 Spacer(Modifier.height(6.dp))
                 LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
+                    Label(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
                 }
                 val gpu = vm.gpuTest
                 ResultLine(gpu, ok = gpu != null && !gpu.contains("✖") && !gpu.contains("⚠"))
@@ -369,7 +343,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SettingsCard("الذاكرة المؤقتة") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("الحجم: $cacheLabel", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    LiquidButton(onClick = { vm.clearResumeCache() }, material = GlassMaterial.Clear, minHeight = 40.dp) { Text("مسح") }
+                    LiquidButton(onClick = { vm.clearResumeCache() }, material = GlassMaterial.Clear, minHeight = 40.dp) { Label("مسح") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Hint("تنظيف تلقائي: تُحذف ذاكرة أي مهمة لم تُستخدم 30 يومًا، ولا يتجاوز المجموع 64 MB (الأقدم أولًا). وتُحذف الإطارات المؤقتة لأي مهمة لم تكتمل.")
@@ -393,8 +367,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ") }
-                    LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرسال") }
-                    LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Text("مسح") }
+                    LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Label("↗ إرسال") }
+                    LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Label("مسح") }
                 }
             }
         }

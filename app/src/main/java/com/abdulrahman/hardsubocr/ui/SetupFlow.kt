@@ -59,7 +59,7 @@ import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.Label
 
 /**
  * 3.0.45: the guided setup — the choices a first extraction depends on, one step at a time, before the first
@@ -125,7 +125,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     minHeight = 40.dp,
                     shapeRadius = 14.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) { Text(if (firstRun) "لاحقًا" else "إغلاق", maxLines = 1) }
+                ) { Label(if (firstRun) "لاحقًا" else "إغلاق") }
             }
         )
     }
@@ -242,9 +242,9 @@ private fun SetupStepCard(k: Int, summary: String) {
                     if (done) "تم الإعداد" else "الخطوة ${k + 1} من $SETUP_STEPS",
                     style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    swashTitle(info.title), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                Label(
+                    info.title, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -264,7 +264,7 @@ private fun SetupButtons(step: Int, onBack: () -> Unit, onNext: () -> Unit, modi
                 minHeight = 48.dp,
                 shapeRadius = 16.dp,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-            ) { Text("السابق", maxLines = 1) }
+            ) { Label("السابق") }
         }
         LiquidButton(
             onClick = onNext,
@@ -276,13 +276,13 @@ private fun SetupButtons(step: Int, onBack: () -> Unit, onNext: () -> Unit, modi
             modifier = Modifier.weight(1f)
         ) {
             if (step >= SETUP_STEPS - 1) Icon(AppIcons.Done, null, Modifier.size(20.dp))
-            Text(
+            Label(
                 when {
                     step < SETUP_STEPS - 1 -> "التالي"
                     step == SETUP_STEPS - 1 -> "حفظ الاختيارات"
                     else -> "ابدأ"
                 },
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Bold
             )
         }
     }
@@ -330,7 +330,7 @@ private fun ProcessingChoices(
         Hint("سجل الاستخراج يذكر المعالج الذي استُعمل وسرعته.", Modifier.padding(top = 4.dp, start = 4.dp))
         Spacer(Modifier.height(8.dp))
         LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-            Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
+            Label(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
         }
         val test = vm.gpuTest
         ResultLine(test, ok = test != null && !test.contains("✖") && !test.contains("⚠"))
@@ -409,7 +409,7 @@ private fun MergePreview(mode: MergeMode) {
     val out = remember(mode) { merged(mode) }
     val total = MERGE_SAMPLE.maxOf { it.endMs }.toFloat()
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text("في الصور", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Label("في الصور", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Lane(MERGE_SAMPLE, total, scheme.surfaceContainerHighest, scheme.onSurface)
         Spacer(Modifier.height(10.dp))

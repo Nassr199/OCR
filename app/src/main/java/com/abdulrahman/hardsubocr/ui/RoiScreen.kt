@@ -3,7 +3,6 @@
 package com.abdulrahman.hardsubocr.ui
 
 import com.abdulrahman.hardsubocr.ui.theme.ink
-import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -19,16 +18,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
@@ -40,13 +36,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToLong
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,12 +62,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -110,13 +102,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -125,10 +115,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.Regions
-import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.RoiRect
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
@@ -159,12 +149,12 @@ fun RoiScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(swashTitle("منطقة الترجمة"), fontWeight = FontWeight.Bold, maxLines = 1) },
+                title = { Label("منطقة الترجمة", fontWeight = FontWeight.Bold) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") } },
                 // 3.0.54: a button that says what it does (a small tick stood here); every change is kept as it is made
                 actions = {
                     LiquidButton(onClick = onBack, material = GlassMaterial.Tinted, minHeight = 40.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 6.dp), modifier = Modifier.padding(end = 8.dp)) {
-                        Icon(AppIcons.Done, null, Modifier.size(18.dp)); Text("تم")
+                        Icon(AppIcons.Done, null, Modifier.size(18.dp)); Label("تم")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent)
@@ -561,7 +551,7 @@ private fun overlap(a: RoiRect, b: RoiRect): Boolean =
 private fun RegionButton(icon: ImageVector, text: String, modifier: Modifier, onClick: () -> Unit) {
     LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp), modifier = modifier) {
         Icon(icon, null, Modifier.size(18.dp))
-        Text(text, maxLines = 1)
+        Label(text)
     }
 }
 
@@ -667,11 +657,11 @@ private fun Presets(vm: MainViewModel) {
     // 3.0.54: all of them in view, on as many lines as they need (the last ones ran past the screen's edge)
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistChip(onClick = { apply(RoiRect(0.02f, 0.70f, 0.98f, 0.98f)) }, label = { Text("أسفل 30%") })
-        AssistChip(onClick = { apply(RoiRect(0.05f, 0.78f, 0.95f, 0.98f)) }, label = { Text("أسفل 20%") })
-        AssistChip(onClick = { apply(RoiRect(0.02f, 0.55f, 0.98f, 0.98f)) }, label = { Text("أسفل 45%") })
-        AssistChip(onClick = { apply(RoiRect(0.02f, 0.02f, 0.98f, 0.28f)) }, label = { Text("أعلى الشاشة") })
-        AssistChip(onClick = { apply(RoiRect(0f, 0f, 1f, 1f)) }, label = { Text("الإطار كامل") })
+        AssistChip(onClick = { apply(RoiRect(0.02f, 0.70f, 0.98f, 0.98f)) }, label = { Label("أسفل 30%") })
+        AssistChip(onClick = { apply(RoiRect(0.05f, 0.78f, 0.95f, 0.98f)) }, label = { Label("أسفل 20%") })
+        AssistChip(onClick = { apply(RoiRect(0.02f, 0.55f, 0.98f, 0.98f)) }, label = { Label("أسفل 45%") })
+        AssistChip(onClick = { apply(RoiRect(0.02f, 0.02f, 0.98f, 0.28f)) }, label = { Label("أعلى الشاشة") })
+        AssistChip(onClick = { apply(RoiRect(0f, 0f, 1f, 1f)) }, label = { Label("الإطار كامل") })
     }
 }
 

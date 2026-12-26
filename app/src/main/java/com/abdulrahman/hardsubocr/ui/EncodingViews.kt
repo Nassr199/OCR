@@ -26,8 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.TextEnc
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -123,7 +122,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                             )
                         }
                         Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = { otherSave = !otherSave }) { Text(if (otherSave) "إخفاء الترميزات" else "ترميز آخر…") }
+                        TextButton(onClick = { otherSave = !otherSave }) { Label(if (otherSave) "إخفاء الترميزات" else "ترميز آخر…") }
                         if (otherSave) {
                             EncodingList(ed.saveEnc, includeUtf8 = false) { ed.saveIn(it); vm.message = "يُحفظ ${it.title} عند الحفظ" }
                         }
@@ -163,7 +162,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                                 onClick = { if (ed.dirty) confirmReread = true else reread(vm, pick) },
                                 material = GlassMaterial.Tinted,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("قراءة الملف بهذا الترميز") }
+                            ) { Label("قراءة الملف بهذا الترميز") }
                         }
                     }
                 }
@@ -195,7 +194,7 @@ private fun reread(vm: MainViewModel, enc: TextEnc) {
  * first in view.
  */
 @Composable
-private fun EncodingList(selected: TextEnc, includeUtf8: Boolean, onPick: (TextEnc) -> Unit) {
+internal fun EncodingList(selected: TextEnc, includeUtf8: Boolean, high: androidx.compose.ui.unit.Dp = 260.dp, onPick: (TextEnc) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val all = remember(includeUtf8) { TextEnc.all.filter { includeUtf8 || !it.isUtf8 } }
@@ -222,7 +221,7 @@ private fun EncodingList(selected: TextEnc, includeUtf8: Boolean, onPick: (TextE
     LazyColumn(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 260.dp)
+            .heightIn(max = high)
             .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
         state = state,

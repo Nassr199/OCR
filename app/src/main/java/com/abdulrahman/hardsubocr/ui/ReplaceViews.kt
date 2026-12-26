@@ -3,7 +3,6 @@ package com.abdulrahman.hardsubocr.ui
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -42,29 +41,21 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +76,7 @@ import com.abdulrahman.hardsubocr.core.FindReplace
 import com.abdulrahman.hardsubocr.core.MultiReplace
 import com.abdulrahman.hardsubocr.core.NetRegex
 import com.abdulrahman.hardsubocr.core.SeRegex
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -191,9 +183,9 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
-                    DropdownMenuItem(text = { Text("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
-                    DropdownMenuItem(text = { Text("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
+                    DropdownMenuItem(text = { Label("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
+                    DropdownMenuItem(text = { Label("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
+                    DropdownMenuItem(text = { Label("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
                 }
             }
         }
@@ -225,7 +217,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                     material = GlassMaterial.Clear,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Filled.Add, null); Text("مجموعة جديدة")
+                    Icon(Icons.Filled.Add, null); Label("مجموعة جديدة")
                 }
             }
         }
@@ -235,8 +227,8 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
         Column(mod) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${ticked.size} من ${fixes.size} محدد", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Text("الكل") }
-                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Text("لا شيء") }
+                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Label("الكل") }
+                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Label("لا شيء") }
             }
             val list = rememberLazyListState()
             LazyColumn(
@@ -260,7 +252,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 minHeight = 50.dp,
                 shapeRadius = 16.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
-            ) { Text("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
+            ) { Label("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
         }
     }
 
@@ -355,8 +347,8 @@ private fun CategoryCard(
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المجموعة") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("إعادة التسمية") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
+                    DropdownMenuItem(text = { Label("إعادة التسمية") }, onClick = { menu = false; onRename() })
+                    DropdownMenuItem(text = { Label("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
         }
@@ -391,7 +383,7 @@ private fun CategoryCard(
             }
         }
         TextButton(onClick = onAdd, modifier = Modifier.padding(start = 8.dp)) {
-            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("قاعدة")
+            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Label("قاعدة")
         }
     }
     if (confirm) LiquidDialog(
@@ -638,7 +630,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                 DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
                     history.forEach { h ->
                         DropdownMenuItem(
-                            text = { Text(h, maxLines = 1) },
+                            text = { Label(h) },
                             onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
                             trailingIcon = {
                                 IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
@@ -647,7 +639,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                             }
                         )
                     }
-                    DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
+                    DropdownMenuItem(text = { Label("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
                 }
             }
             Spacer(Modifier.width(6.dp))
@@ -667,12 +659,12 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
             LiquidButton(
                 onClick = { replaceOne() }, enabled = ok && total > 0, material = GlassMaterial.Tinted,
                 minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("استبدال", fontSize = 13.sp, maxLines = 1) }
+            ) { Label("استبدال", fontSize = 13.sp) }
             Spacer(Modifier.width(4.dp))
             LiquidButton(
                 onClick = { replaceAll() }, enabled = ok && total > 0, material = GlassMaterial.Clear,
                 minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("الكل", fontSize = 13.sp, maxLines = 1) }
+            ) { Label("الكل", fontSize = 13.sp) }
         }
         // ---- Subtitle Edit's options
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

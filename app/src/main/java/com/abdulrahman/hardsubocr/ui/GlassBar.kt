@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -47,8 +46,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -74,12 +71,13 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.ui.theme.FitLabel
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.tanh
 
 // ============================================================================ the bar on liquid glass
 //
@@ -340,9 +338,10 @@ fun LiquidTabs(
         }
     }
 
+    val labels = rememberLabels(items.map { it.label }, 11.sp, FontWeight.SemiBold)
     val tabs: @Composable () -> Unit = {
         items.forEachIndexed { i, item ->
-            LiquidTab(item, extentNow, vertical, onTap = {
+            LiquidTab(item, extentNow, vertical, labels, onTap = {
                 lens.goal = i.toFloat()
                 lens.wake()
                 if (i != latestSelected) select(i)
@@ -571,7 +570,7 @@ private fun Lane(vertical: Boolean, modifier: Modifier, tint: Color, content: @C
 
 /** One tab: its icon (a ring of progress round it, a dot when something waits) and its label. */
 @Composable
-private fun LiquidTab(item: NavItem, extent: () -> Dp, vertical: Boolean, onTap: () -> Unit) {
+private fun LiquidTab(item: NavItem, extent: () -> Dp, vertical: Boolean, labels: LabelSet, onTap: () -> Unit) {
     val tint = androidx.compose.material3.LocalContentColor.current
     Column(
         Modifier
@@ -588,7 +587,7 @@ private fun LiquidTab(item: NavItem, extent: () -> Dp, vertical: Boolean, onTap:
             Icon(item.icon, null, Modifier.size(if (item.progress != null) 17.dp else 24.dp), tint = tint)
             if (item.dot) Box(Modifier.align(Alignment.TopEnd).size(8.dp).background(com.abdulrahman.hardsubocr.ui.theme.Amber, CircleShape))
         }
-        FitLabel(item.label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Label(item.label, color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, among = labels)
     }
 }
 
@@ -750,7 +749,7 @@ fun LiquidAction(
             }
             if (label != null) {
                 Spacer(Modifier.width(8.dp))
-                Text(label, color = onTint, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+                Label(label, color = onTint, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         }
     }

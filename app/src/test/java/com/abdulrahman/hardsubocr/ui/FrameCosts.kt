@@ -215,7 +215,7 @@ class FrameCosts {
     @Test fun sheet() = open { vm, go ->
         lines(vm, pictures = false)
         rule.runOnUiThread { go(Tab.EDITOR) }; settle()
-        touched("the tools sheet", back = { clickMark("إغلاق") }) { clickMark("المزيد") }
+        touched("the tools", back = { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }) { clickMark("الأدوات") }
         touched("the sync page", back = { clickMark("رجوع") }) { rule.runOnUiThread { vm.syncOnOpen = true } }
     }
 

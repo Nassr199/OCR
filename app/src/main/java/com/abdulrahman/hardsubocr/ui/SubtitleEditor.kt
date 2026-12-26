@@ -711,7 +711,8 @@ object PictureLoader {
                 var sample = 1
                 while (bounds.outWidth / (sample * 2) >= width) sample *= 2
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+                // (on its way to the screen's memory while it is not yet drawn: its first frame has nothing to wait for)
+                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.also { it.prepareToDraw() }?.asImageBitmap()
             }.getOrNull()?.also { cache.put(key, it) }
         }
     }

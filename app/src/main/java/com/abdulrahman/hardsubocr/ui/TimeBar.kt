@@ -80,6 +80,8 @@ import kotlin.math.roundToInt
 internal class TimePlace {
     var all: LayoutCoordinates? = null
     var bar: LayoutCoordinates? = null
+    /** 3.0.57: where the few seconds open, when that is more than the time's own place: the whole of the deck. */
+    var deck: LayoutCoordinates? = null
 
     private fun rect(c: LayoutCoordinates?, of: LayoutCoordinates?): Rect? =
         if (c == null || of == null || !c.isAttached || !of.isAttached) null else of.localBoundingBoxOf(c, clipBounds = false)
@@ -87,6 +89,7 @@ internal class TimePlace {
     /** The bar, and all of it, as [of] sees them. */
     fun barIn(of: LayoutCoordinates?) = rect(bar, of)
     fun allIn(of: LayoutCoordinates?) = rect(all, of)
+    fun stripIn(of: LayoutCoordinates?) = rect(deck, of) ?: rect(all, of)
 }
 
 /** From the bar's edge to where its line begins: the knob's room. */
@@ -95,7 +98,7 @@ private val EDGE = 9.dp
 private val REACH = 10.dp
 
 /** How much of the bar and the clock is seen while the few seconds open over them ([open] 0…1). */
-private fun shut(open: Float) = (1f - open * 1.8f).coerceIn(0f, 1f)
+internal fun shut(open: Float) = (1f - open * 1.8f).coerceIn(0f, 1f)
 /** And of the few seconds. */
 private fun few(open: Float) = ((open - 0.12f) / 0.7f).coerceIn(0f, 1f)
 
@@ -124,7 +127,7 @@ internal fun TimeFingers(hand: TimeHand, place: TimePlace, modifier: Modifier = 
                     if (bar == null || hand.length <= 0) return@fingerOnTime false
                     val reach = REACH.toPx()
                     val on = hand.fine || (at.y >= bar.top - reach && at.y <= bar.bottom + reach && at.x >= bar.left - reach && at.x <= bar.right + reach)
-                    if (on) hand.lies(bar, size.width.toFloat(), this)
+                    if (on) hand.lies(bar, place.stripIn(place.all), size.width.toFloat(), this)
                     on
                 }
             }
@@ -133,8 +136,8 @@ internal fun TimeFingers(hand: TimeHand, place: TimePlace, modifier: Modifier = 
     }
 }
 
-/** The hand's places on the deck: the whole film along [bar], the few seconds over all of the time's place, [wide] across. */
-private fun TimeHand.lies(bar: Rect, wide: Float, d: androidx.compose.ui.unit.Density) = with(d) { laidOut(bar.left + EDGE.toPx(), bar.width - 2 * EDGE.toPx(), 0f, wide, density) }
+/** The hand's places on the deck: the whole film along [bar], the few seconds over [strip] (or all of the time's place, [wide] across). */
+private fun TimeHand.lies(bar: Rect, strip: Rect?, wide: Float, d: androidx.compose.ui.unit.Density) = with(d) { laidOut(bar.left + EDGE.toPx(), bar.width - 2 * EDGE.toPx(), strip?.left ?: 0f, strip?.width ?: wide, density) }
 
 /**
  * The lines of the whole film as runs of points on a bar [wide] points long, (from, to) for each, flat: lines that touch at this
@@ -158,7 +161,7 @@ internal fun runs(spans: LineSpans, wide: Float, least: Float): FloatArray {
  * finger leads it. The lines are drawn once, apart from what moves; as the film plays only the knob and what it passes are drawn.
  */
 @Composable
-internal fun WholeBar(hand: TimeHand, entries: List<SubEntry>, playing: () -> Int?, place: TimePlace, tight: Boolean, light: Boolean, modifier: Modifier = Modifier) {
+internal fun WholeBar(hand: TimeHand, entries: List<SubEntry>, playing: () -> Int?, place: TimePlace, tight: Boolean, light: Boolean, modifier: Modifier = Modifier, high: Dp = if (tight) 22.dp else 28.dp) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val ink = if (light) Color.White else scheme.onSurface
@@ -173,7 +176,7 @@ internal fun WholeBar(hand: TimeHand, entries: List<SubEntry>, playing: () -> In
     val measurer = rememberTextMeasurer(4)
     val bubble = TextStyle(color = scheme.onPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily, fontFeatureSettings = "tnum")
     val now by rememberUpdatedState(playing)
-    Box(modifier.fillMaxWidth().height(if (tight) 22.dp else 28.dp).onPlaced { place.bar = it }) {
+    Box(modifier.fillMaxWidth().height(high).onPlaced { place.bar = it }) {
         // what does not move
         Spacer(Modifier.matchParentSize().graphicsLayer().drawWithCache {
             val pad = EDGE.toPx()
@@ -206,7 +209,7 @@ internal fun WholeBar(hand: TimeHand, entries: List<SubEntry>, playing: () -> In
             val th = ((if (tight) 3.6.dp else 4.2.dp) + 1.8.dp * grow).toPx()
             // where the finger or the film is; on its way to a place asked for, where it is seen
             val here = place.barIn(place.all)
-            if (here != null) hand.lies(here, place.all!!.size.width.toFloat(), this)
+            if (here != null) hand.lies(here, place.stripIn(place.all), place.all!!.size.width.toFloat(), this)
             val kx = if (hand.busy && !hand.fine && here != null) (hand.x() - here.left).coerceIn(pad, pad + w) else pad + (hand.now.toDouble() / dur).toFloat().coerceIn(0f, 1f) * w
             // the line spoken now
             now()?.let { entries.getOrNull(it) }?.let { e ->
@@ -285,13 +288,14 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
             val all = place.allIn(me[0])
             val bar = place.barIn(me[0])
             if (seen <= 0f || all == null || bar == null) return@onDrawBehind
-            val high = (if (tight) 48.dp else 58.dp).toPx()
-            val foot = bar.bottom + 1.dp.toPx()
             val line = bar.top + bar.height * 0.38f
-            // out of the bar's own line, up over the clock
-            val box = Rect(all.left, line + (foot - high - line) * z, all.right, line + (foot - line) * z)
+            // out of the bar's own line, up over the clock; on a deck, over all of it
+            val deck = if (place.deck != null) place.stripIn(me[0]) else null
+            val foot = deck?.bottom ?: (bar.bottom + 1.dp.toPx())
+            val head = deck?.top ?: (foot - (if (tight) 48.dp else 58.dp).toPx())
+            val box = Rect(deck?.left ?: all.left, line + (head - line) * z, deck?.right ?: all.right, line + (foot - line) * z)
             val x = all.left + hand.x()
-            val shape = Path().apply { addRoundRect(RoundRect(box, CornerRadius(11.dp.toPx()))) }
+            val shape = Path().apply { addRoundRect(RoundRect(box, CornerRadius((if (deck != null) 16.dp else 11.dp).toPx()))) }
             val lane = (if (tight) 15.dp else 19.dp).toPx()
             val film = Rect(box.left, box.top, box.right, (box.bottom - lane).coerceAtLeast(box.top))
             drawPath(shape, Color.Black.copy(alpha = 0.30f * seen), style = Stroke(3.dp.toPx()))
@@ -343,7 +347,7 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
  * out its text for every frame was much of what a playing film cost the screen's thread).
  */
 @Composable
-internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier: Modifier = Modifier, fine: Color = color.copy(alpha = 0.6f)) {
+internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier: Modifier = Modifier, fine: Color = color.copy(alpha = 0.6f), hours: Boolean = true) {
     val family = MaterialTheme.typography.labelLarge.fontFamily
     val measurer = rememberTextMeasurer(0)
     val faces = remember(size, family, measurer) {
@@ -354,7 +358,7 @@ internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier
     val time by rememberUpdatedState(us)
     val second by remember { derivedStateOf { time() / 1_000_000 } }
     val density = LocalDensity.current
-    val wide = with(density) { (big.width("00:00:00") + small.width(".000")).toDp() }
+    val wide = with(density) { (big.width(if (hours) "00:00:00" else "00:00") + small.width(".000")).toDp() }
     val high = with(density) { big.high.toDp() }
     Spacer(
         modifier
@@ -367,7 +371,8 @@ internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier
                 val s = ms / 1000; ms %= 1000
                 var x = 0f
                 fun two(f: ClockFace, v: Long, c: Color) { x = f.draw(this, (v / 10 % 10).toInt(), x, 0f, c); x = f.draw(this, (v % 10).toInt(), x, 0f, c) }
-                two(big, h, color); x = big.draw(this, 10, x, 0f, color); two(big, m, color); x = big.draw(this, 10, x, 0f, color); two(big, s, color)
+                if (hours) { two(big, h, color); x = big.draw(this, 10, x, 0f, color) }
+                two(big, m, color); x = big.draw(this, 10, x, 0f, color); two(big, s, color)
                 val low = big.base - small.base
                 x = small.draw(this, 11, x, low, fine)
                 x = small.draw(this, (ms / 100).toInt(), x, low, fine); x = small.draw(this, (ms / 10 % 10).toInt(), x, low, fine); small.draw(this, (ms % 10).toInt(), x, low, fine)

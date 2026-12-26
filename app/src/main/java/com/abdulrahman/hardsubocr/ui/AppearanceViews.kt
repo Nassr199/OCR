@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.Design
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.ThemeMode
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlin.math.max
@@ -404,11 +405,11 @@ private fun LookPreview(d: Design, dark: Boolean, black: Boolean) {
                 Box(
                     Modifier.weight(1f).height(40.dp).background(c.primary, RoundedCornerShape(50)),
                     contentAlignment = Alignment.Center
-                ) { Text("اختيار فيديو", color = c.onPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                ) { Label("اختيار فيديو", color = c.onPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                 Box(
                     Modifier.height(40.dp).border(1.dp, c.outline, RoundedCornerShape(50)).padding(horizontal = 16.dp),
                     contentAlignment = Alignment.Center
-                ) { Text("منطقة الترجمة", color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                ) { Label("منطقة الترجمة", color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
             }
         }
     }

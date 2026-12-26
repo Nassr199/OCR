@@ -13,7 +13,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,13 +21,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.Label
 
 // ============================================================================ the top of a page
 //
@@ -73,8 +71,8 @@ fun Modifier.underStatus(statusBar: Dp, gone: () -> Float): Modifier =
 @Composable
 fun PageTitle(title: String, statusBar: Dp, gone: () -> Float, modifier: Modifier = Modifier, start: Dp = 20.dp, at: Dp = 12.dp, over: Dp = 48.dp) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Text(
-        swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+    Label(
+        title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp),
         modifier = modifier
             .padding(start = start, end = 16.dp, top = statusBar + at)
             .graphicsLayer {
@@ -99,8 +97,8 @@ fun BackTitle(title: String, statusBar: Dp, onBack: () -> Unit, modifier: Modifi
     Row(modifier.fillMaxWidth().padding(top = statusBar, start = 4.dp, end = 16.dp).height(BACK_TOP), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
         Spacer(Modifier.width(4.dp))
-        Text(
-            swashTitle(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Label(
+            title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() }
         )
     }

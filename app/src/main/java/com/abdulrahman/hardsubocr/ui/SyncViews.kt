@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,11 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SyncTools
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
 import kotlin.math.abs
@@ -124,7 +123,7 @@ fun SyncPage(
         ) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(if (chrome.twoPane) Modifier else Modifier.weight(1f)) {
-                Text(swashTitle("مزامنة التوقيت"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Label("مزامنة التوقيت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 1)
             }
             if (chrome.twoPane) Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
@@ -241,7 +240,7 @@ private fun ScopeStripCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("نطاق التطبيق", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Label("نطاق التطبيق", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text(
                 if (affected == totalCount) Words.lines(totalCount) else "${Words.num(affected)} من ${Words.lines(totalCount)}",
                 fontSize = 12.sp,
@@ -249,12 +248,10 @@ private fun ScopeStripCard(
                 color = scheme.primary
             )
         }
+        val scopes = remember { listOf(SyncTools.Scope.ALL to "كل الأسطر", SyncTools.Scope.SELECTED to "المحددة", SyncTools.Scope.SELECTED_AND_FORWARD to "المحددة وما بعدها") }
+        val labels = rememberLabels(scopes.map { it.second }, 11.5.sp, FontWeight.Bold)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(
-                SyncTools.Scope.ALL to "كل الأسطر",
-                SyncTools.Scope.SELECTED to "المحددة",
-                SyncTools.Scope.SELECTED_AND_FORWARD to "المحددة وما بعدها"
-            ).forEach { (sc, label) ->
+            scopes.forEach { (sc, label) ->
                 val enabled = sc == SyncTools.Scope.ALL || hasSel
                 val active = scope == sc
                 Box(
@@ -272,7 +269,7 @@ private fun ScopeStripCard(
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
+                    Label(
                         label,
                         fontSize = 11.5.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
@@ -281,8 +278,8 @@ private fun ScopeStripCard(
                             enabled -> scheme.onSurface
                             else -> scheme.onSurfaceVariant.copy(alpha = 0.45f)
                         },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        align = androidx.compose.ui.text.style.TextAlign.Center,
+                        among = labels
                     )
                 }
             }
@@ -315,7 +312,7 @@ private fun LiveTimingPreview(
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("معاينة فورية", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary, modifier = Modifier.weight(1f))
+            Label("معاينة فورية", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary, modifier = Modifier.weight(1f))
             if (negCount > 0) {
                 Text(
                     "$negCount سطر قبل الصفر",
@@ -452,7 +449,7 @@ private fun AdjustTimesCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Icon(AppIcons.FrameBack, null, Modifier.size(18.dp))
-                    Text("تقديم (−)")
+                    Label("تقديم (−)")
                 }
                 LiquidButton(
                     onClick = { applyShift(1) },
@@ -460,7 +457,7 @@ private fun AdjustTimesCard(
                     enabled = stepMs > 0 && entries.isNotEmpty(),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("تأخير (+)")
+                    Label("تأخير (+)")
                     Icon(AppIcons.FrameNext, null, Modifier.size(18.dp))
                 }
             }
@@ -566,7 +563,7 @@ private fun PointSyncOverviewCard(
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LiquidButton(onClick = { ed.syncPoints.clear() }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Text("مسح النقاط") }
+                LiquidButton(onClick = { ed.syncPoints.clear() }, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { Label("مسح النقاط") }
                 LiquidButton(
                     onClick = {
                         onApply(SyncTools.pointSync(entries, points), points.size)
@@ -575,7 +572,7 @@ private fun PointSyncOverviewCard(
                     enabled = valid,
                     material = GlassMaterial.Tinted,
                     modifier = Modifier.weight(1f)
-                ) { Text("تطبيق (${points.size})") }
+                ) { Label("تطبيق (${points.size})") }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -585,13 +582,13 @@ private fun PointSyncOverviewCard(
                 enabled = entries.isNotEmpty(),
                 material = if (points.isEmpty()) GlassMaterial.Tinted else GlassMaterial.Clear,
                 modifier = Modifier.weight(1f)
-            ) { Text("مزامنة بالنقاط", maxLines = 1) }
+            ) { Label("مزامنة بالنقاط") }
             LiquidButton(
                 onClick = { onOpenPointSync(true) },
                 enabled = entries.isNotEmpty(),
                 material = GlassMaterial.Clear,
                 modifier = Modifier.weight(1f)
-            ) { Text("عبر ترجمة أخرى", maxLines = 1) }
+            ) { Label("عبر ترجمة أخرى") }
         }
     }
 }
@@ -644,7 +641,7 @@ private fun TwoPointQuickCard(
                 enabled = info.isNotEmpty(),
                 material = GlassMaterial.Tinted,
                 modifier = Modifier.fillMaxWidth()
-            ) { Text("تطبيق المزامنة الخطية") }
+            ) { Label("تطبيق المزامنة الخطية") }
         } else {
             Text(
                 "أدخل وقتين صحيحين بحيث يكون وقت السطر الأخير أكبر من الأول.",
@@ -756,7 +753,7 @@ private fun SpeedChangeCard(
             enabled = percent > 0 && original.size == current.size && current.isNotEmpty(),
             material = GlassMaterial.Tinted,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("تطبيق السرعة") }
+        ) { Label("تطبيق السرعة") }
     }
 }
 
@@ -810,7 +807,7 @@ private fun FrameRateCard(
             enabled = abs(from - to) > 0.0001 && entries.isNotEmpty(),
             material = GlassMaterial.Tinted,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("تطبيق معدل الإطارات") }
+        ) { Label("تطبيق معدل الإطارات") }
     }
 
     pickingFor?.let { slot ->
@@ -1053,7 +1050,7 @@ private fun AdjustDurationCard(
             material = GlassMaterial.Tinted,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (changedCount > 0) "تطبيق على ${Words.ofLines(changedCount)}" else "لا تغيير لتطبيقه")
+            Label(if (changedCount > 0) "تطبيق على ${Words.ofLines(changedCount)}" else "لا تغيير لتطبيقه")
         }
     }
 }

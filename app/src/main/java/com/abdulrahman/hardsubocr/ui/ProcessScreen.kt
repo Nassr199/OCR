@@ -4,7 +4,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,8 +54,8 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
-import java.util.Locale
 
 /**
  * The processing tab: the running job's dashboard, or the last job's result, with the log under it
@@ -230,6 +229,6 @@ private fun EmptyJob(onGoExtract: () -> Unit, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(4.dp))
-        LiquidButton(onClick = onGoExtract, material = GlassMaterial.Tinted) { Text("الذهاب إلى الاستخراج") }
+        LiquidButton(onClick = onGoExtract, material = GlassMaterial.Tinted) { Label("الذهاب إلى الاستخراج") }
     }
 }

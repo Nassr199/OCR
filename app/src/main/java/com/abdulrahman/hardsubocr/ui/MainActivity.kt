@@ -10,15 +10,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -47,7 +42,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.LaunchedEffect
@@ -101,6 +95,8 @@ val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
 @androidx.compose.runtime.Stable
 class ShellOverlayHost {
     var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+    /** 3.0.57: what the buttons of the page shown open, made ahead and kept out of sight until then (GlassPopup.kt). */
+    val kept = androidx.compose.runtime.mutableStateListOf<@Composable () -> Unit>()
 }
 
 /**
@@ -402,6 +398,12 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             ) {
                 Box(Modifier.fillMaxSize().zIndex(10f)) { renderOverlay() }
             }
+        }
+        if (overlayHost.kept.isNotEmpty()) CompositionLocalProvider(
+            LocalChrome provides chrome,
+            LocalBackdrop provides (if (glass) backdrop else null)
+        ) {
+            for (one in overlayHost.kept) androidx.compose.runtime.key(one) { Box(Modifier.fillMaxSize().zIndex(11f)) { one() } }
         }
     }
 }

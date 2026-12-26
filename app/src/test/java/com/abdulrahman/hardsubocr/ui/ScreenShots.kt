@@ -365,7 +365,7 @@ class ScreenShots {
     // ------------------------------------------------------------------ 3.0.36: the editor's menus, find & replace, direction, sync
 
     private fun openMenu() {
-        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.onNodeWithContentDescription("الأدوات").performClick()
         rule.mainClock.advanceTimeBy(800)
     }
 
@@ -392,9 +392,54 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
         shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("ضبط التوقيت").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
+            tool("إزاحة التوقيت")
+            tool("السرعة والمدة")
         }
+
+    // 3.0.57: the tools in the glass their button grows into
+    private fun tool(name: String) { rule.onAllNodesWithText(name).onLast().performClick(); rule.mainClock.advanceTimeBy(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_130_tools_shift() = shot("phone_130_tools_shift", Tab.EDITOR, setup = { openEditor(it, null) }, bars = true) { openMenu(); tool("إزاحة التوقيت"); rule.onNodeWithText("تأخير").performClick() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_131_tools_light() = shot("phone_131_tools_light", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 1) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_132_tools_encodings() = shot("phone_132_tools_encodings", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }, bars = true) { openMenu(); tool("الترميز"); tool("ترميز آخر") }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_133_tools_small() = shot("phone_133_tools_small", Tab.EDITOR, setup = { openEditor(it, null) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_tools() = shot("land_30_tools", Tab.EDITOR, setup = { openEditor(it, 3) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_tools_shift() = shot("land_31_tools_shift", Tab.EDITOR, setup = { openEditor(it, 3) }, bars = true) { openMenu(); tool("إزاحة التوقيت") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_33_tools_encoding() = shot("land_33_tools_encoding", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 3) }, bars = true) { openMenu(); tool("الترميز") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_60_tools() = shot("tablet_60_tools", Tab.EDITOR, setup = { openEditor(it, 1) }) { openMenu() }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_61_tools_direction() = shot("tablet_61_tools_direction", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 1) }) { rule.onAllNodesWithText("اتجاه النص").onFirst().performClick(); rule.mainClock.advanceTimeBy(1_200) }
+    /** From the finger's touch on the dots to the panel at rest, every other frame of a 60 Hz screen; and back. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_134_tools_opening() = shot("phone_134_tools_opening", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        filmstrip("phone_134_strip_open", 14, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("phone_135_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+    }
+
+    // ------------------------------------------------------------------ 3.0.57: from line to line
+
+    private fun arrow(next: Boolean) = rule.onNodeWithContentDescription(if (next) "السطر التالي" else "السطر السابق")
+    /** A line opened out of its card, gone from line to line and shut again, frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_136_line_to_line() = shot("phone_136_line_to_line", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        filmstrip("phone_136_strip_a_open", 11, 32) { rule.onNodeWithText("Kurbanoğlu").performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_b_next", 11, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_c_back", 11, 32) { arrow(false).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_d_shut", 11, 32) { rule.onNodeWithContentDescription("تم").performClick() }
+    }
+    /** The open line in the middle of the screen, with cards over it and under it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_137_line_to_line_midway() = shot("phone_137_line_to_line_midway", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 2) }) {
+        rule.onNodeWithContentDescription("السطر 3 من 8").performTouchInput { swipe(center, center.copy(y = center.y + 420f), 300) }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_137_strip_a_next", 11, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_137_strip_b_back", 11, 32) { arrow(false).performClick() }
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_34_line_to_line() = shot("land_34_line_to_line", Tab.EDITOR, setup = { openEditor(it, 3) }) {
+        filmstrip("land_34_strip_a_next", 9, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("land_34_strip_b_back", 9, 32) { arrow(false).performClick() }
+    }
 
     /** 3.0.55: a page of the editor's tools scrolled part of the way: it fades under its title, and is not cut along a line. */
     private fun drawnUp(by: Float = 0.17f) {
@@ -404,15 +449,15 @@ class ScreenShots {
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_57b_editor_sync_scrolled() =
         shot("phone_57b_editor_sync_scrolled", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("ضبط التوقيت").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
+            tool("إزاحة التوقيت")
+            tool("السرعة والمدة")
             rule.onNodeWithText("الإزاحة").performClick()
             rule.mainClock.advanceTimeBy(1_000)
             drawnUp()
         }
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_40b_multiple_replace_scrolled() =
         shot("phone_40b_multiple_replace_scrolled", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -580,7 +625,7 @@ class ScreenShots {
     /** Multiple replace: the rules. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_39_multiple_replace_rules() =
         shot("phone_39_multiple_replace_rules", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -589,7 +634,7 @@ class ScreenShots {
     /** Multiple replace: what the rules do, line by line. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_40_multiple_replace_preview() =
         shot("phone_40_multiple_replace_preview", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -599,7 +644,7 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12_multiple_replace() =
         shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onAllNodesWithText("استبدال متعدد").onFirst().performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -651,8 +696,8 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
         shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
             openMenu()
-            rule.onNodeWithText("الترميز").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
+            tool("الترميز")
+            tool("قراءة الملف بترميز آخر")
             rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
             rule.mainClock.advanceTimeBy(800)
         }
@@ -921,6 +966,14 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_123_film_time_open_light() = filmShot("phone_123_film_time_open_light", select = 283) { heldOpen(it) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_124_film_on_its_way() = filmShot("phone_124_film_on_its_way") { fingerOnBar(0.31f); rule.mainClock.advanceTimeByFrame(); fingerBy(14f, 9); repeat(12) { rule.mainClock.advanceTimeByFrame() } }
     @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_125_film_small() = filmShot("phone_125_film_small", select = 283)
+    // 3.0.57: the speeds, out of their button
+    private fun speeds() { rule.onNode(androidx.compose.ui.test.hasContentDescription("سرعة التشغيل", substring = true)).performClick(); rule.mainClock.advanceTimeBy(900) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_128_film_speeds() = filmShot("phone_128_film_speeds", select = 283) { speeds() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_25_film_speeds() = filmShot("land_25_film_speeds", full = true) { speeds() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_129_speeds_opening() = filmShot("phone_129_speeds_opening") {
+        filmstrip("phone_129_strip_open", 12, 32) { rule.onNode(androidx.compose.ui.test.hasContentDescription("سرعة التشغيل", substring = true)).performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.autoAdvance = false
+    }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_20_film() = filmShot("land_20_film", select = 283)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_21_film_time_open() = filmShot("land_21_film_time_open") { heldOpen(it) }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_22_film_whole_screen() = filmShot("land_22_film_whole_screen", full = true)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -70,6 +69,7 @@ import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.Saf
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -174,7 +174,7 @@ fun PointSyncPage(
         ) {
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(Modifier.weight(1f)) {
-                Text(swashTitle("مزامنة بالنقاط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Label("مزامنة بالنقاط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Hint(
                     Words.lines(ed.cues.size) + if (points.isNotEmpty()) " • " + Words.count(points.size, "نقطة", "نقطتان", "نقاط", "نقطة", "نقطة") else " • اضغط أي سطر لتعيين نقطة",
                     maxLines = 1
@@ -188,7 +188,7 @@ fun PointSyncPage(
                     minHeight = 38.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text("تطبيق (${points.size})", fontSize = 13.sp, maxLines = 1)
+                    Label("تطبيق (${points.size})", fontSize = 13.sp)
                 }
             }
         }
@@ -472,7 +472,7 @@ private fun PointSyncViaOtherBody(
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                     ) {
                         Icon(AppIcons.FileOpen, null, Modifier.size(18.dp))
-                        Text("اختيار ملف ترجمة مرجعي", maxLines = 1)
+                        Label("اختيار ملف ترجمة مرجعي")
                     }
                 }
             } else {
@@ -503,7 +503,7 @@ private fun PointSyncViaOtherBody(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(AppIcons.FileOpen, null, Modifier.size(18.dp))
-                        Text("اختيار ملف ترجمة مرجعي")
+                        Label("اختيار ملف ترجمة مرجعي")
                     }
                 }
             }
@@ -540,7 +540,7 @@ private fun PointSyncViaOtherBody(
                     material = GlassMaterial.Clear,
                     minHeight = 32.dp,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("تغيير", fontSize = 12.sp) }
+                ) { Label("تغيير", fontSize = 12.sp) }
             }
             if (leftEntry != null && rightEntry != null) {
                 Row(
@@ -569,7 +569,7 @@ private fun PointSyncViaOtherBody(
                         material = GlassMaterial.Tinted,
                         minHeight = 38.dp,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                    ) { Text("تعيين نقطة", fontSize = 13.sp) }
+                    ) { Label("تعيين نقطة", fontSize = 13.sp) }
                 }
             }
             if (points.isNotEmpty()) {
@@ -836,7 +836,7 @@ private fun SetSyncPointDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Movie, null, Modifier.size(16.dp), tint = scheme.primary)
                         Spacer(Modifier.width(6.dp))
-                        Text("موضع الفيديو:", fontSize = 12.sp, color = scheme.onSurfaceVariant)
+                        Label("موضع الفيديو:", fontSize = 12.sp, color = scheme.onSurfaceVariant)
                         Spacer(Modifier.width(6.dp))
                         VideoClock({ player.position }, scheme.primary, size = 13.sp)
                         Spacer(Modifier.weight(1f))
@@ -847,7 +847,7 @@ private fun SetSyncPointDialog(
                                 .clickable { setMs((player.position * 1000.0).toLong()) }
                                 .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
-                            Text("اعتماد الموضع", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimary)
+                            Label("اعتماد الموضع", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.onPrimary)
                         }
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -887,7 +887,7 @@ private fun SetSyncPointDialog(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(AppIcons.VideoLink, null, Modifier.size(16.dp))
-                        Text("فتح فيديو (اختياري)", fontSize = 12.sp, maxLines = 1)
+                        Label("فتح فيديو (اختياري)", fontSize = 12.sp)
                     }
                     LiquidButton(
                         onClick = { setMs(entry.startMs) },
@@ -895,7 +895,7 @@ private fun SetSyncPointDialog(
                         minHeight = 36.dp,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                     ) {
-                        Text("الأصل", fontSize = 12.sp)
+                        Label("الأصل", fontSize = 12.sp)
                     }
                 }
             }
@@ -1040,14 +1040,14 @@ private fun SyncPointsSummaryCard(
                     material = GlassMaterial.Clear,
                     minHeight = 40.dp,
                     modifier = Modifier.weight(1f)
-                ) { Text("تعيين نقطة #${selectedIndex + 1}", fontSize = 12.5.sp, maxLines = 1) }
+                ) { Label("تعيين نقطة #${selectedIndex + 1}", fontSize = 12.5.sp) }
                 LiquidButton(
                     onClick = onApply,
                     enabled = validPoints,
                     material = GlassMaterial.Tinted,
                     minHeight = 40.dp,
                     modifier = Modifier.weight(1f)
-                ) { Text("تطبيق المزامنة", fontSize = 12.5.sp, maxLines = 1) }
+                ) { Label("تطبيق المزامنة", fontSize = 12.5.sp) }
             }
         }
     }
@@ -1093,7 +1093,7 @@ private fun SyncPointsChipsRow(
                 material = GlassMaterial.Tinted,
                 minHeight = 32.dp,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-            ) { Text("مزامنة (${points.size})", fontSize = 12.sp) }
+            ) { Label("مزامنة (${points.size})", fontSize = 12.sp) }
         }
     }
 }

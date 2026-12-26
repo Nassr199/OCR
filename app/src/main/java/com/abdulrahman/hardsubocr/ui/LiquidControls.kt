@@ -67,7 +67,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -77,13 +76,16 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -914,13 +916,14 @@ fun LiquidDialog(
                             act.onClick()
                         }
                         val minCapH = if (shortLand) 40.dp else 46.dp
+                        val labels = rememberLabels(actions.map { it.label }, 15.sp, FontWeight.SemiBold)
                         if (stacked) {
                             Column(
                                 Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(if (shortLand) 8.dp else 10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.fillMaxWidth(), minHeight = minCapH) { runAction(act) }
+                                    DialogActionCapsule(act, labels, Modifier.fillMaxWidth(), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         } else {
@@ -929,7 +932,7 @@ fun LiquidDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.weight(1f), minHeight = minCapH) { runAction(act) }
+                                    DialogActionCapsule(act, labels, Modifier.weight(1f), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         }
@@ -941,7 +944,7 @@ fun LiquidDialog(
 }
 
 @Composable
-private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, minHeight: Dp = 46.dp, onClick: () -> Unit) {
+private fun DialogActionCapsule(action: LiquidDialogAction, labels: LabelSet, modifier: Modifier, minHeight: Dp = 46.dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val bg = when (action.style) {
@@ -972,12 +975,6 @@ private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, 
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            action.label,
-            color = fg,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Label(action.label, color = fg, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, align = TextAlign.Center, among = labels)
     }
 }

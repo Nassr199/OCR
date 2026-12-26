@@ -3,12 +3,9 @@
 package com.abdulrahman.hardsubocr.ui
 
 import com.abdulrahman.hardsubocr.ui.theme.ink
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -18,27 +15,22 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,32 +44,18 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -93,7 +71,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -104,7 +81,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
@@ -112,13 +88,12 @@ import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.SourceMode
 import com.abdulrahman.hardsubocr.job.JobOutput
-import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import java.util.Locale
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
-import com.abdulrahman.hardsubocr.ui.theme.Appearance
+import com.abdulrahman.hardsubocr.ui.theme.Label
 
 fun shareSrt(context: Context, uri: Uri) {
     val i = Intent(Intent.ACTION_SEND).apply {
@@ -323,8 +298,8 @@ fun TabHeader(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(
-                swashTitle(title), style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Label(
+                title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp),
                 modifier = if (titleOver) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier
             )
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
@@ -498,9 +473,9 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                             if (t < 0) "كل شيء جاهز" else "الخطوة ${t + 1} من ${ready.size}",
                             style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
                         )
-                        Text(
-                            swashTitle(step.title), style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        Label(
+                            step.title, style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -522,7 +497,7 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(step.icon, null, Modifier.size(20.dp))
-                            Text(step.action, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Label(step.action, fontWeight = FontWeight.Bold)
                         }
                         if (step.other != null && step.onOther != null) {
                             LiquidButton(
@@ -531,7 +506,7 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                                 minHeight = 48.dp,
                                 shapeRadius = 16.dp,
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                            ) { Text(step.other, maxLines = 1) }
+                            ) { Label(step.other) }
                         }
                     }
                 }
@@ -616,10 +591,10 @@ private fun RunningBanner(fraction: () -> Float, onShow: () -> Unit, modifier: M
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("استخراج قيد التشغيل", style = MaterialTheme.typography.titleMedium)
+            Label("استخراج قيد التشغيل", style = MaterialTheme.typography.titleMedium)
             Hint("الإعدادات مقفلة حتى ينتهي أو توقفه.")
         }
-        TextButton(onClick = onShow) { Text("عرض التقدم") }
+        TextButton(onClick = onShow) { Label("عرض التقدم") }
     }
 }
 
@@ -631,7 +606,7 @@ internal fun DiagButtons(diag: DiagActions) {
     Hint("ملف التشخيص يحتوي خطوات المعالجة والأخطاء ومعلومات الجهاز، بدون أي مفتاح API.", Modifier.padding(top = 4.dp))
     RowSpaced {
         LiquidButton(onClick = diag.save, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ ملف التشخيص") }
-        LiquidButton(onClick = diag.share, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرساله") }
+        LiquidButton(onClick = diag.share, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Label("↗ إرساله") }
     }
 }
 
@@ -699,7 +674,7 @@ private fun SourceCard(
             SourceMode.IMAGE -> {
                 PathChip(vm.image?.name?.let { Words.file(it) } ?: "لم يتم اختيار صورة", empty = vm.image == null)
                 Spacer(Modifier.height(8.dp))
-                LiquidButton(onClick = onPickImage, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("اختيار صورة") }
+                LiquidButton(onClick = onPickImage, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Label("اختيار صورة") }
                 Hint("إذا كان اسم الصورة يحمل التوقيت (مثل 0_00_10_000__0_00_12_000.png، صيغة VideoSubFinder) يُنشأ ملف SRT، وإلا يُعرض النص فقط.", Modifier.padding(top = 4.dp))
             }
             SourceMode.FOLDER -> {
@@ -716,7 +691,7 @@ private fun SourceCard(
                 RowSpaced {
                     LiquidButton(onClick = onPickParent, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Folders, "إضافة مجلدات") }
                     if (vm.multi.isNotEmpty()) {
-                        LiquidButton(onClick = { vm.clearMulti() }, enabled = enabled, material = GlassMaterial.Clear) { Text("مسح الكل") }
+                        LiquidButton(onClick = { vm.clearMulti() }, enabled = enabled, material = GlassMaterial.Clear) { Label("مسح الكل") }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -837,7 +812,7 @@ private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, 
         Spacer(Modifier.height(8.dp))
         RowSpaced {
             LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Folder, "اختيار مجلد") }
-            if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Text("إزالة") }
+            if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Label("إزالة") }
         }
     }
 }
@@ -927,18 +902,18 @@ internal fun ResultCard(
                 // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
                 if (o.savedImages != null && o.imagesSaved > 0) {
                     Spacer(Modifier.height(8.dp))
-                    LiquidButton(onClick = { onReadImages(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.fillMaxWidth()) { Text("قراءة النص من هذه الصور") }
+                    LiquidButton(onClick = { onReadImages(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.fillMaxWidth()) { Label("قراءة النص من هذه الصور") }
                 }
                 if (o.entries.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     RowSpaced {
                         LiquidButton(onClick = { onEdit(i) }, material = GlassMaterial.Tinted, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Text("عرض وتعديل")
+                            Icon(Icons.Filled.Edit, null, Modifier.size(16.dp)); Label("عرض وتعديل")
                         }
                         val uri = o.uri
                         if (uri != null) {
                             LiquidButton(onClick = { onShare(uri) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Text("مشاركة")
+                                Icon(Icons.Filled.Share, null, Modifier.size(16.dp)); Label("مشاركة")
                             }
                         } else {
                             LiquidButton(onClick = { onSave(i, o.name) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ") }
@@ -988,7 +963,7 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         }
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                            Label("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                             Hint("${Words.pictures(count)} • لم تعد لازمة بعد حفظ الملف")
                         }
                         Text("حذف", color = danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
@@ -1005,9 +980,9 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                                 contentColor = Color.White,
                                 minHeight = 40.dp
                             ) {
-                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Text("حذف")
+                                Icon(Icons.Filled.Delete, null, Modifier.size(16.dp)); Label("حذف")
                             }
-                            TextButton(onClick = { confirm = false; kept = true }) { Text("إبقاء") }
+                            TextButton(onClick = { confirm = false; kept = true }) { Label("إبقاء") }
                         }
                     }
                     else -> Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1048,9 +1023,9 @@ private fun FolderPickerDialog(
             }
         } else {
             Row {
-                TextButton(onClick = { onAll(true) }) { Text("تحديد الكل") }
-                TextButton(onClick = { onAll(false) }) { Text("إلغاء التحديد") }
-                TextButton(onClick = onOther) { Text("مجلد آخر") }
+                TextButton(onClick = { onAll(true) }) { Label("تحديد الكل") }
+                TextButton(onClick = { onAll(false) }) { Label("إلغاء التحديد") }
+                TextButton(onClick = onOther) { Label("مجلد آخر") }
             }
             LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(choices) { i, c ->

@@ -54,6 +54,7 @@ import com.abdulrahman.hardsubocr.job.Progress
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
@@ -253,7 +254,7 @@ private fun LogTitle(lines: List<LogLine>, last: LogLine?, shown: Int, open: Boo
         CardMark(AppIcons.Log, "", 38.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(swashTitle("سجل العمليات"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Label("سجل العمليات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (last != null) {
                 val r = remember(last.id, last.text) { LogText.of(last.text) }
                 Hint((r.at?.let { Words.clock(it, tenths = true) + "  " } ?: r.name?.let { Words.apart(it) + ": " } ?: "") + r.text, maxLines = 1)
@@ -325,7 +326,7 @@ private fun LogLines(shown: List<LogLine>, filter: LogFilter, page: androidx.com
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.size(20.dp))
-                Text(if (fresh > 0) freshLines(fresh) else "الأحدث", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Label(if (fresh > 0) freshLines(fresh) else "الأحدث", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

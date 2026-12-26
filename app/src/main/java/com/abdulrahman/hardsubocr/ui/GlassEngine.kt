@@ -119,6 +119,7 @@ uniform float  uBorderWidth;
 uniform float4 uOutline;
 uniform float  uOutlineWidth;
 uniform float  uBezelShine;
+uniform float4 uFrame;
 uniform float  uShadow;
 uniform float  uShSoft;
 uniform float  uShOff;
@@ -168,6 +169,25 @@ float2 radialBend(float2 q, float d) {
     return -q / max(length(q), 1e-4) * k * uRadial;
 }
 float max3(float3 v) { return max(max(v.r, v.g), v.b); }
+// The frame of what opens over the page (the kit's version 4: faceFinish, faceHairline), in css px.
+float faceCover(float d, float px) { return 1.0 - smoothstep(-0.8 * px, 0.8 * px, d); }
+float faceLine(float d, float width, float px) {
+    float line = 7.0 * (faceCover(d - width * 0.173, px) + faceCover(d - width * 0.827, px)) + 16.0 * faceCover(d - width * 0.5, px);
+    return max(line / 30.0 - faceCover(d, px), 0.0);
+}
+float3 faceFinish(float3 seen, float2 n, float d, float px, float2 light) {
+    if (d <= -18.0) { return seen; }
+    float deep = max(-d, 0.0);
+    float flank = 1.0 - abs(n.y);
+    float bump = deep < 7.0 ? smoothstep(0.0, 7.0, deep) : 1.0 - smoothstep(7.0, 18.0, deep);
+    seen *= 1.0 - 0.019 * (max(-n.y, 0.0) * bump + flank * (1.0 - smoothstep(5.0, 17.0, deep)));
+    float shine = abs(n.y * n.y * n.y);
+    seen += (float3(1.0) - seen) * light.y * shine * max(1.0 - deep / 6.0, 0.0);
+    return min(seen + float3(light.x * shine * faceLine(-d, 1.02, px) / max(faceCover(d, px), 1e-4)), float3(1.0));
+}
+float faceHairline(float3 page, float2 n, float d, float px, float2 dark) {
+    return faceLine(d, 0.85, px) * min(dark.x * mix(dark.y, 1.0, 1.0 - abs(n.y)) / max(dot(page, float3(0.2126, 0.7152, 0.0722)), 0.35), 0.9);
+}
 
 half4 main(float2 coord) {
     if (coord.y >= uSize.y) { return half4(0.0); }
@@ -187,6 +207,14 @@ half4 main(float2 coord) {
 
     float aa = uDevicePx;
     float mask = 1.0 - smoothstep(-aa, aa, dist);
+    float framePx = uDevicePx / uCssPx;
+    float frameD = dist / uCssPx;
+    if (uFrame.z > 0.0 && abs(frameD) < 3.0) {
+        // a fine dark line just outside the rim, over what lies there
+        float2 out1 = normalize(float2(shape(local + float2(1.25, 0.0)) - dist, shape(local + float2(0.0, 1.25)) - dist) + float2(1e-6));
+        float line = faceHairline(sharpAt(coord), out1, frameD, framePx, uFrame.zw);
+        outsideCol.a += line * (1.0 - outsideCol.a);
+    }
     if (mask <= 0.0) { return half4(outsideCol * uAlpha); }
 
     // Surface normal from the bevel height field.
@@ -362,6 +390,9 @@ half4 main(float2 coord) {
             glass = mix(glass, float3(1.0), uBezelShine * pow(min(1.0, toLight), 1.5) * (1.0 - pow(along, 1.5)));
         }
     }
+
+    // The light of the frame, from straight above: a sheen inside the top and the bottom, and a fine line on the rim.
+    if (uFrame.x > 0.0) { glass = faceFinish(clamp(glass, float3(0.0), float3(1.0)), dir, frameD, framePx, uFrame.xy); }
 
     float4 col = mix(outsideCol, float4(clamp(glass, 0.0, 1.0), 1.0), mask);
     return half4(col * uAlpha);
@@ -700,12 +731,24 @@ data class GlassOptics(
     val outlineWidthDp: Float = 0f,
     /** Directional specular rim shine along upper-left & lower-right corners (Glisse / iOS 26 bezel). */
     val bezelShine: Float = 0f,
+    /** 3.0.57: the frame of what opens over the page (the kit's version 4), in place of a border. */
+    val frame: GlassFrame? = null,
     val shadow: Float = 0f,
     val shadowSoftness: Float = 34f,
     val shadowOffset: Float = 22f,
     /** Corner radius in design units; null: a pill. */
     val radius: Float? = null
 )
+
+/** The light on the rim of a surface that opens, and the fine dark line outside it (glass-surface.tsx FROSTED): shares. */
+@Immutable
+class GlassFrame(val shine: Float, val sheen: Float, val hairline: Float, val cap: Float) {
+    companion object {
+        val Dark = GlassFrame(0.275f, 0.0825f, 0.46f, 0f)
+        val Light = GlassFrame(0.198f, 0.099f, 0.38f, 0.3f)
+        fun of(dark: Boolean) = if (dark) Dark else Light
+    }
+}
 
 /** Whether the real material runs here: Android 13+ and the shader compiled on this device. */
 internal object GlassShader {
@@ -1012,6 +1055,8 @@ fun DrawScope.drawKitGlass(
     s.set("uOutline", optics.outlineColor.red, optics.outlineColor.green, optics.outlineColor.blue, if (outlined > 0f) optics.outlineColor.alpha else 0f)
     s.set("uOutlineWidth", outlined * density / unit)
     s.set("uBezelShine", optics.bezelShine.coerceIn(0f, 1f))
+    val f = optics.frame
+    if (f != null) s.set("uFrame", f.shine, f.sheen, f.hairline, f.cap) else s.set("uFrame", 0f, 0f, 0f, 0f)
     s.set("uShadow", optics.shadow)
     s.set("uShSoft", optics.shadowSoftness)
     s.set("uShOff", optics.shadowOffset)
@@ -1125,6 +1170,15 @@ internal fun DrawScope.drawGlassFallback(
             optics.borderColor,
             Offset(tl.x + bw / 2f, tl.y + bw / 2f), Size(size.width - bw, size.height - bw), CornerRadius(max(r.x - bw / 2f, 0f)),
             style = Stroke(bw), alpha = alpha
+        )
+    }
+    optics.frame?.let { f ->
+        val bw = max(1f, 0.85f * density)
+        drawRoundRect(Color.Black.copy(alpha = f.hairline * 0.55f), Offset(tl.x - bw / 2f, tl.y - bw / 2f), Size(size.width + bw, size.height + bw), CornerRadius(r.x + bw / 2f), style = Stroke(bw), alpha = alpha)
+        val lit = Color.White.copy(alpha = (f.shine * 1.3f).coerceAtMost(1f))
+        drawRoundRect(
+            Brush.verticalGradient(0f to lit, 0.12f to lit.copy(alpha = lit.alpha * 0.3f), 0.5f to Color.Transparent, 0.88f to lit.copy(alpha = lit.alpha * 0.3f), 1f to lit, startY = tl.y, endY = tl.y + size.height),
+            Offset(tl.x + bw / 2f, tl.y + bw / 2f), Size(size.width - bw, size.height - bw), CornerRadius(max(r.x - bw / 2f, 0f)), style = Stroke(bw), alpha = alpha
         )
     }
     if (optics.bezelShine > 0f) {
@@ -1269,6 +1323,39 @@ fun dialogGlass(
     borderWidthDp = if (dark) 0.7f else 0.5f,
     bezelShine = if (dark) 0.30f else 0.50f,
     shadow = 0.16f,
+    shadowSoftness = 40f,
+    shadowOffset = 22f,
+    radius = radiusUnits
+)
+
+/**
+ * 3.0.57: the glass of what a button opens (glass-popup.tsx CARD, with the frame of the kit's version 4): the page under it
+ * blurred past reading, in the grey of the buttons round it, light along its rim from straight above and a fine dark line outside.
+ */
+fun popupGlass(dark: Boolean, pane: Color, radiusUnits: Float, frostBlurUnits: Float, tint: Float = if (dark) 0.70f else 0.72f): GlassOptics = GlassOptics(
+    textured = true,
+    bevel = 42f,
+    bendCurve = 12f,
+    edgeBand = 0.245f,
+    radialDpX = 25f,
+    radialDpY = 54f,
+    saturation = 1.5f,
+    blurCenter = 0f,
+    blurEdge = 0f,
+    frost = tint,
+    frostBlur = frostBlurUnits,
+    frostMix = 1f,
+    frostCenter = pane,
+    frostEdge = pane,
+    rim = 0f,
+    caustic = 0f,
+    inner = 0f,
+    topRefl = 0f,
+    topBase = 0f,
+    fresnel = 0f,
+    mirror = 0f,
+    frame = GlassFrame.of(dark),
+    shadow = if (dark) 0.20f else 0.13f,
     shadowSoftness = 40f,
     shadowOffset = 22f,
     radius = radiusUnits
