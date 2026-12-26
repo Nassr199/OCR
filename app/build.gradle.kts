@@ -86,6 +86,8 @@ android {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 // Robolectric's Skia predates AGSL's `child.eval()`: compile the glass shader in its older form (LiquidGlass.kt)
                 it.systemProperty("hsocr.legacySksl", "1")
+                // 3.0.57: every pictured screen also laid out at other display and text sizes, and what is cut on them told
+                it.systemProperty("hsocr.sizes", System.getenv("HSOCR_SIZES") ?: "")
                 // and run every glass drawing path there, without the shader Robolectric cannot apply
                 it.systemProperty("hsocr.glassPaths", "1")
                 // the cost of every frame of the app's movements, only when asked for (FrameCosts)

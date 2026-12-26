@@ -157,12 +157,7 @@ class ScreenShots {
                         true
                     }
                     // the phone's text size (Settings → Display → Font size) as Compose sees it
-                    val d = androidx.compose.ui.platform.LocalDensity.current
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * fontScale)
-                    ) {
-                        Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {})
-                    }
+                    AsSeen(fontScale) { Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {}) }
                 }
             }
         }
@@ -182,10 +177,77 @@ class ScreenShots {
         val dir = File("build/shots").apply { mkdirs() }
         val whole = if (bars) barsOn(bmp) else bmp
         FileOutputStream(File(dir, "$name.png")).use { whole.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        everySize(name)
         JobManager.preview(JobState.Idle)
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
+    }
+
+    // ------------------------------------------------------------------ 3.0.57: no word cut, whatever the phone's display and text size
+
+    /** How wide (dp) the screen is said to be, and the phone's text size: null as the test's own screen is. */
+    private val size = androidx.compose.runtime.mutableStateOf<Pair<Int, Float>?>(null)
+
+    /** [content] as a phone with another display size and text size lays it out: the same pixels, fewer or more dp. */
+    @androidx.compose.runtime.Composable
+    private fun AsSeen(fontScale: Float, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val c = androidx.compose.ui.platform.LocalConfiguration.current
+        val s = size.value
+        val density = if (s == null) d.density else c.screenWidthDp * d.density / s.first
+        val config = androidx.compose.runtime.remember(s, c) {
+            if (s == null) c else android.content.res.Configuration(c).apply {
+                val k = s.first.toFloat() / c.screenWidthDp
+                screenWidthDp = s.first; screenHeightDp = (c.screenHeightDp * k).toInt(); smallestScreenWidthDp = (c.smallestScreenWidthDp * k).toInt()
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, d.fontScale * fontScale * (s?.second ?: 1f)),
+            androidx.compose.ui.platform.LocalConfiguration provides config
+        ) { content() }
+    }
+
+    /**
+     * What is written on the screen and not seen whole: cut at its end or its foot, or a word of it broken over two lines. Names of
+     * files are cut by design; they have a point in them, or a digit.
+     */
+    private fun cut(at: String) {
+        val out = File("build/shots/cut.txt")
+        val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+        for (n in nodes) {
+            if (androidx.compose.ui.semantics.SemanticsProperties.EditableText in n.config) continue
+            val all = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(all)
+            for (r in all) {
+                val t = r.layoutInput.text.text
+                if (t.isBlank()) continue
+                val broken = (0 until r.lineCount - 1).any { val e = r.getLineEnd(it, visibleEnd = false); e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter() }
+                val m = r.multiParagraph
+                val short = m.didExceedMaxLines || (0 until r.lineCount).any { r.isLineEllipsized(it) || r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1.5f } || m.height > r.size.height + 2f || r.size.width > n.size.width + 1
+                if (broken || short) out.appendText("${if (broken) "BROKEN" else "CUT"}\t$at\t${t.replace('\n', '⏎')}\t${r.size.width}/${n.size.width}\t${"%.1f".format(r.layoutInput.style.fontSize.value)}\n")
+            }
+        }
+    }
+
+    /** The same screen laid out as phones of other display sizes and text sizes would, and what is cut on each told in cut.txt. */
+    private fun everySize(name: String) {
+        cut("$name@own")
+        if (System.getProperty("hsocr.sizes") != "1") return
+        val c = rule.activity.resources.configuration
+        val wide = c.screenWidthDp
+        val sizes = when {
+            wide < 500 -> listOf(320 to 1f, 360 to 1f, 384 to 1f, 405 to 1f, 405 to 1.15f, 393 to 1.3f, 411 to 1.5f, 477 to 1f)
+            wide < 1000 -> listOf(720 to 1f, 800 to 1f, 834 to 1.15f, 891 to 1.3f, 1040 to 1f)
+            else -> listOf(1024 to 1f, 1280 to 1.3f)
+        }
+        for (s in sizes) {
+            rule.runOnUiThread { size.value = s }
+            rule.mainClock.advanceTimeBy(600)
+            rule.waitForIdle()
+            cut("$name@${s.first}×${s.second}")
+        }
+        rule.runOnUiThread { size.value = null }
     }
 
     // ------------------------------------------------------------------ 3.0.55: under the phone's own bars
@@ -942,6 +1004,7 @@ class ScreenShots {
         }
         val dir = File("build/shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        cut("$name@own")
     }
 
     /** The region screen: picture with grips, the edges in numbers, presets, the timeline strip and steps. */
