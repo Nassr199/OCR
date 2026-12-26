@@ -1,0 +1,946 @@
+12-26 00:49:04.453   965   965 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-26 00:49:04.488   526   921 I am_proc_died: [0,965,WebViewLoader-x86_64,-700,0]
+12-26 00:49:17.421  2697  2697 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:49:17.429  2697  2697 I AndroidRuntime: Using default boot image
+12-26 00:49:17.430  2697  2697 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:49:17.579  2697  2697 D AndroidRuntime: Calling main entry com.android.commands.content.Content
+12-26 00:49:32.627   526   579 I am_kill : [0,3591,com.android.intentresolver,0,change com.android.intentresolver]
+12-26 00:49:32.749   526   579 I am_kill : [0,3628,com.android.nfc,905,change com.android.nfc]
+12-26 00:49:34.797   526   579 I am_kill : [0,2059,com.google.android.gm,0,change com.google.android.gm]
+12-26 00:49:34.997   526   579 I am_kill : [0,3835,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+12-26 00:49:35.140  2697  2697 D AndroidRuntime: Shutting down VM
+12-26 00:49:50.396  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+12-26 00:49:50.396  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+12-26 00:49:50.423  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+12-26 00:49:50.423  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController
+12-26 00:49:50.446  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController
+12-26 00:49:50.446  1069  1084 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController
+12-26 00:50:01.301  4713  4713 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:50:01.316  4713  4713 I AndroidRuntime: Using default boot image
+12-26 00:50:01.316  4713  4713 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:50:01.520  4713  4713 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:50:02.574  4713  4713 D AndroidRuntime: Shutting down VM
+12-26 00:50:05.147  4819  4820 W ziparchive: Unable to open '/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.dm': No such file or directory
+12-26 00:50:05.147  4819  4820 W ziparchive: Unable to open '/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.dm': No such file or directory
+12-26 00:50:05.233  4819  4820 I artd    : Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --set-task-profile=Dex2OatBootComplete --set-priority=background --keep-fds=7:8:9:10 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-loca
+12-26 00:50:05.233  4819  4820 I artd    : Opened FDs: 7:/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.apk 8:/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/oat/x86_64/bas
+12-26 00:50:05.318  4822  4822 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.apk --oat-fd=8 --oat-location=/data/app/~~HnmmHlLTqHvaysZrAV
+12-26 00:50:05.318  4822  4822 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context=PCL[] --classpath-dir=/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA== --compiler-filter=verify --
+12-26 00:50:05.830   526   579 I ArtService: Dexopt result: [packageName = com.abdulrahman.hardsubocr] DexContainerFileDexoptResult{dexContainerFile=/data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.apk, primaryAbi=t
+12-26 00:50:05.832   526   579 V BackupManagerService: [UserID:0] restoreAtInstall pkg=com.abdulrahman.hardsubocr token=1 restoreSet=0
+12-26 00:50:05.946   526  2655 I wm_create_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity,NULL,NULL,NULL,268435456]
+12-26 00:50:05.953   526  2655 V SplashScreenExceptionList: SplashScreen checking exception for package com.abdulrahman.hardsubocr (target sdk:35) -> false
+12-26 00:50:05.957   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@ce12e71 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdulr
+12-26 00:50:05.964   526  2655 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.abdulrahman.hardsubocr/.ui.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-26 00:50:05.983   526   554 I am_proc_start: [0,4840,10192,com.abdulrahman.hardsubocr,next-top-activity,{com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}]
+12-26 00:50:05.983   526   554 I ActivityManager: Start proc 4840:com.abdulrahman.hardsubocr/u0a192 for next-top-activity {com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}
+12-26 00:50:06.103  4840  4840 I hman.hardsubocr: Using CollectorTypeCC GC.
+12-26 00:50:06.104  4840  4840 W hman.hardsubocr: Unexpected CPU variant for x86: x86_64.
+12-26 00:50:06.104  4840  4840 W hman.hardsubocr: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-26 00:50:06.106  4840  4840 E hman.hardsubocr: Not starting debugger since process cannot load the jdwp agent.
+12-26 00:50:06.396   526   932 I am_proc_bound: [0,4840,com.abdulrahman.hardsubocr]
+12-26 00:50:06.400   526   543 V WindowManager: Sent Transition #8 createdAt=12-26 00:50:05.898 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdu
+12-26 00:50:06.432   526   543 V WindowManager:     info={id=8 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{bac0938 Task{ba83ed8 #8 type=standard A=10192:com.abdulrahman.hardsubocr}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0x6df44c sb=Rect(0, 0 
+12-26 00:50:06.454   526   932 I wm_restart_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:50:06.458   526   932 I wm_set_resumed_activity: [0,com.abdulrahman.hardsubocr/.ui.MainActivity,minimalResumeActivityLocked - onActivityStateChanged]
+12-26 00:50:06.540  4840  4840 D nativeloader: Configuring clns-6 for other apk /data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~HnmmHlLTqHvaysZr
+12-26 00:50:06.552  4840  4840 V GraphicsEnvironment: ANGLE GameManagerService for com.abdulrahman.hardsubocr: false
+12-26 00:50:06.552  4840  4840 V GraphicsEnvironment: com.abdulrahman.hardsubocr is not listed in per-application setting
+12-26 00:50:06.572   526  2251 I sysui_multi_action: [757,856,758,1,806,com.abdulrahman.hardsubocr,857,extraction_progress,858,2]
+12-26 00:50:06.576   526   600 I sysui_multi_action: [757,856,758,1,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3]
+12-26 00:50:06.752   526   552 E AppHibernationService: Package com.abdulrahman.hardsubocr is not installed for user 0
+12-26 00:50:06.752   526   552 E AppHibernationService: Package com.abdulrahman.hardsubocr is not installed for any user
+12-26 00:50:06.754   526   552 E AppHibernationService: Package com.abdulrahman.hardsubocr is not installed for user 0
+12-26 00:50:06.754   526   552 E AppHibernationService: Package com.abdulrahman.hardsubocr is not installed for any user
+12-26 00:50:06.975  4840  4840 I wm_on_create_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performCreate,194]
+12-26 00:50:06.976  4840  4840 I wm_on_start_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,handleStartActivity,1]
+12-26 00:50:06.978  4840  4840 I wm_on_resume_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:50:07.019  4840  4840 I wm_on_top_resumed_gained_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topStateChangedWhenResumed]
+12-26 00:50:07.023   526  2251 D CoreBackPreview: Window{f80d03 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@a6a8efe, mPrio
+12-26 00:50:07.290   526  2251 D CoreBackPreview: Window{f80d03 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@4b5e7e3, mPrio
+12-26 00:50:07.607   526   547 I input_focus: [Focus request f80d03 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:50:08.006   526   811 I SdkSandboxManager: No SDKs used. Skipping SDK data reconcilation for CallingInfo{mUid=10192, mPackageName='com.abdulrahman.hardsubocr, mAppProcessToken='null'}
+12-26 00:50:08.008   526   526 I notification_cancel_all: [1000,526,com.abdulrahman.hardsubocr,0,0,0,5,NULL]
+12-26 00:50:08.017   526   543 I wm_relaunch_resume_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity,80000000]
+12-26 00:50:08.054  1052  1052 D CarrierSvcBindHelper: onPackageAdded: com.abdulrahman.hardsubocr
+12-26 00:50:08.090  1052  1334 D ImsResolver: maybeAddedImsService, packageName: com.abdulrahman.hardsubocr
+12-26 00:50:08.636  1632  1632 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.abdulrahman.hardsubocr], userId:[0], reason:[package is added.].
+12-26 00:50:08.768   526   932 I WindowManager: finishDrawing of relaunch: Window{f80d03 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity} 751ms
+12-26 00:50:10.048   526   543 I sysui_multi_action: [319,504,321,496,322,2983,325,94,757,761,758,7,759,1,806,com.abdulrahman.hardsubocr,871,com.abdulrahman.hardsubocr.ui.MainActivity,904,com.android.shell,905,0,945,548,1320,4,1321,4]
+12-26 00:50:10.076   526   543 I wm_activity_launch_time: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,2983]
+12-26 00:50:10.076   526   543 I ActivityTaskManager: Displayed com.abdulrahman.hardsubocr/.ui.MainActivity for user 0: +2s983ms
+12-26 00:50:10.896   526  1726 W InputManager-JNI: Input channel object 'cb4123 Splash Screen com.abdulrahman.hardsubocr (client)' was disposed without first being removed with the input manager!
+12-26 00:50:11.996  1052  1052 D CarrierSvcBindHelper: onPackageModified: com.abdulrahman.hardsubocr
+12-26 00:50:12.019  1052  1334 D ImsResolver: maybeAddedImsService, packageName: com.abdulrahman.hardsubocr
+12-26 00:50:12.359  1632  1632 I AiAiEcho: AppFetcherImpl onPackageChanged com.abdulrahman.hardsubocr.
+12-26 00:50:12.360  1632  3320 I AiAiEcho: AppIndexer Package:[com.abdulrahman.hardsubocr] UserProfile:[0] Enabled:[true].
+12-26 00:50:12.360  1632  3320 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.abdulrahman.hardsubocr], userId:[0], reason:[package is updated.].
+12-26 00:50:13.345  4840  4840 I wm_on_top_resumed_lost_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,pausing]
+12-26 00:50:13.345  4840  4840 I wm_on_paused_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performPause,0]
+12-26 00:50:13.345   526  2655 D CoreBackPreview: Window{f80d03 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@647ee22, mPrio
+12-26 00:50:13.582  4840  4840 I wm_on_stop_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,handleRelaunchActivity,0]
+12-26 00:50:13.603  4840  4840 I wm_on_destroy_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performDestroy,2]
+12-26 00:50:13.603   526  2657 D CoreBackPreview: Window{f80d03 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback null
+12-26 00:50:13.606   526  2655 W InputManager-JNI: Input channel object 'f80d03 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (client)' was disposed without first being removed with the input manager!
+12-26 00:50:13.621  4840  4840 I wm_on_create_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performCreate,3]
+12-26 00:50:13.621  4840  4840 I wm_on_start_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,handleStartActivity,0]
+12-26 00:50:13.622  4840  4840 I wm_on_resume_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:50:13.622  4840  4840 I wm_on_top_resumed_gained_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topWhenResuming]
+12-26 00:50:13.631  4840  4942 D ProfileInstaller: Installing profile for com.abdulrahman.hardsubocr
+12-26 00:50:13.640   526  1903 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ada7495, mPri
+12-26 00:50:13.654   526   599 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ec739aa, mPri
+12-26 00:50:13.831   526   547 I input_focus: [Focus request f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:50:14.282   526   631 I input_focus: [Focus entering f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-26 00:50:14.683   526   999 I ImeTracker: com.abdulrahman.hardsubocr:f686148d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 00:50:14.687   526   999 I ImeTracker: com.abdulrahman.hardsubocr:f686148d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:50:15.366  1538  1538 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 init
+12-26 00:50:18.195   526   552 I am_pss  : [4840,10192,com.abdulrahman.hardsubocr,61580288,56418304,338944,162750464,0,2,3]
+12-26 00:50:19.268   526  2251 W ProcessStats: Tracking association SourceState{d53659 com.abdulrahman.hardsubocr/10192 BTop #5779} whose proc state 2 is better than process ProcessState{7ca5a83 com.google.android.gms.persistent/10131 pkg=com.google.android.gm
+12-26 00:50:19.861  4840  4847 W hman.hardsubocr: Cleared Reference was only reachable from finalizer (only reported once)
+12-26 00:50:19.864  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 197876(6749KB) AllocSpace objects, 28(3996KB) LOS objects, 49% free, 8638KB/16MB, paused 36us,11us total 286.323ms
+12-26 00:50:23.961   526   579 I am_kill : [0,3893,com.google.android.settings.intelligence,0,change com.google.android.settings.intelligence]
+12-26 00:50:30.447  5081  5081 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:50:30.454  5081  5081 I AndroidRuntime: Using default boot image
+12-26 00:50:30.454  5081  5081 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:50:30.725  5081  5081 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:50:32.501   526   552 I am_pss  : [4840,10192,com.abdulrahman.hardsubocr,53374976,47411200,317440,156028928,0,2,3]
+12-26 00:50:34.777   852   852 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: com.abdulrahman.hardsubocr, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-26 00:50:35.080  1424  5114 I BlockstoreStorage: Clearing Blockstore Data for package com.abdulrahman.hardsubocr [CONTEXT service_id=258 ]
+12-26 00:50:35.300  1387  3559 I FontLog : Package com.abdulrahman.hardsubocr has no metadata [CONTEXT service_id=132 ]
+12-26 00:50:47.938  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 77543(4428KB) AllocSpace objects, 10(292KB) LOS objects, 26% free, 12MB/16MB, paused 28us,11us total 266.189ms
+12-26 00:50:48.443  5081  5081 D AndroidRuntime: Shutting down VM
+12-26 00:50:52.435  5311  5311 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:50:52.446  5311  5311 I AndroidRuntime: Using default boot image
+12-26 00:50:52.446  5311  5311 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:50:52.713  5311  5311 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:50:55.133  5311  5311 D AndroidRuntime: Shutting down VM
+12-26 00:50:56.223   526   631 I input_interaction: Interaction with: f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server), [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), PointerEventDispatcher0 (s
+12-26 00:50:58.460   526  1904 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@d76e63, mPrio
+12-26 00:51:05.166  5447  5447 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:05.177  5447  5447 I AndroidRuntime: Using default boot image
+12-26 00:51:05.177  5447  5447 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:05.657  5447  5447 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:11.628  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 100173(5265KB) AllocSpace objects, 8(240KB) LOS objects, 49% free, 11MB/23MB, paused 33us,8us total 642.651ms
+12-26 00:51:11.772  5447  5447 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cae5; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:51:11.787  5447  5447 D AndroidRuntime: Shutting down VM
+12-26 00:51:16.042  5526  5526 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:16.047  5526  5526 I AndroidRuntime: Using default boot image
+12-26 00:51:16.057  5526  5526 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:16.354  5526  5526 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:17.572  5526  5526 D AndroidRuntime: Shutting down VM
+12-26 00:51:22.080  5570  5570 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:22.091  5570  5570 I AndroidRuntime: Using default boot image
+12-26 00:51:22.091  5570  5570 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:22.231  5570  5570 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:23.319  5570  5570 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c4d0; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:23.320  5570  5570 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c54c; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:23.321  5570  5570 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5c8; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:23.322  5570  5570 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c644; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:23.332  5570  5570 D AndroidRuntime: Shutting down VM
+12-26 00:51:23.507   526  2251 I am_proc_died: [0,1387,com.google.android.gms.persistent,0,5]
+12-26 00:51:23.518   526   539 I am_proc_died: [0,1424,com.google.android.gms,0,10]
+12-26 00:51:25.927   526  1904 I am_proc_died: [0,4160,com.google.android.gms.ui,0,10]
+12-26 00:51:26.905  5819  5819 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:26.909  5819  5819 I AndroidRuntime: Using default boot image
+12-26 00:51:26.909  5819  5819 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:27.036  5819  5819 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:28.089  5819  5819 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c4d3; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:28.089  5819  5819 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c54f; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:28.090  5819  5819 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5cb; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:28.091  5819  5819 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c647; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:28.101  5819  5819 D AndroidRuntime: Shutting down VM
+12-26 00:51:32.358  5996  5996 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:32.363  5996  5996 I AndroidRuntime: Using default boot image
+12-26 00:51:32.363  5996  5996 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:32.466  5996  5996 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:33.528  5996  5996 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c4de; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:33.529  5996  5996 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c55a; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:33.529  5996  5996 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5d6; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:33.530  5996  5996 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c652; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:33.539  5996  5996 D AndroidRuntime: Shutting down VM
+12-26 00:51:37.903  6099  6099 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:37.907  6099  6099 I AndroidRuntime: Using default boot image
+12-26 00:51:37.907  6099  6099 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:38.260  6099  6099 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:39.344  6099  6099 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c4ea; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:39.347  6099  6099 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c566; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:39.349  6099  6099 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5e2; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:39.354  6099  6099 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c65e; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:39.410  6099  6099 D AndroidRuntime: Shutting down VM
+12-26 00:51:44.038  6134  6134 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:44.043  6134  6134 I AndroidRuntime: Using default boot image
+12-26 00:51:44.043  6134  6134 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:44.153  6134  6134 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:45.213  6134  6134 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c4fe; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:45.214  6134  6134 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c57a; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:45.214  6134  6134 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5f6; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:45.215  6134  6134 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c672; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:45.227  6134  6134 D AndroidRuntime: Shutting down VM
+12-26 00:51:46.157   526   552 I am_pss  : [4840,10192,com.abdulrahman.hardsubocr,73003008,66371584,312320,177627136,0,2,4]
+12-26 00:51:46.444  6198  6198 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:46.456  6198  6198 I AndroidRuntime: Using default boot image
+12-26 00:51:46.456  6198  6198 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:46.700  6198  6198 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:47.734  6198  6198 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c509; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:47.735  6198  6198 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c585; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:47.736  6198  6198 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c601; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:47.737  6198  6198 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c67d; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:47.741  6198  6198 D AndroidRuntime: Shutting down VM
+12-26 00:51:53.047  6243  6243 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:53.054  6243  6243 I AndroidRuntime: Using default boot image
+12-26 00:51:53.055  6243  6243 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:53.491  6243  6243 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:54.520  6243  6243 D AndroidRuntime: Shutting down VM
+12-26 00:51:58.677  6272  6272 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:51:58.682  6272  6272 I AndroidRuntime: Using default boot image
+12-26 00:51:58.682  6272  6272 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:51:58.788  6272  6272 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:51:59.827  6272  6272 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c51c; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:51:59.828  6272  6272 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c598; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:51:59.829  6272  6272 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c614; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:51:59.832  6272  6272 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c690; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:51:59.849  6272  6272 D AndroidRuntime: Shutting down VM
+12-26 00:52:03.452  6334  6334 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:03.457  6334  6334 I AndroidRuntime: Using default boot image
+12-26 00:52:03.457  6334  6334 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:03.562  6334  6334 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:04.589  6334  6334 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c526; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:04.590  6334  6334 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5a2; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:04.591  6334  6334 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c61e; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:04.591  6334  6334 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c69a; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:04.597  6334  6334 D AndroidRuntime: Shutting down VM
+12-26 00:52:08.693  6359  6359 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:08.697  6359  6359 I AndroidRuntime: Using default boot image
+12-26 00:52:08.698  6359  6359 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:08.799  6359  6359 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:09.855  6359  6359 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c535; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:09.856  6359  6359 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5b1; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:09.856  6359  6359 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c62d; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:09.857  6359  6359 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6a9; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:09.871  6359  6359 D AndroidRuntime: Shutting down VM
+12-26 00:52:14.366  6390  6390 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:14.371  6390  6390 I AndroidRuntime: Using default boot image
+12-26 00:52:14.371  6390  6390 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:14.469  6390  6390 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:15.511  6390  6390 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c549; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:15.513  6390  6390 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5c5; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:15.514  6390  6390 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c641; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:15.514  6390  6390 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6bd; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:15.521  6390  6390 D AndroidRuntime: Shutting down VM
+12-26 00:52:16.504  6409  6409 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:16.508  6409  6409 I AndroidRuntime: Using default boot image
+12-26 00:52:16.508  6409  6409 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:16.613  6409  6409 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:17.667  6409  6409 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c54a; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:17.668  6409  6409 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5c6; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:17.668  6409  6409 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c642; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:17.669  6409  6409 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6be; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:17.680  6409  6409 D AndroidRuntime: Shutting down VM
+12-26 00:52:18.587   526   932 I wm_pause_activity: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,userLeaving=true,resumeTopActivity]
+12-26 00:52:18.588   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@76f4246 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdulr
+12-26 00:52:18.589  4840  4840 I wm_on_top_resumed_lost_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topStateChangedWhenResumed]
+12-26 00:52:18.589  4840  4840 I wm_on_paused_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performPause,0]
+12-26 00:52:18.590   526  2415 I wm_add_to_stopping: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,makeInvisible]
+12-26 00:52:18.634   526   631 I input_focus: [Focus leaving f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=NO_WINDOW]
+12-26 00:52:19.184  6448  6473 W NativeCrashHandlerImpl: java.lang.UnsatisfiedLinkError: dlopen failed: library "libnative_crash_handler_jni.so" not found
+12-26 00:52:20.832   526   543 I sysui_multi_action: [319,2248,322,2244,325,227,757,761,758,8,759,2,806,com.google.android.documentsui,871,com.android.documentsui.picker.PickActivity,904,com.abdulrahman.hardsubocr,905,0,1320,4,1321,23]
+12-26 00:52:20.833   838   870 V WindowManagerShell: onTransitionReady android.os.BinderProxy@76f4246: {id=9 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.andro
+12-26 00:52:20.836   526   543 V WindowManager: Sent Transition #9 createdAt=12-26 00:52:18.584 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdu
+12-26 00:52:20.837   526   543 V WindowManager:     info={id=9 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity)/@0x1d0c9d4
+12-26 00:52:20.838   838   870 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=9 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.d
+12-26 00:52:20.838   838   870 V WindowManagerShell: start default transition animation, info = {id=9 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.android.docu
+12-26 00:52:23.900   526   546 I wm_stop_activity: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:52:24.059  4840  4840 I wm_on_stop_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,STOP_ACTIVITY_ITEM,0]
+12-26 00:52:26.714  6587  6587 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:26.718  6587  6587 I AndroidRuntime: Using default boot image
+12-26 00:52:26.718  6587  6587 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:26.814  6587  6587 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:27.843  6587  6587 D AndroidRuntime: Shutting down VM
+12-26 00:52:28.775   526  1419 I wm_set_resumed_activity: [0,com.abdulrahman.hardsubocr/.ui.MainActivity,resumeTopActivity - onActivityStateChanged]
+12-26 00:52:28.776   526  1419 I wm_resume_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:52:28.784  4840  4840 I wm_on_restart_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performRestart,0]
+12-26 00:52:28.784  4840  4840 I wm_on_start_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,handleStartActivity,0]
+12-26 00:52:28.822  4840  4840 I wm_on_activity_result_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,ACTIVITY_RESULT]
+12-26 00:52:28.822  4840  4840 I wm_on_resume_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:52:28.822  4840  4840 I wm_on_top_resumed_gained_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topWhenResuming]
+12-26 00:52:28.848   526   547 I input_focus: [Focus request f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:52:29.505   838   870 V WindowManagerShell: onTransitionReady android.os.BinderProxy@9600ce: {id=10 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.and
+12-26 00:52:29.505   526   543 V WindowManager:     info={id=10 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity)/@0x1d0c
+12-26 00:52:29.505   838   870 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=10 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.androi
+12-26 00:52:29.505   838   870 V WindowManagerShell: start default transition animation, info = {id=10 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{54c219e u0 com.google.android.documentsui/com.android.d
+12-26 00:52:29.867   526   631 I input_focus: [Focus entering f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-26 00:52:30.650   526   599 I ImeTracker: com.abdulrahman.hardsubocr:cc75f997: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 00:52:30.650   526   599 I ImeTracker: com.abdulrahman.hardsubocr:cc75f997: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:52:30.656  1538  1538 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 init
+12-26 00:52:31.253  4840  6608 W hman.hardsubocr: Long monitor contention with owner mpv-warm (6613) at void java.lang.Runtime.loadLibrary0(java.lang.ClassLoader, java.lang.Class, java.lang.String)(Runtime.java:1084) waiters=0 in void java.lang.Runtime.loadLib
+12-26 00:52:31.254  4840  6608 I dvm_lock_sample: [com.abdulrahman.hardsubocr,0,DefaultDispatcher-worker-1,545,Runtime.java,-1,void java.lang.Runtime.loadLibrary0(java.lang.ClassLoader, java.lang.Class, java.lang.String),-,1084,void java.lang.Runtime.loadLibra
+12-26 00:52:33.760  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 194205(10111KB) AllocSpace objects, 4(208KB) LOS objects, 44% free, 12MB/23MB, paused 66us,19us total 110.529ms
+12-26 00:52:37.672  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 2874(191KB) AllocSpace objects, 6(8444KB) LOS objects, 22% free, 17MB/23MB, paused 16.352ms,13us total 75.442ms
+12-26 00:52:39.005  6658  6658 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:39.015  6658  6658 I AndroidRuntime: Using default boot image
+12-26 00:52:39.020  6658  6658 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:39.225  6658  6658 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:43.358  6658  6658 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c577; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:43.359  6658  6658 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5f3; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:43.360  6658  6658 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c66f; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:43.364  6658  6658 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6eb; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:43.410  6658  6658 D AndroidRuntime: Shutting down VM
+12-26 00:52:44.404  6679  6679 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:44.408  6679  6679 I AndroidRuntime: Using default boot image
+12-26 00:52:44.408  6679  6679 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:44.514  6679  6679 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:52:45.540  6679  6679 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c580; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:52:45.540  6679  6679 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5fc; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:52:45.541  6679  6679 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c678; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:52:45.541  6679  6679 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6f4; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:52:45.550  6679  6679 D AndroidRuntime: Shutting down VM
+12-26 00:52:46.446   526   631 I input_interaction: Interaction with: f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server), [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), PointerEventDispatcher0 (s
+12-26 00:52:46.463   526   932 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@fbe0891, mPri
+12-26 00:52:59.204  6753  6753 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:52:59.209  6753  6753 I AndroidRuntime: Using default boot image
+12-26 00:52:59.209  6753  6753 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:52:59.320  6753  6753 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:00.370  6753  6753 D AndroidRuntime: Shutting down VM
+12-26 00:53:03.885  4840  4847 I hman.hardsubocr: NativeAlloc concurrent copying GC freed 71488(3034KB) AllocSpace objects, 14(4984KB) LOS objects, 49% free, 13MB/27MB, paused 42us,25us total 195.745ms
+12-26 00:53:20.521  6820  6820 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:20.532  6820  6820 I AndroidRuntime: Using default boot image
+12-26 00:53:20.533  6820  6820 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:20.679  6820  6820 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:21.734  6820  6820 D AndroidRuntime: Shutting down VM
+12-26 00:53:22.647   526   999 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@bc0c710, mPri
+12-26 00:53:26.742  6849  6849 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:26.746  6849  6849 I AndroidRuntime: Using default boot image
+12-26 00:53:26.746  6849  6849 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:26.848  6849  6849 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:27.914  6849  6849 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5af; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:53:27.914  6849  6849 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c62b; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:53:27.920  6849  6849 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6a7; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:53:27.922  6849  6849 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c723; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:53:27.929  6849  6849 D AndroidRuntime: Shutting down VM
+12-26 00:53:28.893  6871  6871 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:28.898  6871  6871 I AndroidRuntime: Using default boot image
+12-26 00:53:28.898  6871  6871 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:29.006  6871  6871 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:30.036  6871  6871 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c5b1; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:53:30.037  6871  6871 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c62d; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:53:30.037  6871  6871 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6a9; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:53:30.038  6871  6871 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c725; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:53:30.048  6871  6871 D AndroidRuntime: Shutting down VM
+12-26 00:53:39.556  6929  6929 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:39.561  6929  6929 I AndroidRuntime: Using default boot image
+12-26 00:53:39.561  6929  6929 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:39.662  6929  6929 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:40.701  6929  6929 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cbea; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:53:40.720  6929  6929 D AndroidRuntime: Shutting down VM
+12-26 00:53:41.647   526   600 I wm_pause_activity: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,userLeaving=true,resumeTopActivity]
+12-26 00:53:41.648   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@c3ebba8 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdulr
+12-26 00:53:41.648  4840  4840 I wm_on_top_resumed_lost_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topStateChangedWhenResumed]
+12-26 00:53:41.648  4840  4840 I wm_on_paused_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performPause,0]
+12-26 00:53:41.650   526  1743 I wm_add_to_stopping: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,makeInvisible]
+12-26 00:53:41.687   526   631 I input_focus: [Focus leaving f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=NO_WINDOW]
+12-26 00:53:43.287   838   870 V WindowManagerShell: onTransitionReady android.os.BinderProxy@c3ebba8: {id=11 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.andr
+12-26 00:53:43.288   838   870 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=11 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.
+12-26 00:53:43.288   838   870 V WindowManagerShell: start default transition animation, info = {id=11 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.android.doc
+12-26 00:53:43.308   526   543 I sysui_multi_action: [319,1656,322,1444,325,310,757,761,758,8,759,2,806,com.google.android.documentsui,871,com.android.documentsui.picker.PickActivity,904,com.abdulrahman.hardsubocr,905,0,1320,4,1321,23]
+12-26 00:53:43.309   526   543 V WindowManager: Sent Transition #11 createdAt=12-26 00:53:41.645 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abd
+12-26 00:53:43.310   526   543 V WindowManager:     info={id=11 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=OPEN f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity)/@0x980e5e
+12-26 00:53:45.300   526   546 I wm_stop_activity: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:53:47.134  4840  4840 I wm_on_stop_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,STOP_ACTIVITY_ITEM,0]
+12-26 00:53:47.809  6980  6980 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:47.816  6980  6980 I AndroidRuntime: Using default boot image
+12-26 00:53:47.816  6980  6980 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:47.955  6980  6980 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:49.351  6980  6980 D AndroidRuntime: Shutting down VM
+12-26 00:53:55.379  7004  7004 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:53:55.384  7004  7004 I AndroidRuntime: Using default boot image
+12-26 00:53:55.384  7004  7004 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:53:55.484  7004  7004 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:53:56.520  7004  7004 D AndroidRuntime: Shutting down VM
+12-26 00:54:02.557  7036  7036 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:54:02.562  7036  7036 I AndroidRuntime: Using default boot image
+12-26 00:54:02.562  7036  7036 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:54:02.675  7036  7036 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:54:03.702  7036  7036 D AndroidRuntime: Shutting down VM
+12-26 00:54:04.823   526  2335 I wm_set_resumed_activity: [0,com.abdulrahman.hardsubocr/.ui.MainActivity,resumeTopActivity - onActivityStateChanged]
+12-26 00:54:04.828   526  2335 I wm_resume_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:54:04.828  4840  4840 I wm_on_restart_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performRestart,0]
+12-26 00:54:04.828  4840  4840 I wm_on_start_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,handleStartActivity,0]
+12-26 00:54:04.945  4840  4840 I wm_on_activity_result_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,ACTIVITY_RESULT]
+12-26 00:54:04.945  4840  4840 I wm_on_resume_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:54:04.946  4840  4840 I wm_on_top_resumed_gained_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topWhenResuming]
+12-26 00:54:05.056   526   547 I input_focus: [Focus request f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:54:05.719   838   870 V WindowManagerShell: onTransitionReady android.os.BinderProxy@b451296: {id=12 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.an
+12-26 00:54:05.719   838   870 V WindowManagerShell: Transition doesn't have explicit remote, search filters for match for {id=12 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.androi
+12-26 00:54:05.719   838   870 V WindowManagerShell: start default transition animation, info = {id=12 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.android.d
+12-26 00:54:05.788   526   543 V WindowManager:     info={id=12 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{null m=CLOSE f=FILLS_TASK leash=Surface(name=ActivityRecord{b8e95bc u0 com.google.android.documentsui/com.android.documentsui.picker.PickActivity)/@0x980e
+12-26 00:54:06.729   526   631 I input_focus: [Focus entering f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-26 00:54:07.148   526  1419 I ImeTracker: com.abdulrahman.hardsubocr:e7ce29c5: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 00:54:07.148   526  1419 I ImeTracker: com.abdulrahman.hardsubocr:e7ce29c5: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:54:07.156  1538  1538 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 init
+12-26 00:54:10.126   526   631 I input_interaction: Interaction with: f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server), [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), PointerEventDispatcher0 (s
+12-26 00:54:12.634  7083  7083 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:54:12.639  7083  7083 I AndroidRuntime: Using default boot image
+12-26 00:54:12.639  7083  7083 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:54:12.745  7083  7083 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:54:13.786  7083  7083 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cc1d; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:54:13.792  7083  7083 D AndroidRuntime: Shutting down VM
+12-26 00:54:14.717   526   600 I wm_pause_activity: [0,27310523,com.abdulrahman.hardsubocr/.ui.MainActivity,userLeaving=true,resumeTopActivity]
+12-26 00:54:14.718   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@bd0e434 TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdulr
+12-26 00:54:14.720  4840  4840 I wm_on_top_resumed_lost_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topStateChangedWhenResumed]
+12-26 00:54:14.721  4840  4840 I wm_on_paused_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,performPause,0]
+12-26 00:54:14.764   526   631 I input_focus: [Focus leaving f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Waiting for window because NO_WINDOW]
+12-26 00:54:15.430   526   543 I sysui_multi_action: [319,649,322,639,325,343,757,761,758,8,759,2,806,com.google.android.permissioncontroller,871,com.android.permissioncontroller.permission.ui.GrantPermissionsActivity,904,com.abdulrahman.hardsubocr,905,0,1320,
+12-26 00:54:15.488   526   543 V WindowManager: Sent Transition #13 createdAt=12-26 00:54:14.711 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abd
+12-26 00:54:18.830  7115  7115 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:54:18.834  7115  7115 I AndroidRuntime: Using default boot image
+12-26 00:54:18.834  7115  7115 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:54:18.944  7115  7115 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:54:19.964  7115  7115 D AndroidRuntime: Shutting down VM
+12-26 00:54:20.931  7133  7133 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:54:20.936  7133  7133 I AndroidRuntime: Using default boot image
+12-26 00:54:20.936  7133  7133 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:54:21.037  7133  7133 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:54:22.060  7133  7133 D AndroidRuntime: Shutting down VM
+12-26 00:54:22.955   852   852 V GrantPermissionsViewModel: Logged buttons presented and clicked permissionGroupName=android.permission-group.NOTIFICATIONS uid=10192 selectedPrecision=0 package=com.abdulrahman.hardsubocr presentedButtons=9 clickedButton=1 isPe
+12-26 00:54:22.958   526  2415 I sysui_multi_action: [757,1243,758,4,806,com.abdulrahman.hardsubocr,1241,android.permission.POST_NOTIFICATIONS]
+12-26 00:54:22.966   852   852 V GrantPermissionsViewModel: Permission grant result requestId=1766105075986284683 callingUid=10192 callingPackage=com.abdulrahman.hardsubocr permission=android.permission.POST_NOTIFICATIONS isImplicit=false result=4 isPermission
+12-26 00:54:22.966   852   852 I snet_event_log: [individual_permissions_requested,10192,com.abdulrahman.hardsubocr:com.abdulrahman.hardsubocr:;android.permission.POST_NOTIFICATIONS|false|768]
+12-26 00:54:22.981   526  1726 I wm_set_resumed_activity: [0,com.abdulrahman.hardsubocr/.ui.MainActivity,resumeTopActivity - onActivityStateChanged]
+12-26 00:54:22.982   526  1726 I wm_resume_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:54:22.989   526   547 I input_focus: [Focus request f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:54:23.004   526  1743 I ActivityManager: Background started FGS: Allowed [callingPackage: com.abdulrahman.hardsubocr; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.abdulrahman.hardsubocr/.job.ExtractionService }; code:PR
+12-26 00:54:23.007  4840  4840 I wm_on_activity_result_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,ACTIVITY_RESULT]
+12-26 00:54:23.007  4840  4840 I wm_on_resume_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:54:23.013  4840  4840 I wm_on_top_resumed_gained_called: [27310523,com.abdulrahman.hardsubocr.ui.MainActivity,topWhenResuming]
+12-26 00:54:23.015   526   631 I input_focus: [Focus entering f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=setFocusedWindow]
+12-26 00:54:23.571   526  1726 I am_foreground_service_start: [0,com.abdulrahman.hardsubocr/.job.ExtractionService,1,PROC_STATE_TOP,35,35,0,0,0,1,UNKNOWN,1]
+12-26 00:54:23.602   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:23.640   526   540 I ImeTracker: com.abdulrahman.hardsubocr:f6df49bc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 00:54:23.642   526   540 I ImeTracker: com.abdulrahman.hardsubocr:f6df49bc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:54:23.654   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:23.666  1538  1538 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 init
+12-26 00:54:23.798   526  1726 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@3733c6d, mPri
+12-26 00:54:23.878   526   526 I sysui_multi_action: [757,1501,758,1,793,304,794,0,795,304,796,1001,806,com.abdulrahman.hardsubocr,857,extraction_progress,858,2,946,silent,947,0,1500,0,1641,progress,1688,1,1745,2098068913]
+12-26 00:54:24.105   526   526 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package com.abdulrahman.hardsubocr
+12-26 00:54:25.739  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 129603(6022KB) AllocSpace objects, 13(5568KB) LOS objects, 45% free, 28MB/52MB, paused 34us,11us total 1.168s
+12-26 00:54:26.429   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:27.465   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:28.794   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:29.515  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 17409(862KB) AllocSpace objects, 38(21MB) LOS objects, 23% free, 39MB/52MB, paused 53us,27us total 450.500ms
+12-26 00:54:29.952   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:30.832  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:30.870  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9261(541KB) AllocSpace objects, 43(26MB) LOS objects, 24% free, 74MB/98MB, paused 92.536ms,23us total 847.278ms
+12-26 00:54:31.184   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:32.476  4840  4846 I hman.hardsubocr: JIT allocated 89KB for compiled code of void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.Ha
+12-26 00:54:32.512  4840  4846 I hman.hardsubocr: Compiler allocated 8055KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:32.529   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:33.015  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 14397(776KB) AllocSpace objects, 121(50MB) LOS objects, 16% free, 81MB/98MB, paused 390us,4.563ms total 1.300s
+12-26 00:54:33.531   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:34.575   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:34.769  4840  4846 I hman.hardsubocr: Compiler allocated 6357KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:35.172  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 17016(894KB) AllocSpace objects, 125(63MB) LOS objects, 21% free, 88MB/112MB, paused 106us,42us total 1.413s
+12-26 00:54:35.558  4840  4846 I hman.hardsubocr: Compiler allocated 5689KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:35.605  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 24917(1546KB) AllocSpace objects, 94(43MB) LOS objects, 24% free, 72MB/96MB, paused 56us,15us total 113.029ms
+12-26 00:54:35.785   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:35.995  4840  4846 I hman.hardsubocr: Compiler allocated 6392KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:36.331  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 10157(934KB) AllocSpace objects, 102(53MB) LOS objects, 22% free, 83MB/107MB, paused 123us,56us total 582.632ms
+12-26 00:54:36.763  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 20023(1470KB) AllocSpace objects, 91(31MB) LOS objects, 12% free, 93MB/107MB, paused 52us,28us total 175.359ms
+12-26 00:54:37.047   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:37.081  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12484(1031KB) AllocSpace objects, 133(67MB) LOS objects, 26% free, 67MB/91MB, paused 48us,14us total 241.228ms
+12-26 00:54:37.436  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 9958(1000KB) AllocSpace objects, 45(21MB) LOS objects, 15% free, 77MB/91MB, paused 26us,17us total 218.183ms
+12-26 00:54:38.030  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14895(1487KB) AllocSpace objects, 108(64MB) LOS objects, 22% free, 84MB/108MB, paused 92us,17us total 481.042ms
+12-26 00:54:38.258   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:38.958  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 19550(1375KB) AllocSpace objects, 125(75MB) LOS objects, 31% free, 51MB/75MB, paused 6.970ms,14us total 512.413ms
+12-26 00:54:39.496   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:39.926  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 14810(890KB) AllocSpace objects, 33(18MB) LOS objects, 0% free, 83MB/83MB, paused 139.874ms,23us total 377.274ms
+12-26 00:54:40.650  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12972(945KB) AllocSpace objects, 99(61MB) LOS objects, 23% free, 78MB/102MB, paused 243us,29us total 719.085ms
+12-26 00:54:40.817   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:40.872  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 9883(857KB) AllocSpace objects, 62(39MB) LOS objects, 26% free, 65MB/89MB, paused 29us,14us total 108.315ms
+12-26 00:54:41.842   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:42.286  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14410(987KB) AllocSpace objects, 108(65MB) LOS objects, 24% free, 75MB/99MB, paused 56us,26us total 1.190s
+12-26 00:54:43.071   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:43.210  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9493(682KB) AllocSpace objects, 92(57MB) LOS objects, 30% free, 55MB/79MB, paused 36us,13us total 115.622ms
+12-26 00:54:43.551  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 5361(492KB) AllocSpace objects, 39(23MB) LOS objects, 27% free, 58MB/79MB, paused 98us,15us total 182.912ms
+12-26 00:54:44.363   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:44.563  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12008(667KB) AllocSpace objects, 69(40MB) LOS objects, 34% free, 46MB/70MB, paused 50us,15us total 729.160ms
+12-26 00:54:45.590  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 23093(1223KB) AllocSpace objects, 66(34MB) LOS objects, 30% free, 53MB/77MB, paused 52us,10us total 271.993ms
+12-26 00:54:45.619   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:46.050  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 17538(1764KB) AllocSpace objects, 63(22MB) LOS objects, 7% free, 71MB/77MB, paused 54us,12us total 301.642ms
+12-26 00:54:46.648  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16240(1515KB) AllocSpace objects, 81(41MB) LOS objects, 25% free, 70MB/94MB, paused 407us,14us total 526.716ms
+12-26 00:54:46.876   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:47.086  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 11330(1395KB) AllocSpace objects, 56(25MB) LOS objects, 9% free, 85MB/94MB, paused 94us,23us total 183.275ms
+12-26 00:54:47.820  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 19846(1738KB) AllocSpace objects, 118(55MB) LOS objects, 28% free, 60MB/84MB, paused 38us,16us total 580.115ms
+12-26 00:54:48.128   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:48.454  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12608(1639KB) AllocSpace objects, 105(45MB) LOS objects, 26% free, 67MB/91MB, paused 23us,53us total 235.604ms
+12-26 00:54:49.042  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 8652(942KB) AllocSpace objects, 62(24MB) LOS objects, 4% free, 86MB/91MB, paused 26us,16us total 435.225ms
+12-26 00:54:49.255   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:50.240  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 13267(1184KB) AllocSpace objects, 102(51MB) LOS objects, 23% free, 79MB/103MB, paused 28us,20us total 1.096s
+12-26 00:54:50.553   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:50.588  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 15472(1502KB) AllocSpace objects, 71(34MB) LOS objects, 19% free, 83MB/103MB, paused 8.160ms,14us total 151.203ms
+12-26 00:54:51.584  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 20003(1352KB) AllocSpace objects, 120(62MB) LOS objects, 26% free, 66MB/90MB, paused 2.383ms,13us total 902.782ms
+12-26 00:54:51.797   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:51.935  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 15808(982KB) AllocSpace objects, 40(20MB) LOS objects, 15% free, 76MB/90MB, paused 27us,14us total 122.795ms
+12-26 00:54:52.133  4840  4846 I hman.hardsubocr: Compiler allocated 5689KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:52.486  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9862(698KB) AllocSpace objects, 80(48MB) LOS objects, 28% free, 59MB/83MB, paused 33us,14us total 451.755ms
+12-26 00:54:52.827  4840  4846 I hman.hardsubocr: Compiler allocated 6392KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:52.845  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 6457(535KB) AllocSpace objects, 40(20MB) LOS objects, 0% free, 90MB/90MB, paused 44us,11us total 166.487ms
+12-26 00:54:53.004  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12580(1080KB) AllocSpace objects, 103(62MB) LOS objects, 31% free, 52MB/76MB, paused 74us,13us total 155.127ms
+12-26 00:54:53.116   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:54.056  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 10738(943KB) AllocSpace objects, 81(43MB) LOS objects, 24% free, 75MB/99MB, paused 51us,46us total 725.366ms
+12-26 00:54:54.337   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:55.370  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14113(870KB) AllocSpace objects, 107(60MB) LOS objects, 21% free, 90MB/114MB, paused 27.490ms,10us total 918.533ms
+12-26 00:54:55.475   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:55.571  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:55.893  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 20407(1376KB) AllocSpace objects, 86(40MB) LOS objects, 21% free, 87MB/111MB, paused 58us,14us total 226.994ms
+12-26 00:54:56.772   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:57.061  4840  4846 I hman.hardsubocr: Compiler allocated 6392KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:54:57.223  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 15609(1379KB) AllocSpace objects, 139(83MB) LOS objects, 21% free, 86MB/110MB, paused 30us,17us total 643.849ms
+12-26 00:54:57.628  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 12146(1034KB) AllocSpace objects, 81(53MB) LOS objects, 22% free, 81MB/105MB, paused 27.154ms,34us total 185.926ms
+12-26 00:54:57.982   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:58.180  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14124(1400KB) AllocSpace objects, 166(87MB) LOS objects, 23% free, 76MB/100MB, paused 22us,15us total 232.862ms
+12-26 00:54:58.992  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 9720(864KB) AllocSpace objects, 56(33MB) LOS objects, 22% free, 77MB/100MB, paused 51us,25us total 257.007ms
+12-26 00:54:59.086   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:54:59.397  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9474(844KB) AllocSpace objects, 105(61MB) LOS objects, 24% free, 74MB/98MB, paused 31us,15us total 279.986ms
+12-26 00:54:59.657  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 7399(608KB) AllocSpace objects, 40(25MB) LOS objects, 5% free, 92MB/98MB, paused 21us,269us total 203.208ms
+12-26 00:55:00.279  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:00.343   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:00.351  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9775(784KB) AllocSpace objects, 99(53MB) LOS objects, 24% free, 74MB/98MB, paused 465us,21us total 600.727ms
+12-26 00:55:00.445  4840  4846 I hman.hardsubocr: Compiler allocated 6392KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:00.771  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 17080(1048KB) AllocSpace objects, 40(22MB) LOS objects, 1% free, 96MB/98MB, paused 73us,18us total 227.187ms
+12-26 00:55:01.516   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:01.575  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11570(889KB) AllocSpace objects, 99(58MB) LOS objects, 22% free, 82MB/106MB, paused 100us,18us total 710.684ms
+12-26 00:55:02.526   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:02.668  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 18206(1426KB) AllocSpace objects, 114(60MB) LOS objects, 19% free, 96MB/120MB, paused 38.256ms,28us total 848.138ms
+12-26 00:55:03.045  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:03.347  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 16934(1616KB) AllocSpace objects, 65(32MB) LOS objects, 20% free, 94MB/118MB, paused 32us,18us total 285.124ms
+12-26 00:55:03.563   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:03.685  4840  4846 I hman.hardsubocr: Compiler allocated 6392KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:03.890  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 22946(2205KB) AllocSpace objects, 151(89MB) LOS objects, 24% free, 72MB/96MB, paused 216us,16us total 309.663ms
+12-26 00:55:04.451  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 12522(1022KB) AllocSpace objects, 40(22MB) LOS objects, 7% free, 89MB/96MB, paused 200us,19us total 155.391ms
+12-26 00:55:04.909   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:05.112  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 7061(608KB) AllocSpace objects, 83(51MB) LOS objects, 22% free, 82MB/106MB, paused 14.805ms,35us total 464.793ms
+12-26 00:55:05.781  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 14516(861KB) AllocSpace objects, 46(28MB) LOS objects, 12% free, 93MB/106MB, paused 42us,14us total 242.306ms
+12-26 00:55:06.018   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:06.307  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 20914(1266KB) AllocSpace objects, 154(91MB) LOS objects, 20% free, 92MB/116MB, paused 78us,42us total 503.652ms
+12-26 00:55:06.861  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 12869(1024KB) AllocSpace objects, 65(39MB) LOS objects, 17% free, 95MB/116MB, paused 47us,14us total 138.189ms
+12-26 00:55:07.453   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:07.783  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 17213(1181KB) AllocSpace objects, 120(74MB) LOS objects, 21% free, 89MB/113MB, paused 74us,16us total 603.156ms
+12-26 00:55:08.178  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 11979(1078KB) AllocSpace objects, 75(43MB) LOS objects, 24% free, 74MB/98MB, paused 50us,15us total 194.193ms
+12-26 00:55:08.477   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:08.710  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14624(1150KB) AllocSpace objects, 121(73MB) LOS objects, 25% free, 71MB/95MB, paused 33us,46us total 351.555ms
+12-26 00:55:09.428  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 10639(1031KB) AllocSpace objects, 49(27MB) LOS objects, 16% free, 80MB/95MB, paused 32us,22us total 440.832ms
+12-26 00:55:09.706   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:09.825  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14828(1218KB) AllocSpace objects, 79(49MB) LOS objects, 22% free, 80MB/104MB, paused 99us,32us total 180.629ms
+12-26 00:55:10.443  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 12202(1150KB) AllocSpace objects, 57(32MB) LOS objects, 15% free, 88MB/104MB, paused 32.620ms,16us total 368.385ms
+12-26 00:55:10.646  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:10.912  4840  4846 I hman.hardsubocr: Compiler allocated 6405KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:10.923   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:10.932  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 28542(2197KB) AllocSpace objects, 140(70MB) LOS objects, 26% free, 66MB/90MB, paused 86us,17us total 240.341ms
+12-26 00:55:12.237   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:12.353  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 34293(3038KB) AllocSpace objects, 169(82MB) LOS objects, 22% free, 84MB/108MB, paused 723us,21us total 1.165s
+12-26 00:55:13.471   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:13.703  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 15262(1399KB) AllocSpace objects, 98(56MB) LOS objects, 24% free, 73MB/97MB, paused 65us,40us total 427.218ms
+12-26 00:55:14.692   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:14.942  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 19557(1696KB) AllocSpace objects, 114(53MB) LOS objects, 20% free, 90MB/114MB, paused 231us,17us total 659.582ms
+12-26 00:55:15.555  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 19873(1774KB) AllocSpace objects, 57(26MB) LOS objects, 15% free, 96MB/114MB, paused 29us,36us total 274.257ms
+12-26 00:55:15.804   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:16.421  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 18272(1530KB) AllocSpace objects, 113(70MB) LOS objects, 26% free, 66MB/90MB, paused 61us,16us total 766.115ms
+12-26 00:55:17.056   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:17.451  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 15614(943KB) AllocSpace objects, 102(55MB) LOS objects, 22% free, 83MB/107MB, paused 26us,19us total 519.560ms
+12-26 00:55:18.056  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:18.248   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:18.375  4840  4846 I hman.hardsubocr: Compiler allocated 6405KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:19.160  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 31673(3192KB) AllocSpace objects, 193(98MB) LOS objects, 21% free, 87MB/111MB, paused 47us,18us total 863.784ms
+12-26 00:55:19.462   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:20.424  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:20.635  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 72531(5933KB) AllocSpace objects, 178(51MB) LOS objects, 21% free, 87MB/111MB, paused 2.645ms,27us total 801.283ms
+12-26 00:55:20.795   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:21.442  4840  4846 I hman.hardsubocr: JIT allocated 90KB for compiled code of void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.Ha
+12-26 00:55:21.443  4840  4846 I hman.hardsubocr: Compiler allocated 8087KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:21.702  4840  4846 I hman.hardsubocr: Compiler allocated 6415KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:22.011  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 64079(4422KB) AllocSpace objects, 96(21MB) LOS objects, 0% free, 110MB/111MB, paused 35.278ms,59us total 242.932ms
+12-26 00:55:22.018   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:23.060   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:23.261  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 80270(6409KB) AllocSpace objects, 181(39MB) LOS objects, 15% free, 132MB/156MB, paused 33.853ms,26us total 1.226s
+12-26 00:55:24.319   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:24.587  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 78159(6607KB) AllocSpace objects, 204(62MB) LOS objects, 18% free, 102MB/126MB, paused 89us,25us total 422.180ms
+12-26 00:55:25.342   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:25.624  4840  4847 W hman.hardsubocr: Suspending all threads took: 50.249ms
+12-26 00:55:25.726  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 62897(4741KB) AllocSpace objects, 124(19MB) LOS objects, 1% free, 124MB/126MB, paused 44us,50.884ms total 709.580ms
+12-26 00:55:26.389  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 69892(6043KB) AllocSpace objects, 179(46MB) LOS objects, 18% free, 105MB/129MB, paused 3.944ms,25us total 577.285ms
+12-26 00:55:26.593   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:26.908  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 67194(5225KB) AllocSpace objects, 119(21MB) LOS objects, 15% free, 109MB/129MB, paused 57us,35us total 204.066ms
+12-26 00:55:27.830   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:28.239  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 77995(6152KB) AllocSpace objects, 153(41MB) LOS objects, 16% free, 120MB/144MB, paused 37.154ms,13us total 979.150ms
+12-26 00:55:29.057   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:30.261   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:30.424  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 76262(6709KB) AllocSpace objects, 171(69MB) LOS objects, 16% free, 118MB/142MB, paused 80us,15us total 806.176ms
+12-26 00:55:31.617   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:31.818  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:32.166  4840  4846 I hman.hardsubocr: Compiler allocated 6415KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:55:32.709  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 40203(2904KB) AllocSpace objects, 47(11MB) LOS objects, 4% free, 128MB/134MB, paused 41us,18us total 174.451ms
+12-26 00:55:32.779   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:33.690  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 71397(5521KB) AllocSpace objects, 131(61MB) LOS objects, 19% free, 101MB/125MB, paused 62us,87us total 957.958ms
+12-26 00:55:33.978   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:34.781  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 63699(4114KB) AllocSpace objects, 82(20MB) LOS objects, 17% free, 102MB/125MB, paused 162us,67us total 383.051ms
+12-26 00:55:35.188   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:36.358  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 57791(4714KB) AllocSpace objects, 79(29MB) LOS objects, 18% free, 104MB/128MB, paused 63us,26us total 766.547ms
+12-26 00:55:36.394   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:37.516  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 50505(3622KB) AllocSpace objects, 82(18MB) LOS objects, 0% free, 130MB/130MB, paused 2.724ms,252us total 908.811ms
+12-26 00:55:37.638   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:38.282  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 74062(5799KB) AllocSpace objects, 125(46MB) LOS objects, 17% free, 112MB/136MB, paused 61us,16us total 730.729ms
+12-26 00:55:38.865   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:39.803  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 73127(6324KB) AllocSpace objects, 162(51MB) LOS objects, 18% free, 107MB/131MB, paused 1.954ms,27us total 767.478ms
+12-26 00:55:40.076   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:41.149  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 65365(4877KB) AllocSpace objects, 126(40MB) LOS objects, 18% free, 108MB/132MB, paused 96us,19us total 340.455ms
+12-26 00:55:41.359   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:42.574  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 75275(5597KB) AllocSpace objects, 119(47MB) LOS objects, 17% free, 114MB/138MB, paused 1.367ms,28us total 551.931ms
+12-26 00:55:42.625   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:43.156  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 55744(4722KB) AllocSpace objects, 89(21MB) LOS objects, 16% free, 115MB/138MB, paused 45us,289us total 408.629ms
+12-26 00:55:43.896   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:55:44.698  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 63547(5158KB) AllocSpace objects, 126(48MB) LOS objects, 13% free, 148MB/172MB, paused 1.887ms,52us total 1.059s
+12-26 00:55:45.040   526   921 I am_foreground_service_stop: [0,com.abdulrahman.hardsubocr/.job.ExtractionService,1,PROC_STATE_TOP,35,35,0,0,81476,1,STOP_FOREGROUND,1]
+12-26 00:55:45.040   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1002,NULL,0,Notification(channel=extraction_done shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0x00000000 vis=PRIVATE),0]
+12-26 00:55:45.041   526   526 I sysui_multi_action: [757,128,758,5,759,8,793,81388,794,0,795,1148,796,1001,806,com.abdulrahman.hardsubocr,857,extraction_progress,858,2,946,silent,947,0,1500,1148,1641,progress,1688,1,1745,2098068913]
+12-26 00:55:45.048   526   526 I notification_canceled: [0|com.abdulrahman.hardsubocr|1001|null|10192,8,81388,1148,0,-1,-1,NULL]
+12-26 00:55:45.255   526   526 I sysui_multi_action: [757,1501,758,1,793,216,794,0,795,216,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,0,1688,1,1745,2098068913]
+12-26 00:55:45.326   526   526 I sysui_multi_action: [757,1501,758,1,793,287,794,0,795,287,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,0,1688,1,1745,2098068913]
+12-26 00:55:45.326   526   526 I sysui_multi_action: [757,199,758,1,759,2,793,287,794,0,795,287,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,0,1688,1,1745,2098068913]
+12-26 00:55:45.331   526   526 I notification_alert: [0|com.abdulrahman.hardsubocr|1002|null|10192,0,1,0]
+12-26 00:56:00.914  7289  7289 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:00.924  7289  7289 I AndroidRuntime: Using default boot image
+12-26 00:56:00.924  7289  7289 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:01.088  7289  7289 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:02.120  7289  7289 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cc43; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(832, 2177 - 921, 2266); boundsInWindow: Rect(832, 2177 - 921,
+12-26 00:56:02.127  7289  7289 D AndroidRuntime: Shutting down VM
+12-26 00:56:03.023   526   631 I input_interaction: Interaction with: f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server), [Gesture Monitor] swipe-up (server), [Gesture Monitor] edge-swipe (server), PointerEventDispatcher0 (s
+12-26 00:56:03.046   526   539 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@b950717, mPri
+12-26 00:56:11.320  7327  7327 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:11.325  7327  7327 I AndroidRuntime: Using default boot image
+12-26 00:56:11.325  7327  7327 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:11.430  7327  7327 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:12.479  7327  7327 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cc53; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:56:12.483  7327  7327 D AndroidRuntime: Shutting down VM
+12-26 00:56:17.043  7353  7353 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:17.048  7353  7353 I AndroidRuntime: Using default boot image
+12-26 00:56:17.048  7353  7353 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:17.150  7353  7353 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:18.210  7353  7353 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cc5c; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:56:18.220  7353  7353 D AndroidRuntime: Shutting down VM
+12-26 00:56:19.784  4840  4846 I hman.hardsubocr: Compiler allocated 5499KB to compile void z1.l4.z0(z1.x0, java.util.List, int, Q1.c, boolean, Q1.a, float, V.q, Q1.a, Q1.a, Q1.a, J.r, int, int, int)
+12-26 00:56:21.861  7378  7378 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:21.866  7378  7378 I AndroidRuntime: Using default boot image
+12-26 00:56:21.866  7378  7378 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:21.969  7378  7378 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:23.030  7378  7378 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c640; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:56:23.030  7378  7378 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6bc; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:56:23.031  7378  7378 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c738; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:56:23.031  7378  7378 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c7b4; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:56:23.037  7378  7378 D AndroidRuntime: Shutting down VM
+12-26 00:56:26.910  7405  7405 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:26.914  7405  7405 I AndroidRuntime: Using default boot image
+12-26 00:56:26.914  7405  7405 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:27.015  7405  7405 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:28.075  7405  7405 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c649; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:56:28.076  7405  7405 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6c5; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:56:28.076  7405  7405 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c741; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:56:28.077  7405  7405 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c7bd; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:56:28.086  7405  7405 D AndroidRuntime: Shutting down VM
+12-26 00:56:32.546  7431  7431 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:32.551  7431  7431 I AndroidRuntime: Using default boot image
+12-26 00:56:32.551  7431  7431 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:32.657  7431  7431 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:33.681  7431  7431 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c653; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:56:33.682  7431  7431 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6cf; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:56:33.683  7431  7431 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c74b; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:56:33.683  7431  7431 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c7c7; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:56:33.690  7431  7431 D AndroidRuntime: Shutting down VM
+12-26 00:56:34.652  7450  7450 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:34.657  7450  7450 I AndroidRuntime: Using default boot image
+12-26 00:56:34.657  7450  7450 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:34.763  7450  7450 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:35.789  7450  7450 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c65e; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(949, 2164 - 1000, 2278); boundsInWindow: Rect(949, 2164 - 100
+12-26 00:56:35.789  7450  7450 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c6da; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2164 - 949, 2278); boundsInWindow: Rect(897, 2164 - 949,
+12-26 00:56:35.790  7450  7450 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c756; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(846, 2164 - 897, 2278); boundsInWindow: Rect(846, 2164 - 897,
+12-26 00:56:35.791  7450  7450 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@c7d2; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(795, 2164 - 846, 2278); boundsInWindow: Rect(795, 2164 - 846,
+12-26 00:56:35.798  7450  7450 D AndroidRuntime: Shutting down VM
+12-26 00:56:42.606  7480  7480 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:56:42.611  7480  7480 I AndroidRuntime: Using default boot image
+12-26 00:56:42.611  7480  7480 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:56:42.711  7480  7480 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:56:43.765  7480  7480 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cca2; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(897, 2177 - 986, 2266); boundsInWindow: Rect(897, 2177 - 986,
+12-26 00:56:43.805  7480  7480 D AndroidRuntime: Shutting down VM
+12-26 00:56:44.724   526  1726 I ActivityManager: Background started FGS: Allowed [callingPackage: com.abdulrahman.hardsubocr; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=com.abdulrahman.hardsubocr/.job.ExtractionService }; code:PR
+12-26 00:56:44.727   526   540 I am_foreground_service_start: [0,com.abdulrahman.hardsubocr/.job.ExtractionService,1,PROC_STATE_TOP,35,35,0,0,0,1,UNKNOWN,1]
+12-26 00:56:44.728   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:44.733   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:44.737   526   552 I am_pss  : [4840,10192,com.abdulrahman.hardsubocr,172514304,163598336,2754560,215511040,0,2,5]
+12-26 00:56:44.775   526   540 D CoreBackPreview: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@8039309, mPri
+12-26 00:56:44.931   526   526 I sysui_multi_action: [757,1501,758,1,793,203,794,0,795,203,796,1001,806,com.abdulrahman.hardsubocr,857,extraction_progress,858,2,946,silent,947,0,1500,0,1641,progress,1688,1,1745,2098068913]
+12-26 00:56:46.010   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:47.222   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:48.398  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 31710(1546KB) AllocSpace objects, 42(17MB) LOS objects, 0% free, 138MB/138MB, paused 683us,32us total 143.212ms
+12-26 00:56:48.436   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:49.530   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:49.680  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 44957(2068KB) AllocSpace objects, 201(124MB) LOS objects, 25% free, 69MB/93MB, paused 80us,20us total 1.232s
+12-26 00:56:50.796   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:51.810   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:52.101  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11158(674KB) AllocSpace objects, 111(53MB) LOS objects, 25% free, 69MB/93MB, paused 34us,28us total 1.393s
+12-26 00:56:53.202   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:53.439  4840  4847 W hman.hardsubocr: Suspending all threads took: 81.248ms
+12-26 00:56:53.488  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 25696(1472KB) AllocSpace objects, 85(38MB) LOS objects, 4% free, 89MB/93MB, paused 101us,81.719ms total 552.371ms
+12-26 00:56:53.934  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16901(1317KB) AllocSpace objects, 121(64MB) LOS objects, 30% free, 53MB/77MB, paused 83us,5.650ms total 438.593ms
+12-26 00:56:54.257   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:54.773  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 10143(790KB) AllocSpace objects, 43(14MB) LOS objects, 0% free, 77MB/77MB, paused 31us,16us total 488.120ms
+12-26 00:56:55.008  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9257(656KB) AllocSpace objects, 64(34MB) LOS objects, 33% free, 46MB/70MB, paused 61us,10us total 217.541ms
+12-26 00:56:55.256   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:55.400  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 7507(656KB) AllocSpace objects, 58(20MB) LOS objects, 0% free, 74MB/74MB, paused 26us,20us total 117.312ms
+12-26 00:56:56.055  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 5326(442KB) AllocSpace objects, 44(24MB) LOS objects, 22% free, 82MB/106MB, paused 135us,24us total 649.172ms
+12-26 00:56:56.504   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:57.570  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 19778(1822KB) AllocSpace objects, 149(87MB) LOS objects, 26% free, 67MB/91MB, paused 30us,38us total 957.292ms
+12-26 00:56:57.782   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:58.785  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 13547(1078KB) AllocSpace objects, 111(74MB) LOS objects, 21% free, 89MB/113MB, paused 158us,31us total 818.311ms
+12-26 00:56:58.998   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:56:59.802  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 20525(1446KB) AllocSpace objects, 150(91MB) LOS objects, 29% free, 58MB/82MB, paused 30us,16us total 677.305ms
+12-26 00:57:00.471   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:00.471  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 7247(618KB) AllocSpace objects, 37(21MB) LOS objects, 13% free, 70MB/82MB, paused 489us,17us total 243.108ms
+12-26 00:57:01.570  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11935(897KB) AllocSpace objects, 98(58MB) LOS objects, 19% free, 101MB/125MB, paused 3.670ms,16us total 865.369ms
+12-26 00:57:01.751   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:01.830  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 13674(1037KB) AllocSpace objects, 85(53MB) LOS objects, 23% free, 78MB/102MB, paused 43us,17us total 134.569ms
+12-26 00:57:02.931   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:03.372  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 36122(2058KB) AllocSpace objects, 175(96MB) LOS objects, 23% free, 77MB/101MB, paused 119us,17us total 741.930ms
+12-26 00:57:03.959  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 24325(2344KB) AllocSpace objects, 78(29MB) LOS objects, 23% free, 76MB/100MB, paused 32us,17us total 162.999ms
+12-26 00:57:04.064   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:05.375   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:05.394  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 22940(2090KB) AllocSpace objects, 130(65MB) LOS objects, 26% free, 68MB/92MB, paused 9.836ms,18us total 980.413ms
+12-26 00:57:06.218  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 17632(1816KB) AllocSpace objects, 120(63MB) LOS objects, 28% free, 61MB/85MB, paused 32us,43us total 530.530ms
+12-26 00:57:06.420   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:07.153  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 10970(1109KB) AllocSpace objects, 105(49MB) LOS objects, 33% free, 48MB/72MB, paused 29us,18us total 532.362ms
+12-26 00:57:07.629   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:07.769  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 10977(1197KB) AllocSpace objects, 86(40MB) LOS objects, 23% free, 76MB/100MB, paused 182us,18us total 366.996ms
+12-26 00:57:08.883  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11078(892KB) AllocSpace objects, 89(47MB) LOS objects, 25% free, 69MB/93MB, paused 95us,16us total 247.596ms
+12-26 00:57:08.942   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:09.439  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:09.726  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 19161(1033KB) AllocSpace objects, 47(23MB) LOS objects, 0% free, 96MB/96MB, paused 28us,19us total 593.118ms
+12-26 00:57:10.116   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:10.205  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 15130(1122KB) AllocSpace objects, 116(69MB) LOS objects, 23% free, 77MB/101MB, paused 491us,18us total 436.583ms
+12-26 00:57:10.494  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 9390(813KB) AllocSpace objects, 51(27MB) LOS objects, 17% free, 83MB/101MB, paused 28us,14us total 191.602ms
+12-26 00:57:10.587  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:11.130   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:11.141  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14423(1180KB) AllocSpace objects, 113(70MB) LOS objects, 31% free, 52MB/76MB, paused 49us,17us total 416.160ms
+12-26 00:57:11.360  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 5535(615KB) AllocSpace objects, 38(16MB) LOS objects, 19% free, 61MB/76MB, paused 27us,15us total 104.829ms
+12-26 00:57:12.353   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:12.558  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14455(1218KB) AllocSpace objects, 104(51MB) LOS objects, 22% free, 82MB/106MB, paused 28us,17us total 1.120s
+12-26 00:57:13.310  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:13.637   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:14.236  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16902(1211KB) AllocSpace objects, 114(65MB) LOS objects, 23% free, 77MB/101MB, paused 6.494ms,27us total 885.111ms
+12-26 00:57:14.661  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:14.890   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:14.991  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 9268(1002KB) AllocSpace objects, 114(70MB) LOS objects, 21% free, 87MB/111MB, paused 41us,410us total 289.527ms
+12-26 00:57:15.483  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 9992(768KB) AllocSpace objects, 68(38MB) LOS objects, 23% free, 77MB/101MB, paused 27us,17us total 119.093ms
+12-26 00:57:16.095   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:16.588  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 7673(657KB) AllocSpace objects, 48(21MB) LOS objects, 6% free, 74MB/79MB, paused 1.438ms,195us total 363.354ms
+12-26 00:57:16.945  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 7942(537KB) AllocSpace objects, 57(33MB) LOS objects, 33% free, 48MB/72MB, paused 49us,33us total 219.012ms
+12-26 00:57:17.287  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 2590(348KB) AllocSpace objects, 21(11MB) LOS objects, 0% free, 76MB/76MB, paused 1.697ms,18us total 149.146ms
+12-26 00:57:17.376   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:17.406  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 4485(455KB) AllocSpace objects, 48(31MB) LOS objects, 33% free, 48MB/72MB, paused 22us,11us total 116.277ms
+12-26 00:57:17.681  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 3667(339KB) AllocSpace objects, 29(14MB) LOS objects, 3% free, 70MB/72MB, paused 47us,18us total 144.595ms
+12-26 00:57:18.463  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 7493(699KB) AllocSpace objects, 68(43MB) LOS objects, 22% free, 81MB/105MB, paused 115us,29us total 723.494ms
+12-26 00:57:18.717   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:18.917  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 19015(1074KB) AllocSpace objects, 66(31MB) LOS objects, 16% free, 88MB/105MB, paused 46us,16us total 271.855ms
+12-26 00:57:19.685   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:19.899  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:20.034  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16199(1157KB) AllocSpace objects, 103(65MB) LOS objects, 27% free, 63MB/87MB, paused 54us,15us total 497.324ms
+12-26 00:57:20.419  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 7110(750KB) AllocSpace objects, 45(21MB) LOS objects, 6% free, 81MB/87MB, paused 28us,54us total 307.474ms
+12-26 00:57:20.490  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:20.974   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:21.035  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 18603(1599KB) AllocSpace objects, 113(69MB) LOS objects, 18% free, 104MB/128MB, paused 76us,69us total 601.005ms
+12-26 00:57:21.443  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:21.695  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 20751(1760KB) AllocSpace objects, 101(44MB) LOS objects, 21% free, 85MB/109MB, paused 26us,19us total 197.890ms
+12-26 00:57:21.966  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:21.990   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:22.391  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 14786(1235KB) AllocSpace objects, 99(61MB) LOS objects, 26% free, 64MB/88MB, paused 24us,29us total 351.457ms
+12-26 00:57:23.281   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:23.866  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11889(1199KB) AllocSpace objects, 94(55MB) LOS objects, 20% free, 95MB/119MB, paused 4.235ms,48us total 1.096s
+12-26 00:57:24.341  4840  4847 W hman.hardsubocr: Suspending all threads took: 19.268ms
+12-26 00:57:24.533   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:24.600  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 15020(1074KB) AllocSpace objects, 71(40MB) LOS objects, 20% free, 94MB/118MB, paused 55us,20.066ms total 525.982ms
+12-26 00:57:25.652   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:26.680   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:26.681  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 34045(1747KB) AllocSpace objects, 140(87MB) LOS objects, 21% free, 87MB/111MB, paused 24us,32us total 1.100s
+12-26 00:57:27.491  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11882(945KB) AllocSpace objects, 127(79MB) LOS objects, 24% free, 73MB/97MB, paused 26us,20us total 372.633ms
+12-26 00:57:27.944   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:28.063  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 8698(715KB) AllocSpace objects, 53(28MB) LOS objects, 10% free, 86MB/97MB, paused 60us,19us total 332.991ms
+12-26 00:57:28.596  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12534(928KB) AllocSpace objects, 92(57MB) LOS objects, 22% free, 81MB/105MB, paused 37us,18us total 476.809ms
+12-26 00:57:29.143  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 13031(1020KB) AllocSpace objects, 56(33MB) LOS objects, 24% free, 74MB/98MB, paused 124us,18us total 171.161ms
+12-26 00:57:29.189   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:29.775  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 13552(1162KB) AllocSpace objects, 101(63MB) LOS objects, 22% free, 82MB/106MB, paused 243us,30us total 579.944ms
+12-26 00:57:30.160  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 17879(1598KB) AllocSpace objects, 59(33MB) LOS objects, 23% free, 78MB/102MB, paused 65us,18us total 104.365ms
+12-26 00:57:30.441   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:30.745  4840  4847 W hman.hardsubocr: Suspending all threads took: 19.520ms
+12-26 00:57:31.034  4840  4846 I hman.hardsubocr: Compiler allocated 5673KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:31.135  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16867(1647KB) AllocSpace objects, 142(82MB) LOS objects, 22% free, 83MB/107MB, paused 73us,22.171ms total 740.059ms
+12-26 00:57:31.569  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:31.710   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:32.272  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 12879(1401KB) AllocSpace objects, 100(54MB) LOS objects, 18% free, 108MB/132MB, paused 70us,17us total 459.763ms
+12-26 00:57:32.754  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 30271(2776KB) AllocSpace objects, 119(47MB) LOS objects, 20% free, 93MB/117MB, paused 70us,18us total 165.404ms
+12-26 00:57:33.160   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:33.311  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 17655(1841KB) AllocSpace objects, 135(68MB) LOS objects, 22% free, 84MB/108MB, paused 8.765ms,129us total 478.685ms
+12-26 00:57:33.767  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 13992(1551KB) AllocSpace objects, 65(28MB) LOS objects, 17% free, 89MB/108MB, paused 52us,35us total 128.314ms
+12-26 00:57:34.257  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 16468(1429KB) AllocSpace objects, 117(61MB) LOS objects, 23% free, 80MB/104MB, paused 153us,18us total 280.520ms
+12-26 00:57:34.372   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:35.157  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 18333(1796KB) AllocSpace objects, 96(55MB) LOS objects, 25% free, 70MB/94MB, paused 2.181ms,18us total 516.518ms
+12-26 00:57:35.637   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:35.669  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 8362(668KB) AllocSpace objects, 27(15MB) LOS objects, 0% free, 143MB/143MB, paused 37us,19us total 279.159ms
+12-26 00:57:36.080  4840  4846 I hman.hardsubocr: Compiler allocated 5689KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:36.759   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:37.010  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 42683(2511KB) AllocSpace objects, 202(111MB) LOS objects, 17% free, 109MB/133MB, paused 24.480ms,91us total 1.340s
+12-26 00:57:37.032  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:37.646  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 28630(2855KB) AllocSpace objects, 104(46MB) LOS objects, 18% free, 105MB/129MB, paused 36us,16us total 238.470ms
+12-26 00:57:37.905   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:38.390  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 34821(3802KB) AllocSpace objects, 195(86MB) LOS objects, 21% free, 89MB/113MB, paused 94us,21us total 560.971ms
+12-26 00:57:39.146   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:39.303  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 80720(6222KB) AllocSpace objects, 135(26MB) LOS objects, 16% free, 95MB/113MB, paused 13.003ms,134us total 341.361ms
+12-26 00:57:39.535  4840  4846 I hman.hardsubocr: Compiler allocated 5689KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:40.366   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:40.484  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 73155(5897KB) AllocSpace objects, 162(45MB) LOS objects, 20% free, 95MB/119MB, paused 178us,28us total 648.282ms
+12-26 00:57:40.789  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 66309(4815KB) AllocSpace objects, 114(20MB) LOS objects, 12% free, 104MB/119MB, paused 58us,28us total 100.858ms
+12-26 00:57:41.049  4840  4846 I hman.hardsubocr: JIT allocated 90KB for compiled code of void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.Ha
+12-26 00:57:41.051  4840  4846 I hman.hardsubocr: Compiler allocated 8126KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:41.344  4840  4846 I hman.hardsubocr: Compiler allocated 6418KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:41.614   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:42.197  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 47451(4134KB) AllocSpace objects, 119(31MB) LOS objects, 16% free, 118MB/142MB, paused 47us,19us total 735.949ms
+12-26 00:57:42.879   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:43.284  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 69940(6120KB) AllocSpace objects, 171(45MB) LOS objects, 17% free, 112MB/136MB, paused 136us,25us total 496.057ms
+12-26 00:57:44.075  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 60828(5024KB) AllocSpace objects, 130(21MB) LOS objects, 12% free, 119MB/136MB, paused 1.484ms,29us total 271.271ms
+12-26 00:57:44.084   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:45.161  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 64802(5363KB) AllocSpace objects, 173(51MB) LOS objects, 18% free, 106MB/130MB, paused 353us,33us total 894.891ms
+12-26 00:57:45.328   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:46.453  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 76587(5658KB) AllocSpace objects, 128(20MB) LOS objects, 11% free, 114MB/130MB, paused 2.341ms,30us total 244.321ms
+12-26 00:57:46.525   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:47.136  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 54792(4655KB) AllocSpace objects, 122(37MB) LOS objects, 18% free, 106MB/130MB, paused 110us,237us total 532.521ms
+12-26 00:57:47.725  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 51229(3726KB) AllocSpace objects, 85(17MB) LOS objects, 6% free, 122MB/130MB, paused 110us,40us total 240.756ms
+12-26 00:57:47.743   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:48.729  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 57334(4580KB) AllocSpace objects, 111(45MB) LOS objects, 19% free, 100MB/124MB, paused 99us,41us total 921.623ms
+12-26 00:57:48.959   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:50.166   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:50.196  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 46928(3805KB) AllocSpace objects, 85(30MB) LOS objects, 16% free, 121MB/145MB, paused 1.832ms,33us total 1.039s
+12-26 00:57:50.209  4840  4846 I hman.hardsubocr: Compiler allocated 5689KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:50.865  4840  4846 I hman.hardsubocr: Compiler allocated 6425KB to compile void B1.I.n(R1.t, B1.I, int, R1.u, long, R1.t, boolean, R1.v, R1.t, R1.t, t1.F4, t1.F4, t1.B4, R1.t, java.util.zip.CRC32, R1.t, R1.t, R1.u, R1.v, R1.t, R1.t, java.util.HashM
+12-26 00:57:51.398   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:51.536  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 67592(5339KB) AllocSpace objects, 115(52MB) LOS objects, 18% free, 105MB/129MB, paused 10.823ms,34us total 305.865ms
+12-26 00:57:52.523  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 69245(4339KB) AllocSpace objects, 90(21MB) LOS objects, 12% free, 112MB/129MB, paused 64us,38us total 304.691ms
+12-26 00:57:52.600   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:53.038  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 65203(5525KB) AllocSpace objects, 103(41MB) LOS objects, 18% free, 108MB/132MB, paused 821us,26us total 301.816ms
+12-26 00:57:53.825   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:53.866  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 65415(4686KB) AllocSpace objects, 95(21MB) LOS objects, 11% free, 117MB/132MB, paused 421us,59us total 440.547ms
+12-26 00:57:54.854  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 63976(5361KB) AllocSpace objects, 126(48MB) LOS objects, 19% free, 99MB/123MB, paused 31.962ms,28us total 812.154ms
+12-26 00:57:55.070   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:56.288   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:56.545  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 65902(5635KB) AllocSpace objects, 117(33MB) LOS objects, 17% free, 111MB/135MB, paused 72us,33us total 1.149s
+12-26 00:57:57.336  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 49076(3630KB) AllocSpace objects, 78(16MB) LOS objects, 13% free, 117MB/135MB, paused 88us,16us total 184.492ms
+12-26 00:57:57.530   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:58.535  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 58988(5047KB) AllocSpace objects, 149(48MB) LOS objects, 17% free, 113MB/137MB, paused 210us,28us total 1.087s
+12-26 00:57:58.822   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:57:59.435  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 63478(4788KB) AllocSpace objects, 96(20MB) LOS objects, 1% free, 135MB/137MB, paused 115us,286us total 498.090ms
+12-26 00:58:00.127   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:00.525  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 57538(4500KB) AllocSpace objects, 110(49MB) LOS objects, 17% free, 116MB/140MB, paused 1.725ms,39us total 951.668ms
+12-26 00:58:01.053  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 85854(6304KB) AllocSpace objects, 119(26MB) LOS objects, 8% free, 128MB/140MB, paused 76us,32us total 169.165ms
+12-26 00:58:01.096   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:01.812  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 58919(5867KB) AllocSpace objects, 138(59MB) LOS objects, 18% free, 104MB/128MB, paused 68us,37us total 624.474ms
+12-26 00:58:02.258  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 36921(2676KB) AllocSpace objects, 76(15MB) LOS objects, 4% free, 122MB/128MB, paused 88us,27us total 139.547ms
+12-26 00:58:02.344   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:02.817  4840  4846 I hman.hardsubocr: Compiler allocated 4901KB to compile t1.w4 t1.e0.q(int[], int, int, java.util.List)
+12-26 00:58:03.451  4840  4846 I hman.hardsubocr: JIT allocated 63KB for compiled code of t1.w4 t1.e0.q(int[], int, int, java.util.List)
+12-26 00:58:03.455  4840  4846 I hman.hardsubocr: Compiler allocated 6752KB to compile t1.w4 t1.e0.q(int[], int, int, java.util.List)
+12-26 00:58:03.570  4840  4846 I hman.hardsubocr: Compiler allocated 4901KB to compile t1.w4 t1.e0.q(int[], int, int, java.util.List)
+12-26 00:58:03.646  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 32377(1855KB) AllocSpace objects, 223(126MB) LOS objects, 43% free, 30MB/54MB, paused 64.710ms,44us total 1.268s
+12-26 00:58:03.669   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:04.123  4840  4847 W hman.hardsubocr: Suspending all threads took: 22.489ms
+12-26 00:58:04.128  4840  4847 I hman.hardsubocr: Background young concurrent copying GC freed 23724(935KB) AllocSpace objects, 32(19MB) LOS objects, 8% free, 49MB/54MB, paused 2.305ms,22.883ms total 344.057ms
+12-26 00:58:04.223  4840  4846 I hman.hardsubocr: Compiler allocated 5891KB to compile t1.w4 t1.e0.q(int[], int, int, java.util.List)
+12-26 00:58:04.380  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 11006(653KB) AllocSpace objects, 48(29MB) LOS objects, 26% free, 65MB/89MB, paused 1.880ms,39us total 203.218ms
+12-26 00:58:04.725  4840  4847 I hman.hardsubocr: Background concurrent copying GC freed 29659(1214KB) AllocSpace objects, 58(43MB) LOS objects, 34% free, 45MB/69MB, paused 8.576ms,18us total 169.322ms
+12-26 00:58:04.862   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:06.156   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1001,NULL,0,Notification(channel=extraction_progress shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x4a color=0x00000000 category=progress
+12-26 00:58:06.288   526   526 I notification_enqueue: [10192,4840,com.abdulrahman.hardsubocr,1002,NULL,0,Notification(channel=extraction_done shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x10 color=0x00000000 vis=PRIVATE),1]
+12-26 00:58:06.289   526  2656 I am_foreground_service_stop: [0,com.abdulrahman.hardsubocr/.job.ExtractionService,1,PROC_STATE_TOP,35,35,0,0,81562,1,STOP_FOREGROUND,1]
+12-26 00:58:06.290   526   526 I sysui_multi_action: [757,128,758,5,759,8,793,81556,794,0,795,1428,796,1001,806,com.abdulrahman.hardsubocr,857,extraction_progress,858,2,946,silent,947,0,1500,1428,1641,progress,1688,1,1745,2098068913]
+12-26 00:58:06.290   526   526 I notification_canceled: [0|com.abdulrahman.hardsubocr|1001|null|10192,8,81556,1428,0,-1,-1,NULL]
+12-26 00:58:06.364   526   526 I NotificationService: Cannot find enqueued record for key: 0|com.abdulrahman.hardsubocr|1001|null|10192
+12-26 00:58:06.503   526   526 I sysui_multi_action: [757,1501,758,1,793,141463,794,0,795,215,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,0,1688,1,1745,2098068913]
+12-26 00:58:06.503   526   526 I sysui_multi_action: [757,199,758,1,759,2,793,141464,794,0,795,216,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,1,1688,1,1745,2098068913]
+12-26 00:58:06.503   526   526 I notification_alert: [0|com.abdulrahman.hardsubocr|1002|null|10192,0,1,0]
+12-26 00:58:11.202  7611  7611 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:58:11.207  7611  7611 I AndroidRuntime: Using default boot image
+12-26 00:58:11.207  7611  7611 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:58:11.314  7611  7611 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:58:12.393  7611  7611 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@cca7; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(832, 2177 - 921, 2266); boundsInWindow: Rect(832, 2177 - 921,
+12-26 00:58:12.426  7611  7611 D AndroidRuntime: Shutting down VM
+12-26 00:58:13.413  7649  7649 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:58:13.418  7649  7649 I AndroidRuntime: Using default boot image
+12-26 00:58:13.418  7649  7649 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:58:13.521  7649  7649 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:58:14.556  7649  7649 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@ccb0; boundsInParent: Rect(0, 0 - 0, 0); boundsInScreen: Rect(832, 2177 - 921, 2266); boundsInWindow: Rect(832, 2177 - 921,
+12-26 00:58:14.560  7649  7649 D AndroidRuntime: Shutting down VM
+12-26 00:58:24.375   526  2335 I ActivityManager: Force stopping com.abdulrahman.hardsubocr appid=10192 user=0: from pid 7704
+12-26 00:58:24.378   526  2335 I ActivityManager: Killing 4840:com.abdulrahman.hardsubocr/u0a192 (adj 0): stop com.abdulrahman.hardsubocr due to from pid 7704
+12-26 00:58:24.378   526  2335 I am_kill : [0,4840,com.abdulrahman.hardsubocr,0,stop com.abdulrahman.hardsubocr due to from pid 7704]
+12-26 00:58:24.379   526  2335 W ActivityTaskManager: Force removing ActivityRecord{1a0b9bb u0 com.abdulrahman.hardsubocr/.ui.MainActivity t8 f}}: app died, no saved state
+12-26 00:58:24.379   526  2335 I wm_finish_activity: [0,27310523,8,com.abdulrahman.hardsubocr/.ui.MainActivity,proc died without state saved]
+12-26 00:58:24.381   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@ecf913f TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=com.abdu
+12-26 00:58:24.430   526   631 I input_focus: [Focus leaving f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Waiting for window because NO_WINDOW]
+12-26 00:58:24.501   526  2567 I ImeTracker: com.abdulrahman.hardsubocr:f72386dc: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_REMOVE_CLIENT
+12-26 00:58:24.502   526  2567 I ImeTracker: com.abdulrahman.hardsubocr:f72386dc: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:58:24.502   526  1903 I WindowManager: WIN DEATH: Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}
+12-26 00:58:24.507   526  1903 W InputManager-JNI: Input channel object 'f16a19e com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (client)' was disposed without first being removed with the input manager!
+12-26 00:58:24.513   526  2657 V ActivityManager: Got obituary of 4840:com.abdulrahman.hardsubocr
+12-26 00:58:24.515   526   526 I notification_cancel_all: [1000,526,com.abdulrahman.hardsubocr,0,0,0,5,NULL]
+12-26 00:58:24.516   526   526 I sysui_multi_action: [757,128,758,5,759,5,793,159477,794,0,795,18229,796,1002,806,com.abdulrahman.hardsubocr,857,extraction_done,858,3,947,0,1500,18014,1688,1,1745,2098068913]
+12-26 00:58:24.516  1052  1052 D CarrierSvcBindHelper: onHandleForceStop: [com.abdulrahman.hardsubocr]
+12-26 00:58:24.516   526   526 I notification_canceled: [0|com.abdulrahman.hardsubocr|1002|null|10192,5,159477,18229,0,-1,-1,NULL]
+12-26 00:58:24.819   526   543 V WindowManager: Sent Transition #15 createdAt=12-26 00:58:24.379 via request=TransitionRequestInfo { type = CLOSE, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=false baseIntent=Intent { flg=0x10000000 cmp=com.a
+12-26 00:58:24.819   526   543 V WindowManager:     info={id=15 t=CLOSE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{bac0938 Task{ba83ed8 #8 type=standard A=10192:com.abdulrahman.hardsubocr}}} m=CLOSE f=NONE leash=Surface(name=Task=8)/@0x6df44c sb=Rect(0,
+12-26 00:58:25.256   526  2335 W WindowManager: Exception thrown during dispatchAppVisibility Window{f16a19e u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity EXITING}
+12-26 00:58:25.280   526  2335 I wm_task_removed: [8,8,0,removeChild, last child = ActivityRecord{1a0b9bb u0 com.abdulrahman.hardsubocr/.ui.MainActivity t-1 f}} in Task{ba83ed8 #8 type=standard A=10192:com.abdulrahman.hardsubocr}]
+12-26 00:58:27.493   526  2335 I wm_create_activity: [0,191243461,9,com.abdulrahman.hardsubocr/.ui.MainActivity,NULL,NULL,NULL,268435456]
+12-26 00:58:27.494   526  2335 V SplashScreenExceptionList: SplashScreen checking exception for package com.abdulrahman.hardsubocr (target sdk:35) -> false
+12-26 00:58:27.501   526  2335 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.abdulrahman.hardsubocr/.ui.MainActivity} with LAUNCH_SINGLE_TASK from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+12-26 00:58:27.501   838   870 V WindowManagerShell: Transition requested: android.os.BinderProxy@cddc87a TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abdulr
+12-26 00:58:27.519   526   554 I am_proc_start: [0,7720,10192,com.abdulrahman.hardsubocr,next-top-activity,{com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}]
+12-26 00:58:27.519   526   554 I ActivityManager: Start proc 7720:com.abdulrahman.hardsubocr/u0a192 for next-top-activity {com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}
+12-26 00:58:27.553  7720  7720 I hman.hardsubocr: Using CollectorTypeCC GC.
+12-26 00:58:27.554  7720  7720 W hman.hardsubocr: Unexpected CPU variant for x86: x86_64.
+12-26 00:58:27.554  7720  7720 W hman.hardsubocr: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-26 00:58:27.567   526   543 V WindowManager: Sent Transition #16 createdAt=12-26 00:58:27.488 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=9 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.abd
+12-26 00:58:27.568   526   543 V WindowManager:     info={id=16 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{c907ac3 Task{f0fde1a #9 type=standard A=10192:com.abdulrahman.hardsubocr}}} m=OPEN f=NONE leash=Surface(name=Task=9)/@0x861277d sb=Rect(0, 
+12-26 00:58:27.583  7720  7720 E hman.hardsubocr: Not starting debugger since process cannot load the jdwp agent.
+12-26 00:58:27.600   526  2567 I am_proc_bound: [0,7720,com.abdulrahman.hardsubocr]
+12-26 00:58:27.602   526  2567 I wm_restart_activity: [0,191243461,9,com.abdulrahman.hardsubocr/.ui.MainActivity]
+12-26 00:58:27.607   526  2567 I wm_set_resumed_activity: [0,com.abdulrahman.hardsubocr/.ui.MainActivity,minimalResumeActivityLocked - onActivityStateChanged]
+12-26 00:58:27.678  7720  7720 D nativeloader: Configuring clns-6 for other apk /data/app/~~HnmmHlLTqHvaysZrAVcfxA==/com.abdulrahman.hardsubocr-oNj5lEV1ZMs_OAU7zs4DFA==/base.apk. target_sdk_version=35, uses_libraries=, library_path=/data/app/~~HnmmHlLTqHvaysZr
+12-26 00:58:27.752  7720  7720 V GraphicsEnvironment: ANGLE GameManagerService for com.abdulrahman.hardsubocr: false
+12-26 00:58:27.752  7720  7720 V GraphicsEnvironment: com.abdulrahman.hardsubocr is not listed in per-application setting
+12-26 00:58:27.772  7720  7720 I wm_on_create_called: [191243461,com.abdulrahman.hardsubocr.ui.MainActivity,performCreate,5]
+12-26 00:58:27.773  7720  7720 I wm_on_start_called: [191243461,com.abdulrahman.hardsubocr.ui.MainActivity,handleStartActivity,0]
+12-26 00:58:27.773  7720  7720 I wm_on_resume_called: [191243461,com.abdulrahman.hardsubocr.ui.MainActivity,RESUME_ACTIVITY,0]
+12-26 00:58:27.846  7720  7720 I wm_on_top_resumed_gained_called: [191243461,com.abdulrahman.hardsubocr.ui.MainActivity,topStateChangedWhenResumed]
+12-26 00:58:27.875   526  1903 D CoreBackPreview: Window{76e37e9 u0 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@fe969a5, mPri
+12-26 00:58:28.354   526   547 I input_focus: [Focus request 76e37e9 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity,reason=UpdateInputWindows]
+12-26 00:58:29.430   526   543 I sysui_multi_action: [319,76,321,74,322,1941,325,596,757,761,758,7,759,1,806,com.abdulrahman.hardsubocr,871,com.abdulrahman.hardsubocr.ui.MainActivity,904,com.android.shell,905,0,945,114,1320,4,1321,4]
+12-26 00:58:29.433   526   543 I wm_activity_launch_time: [0,191243461,com.abdulrahman.hardsubocr/.ui.MainActivity,1941]
+12-26 00:58:29.433   526   543 I ActivityTaskManager: Displayed com.abdulrahman.hardsubocr/.ui.MainActivity for user 0: +1s941ms
+12-26 00:58:29.442   526   631 I input_focus: [Focus entering 76e37e9 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server),reason=Window became focusable. Previous reason: NOT_VISIBLE]
+12-26 00:58:31.234   526  1737 W InputManager-JNI: Input channel object '7094841 Splash Screen com.abdulrahman.hardsubocr (client)' was disposed without first being removed with the input manager!
+12-26 00:58:31.715   526   631 I InputDispatcher: 76e37e9 com.abdulrahman.hardsubocr/com.abdulrahman.hardsubocr.ui.MainActivity (server) spent 2272ms processing FocusEvent(hasFocus=true)
+12-26 00:58:31.755   526  1903 I ImeTracker: com.abdulrahman.hardsubocr:6c368406: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-26 00:58:31.755   526  1903 I ImeTracker: com.abdulrahman.hardsubocr:6c368406: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-26 00:58:31.759  1538  1538 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1877 onStartInput(EditorInfo{inputType=0x0(NULL) imeOptions=0x0 privateImeOptions=null actionName=UNSPECIFIED actionLabel=null actionId=0 initialSelStart=-1 init
+12-26 00:58:34.258  7720  7760 D ProfileInstaller: Skipping profile installation for com.abdulrahman.hardsubocr
+12-26 00:58:37.638   526   552 I am_pss  : [7720,10192,com.abdulrahman.hardsubocr,75940864,68702208,330752,183140352,0,2,3]
+12-26 00:58:38.160  7720  7727 I hman.hardsubocr: Background concurrent copying GC freed 61184(3114KB) AllocSpace objects, 37(16MB) LOS objects, 49% free, 7250KB/14MB, paused 95us,15us total 534.927ms
+12-26 00:58:49.629  7783  7783 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 0 <<<<<<
+12-26 00:58:49.635  7783  7783 I AndroidRuntime: Using default boot image
+12-26 00:58:49.635  7783  7783 I AndroidRuntime: Leaving lock profiling enabled
+12-26 00:58:49.836  7783  7783 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-26 00:58:50.868  7783  7783 D AndroidRuntime: Shutting down VM

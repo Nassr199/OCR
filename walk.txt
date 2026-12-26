@@ -1,0 +1,34 @@
+00:50:52 01_new: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:50:57 touched =لاحقًا at 115 219
+00:51:05 02_first_page: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:51:48 touched اكتشاف تلقائي at 307 1937
+00:52:18 touched =اختيار فيديو at 739 1559
+00:52:28 touched clip_subs at 315 1060
+00:52:39 03_film: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:52:46 touched =منطقة الترجمة at 273 1641
+00:52:49 04_region_at_once: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:52:59 05_region: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:53:08 06_held: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:53:20 07_moved: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:53:22 touched =تم at 97 211
+00:53:31 touched =حفظ الصور فقط at 315 1910
+00:53:41 touched =اختيار مجلد at 503 171
+00:53:50 touched =Movies at 247 1365
+00:53:57 touched USE THIS FOLDER at 540 2274
+00:54:04 touched =ALLOW at 877 1390
+00:54:10 08_ready: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:54:14 touched =استخراج at 149 2221
+00:54:23 touched =Allow at 540 1306
+00:54:29 09_pictures: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:56:00 10_pictures_saved: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:56:00 10 pictures saved
+00:56:03 touched =الاستخراج at 839 2260
+00:56:36 touched =استخراج كامل at 766 1757
+00:56:44 touched =استخراج at 149 2221
+00:56:53 11_text: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:57:26 12_text_later: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:58:11 13_result: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:58:11 the subtitle: clip_subs.srt
+00:58:15 touched =عرض وتعديل at 726 1174
+00:58:24 14_editor: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 4840
+00:58:53 15_again: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 7720
