@@ -97,7 +97,9 @@ import com.abdulrahman.hardsubocr.ui.theme.LabelSet
 import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sqrt
 
 // ============================================================================ the editor's tools (3.0.57)
 //
@@ -150,11 +152,16 @@ internal val DotsFace = PopupFace { g, a, press, t, ink, rows ->
     val way = smoothstep(0f, 0.44f, t)
     val opens = smoothstep(0.20f, 0.46f, t)
     val rtl = layoutDirection == LayoutDirection.Rtl
-    // they stay on the glass, however far it has come
-    val room = g.rect.deflate(min(r + 5f * one * way, min(g.rect.width, g.rect.height) / 2f))
-    fun kept(p: Offset) = Offset(p.x.coerceIn(room.left, room.right), p.y.coerceIn(room.top, room.bottom))
+    // they stay on the glass, however far it has come, and as far from one another
+    val room = Room(g, r + 5f * one * way)
+    fun home(i: Int) = Offset(a.center.x, a.center.y + (i - 1) * apart)
+    val first = home(0).let { lerpF(it.y, rows?.icon(0)?.y ?: it.y, way) }
+    val last = home(PopupRows.COUNT - 1).let { lerpF(it.y, rows?.icon(PopupRows.COUNT - 1)?.y ?: it.y, way) }
+    val low0 = last.coerceIn(room.top, room.bottom)
+    val high0 = min(first, low0 - min(last - first, 27f * one * way)).coerceIn(room.top, room.bottom)
+    fun kept(p: Offset) = room.across(p.x, high0 + (low0 - high0) * ((p.y - first) / (last - first).coerceAtLeast(1f)))
     for (i in 0 until PopupRows.COUNT) {
-        val from = Offset(a.center.x, a.center.y + (i - 1) * apart)
+        val from = home(i)
         val icon = rows?.icon(i) ?: from
         val (starts, ends) = rows?.words(i, rtl) ?: (from to from)
         val long = min(abs(ends.x - starts.x), DOTS_WORDS[i] * one)
@@ -185,13 +192,29 @@ private class ToolFace(private val name: TextLayoutResult, private val sp: Float
         // (a name is written from where its place begins; one over the other, in the middle of it)
         val slack = (abs(ends.x - starts.x) - name.size.width).coerceAtLeast(0f)
         val name0 = lies + starts + Offset(if (from.centred) (if (rtl) -slack else slack) / 2f else 0f, 0f)
-        val at = lerpO(icon0, rows?.icon(PopupRows.HEAD) ?: icon0, way)
+        // (on the glass, wherever the title lies)
+        val room = Room(g, 14f * density)
+        fun kept(p: Offset) = room.across(p.x, p.y.coerceIn(room.top, room.bottom))
+        val at = kept(lerpO(icon0, rows?.icon(PopupRows.HEAD) ?: icon0, way))
         val side = 20f * density
         translate(at.x - side / 2, at.y - side / 2) { with(icon) { draw(Size(side, side), alpha = ink.alpha * gone * (1f - smoothstep(0.2f, 0.5f, t)), colorFilter = ColorFilter.tint(ink.copy(alpha = 1f))) } }
         val to = rows?.words(PopupRows.HEAD, rtl)?.first ?: name0
-        val p = lerpO(name0, to, way)
+        val p = kept(lerpO(name0, to, way))
         val k = lerpF(1f, 16f / sp * (rows?.zoom ?: 1f), way)
         withTransform({ translate(p.x, p.y); scale(k, k, Offset.Zero) }) { drawText(name, ink, Offset(if (rtl) -name.size.width.toFloat() else 0f, -name.size.height / 2f), alpha = gone) }
+    }
+}
+
+/** Where on a glass on its way, round as it is at its ends, something may be drawn: [pad] px within its edge. */
+private class Room(private val g: Grown, private val pad: Float) {
+    private val ends = min(max(pad, g.radius * 0.3f), g.rect.height / 2f)
+    val top = g.rect.top + ends
+    val bottom = max(top, g.rect.bottom - ends)
+    /** [x] at the height [y], or the nearest to it that is on the glass. */
+    fun across(x: Float, y: Float): Offset {
+        val into = max(g.rect.top + g.radius - y, y - (g.rect.bottom - g.radius)).coerceIn(0f, g.radius)
+        val side = min(pad + g.radius - sqrt(g.radius * g.radius - into * into), g.rect.width / 2f)
+        return Offset(x.coerceIn(g.rect.left + side, g.rect.right - side), y)
     }
 }
 
