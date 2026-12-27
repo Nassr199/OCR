@@ -39,6 +39,7 @@ import com.abdulrahman.hardsubocr.img.AndroidImageCropper
 import com.abdulrahman.hardsubocr.img.AndroidImagePreparer
 import com.abdulrahman.hardsubocr.img.AndroidResampler
 import com.abdulrahman.hardsubocr.net.Net
+import com.abdulrahman.hardsubocr.ui.Words
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
 import com.abdulrahman.hardsubocr.video.SubImage
@@ -221,7 +222,7 @@ class JobRunner(
     /** Before reading: say plainly how many readings come back from the resume memory. */
     private fun announceMemory(cache: FileOcrCache?, p: OcrPipeline) {
         val n = cache?.count(p.cachePrefix) ?: 0
-        if (n > 0) addLog("♻ ذاكرة الاستئناف: $n صورة قُرئت في تشغيل سابق لم يكتمل بنفس المحرك والإعدادات — تُكمل المهمة من حيث توقفت ولا تُقرأ من جديد")
+        if (n > 0) addLog("♻ ذاكرة الاستئناف: قُرئت ${Words.pictures(n)} في تشغيل سابق لم يكتمل بنفس المحرك والإعدادات — تُكمل المهمة من حيث توقفت ولا تُقرأ من جديد")
     }
 
     /**
@@ -278,7 +279,7 @@ class JobRunner(
 
             override fun onLimit(limit: Int, workers: Int) {
                 addLog(
-                    if (limit < workers) "⇣ الخدمة مزدحمة: تُرسل الآن $limit صورة في الوقت نفسه بدل $workers، ويعود العدد تدريجيًا"
+                    if (limit < workers) "⇣ الخدمة مزدحمة: تُرسل الآن ${Words.pictures(limit)} في الوقت نفسه بدل $workers، ويعود العدد تدريجيًا"
                     else "⇡ عادت الطلبات المتزامنة إلى $workers"
                 )
             }
@@ -288,7 +289,7 @@ class JobRunner(
             }
 
             override fun onSecondPass(count: Int) {
-                addLog("↻ إعادة قراءة $count صورة لم تُقرأ في المرور الأول")
+                addLog("↻ تُعاد قراءة ما لم يُقرأ في المرور الأول: ${Words.pictures(count)}")
             }
         }
     )
@@ -423,9 +424,9 @@ class JobRunner(
                         outputs, stopped = false, elapsedSec = (System.currentTimeMillis() - startedAt) / 1000.0,
                         summary = when {
                             outputs.any { it.imagesSaved > 0 } && outputs.all { it.entries.isEmpty() } ->
-                                "تم حفظ ${outputs.sumOf { it.imagesSaved }} صورة ترجمة"
-                            units.size > 1 -> "تم إنشاء $n ملفات SRT"
-                            else -> "تم إنشاء $totalEntries مقطع ترجمة"
+                                "تم حفظ " + Words.count(outputs.sumOf { it.imagesSaved }, "صورة ترجمة واحدة", "صورتي ترجمة", "صور ترجمة", "صورة ترجمة", "صورة ترجمة")
+                            units.size > 1 -> "تم إنشاء " + Words.count(n, "ملف SRT واحد", "ملفي SRT", "ملفات SRT", "ملف SRT", "ملف SRT")
+                            else -> "تم إنشاء " + Words.count(totalEntries, "مقطع ترجمة واحد", "مقطعي ترجمة", "مقاطع ترجمة", "مقطع ترجمة", "مقطع ترجمة")
                         }
                     )
                 )
@@ -461,14 +462,14 @@ class JobRunner(
             addLog("🧮 ${when (req.engine) { EngineKind.OPENROUTER -> "OpenRouter"; EngineKind.LOCAL -> "محلي"; else -> "Gemini" }}: $it")
         }
         if (crossAgreed.get() + crossDecided.get() > 0) {
-            addLog("⚖ التحقق المزدوج: اتفقت القراءتان في ${crossAgreed.get()} صورة، وحسمت قراءة ثالثة ${crossDecided.get()} صورة")
+            addLog("⚖ التحقق المزدوج: اتفقت القراءتان في ${Words.ofPictures(crossAgreed.get())}، وحسمت قراءة ثالثة ${Words.ofPictures(crossDecided.get())}")
         }
         val st = pipeline?.stats
         if (st != null && st.reread.get() > 0) {
-            addLog("↻ ${st.reread.get()} صورة أعاد لها النموذج إجابة فارغة فقُرئت مرة أخرى، وظهرت ترجمة في ${st.rereadFound.get()} منها")
+            addLog("↻ أعاد النموذج إجابة فارغة في ${Words.ofPictures(st.reread.get())} فأُعيدت القراءة، وظهرت ترجمة في ${st.rereadFound.get()} منها")
         }
         if (st != null && st.secondPass.get() > 0) {
-            addLog("↻ المرور الثاني: قُرئت ${st.secondPassOk.get()} من ${st.secondPass.get()} صورة فشلت في المرور الأول")
+            addLog("↻ المرور الثاني: قُرئ ${st.secondPassOk.get()} من ${st.secondPass.get()} لم تُقرأ في المرور الأول")
         }
         DiagLog.i(
             "Job",
@@ -509,7 +510,7 @@ class JobRunner(
 
     private fun writeVisionReport(folder: FolderRef, baseName: String) {
         if (req.engine != EngineKind.VISION || visionTraces.isEmpty()) return
-        addLog("📨 أُرسل إلى Google Vision ${visionRequests()} طلبًا لقراءة ${visionTraces.size} صورة")
+        addLog("📨 أُرسل إلى Google Vision ${Words.count(visionRequests(), "طلب واحد", "طلبان", "طلبات", "طلبًا", "طلب")} لقراءة ${Words.ofPictures(visionTraces.size)}")
         val text = VisionReport.build(
             baseName, req.visionDocument, req.lang.code, visionTraces.toList(),
             pipeline?.stats?.cached?.get() ?: 0,
@@ -519,7 +520,7 @@ class JobRunner(
         val ok = runCatching {
             Saf.writeFile(context, folder, "${baseName}_vision.txt", "text/plain", text.toByteArray(Charsets.UTF_8), true)
         }.isSuccess
-        if (ok) addLog("📄 تقرير Vision بجانب الترجمة: ${baseName}_vision.txt (${visionTraces.size} صورة)")
+        if (ok) addLog("📄 تقرير Vision بجانب الترجمة: ${baseName}_vision.txt (${Words.pictures(visionTraces.size)})")
     }
 
     /** 3.0.52: what the pages of the unit being read showed of its letters ([VideoLetters]). */
@@ -552,7 +553,7 @@ class JobRunner(
             val n = p.revise(r.associate { it.key to it.text })
             for (q in r) DiagLog.i("letters", "${q.key}: «${q.was.replace("\n", " ⏎ ")}» → «${q.text.replace("\n", " ⏎ ")}»")
             DiagLog.i("letters", "راجعت ${v.size} سطرًا في ${System.currentTimeMillis() - from} ms")
-            if (n > 0) addLog("✎ صُحّحت حروف $n سطر بمقارنتها بشكلها في بقية الأسطر")
+            if (n > 0) addLog("✎ صُحّحت حروف ${Words.ofLines(n)} بمقارنتها بشكلها في بقية الأسطر")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -629,7 +630,7 @@ class JobRunner(
                 "صور «${folder.name}» بلا توقيت في الاسم. يجب أن تحمل الأسماء التوقيت مثل 0_00_10_000__0_00_12_000.png (صيغة VideoSubFinder)"
             )
         }
-        if (noTs > 0) addLog("○ تم تجاهل $noTs صورة بدون توقيت في الاسم")
+        if (noTs > 0) addLog("○ تم تجاهل ${Words.ofPictures(noTs)} بلا توقيت في الاسم")
         val cache = if (req.resume) withContext(Dispatchers.IO) {
             FileOcrCache.open(context, "folder|${folder.treeUri}|${folder.docId}")
         } else null
@@ -774,7 +775,7 @@ class JobRunner(
             }
         }
         val pieceCount = lines.sumOf { it.to - it.from + 1 }
-        addLog("🔗 ${lines.size} سطر جُمع من $pieceCount قطعة: حروفه بقيت على الشاشة بين القطع، والقراءة التي اتفق عليها أغلب وقته")
+        addLog("🔗 جُمع ${Words.lines(lines.size)} من ${Words.count(pieceCount, "قطعة واحدة", "قطعتين", "قطع", "قطعة", "قطعة")}: بقيت حروف كل سطر على الشاشة بين قطعه، وقراءته هي التي اتفق عليها أغلب وقته")
     }
 
     /**
@@ -1020,14 +1021,14 @@ class JobRunner(
                         }
                         if (stayed > 0) DiagLog.i("Video", "$stayed قطعة بقيت حروفها على الشاشة من القطعة قبلها (تُوصل إن قُرئتا نفس السطر)")
                         videoEndedAt = System.currentTimeMillis()
-                        addLog("🎬 تم تحليل ${r.analysed} إطار — ${r.segments} ترجمة")
+                        addLog("🎬 تم تحليل ${Words.count(r.analysed, "إطار واحد", "إطارين", "إطارات", "إطارًا", "إطار")} — ${Words.count(r.segments, "ترجمة واحدة", "ترجمتان", "ترجمات", "ترجمة", "ترجمة")}")
                         if (!imagesOnly && isActive) {
                             // stage 2: every image is out; now the chosen engine reads them
                             decodeFraction = 1f
                             stage = 2
                             unitStartedAt = System.currentTimeMillis() // reading speed and time left count from here
                             phase = "المرحلة 2 من 2 · قراءة النصوص بـ ${engineLabel()}"
-                            addLog("📖 اكتملت الصور (${sent.get()} صورة) — تبدأ قراءة النصوص بـ ${engineLabel()}")
+                            addLog("📖 اكتملت الصور (${Words.pictures(sent.get())}) — تبدأ قراءة النصوص بـ ${engineLabel()}")
                             ocr = jobScope.launch { p.run(ch) }
                         }
                         val reader = ocr
@@ -1087,7 +1088,7 @@ class JobRunner(
                 }
                 report = rep.toString()
                 val added = changed.count { it.engine >= 0 }
-                if (changed.isNotEmpty()) addLog("🧠 القراءة صحّحت ${changed.size} سطرًا (منها $added سطر فاته الكشف الأساسي)")
+                if (changed.isNotEmpty()) addLog("🧠 صحّحت القراءة ${Words.ofLines(changed.size)} (منها $added فاتت الكشف الأساسي)")
                 // images of the lines that came from the other engines, next to 2.1's
                 if (rgbFolder != null) withContext(Dispatchers.IO) {
                     for (l in lines) {
@@ -1127,9 +1128,9 @@ class JobRunner(
             if (imagesOnly) {
                 return JobOutput(
                     rgbFolder!!.name, null, emptyList(), where, req.output,
-                    info = "تم حفظ $saved صورة ترجمة في: $where" +
+                    info = "تم حفظ ${Words.count(saved.get(), "صورة ترجمة واحدة", "صورتي ترجمة", "صور ترجمة", "صورة ترجمة", "صورة ترجمة")} في: $where" +
                         (if (txtFolder != null) "\nونسخ منظفة في: ${req.output?.name}/${txtFolder.name}" else "") +
-                        (if (saveErrors.get() > 0) "\nتعذر حفظ $saveErrors صورة" else "") +
+                        (if (saveErrors.get() > 0) "\nتعذر حفظ ${Words.ofPictures(saveErrors.get())}" else "") +
                         "\nلاستخراج النص لاحقًا: اختر «مجلد صور» وحدد هذا المجلد.",
                     imagesSaved = saved.get(), savedImages = rgbFolder
                 )
@@ -1139,18 +1140,18 @@ class JobRunner(
             phase = "دمج وحفظ"
             val main = p.mergedResult(req.mergeMode, req.stabilize)
             val entries = withRegions(regionsAt, listOf(0 to main) + moreRead.mapIndexed { k, r -> k + 1 to p.merged(r, req.mergeMode, req.stabilize) })
-            if (more.isNotEmpty()) addLog("🗂 المنطقة 1: ${main.size} سطرًا" + moreRead.indices.joinToString("") { k -> "، المنطقة ${k + 2}: ${moreRead[k].size}" })
+            if (more.isNotEmpty()) addLog("🗂 المنطقة 1: ${Words.lines(main.size)}" + moreRead.indices.joinToString("") { k -> "، المنطقة ${k + 2}: ${Words.lines(moreRead[k].size)}" })
             val (uri, savedIn) = withContext(Dispatchers.IO) { save(req.output, base, entries) }
             if (uri != null) forgetFinished(cache, p)
             // 3.0.13: «حذف صور الترجمة بعد حفظ ملف SRT» — only once the file is saved and every image
             // was read; an image that could not be read keeps them all, to read again («مجلد صور»)
-            var info = where?.let { "صور الترجمة محفوظة في: \u2068$it\u2069 ($saved صورة)" }
+            var info = where?.let { "صور الترجمة محفوظة في: \u2068$it\u2069 (${Words.pictures(saved.get())})" }
             if (req.deleteImagesAfter && rgbFolder != null && where != null && uri != null) {
                 val failed = p.failures.size
                 val note = when {
-                    failed > 0 -> "لم تُحذف صور الترجمة: $failed صورة لم تُقرأ، فبقيت كلها لإعادة قراءتها في: $where"
+                    failed > 0 -> "لم تُحذف صور الترجمة: ${Words.pictures(failed)} بلا قراءة، فبقيت كلها لإعادة قراءتها في: $where"
                     withContext(Dispatchers.IO) { listOfNotNull(rgbFolder, txtFolder).all { Saf.deleteFolder(context, it) } } ->
-                        "حُذفت صور الترجمة ($saved صورة) بعد حفظ ملف SRT"
+                        "حُذفت صور الترجمة (${Words.pictures(saved.get())}) بعد حفظ ملف SRT"
                     else -> "تعذر حذف صور الترجمة من: $where"
                 }
                 info = note
@@ -1170,7 +1171,7 @@ class JobRunner(
             val where = rgbFolder?.let { "${req.output?.name}/${it.name}" }
             if (stage == 2 && where != null && saved.get() > 0) {
                 throw OcrError.Fatal(
-                    (e.message ?: "توقفت القراءة") + "\nصور الترجمة كلها محفوظة ($saved صورة) في: $where" +
+                    (e.message ?: "توقفت القراءة") + "\nصور الترجمة كلها محفوظة (${Words.pictures(saved.get())}) في: $where" +
                         "\nلإكمال القراءة لاحقًا: اختر «مجلد صور» وحدد هذا المجلد."
                 )
             }

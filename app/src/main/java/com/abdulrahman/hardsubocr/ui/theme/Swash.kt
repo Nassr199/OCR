@@ -1,27 +1,8 @@
 package com.abdulrahman.hardsubocr.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -45,6 +26,8 @@ object Swash {
     /** Letters that never join the letter after them: the next letter takes its lone form. */
     private const val NO_LEFT_JOIN = "ءآأؤإاةدذرزوٱژڈڑۀۆۇۈۋےۓ"
     private const val TATWEEL = '\u0640'
+    /** Words too slight to carry a tail longer than they are: the next word that may has it. */
+    private val SLIGHT = setOf("من", "عن", "أن", "إن", "لن", "كي", "أي")
 
     private fun isMark(c: Char) = c in '\u064B'..'\u065F' || c == '\u0670'
     private fun isArabicLetter(c: Char) =
@@ -57,7 +40,7 @@ object Swash {
             while (i < text.length && text[i].isWhitespace()) i++
             val start = i
             while (i < text.length && !text[i].isWhitespace()) i++
-            if (i > start && eligible(text, start, i)) return start until i
+            if (i > start && eligible(text, start, i) && text.substring(start, i) !in SLIGHT) return start until i
         }
         return null
     }
@@ -77,6 +60,8 @@ object Swash {
         val prev = if (p >= start) text[p] else null
         val joined = prev != null && (isArabicLetter(prev) || prev == TATWEEL) && prev !in NO_LEFT_JOIN
         if (!(if (joined) last in FINAL else last in ALONE)) return false
+        // a letter by itself is no word: a unit (ث, م.ث), a sign
+        if (prev == null || !isArabicLetter(prev) && prev != TATWEEL) return false
         // a ك before the end would take a second swash in the same word
         for (k in start until j) if (text[k] == 'ك') return false
         return true
@@ -97,91 +82,5 @@ fun swashTitle(text: String): AnnotatedString {
             append(text)
             addStyle(SpanStyle(fontFeatureSettings = Swash.FEATURE), range.first, range.last + 1)
         }
-    }
-}
-
-/** A line of [r] ends inside a word of [text] (no space on either side of the break): «منخف» / «ض». */
-private fun breaksWord(r: TextLayoutResult, text: String): Boolean {
-    for (i in 0 until r.lineCount - 1) {
-        val end = r.getLineEnd(i, visibleEnd = false)
-        if (end in 1 until text.length && !text[end - 1].isWhitespace() && !text[end].isWhitespace()) return true
-    }
-    return false
-}
-
-/**
- * A short label in a narrow place (a segment, a tab) that never breaks inside a word — 3.0.13: «منخف/ض»
- * on phones with a larger display or font size. Measured once per place, smaller in steps down to
- * [minScale] of [fontSize] when a word does not fit its line. Lines break only between words. The line
- * height follows the size, so large system text does not push the label out of a short place.
- *
- * 3.0.48: no swash by default. A label took the swash when its tail fitted and dropped it when it did not,
- * so the same segment looked different from phone to phone (the display size and font size decide the
- * width: «منخفض» with its tail on one phone, without it on another), and neighbouring labels each took one,
- * which Thmanyah's guide rules out (never on two neighbouring words). [swash] keeps the old behaviour.
- */
-@Composable
-fun FitLabel(
-    text: String,
-    color: Color,
-    fontSize: TextUnit,
-    fontWeight: FontWeight?,
-    modifier: Modifier = Modifier,
-    maxLines: Int = 1,
-    textAlign: TextAlign? = null,
-    minScale: Float = 0.7f,
-    swash: Boolean = false
-) {
-    val swashed = if (swash) swashTitle(text) else remember(text) { AnnotatedString(text) }
-    val plain = remember(text) { AnnotatedString(text) }
-    val measurer = rememberTextMeasurer(cacheSize = 8)
-    val base = LocalTextStyle.current
-    val shown = remember { mutableStateOf<TextLayoutResult?>(null) }
-    // 3.0.55: one line is laid out at its own width, once for each size it takes, and a place that changes its width only asks
-    // which of them fits. The bar's tabs change width on every frame of a change of tab, and each of their labels was laid
-    // out anew in each of those frames: the most of what the change cost.
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val sizes = remember(swashed, plain, base, fontSize, fontWeight, minScale, density, direction, measurer) { HashMap<Float, TextLayoutResult>() }
-    Layout(
-        content = {},
-        modifier = modifier
-            .semantics { this.text = plain }
-            .drawBehind { shown.value?.let { drawText(it, color = color) } }
-    ) { _, constraints ->
-        val limit = if (maxLines == 1) Constraints() else Constraints(maxWidth = constraints.maxWidth, maxHeight = constraints.maxHeight)
-        fun laidOut(t: AnnotatedString, scale: Float): TextLayoutResult = measurer.measure(
-            t,
-            base.merge(
-                TextStyle(
-                    fontSize = fontSize * scale,
-                    lineHeight = fontSize * (scale * 1.35f),
-                    fontWeight = fontWeight,
-                    textAlign = textAlign ?: TextAlign.Unspecified
-                )
-            ),
-            overflow = TextOverflow.Clip,
-            softWrap = maxLines > 1,
-            maxLines = maxLines,
-            constraints = limit,
-            layoutDirection = layoutDirection,
-            density = this
-        )
-        fun measure(t: AnnotatedString, scale: Float): TextLayoutResult =
-            if (maxLines == 1) sizes.getOrPut(if (t === plain) scale else -scale) { laidOut(t, scale) } else laidOut(t, scale)
-        fun fits(r: TextLayoutResult) =
-            if (maxLines == 1) r.size.width <= constraints.maxWidth && r.size.height <= constraints.maxHeight
-            else !r.didOverflowWidth && !r.didOverflowHeight && !breaksWord(r, text)
-        var r = measure(swashed, 1f)
-        if (!fits(r)) {
-            var scale = 1f
-            r = measure(plain, scale)
-            while (!fits(r) && scale > minScale + 0.001f) {
-                scale = (scale - 0.06f).coerceAtLeast(minScale)
-                r = measure(plain, scale)
-            }
-        }
-        shown.value = r
-        layout(constraints.constrainWidth(r.size.width), constraints.constrainHeight(r.size.height)) {}
     }
 }

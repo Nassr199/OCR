@@ -25,7 +25,8 @@ licence is GPL-3.0-or-later.
 | mbedTLS | Apache-2.0 |
 | lua 5.2 | MIT |
 | libunibreak | Zlib |
-| liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1) | MIT |
+| liquid-glass (Bilal Abdullah Gürşen), its shader and numbers ported to Android in `GlassEngine.kt` (commit ce60ac1), and from its version 4.0.5 (commit 2107a38) the surfaces that grow out of their button, in `GlassPopup.kt` | MIT |
+| liquid-glass (unzoid / Glass HQ), the frame of light round an opened surface, by way of the former's version 4 | MIT |
 | llama.cpp / ggml (The ggml authors; commit 60b2c97), the local models' runtime (`native/llm`, built in CI) | MIT |
 | KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
 | Silero VAD 6.3 (Silero Team), the network that finds speech in a sound (`app/src/main/assets/nets/speech.bin`) | MIT |
@@ -36,7 +37,11 @@ of every switch — is a port of Bilal Abdullah Gürşen's liquid-glass kit
 (github.com/bilalgursen/liquid-glass, liquidglass.onemorethink.dev; MIT License, © 2026 Bilal Abdullah
 Gürşen): its WebGL2 shader rewritten in AGSL for Android's renderer, with the kit's design units, optics,
 lighting, springs and press light (app/src/main/java/com/abdulrahman/hardsubocr/ui/GlassEngine.kt,
-GlassBar.kt, Liquid.kt). The kit's MIT notice: Permission is hereby granted, free of charge, to any person
+GlassBar.kt, Liquid.kt). 3.0.57: from version 4.0.5 of the kit, written anew for Compose: the menu that grows out of its
+button and goes back into it, with the times and springs measured there (GlassPopup.kt), and the frame of light and the fine
+line round what is open (GlassEngine.kt), which the kit has from github.com/unzoid/liquid-glass (MIT License, © 2026 Glass
+HQ, © 2026 unzoid, © 2026 ktiays (UiUi), © 2025-2026 ktiays (IPR), © 2024-Present ktiays (Respring)). The MIT notice of
+both: Permission is hereby granted, free of charge, to any person
 obtaining a copy of this software and associated documentation files (the "Software"), to deal in the
 Software without restriction, including without limitation the rights to use, copy, modify, merge,
 publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the

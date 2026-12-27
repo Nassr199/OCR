@@ -2,6 +2,7 @@ name: two versions on one machine
 # 3.0.56: the published version and the one to come on the same emulator, one after the other and again: what the machine
 # itself draws otherwise is then told apart from what the app does (GridOnDeviceTest). "[two]" in the commit message, ui-shots
 # only; publishes to the branch mpv-check-results; releases nothing. OLD: a commit with the published version's code and this test.
+# 3.0.57: «[start]»: how the two of them start (tools/start.sh).
 on:
   push:
     branches: [ui-shots]
@@ -9,9 +10,10 @@ permissions:
   contents: write
 jobs:
   grid:
-    if: contains(github.event.head_commit.message, '[two]')
+    if: contains(github.event.head_commit.message, '[two]') || contains(github.event.head_commit.message, '[start]')
     env:
-      OLD: 62d586245ead1f2a24f6936e7b40c67574404fed
+      OLD: ${{ contains(github.event.head_commit.message, '[start]') && '0e193abd3e252b5e0f85cb33f3a446467e1aaf27' || '62d586245ead1f2a24f6936e7b40c67574404fed' }}
+      WHAT: ${{ contains(github.event.head_commit.message, '[start]') && 'start' || 'two' }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -56,7 +58,7 @@ jobs:
           disable-animations: false
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash tools/two.sh
+          script: bash tools/$WHAT.sh
       - name: Publish
         if: always()
         run: |

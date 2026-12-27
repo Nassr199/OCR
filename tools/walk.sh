@@ -44,6 +44,11 @@ find() { # brought to the middle of the screen, then touched
   tap "$1" "${2:-3}"
 }
 up() { adb shell input swipe 540 800 540 1700 300; sleep 2; }
+above() { # further up the page (how far the swipes before went is not the same every time), then touched
+  local p y k
+  for k in 1 2 3 4 5 6; do p=$(at "$1"); y=${p#* }; [ -n "$p" ] && [ "$y" -gt 130 ] && break; up; done
+  tap "$1" "${2:-3}"
+}
 shot() {
   adb exec-out screencap -p > "walk/$1.png"
   say "$1: in front $(adb shell dumpsys activity activities | grep -a -m1 topResumedActivity | grep -ao 'com[^ ]*' | head -1), the app's process $(adb shell pidof $P)"
@@ -55,12 +60,15 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb push films/clip_subs.mp4 /sdcard/Movies/clip_subs.mp4 | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
-sleep 25; screen
+# the phone's own list of films is behind at times: its picker is not opened before the film is in it
+for k in $(seq 1 40); do adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -q clip_subs && break; sleep 6; done
+say "the film in the phone's list after $k looks"
+sleep 15; screen
 APK=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$APK"; adb install "$APK" | tail -1
 
 for k in 1 2 3 4; do begin; sleep 20; [ -n "$(at "=لاحقًا")" ] && break; say "started again ($k)"; done
 shot 01_new; tap "=لاحقًا" 6; shot 02_first_page
-find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8; shot 03_film
+find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8 15; shot 03_film
 find "=منطقة الترجمة" 1; shot 04_region_at_once; sleep 9; shot 05_region
 p=$(at "الوقت في الفيديو")
 if [ -n "$p" ]; then
@@ -68,7 +76,7 @@ if [ -n "$p" ]; then
 else say "NOT THERE: the time of the film"; fi
 tap "=تم" 4
 
-find "=حفظ الصور فقط" 3; up; up; tap "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
+find "=حفظ الصور فقط" 3; up; above "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
 # (folded, the bar opens at the first touch and acts at the second)
 up; tap "=استخراج" 4; [ -n "$(at "=Allow")" ] || tap "=استخراج" 4; tap "=Allow" 4; shot 09_pictures
 for k in $(seq 1 14); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ "$k" -gt 3 ] && [ "$n" = "${was:-x}" ] && [ "$n" -gt 0 ] && break; was=$n; done

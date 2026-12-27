@@ -38,6 +38,7 @@ jobs:
         run: |
           set -o pipefail
           export LD_LIBRARY_PATH="$PWD/native/rust/target/release"
+          export HSOCR_SIZES=1
           ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" 2>&1 | tee shots.log
 
       - name: Publish (branch ui-shots-results)
@@ -45,6 +46,7 @@ jobs:
         run: |
           mkdir -p /tmp/out
           cp app/build/shots/*.png /tmp/out/ 2>/dev/null || true
+          cp app/build/shots/*.txt /tmp/out/ 2>/dev/null || true
           grep -E "^e: |error:|FAILED|Exception|Caused by|What went wrong" -A3 shots.log | head -300 > /tmp/out/errors.txt || true
           tail -120 shots.log > /tmp/out/tail.txt || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do [ -f "$f" ] && cp "$f" /tmp/out/; done

@@ -26,8 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.TextEnc
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,22 +81,26 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
     }
     val missing = remember(ed.saveEnc, ed.cues.toList(), ed.format) { ed.unmappable() }
 
-    Column(Modifier.fillMaxSize().padding(start = chrome.start)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = chrome.top + 4.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            Column(Modifier.weight(1f)) {
-                Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("${Words.file(ed.name + ed.format.ext)} • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+    Headed(
+        Modifier.fillMaxSize().padding(start = chrome.start),
+        head = {
+            Row(
+                Modifier.fillMaxWidth().padding(top = chrome.top + 4.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                Column(Modifier.weight(1f)) {
+                    Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Hint("${Words.file(ed.name + ed.format.ext)} • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+                }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    ) { room ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), list,
-                contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(room) { list.gone() }, list,
+                contentPadding = remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom) }
             ) {
                 item(key = "read") {
                     SectionCard("قُرئ الملف بـ", "📖", cardPad) {
@@ -108,8 +111,8 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                 item(key = "save") {
                     SectionCard("ترميز الحفظ", "💾", cardPad, subtitle = "الترميز الذي يُكتب به الملف عند الحفظ") {
                         val options = buildList {
-                            add(ChoiceItem(TextEnc.Utf8WithBom, TextEnc.Utf8WithBom.title, "المعتمد اليوم: يقرؤه أندرويد وويندوز والمشغّلات الحديثة"))
-                            add(ChoiceItem(TextEnc.Utf8WithoutBom, TextEnc.Utf8WithoutBom.title, "UTF-8 بلا علامة في أوله، لأدوات ومواقع لا تريدها"))
+                            add(ChoiceItem(TextEnc.Utf8WithBom, TextEnc.Utf8WithBom.title, "الموصى به: يدعمه أندرويد وويندوز والمشغّلات الحديثة"))
+                            add(ChoiceItem(TextEnc.Utf8WithoutBom, TextEnc.Utf8WithoutBom.title, "بدون علامة BOM في بداية الملف، للأدوات والمواقع التي لا تدعمها"))
                             if (read != null && !read.isUtf8) add(ChoiceItem(read, read.title, "ترميز الملف الأصلي، لبرامج قديمة لا تقرأ UTF-8"))
                             val s = ed.saveEnc
                             if (!s.isUtf8 && s != read) add(ChoiceItem(s, s.title, "⁦${s.javaName}⁩"))
@@ -118,12 +121,12 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                         if (missing > 0) {
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                "$missing حرف في الترجمة لا يحمله هذا الترميز وسيُكتب «?». UTF-8 يحمل كل الحروف.",
+                                "حروف لا يدعمها هذا الترميز: $missing، وستُحفظ «?». يدعم UTF-8 كل الحروف.",
                                 color = scheme.error, fontSize = 13.sp, lineHeight = 18.sp
                             )
                         }
                         Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = { otherSave = !otherSave }) { Text(if (otherSave) "إخفاء الترميزات" else "ترميز آخر…") }
+                        TextButton(onClick = { otherSave = !otherSave }) { Label(if (otherSave) "إخفاء الترميزات" else "ترميز آخر…") }
                         if (otherSave) {
                             EncodingList(ed.saveEnc, includeUtf8 = false) { ed.saveIn(it); vm.message = "يُحفظ ${it.title} عند الحفظ" }
                         }
@@ -131,7 +134,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                     }
                 }
                 item(key = "manual") {
-                    SectionCard("قراءة بترميز مختار يدويًا", "🔤", cardPad, subtitle = "إن ظهرت حروف الملف طلاسم") {
+                    SectionCard("إعادة فتح الملف بترميز آخر", "🔤", cardPad, subtitle = "إذا ظهرت حروف الملف غير مفهومة") {
                         if (!ed.canReread) {
                             Hint("للملفات المفتوحة من الجهاز: هذه الترجمة لم تُقرأ من ملف (أو كتبها التطبيق UTF-8).")
                         } else {
@@ -163,7 +166,7 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
                                 onClick = { if (ed.dirty) confirmReread = true else reread(vm, pick) },
                                 material = GlassMaterial.Tinted,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text("قراءة الملف بهذا الترميز") }
+                            ) { Label("إعادة فتح الملف بهذا الترميز") }
                         }
                     }
                 }
@@ -174,8 +177,8 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
     if (confirmReread) {
         LiquidDialog(
             onDismissRequest = { confirmReread = false },
-            title = swashTitle("قراءة الملف من جديد"),
-            description = "يُقرأ «${ed.fileName}» من جديد بـ «${pick.title}»، وتضيع التعديلات منذ فتحه كما عند فتحه مرة أخرى.",
+            title = swashTitle("إعادة فتح الملف؟"),
+            description = "يُعاد فتح «${ed.fileName}» بترميز «${pick.title}»، وتُفقد التعديلات التي أُجريت منذ فتحه.",
             actions = listOf(
                 LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirmReread = false },
                 LiquidDialogAction("قراءة", DialogActionStyle.Destructive) { confirmReread = false; reread(vm, pick) }
@@ -195,7 +198,7 @@ private fun reread(vm: MainViewModel, enc: TextEnc) {
  * first in view.
  */
 @Composable
-private fun EncodingList(selected: TextEnc, includeUtf8: Boolean, onPick: (TextEnc) -> Unit) {
+internal fun EncodingList(selected: TextEnc, includeUtf8: Boolean, high: androidx.compose.ui.unit.Dp = 260.dp, onPick: (TextEnc) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val all = remember(includeUtf8) { TextEnc.all.filter { includeUtf8 || !it.isUtf8 } }
@@ -222,7 +225,7 @@ private fun EncodingList(selected: TextEnc, includeUtf8: Boolean, onPick: (TextE
     LazyColumn(
         Modifier
             .fillMaxWidth()
-            .heightIn(max = 260.dp)
+            .heightIn(max = high)
             .clip(RoundedCornerShape(16.dp))
             .background(scheme.surfaceContainerHighest.copy(alpha = 0.5f)),
         state = state,

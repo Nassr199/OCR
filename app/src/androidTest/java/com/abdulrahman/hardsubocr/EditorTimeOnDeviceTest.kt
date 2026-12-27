@@ -113,6 +113,15 @@ class EditorTimeOnDeviceTest {
 
     /** Where on the screen the bar has the film's [at] (0…1): on its line, at the foot of the time's place. */
     private fun bar(): Rect = place("الوقت في الفيديو") ?: throw AssertionError("no bar")
+    /** Where on the screen the film is now, on its line. (3.0.57: the clock and the film's length stand beside the line, in the same place.) */
+    private fun here(): Float { var x = 0f; inst.runOnMainSync { x = hand.x() }; return bar().left + x }
+    /** How the hand has the line laid out: from where in the time's place, and how long. */
+    private fun line(): String {
+        fun f(n: String) = TimeHand::class.java.getDeclaredField(n).run { isAccessible = true; getFloat(hand) }
+        var t = ""
+        inst.runOnMainSync { t = String.format(Locale.US, "%.2f s, x %.1f; the line from %.1f, %.1f long; the film %.3f s", hand.now / 1e6, hand.x(), f("wholeAt"), f("wholeWide"), hand.length / 1e6) }
+        return t
+    }
 
     @Test fun under_a_finger() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
@@ -124,31 +133,33 @@ class EditorTimeOnDeviceTest {
             val d = act.resources.displayMetrics.density
             val b = bar()
             val y = b.bottom - 12 * d
-            fun xOf(part: Float) = b.left + 9 * d + (b.width - 18 * d) * part
             val length = hand.length / 1e6
-            say(String.format(Locale.US, "the film is %.2f s, a frame of it %d us; the bar %.0f x %.0f px", length, hand.frame, b.width, b.height))
-            inst.runOnMainSync { hand.goTo(12_000_000) }; Thread.sleep(2_500)
+            say(String.format(Locale.US, "the film is %.2f s, a frame of it %d us; its place %.0f x %.0f px", length, hand.frame, b.width, b.height))
+            for (to in longArrayOf(0, hand.length / 2, hand.length, 12_000_000)) { inst.runOnMainSync { hand.goTo(to) }; wait(6_000) { !hand.busy }; Thread.sleep(1_200); say("at " + line()) }
 
             // 1) on its way over the whole film, with a halt longer than any long press, twelve times
             var opened = 0
             for (k in 0 until 12) {
-                val from = 12f / length.toFloat()
                 val t = SystemClock.uptimeMillis()
-                var x = xOf(from)
+                var x = here()
                 send(MotionEvent.ACTION_DOWN, t, x, y)
                 var any = false
                 fun go(steps: Int, by: Float) = repeat(steps) { x += by * d; send(MotionEvent.ACTION_MOVE, t, x, y); Thread.sleep(8); any = any || hand.fine }
                 go(5, 4f)
                 val halt = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - halt < 200 + k * 90) { Thread.sleep(8); any = any || hand.fine }
                 go(12, 5f)
-                val far = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - far < 500) { Thread.sleep(8); any = any || hand.fine }
+                // (a finger that rests is still told of: with nothing after its last way Android leaves it where it would have been 8 ms on)
+                val far = SystemClock.uptimeMillis(); var j = 0
+                while (SystemClock.uptimeMillis() - far < 500) { send(MotionEvent.ACTION_MOVE, t, x + (if (j++ % 2 == 0) 0.4f else 0f), y); Thread.sleep(8); any = any || hand.fine }
+                repeat(4) { send(MotionEvent.ACTION_MOVE, t, x, y); Thread.sleep(16) }; Thread.sleep(80)
                 val at = hand.now
+                val stands = here()
+                if (k == 0) say("under the finger " + line())
                 send(MotionEvent.ACTION_UP, t, x, y)
                 wait(6_000) { !hand.busy }
                 if (any) opened++
-                val want = 12.0 + 80 * d / (b.width - 18 * d) * length
-                if (k == 0) say(String.format(Locale.US, "over the whole film: 80 dp on from 12 s, let go at %.2f s (%.2f by the finger); the player then at %.2f", at / 1e6, want, hand.now / 1e6))
-                assertEquals("the playhead under the finger", want, at / 1e6, 0.7)
+                if (k == 0) say(String.format(Locale.US, "over the whole film: 80 dp on from 12 s, let go at %.2f s, the playhead at %.1f px and the finger at %.1f; the player then at %.2f", at / 1e6, stands, x, hand.now / 1e6))
+                assertEquals("the playhead under the finger", x, stands, 1.5f * d)
                 assertEquals("the player there", at / 1e6, hand.now / 1e6, 0.06)
                 inst.runOnMainSync { hand.goTo(12_000_000) }; Thread.sleep(700)
             }
@@ -156,7 +167,7 @@ class EditorTimeOnDeviceTest {
             assertEquals(0, opened)
 
             // 2) held where it is: the few seconds, frame by frame
-            var x = xOf(hand.now / 1e6f / length.toFloat())
+            var x = here()
             val at0 = hand.now
             var t = SystemClock.uptimeMillis()
             send(MotionEvent.ACTION_DOWN, t, x, y)
@@ -247,7 +258,7 @@ class EditorTimeOnDeviceTest {
                     Thread.sleep(2_500); shot("$name$side")
                     send(MotionEvent.ACTION_UP, t, x + 54 * d, y); Thread.sleep(5_000)
                 }
-                bar().let { b -> held("film_open", b.left + 9 * d + (b.width - 18 * d) * hand.now / hand.length, b.bottom - 12 * d) }
+                bar().let { b -> held("film_open", here(), b.bottom - 12 * d) }
                 inst.runOnMainSync { vm.editor.selected = 6 }; Thread.sleep(4_000); shot("film_line$side")
                 inst.runOnMainSync { vm.editor.selected = null; vm.editor.fullscreen = true }; Thread.sleep(9_000); shot("film_whole$side")
                 bar().let { b -> held("film_whole_open", b.left + b.width * 0.42f, b.bottom - 12 * d) }

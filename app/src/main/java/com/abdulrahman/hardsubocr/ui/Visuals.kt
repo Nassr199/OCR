@@ -102,6 +102,9 @@ object AppIcons {
     )
 
     /** A line with a plus: insert a cue after this one. */
+    /** One line made two of a like length; and two made one. */
+    val TwoLines: ImageVector = icon("two_lines", "M4,7.5h16v2H4zM4,14.5h16v2H4z")
+    val OneLine: ImageVector = icon("one_line", "M3,11h18v2H3zM11,3h2v3h2.5L12,9.5 8.5,6H11zM13,21h-2v-3H8.5L12,14.5 15.5,18H13z")
     val Insert: ImageVector = icon(
         "insert",
         "M14,10H3v2h11V10zM14,6H3v2h11V6zM18,14v-4h-2v4h-4v2h4v4h2v-4h4v-2H18zM3,16h7v-2H3V16z"

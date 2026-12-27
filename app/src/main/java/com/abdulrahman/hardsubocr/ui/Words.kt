@@ -26,6 +26,9 @@ internal object Words {
     /** After «من» and the like. */
     fun ofLines(n: Int) = if (n == 2) "سطرين" else lines(n)
     fun pictures(n: Int) = if (n == 0) "بلا صور" else count(n, "صورة واحدة", "صورتان", "صور", "صورة", "صورة")
+    /** After «في» and the like, or as what is done: «قراءة 5 صور». */
+    fun ofPictures(n: Int) = count(n, "صورة واحدة", "صورتين", "صور", "صورة", "صورة")
+    fun ofPoints(n: Int) = count(n, "نقطة واحدة", "نقطتين", "نقاط", "نقطة", "نقطة")
     fun parts(n: Int) = count(n, "جزء واحد", "جزآن", "أجزاء", "جزءًا", "جزء")
 
     /** A part of a sentence that keeps its own direction: a name, a code, whatever it begins with. */

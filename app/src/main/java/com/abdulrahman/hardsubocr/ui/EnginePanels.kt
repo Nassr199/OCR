@@ -14,15 +14,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,14 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -73,6 +66,7 @@ import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
 import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 fun engineName(e: EngineKind) = when (e) {
@@ -173,7 +167,7 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         testable = true
     )
     Spacer(Modifier.height(12.dp))
-    Text("نوع الكشف", style = MaterialTheme.typography.labelLarge)
+    Label("نوع الكشف", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
         listOf(true to "نص كامل", false to "نص متفرق"),
@@ -186,7 +180,7 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         Modifier.padding(top = 6.dp, start = 4.dp)
     )
     Spacer(Modifier.height(12.dp))
-    Text("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
+    Label("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
     Spacer(Modifier.height(6.dp))
     Segmented(
         listOf(VisionEngine.NEWEST to "الأحدث", "" to "المستقر"),
@@ -321,12 +315,12 @@ private fun KeyPanel(
                 Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("مفتاح محفوظ ومشفّر", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                    Label("مفتاح محفوظ ومشفّر", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         Text(masked(saved), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                TextButton(onClick = { editing = true }, enabled = enabled) { Text("تغيير") }
+                TextButton(onClick = { editing = true }, enabled = enabled) { Label("تغيير") }
                 IconButton(onClick = { confirmDelete = true }, enabled = enabled) {
                     Icon(Icons.Filled.Delete, "حذف المفتاح", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -371,7 +365,7 @@ private fun KeyPanel(
                         minHeight = 42.dp,
                         modifier = Modifier.weight(1f)
                     ) { IconText(AppIcons.Save, "حفظ") }
-                    if (saved.isNotBlank()) TextButton(onClick = { vm.setKey(e, saved); editing = false }) { Text("إلغاء") }
+                    if (saved.isNotBlank()) TextButton(onClick = { vm.setKey(e, saved); editing = false }) { Label("إلغاء") }
                 }
             }
         }
@@ -380,7 +374,7 @@ private fun KeyPanel(
     if (testable && saved.isNotBlank()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
             TextButton(onClick = { vm.testKey() }, enabled = enabled && !vm.keyTesting) {
-                if (vm.keyTesting) Text("جارٍ الاختبار…") else IconText(AppIcons.Done, "اختبار المفتاح")
+                if (vm.keyTesting) Label("جارٍ الاختبار…") else IconText(AppIcons.Done, "اختبار المفتاح")
             }
             if (vm.keyTesting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         }
@@ -413,7 +407,7 @@ private fun KeyPanel(
                     Hint(s, Modifier.weight(1f))
                 }
             }
-            TextButton(onClick = { runCatching { uri.openUri(linkUrl) } }) { Text("↗ $linkLabel") }
+            TextButton(onClick = { runCatching { uri.openUri(linkUrl) } }) { Label("↗ $linkLabel") }
         }
     }
 
@@ -453,7 +447,7 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
             if (vm.loadingModels) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
             TextButton(onClick = { vm.fetchModels() }, enabled = enabled && !vm.loadingModels) {
                 Icon(Icons.Filled.Refresh, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp))
-                Text(swashTitle("تحديث من حسابك"), style = MaterialTheme.typography.labelLarge)
+                Label("تحديث من حسابك", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -470,16 +464,16 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(chosen?.name ?: selected, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(chosen?.name ?: selected, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val note = chosen?.note ?: if (selected in extras) "من نماذج حسابك" else "اسم أُدخل يدويًا"
                 Hint(note, maxLines = 2)
                 if (chosen == null || chosen.id != chosen.name) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(selected, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                        Text(selected, fontSize = 11.sp, lineHeight = 15.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            TextButton(onClick = { open = !open }, enabled = enabled) { Text(if (open) "إغلاق" else "تغيير") }
+            TextButton(onClick = { open = !open }, enabled = enabled) { Label(if (open) "إغلاق" else "تغيير") }
         }
     }
 
@@ -503,7 +497,7 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
 
             if (extras.isNotEmpty()) {
                 TextButton(onClick = { showExtras = !showExtras }) {
-                    Text((if (showExtras) "▾ " else "▸ ") + "نماذج أخرى في حسابك (${extras.size})")
+                    Label((if (showExtras) "▾ " else "▸ ") + "نماذج أخرى في حسابك (${extras.size})")
                 }
                 AnimatedVisibility(
                     visible = showExtras,
@@ -520,12 +514,12 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                         }
                         val shown = extras.filter { filter.isBlank() || it.contains(filter.trim(), ignoreCase = true) }
                         for (id in shown.take(60)) ModelRow(id, id, null, id == selected, enabled) { choose(id) }
-                        if (shown.size > 60) Hint("و${shown.size - 60} نموذجًا آخر — اكتب جزءًا من الاسم للبحث", Modifier.padding(start = 8.dp))
+                        if (shown.size > 60) Hint("و" + Words.count(shown.size - 60, "نموذج آخر", "نموذجان آخران", "نماذج أخرى", "نموذجًا آخر", "نموذج آخر") + " — اكتب جزءًا من الاسم للبحث", Modifier.padding(start = 8.dp))
                     }
                 }
             }
 
-            TextButton(onClick = { custom = !custom }) { Text((if (custom) "▾ " else "▸ ") + "كتابة اسم نموذج") }
+            TextButton(onClick = { custom = !custom }) { Label((if (custom) "▾ " else "▸ ") + "كتابة اسم نموذج") }
             AnimatedVisibility(
                 visible = custom,
                 enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
@@ -563,11 +557,11 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
     ) {
         RadioButton(selected = selected, onClick = onClick, enabled = enabled)
         Column(Modifier.weight(1f)) {
-            Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note != null) Hint(note, maxLines = 2)
             if (id != name) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(id, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                    Text(id, fontSize = 11.sp, lineHeight = 15.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -621,7 +615,7 @@ internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onC
                 minHeight = 48.dp,
                 shapeRadius = 14.dp,
                 modifier = Modifier.weight(1f)
-            ) { Text("لصق") }
+            ) { Label("لصق") }
             LiquidButton(
                 onClick = save,
                 enabled = key.isNotBlank(),
@@ -629,11 +623,11 @@ internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onC
                 minHeight = 48.dp,
                 shapeRadius = 14.dp,
                 modifier = Modifier.weight(1f)
-            ) { Text("حفظ", fontWeight = FontWeight.Bold) }
+            ) { Label("حفظ", fontWeight = FontWeight.Bold) }
         }
         RowSpaced {
-            TextButton(onClick = onGuide, modifier = Modifier.weight(1f)) { Text("طريقة الحصول عليه") }
-            TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("إلغاء") }
+            TextButton(onClick = onGuide, modifier = Modifier.weight(1f)) { Label("طريقة الحصول عليه") }
+            TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Label("إلغاء") }
         }
     }
 }

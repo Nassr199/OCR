@@ -157,12 +157,7 @@ class ScreenShots {
                         true
                     }
                     // the phone's text size (Settings → Display → Font size) as Compose sees it
-                    val d = androidx.compose.ui.platform.LocalDensity.current
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale * fontScale)
-                    ) {
-                        Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {})
-                    }
+                    AsSeen(fontScale) { Shell(vm, tab, onTab = {}, onOpenRoi = {}, onOpenEditor = {}) }
                 }
             }
         }
@@ -182,10 +177,77 @@ class ScreenShots {
         val dir = File("build/shots").apply { mkdirs() }
         val whole = if (bars) barsOn(bmp) else bmp
         FileOutputStream(File(dir, "$name.png")).use { whole.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        everySize(name)
         JobManager.preview(JobState.Idle)
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.SYSTEM
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = false
+    }
+
+    // ------------------------------------------------------------------ 3.0.57: no word cut, whatever the phone's display and text size
+
+    /** How wide (dp) the screen is said to be, and the phone's text size: null as the test's own screen is. */
+    private val size = androidx.compose.runtime.mutableStateOf<Pair<Int, Float>?>(null)
+
+    /** [content] as a phone with another display size and text size lays it out: the same pixels, fewer or more dp. */
+    @androidx.compose.runtime.Composable
+    private fun AsSeen(fontScale: Float, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val c = androidx.compose.ui.platform.LocalConfiguration.current
+        val s = size.value
+        val density = if (s == null) d.density else c.screenWidthDp * d.density / s.first
+        val config = androidx.compose.runtime.remember(s, c) {
+            if (s == null) c else android.content.res.Configuration(c).apply {
+                val k = s.first.toFloat() / c.screenWidthDp
+                screenWidthDp = s.first; screenHeightDp = (c.screenHeightDp * k).toInt(); smallestScreenWidthDp = (c.smallestScreenWidthDp * k).toInt()
+            }
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density, d.fontScale * fontScale * (s?.second ?: 1f)),
+            androidx.compose.ui.platform.LocalConfiguration provides config
+        ) { content() }
+    }
+
+    /**
+     * What is written on the screen and not seen whole: cut at its end or its foot, or a word of it broken over two lines. Names of
+     * files are cut by design; they have a point in them, or a digit.
+     */
+    private fun cut(at: String) {
+        val out = File("build/shots/cut.txt")
+        val nodes = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false)
+        for (n in nodes) {
+            if (androidx.compose.ui.semantics.SemanticsProperties.EditableText in n.config) continue
+            val all = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+            n.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(all)
+            for (r in all) {
+                val t = r.layoutInput.text.text
+                if (t.isBlank()) continue
+                val broken = (0 until r.lineCount - 1).any { val e = r.getLineEnd(it, visibleEnd = false); e in 1 until t.length && t[e - 1].isLetter() && t[e].isLetter() }
+                val m = r.multiParagraph
+                val short = m.didExceedMaxLines || (0 until r.lineCount).any { r.isLineEllipsized(it) || r.getLineRight(it) - r.getLineLeft(it) > r.size.width + 1.5f } || m.height > r.size.height + 2f || r.size.width > n.size.width + 1
+                if (broken || short) out.appendText("${if (broken) "BROKEN" else "CUT"}\t$at\t${t.replace('\n', '⏎')}\t${r.size.width}/${n.size.width}\t${"%.1f".format(r.layoutInput.style.fontSize.value)}\n")
+            }
+        }
+    }
+
+    /** The same screen laid out as phones of other display sizes and text sizes would, and what is cut on each told in cut.txt. */
+    private fun everySize(name: String) {
+        cut("$name@own")
+        if (System.getProperty("hsocr.sizes") != "1") return
+        val c = rule.activity.resources.configuration
+        val wide = c.screenWidthDp
+        val sizes = when {
+            wide < 500 -> listOf(320 to 1f, 360 to 1f, 384 to 1f, 405 to 1f, 405 to 1.15f, 393 to 1.3f, 411 to 1.5f, 477 to 1f)
+            wide < 1000 -> listOf(720 to 1f, 800 to 1f, 834 to 1.15f, 891 to 1.3f, 1040 to 1f)
+            else -> listOf(1024 to 1f, 1280 to 1.3f)
+        }
+        for (s in sizes) {
+            rule.runOnUiThread { size.value = s }
+            rule.mainClock.advanceTimeBy(600)
+            rule.waitForIdle()
+            cut("$name@${s.first}×${s.second}")
+        }
+        rule.runOnUiThread { size.value = null }
     }
 
     // ------------------------------------------------------------------ 3.0.55: under the phone's own bars
@@ -240,6 +302,16 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_114_extract_scrolled() = shot("phone_114_extract_scrolled", Tab.EXTRACT, bars = true) { push(150) }
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_51_extract_scrolled() = shot("land_51_extract_scrolled", Tab.EXTRACT, look = graphiteLight, bars = true) { push(90, 0.2f); push(90, 0.66f) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_115_editor_scrolled() = shot("phone_115_editor_scrolled", Tab.EDITOR, look = graphiteLight, bars = true, setup = { openEditor(it, null) }) { push(120) }
+
+    // 3.0.57: every page goes on to the top of the screen, upright and on its side
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_116_editor_start_scrolled() = shot("phone_116_editor_start_scrolled", Tab.EDITOR, bars = true) { push(210) }
+    /** The clock over the brightest thing there is, a tinted button: dark, and light. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_118_clock_over_a_button() = shot("phone_118_clock_over_a_button", Tab.EDITOR, bars = true) { push(243) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_118b_clock_over_a_button_light() = shot("phone_118b_clock_over_a_button_light", Tab.EDITOR, look = graphiteLight, bars = true) { push(243) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_117_editor_dark_scrolled() = shot("phone_117_editor_dark_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, null) }) { push(170) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_52_editor_scrolled() = shot("land_52_editor_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, 3) }) { push(110, 0.72f) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_53_editor_start_scrolled() = shot("land_53_editor_start_scrolled", Tab.EDITOR, bars = true) { push(110, 0.2f); push(110, 0.66f) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_64_editor_scrolled() = shot("tablet_64_editor_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, 3) }) { push(90, 0.72f) }
 
     // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
 
@@ -303,7 +375,7 @@ class ScreenShots {
     // ------------------------------------------------------------------ 3.0.36: the editor's menus, find & replace, direction, sync
 
     private fun openMenu() {
-        rule.onNodeWithContentDescription("المزيد").performClick()
+        rule.onNodeWithContentDescription("الأدوات").performClick()
         rule.mainClock.advanceTimeBy(800)
     }
 
@@ -330,9 +402,76 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_57_editor_sync() =
         shot("phone_57_editor_sync", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("ضبط التوقيت").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
+            tool("إزاحة التوقيت")
+            tool("السرعة والمدة")
         }
+
+    // 3.0.57: the tools in the glass their button grows into
+    private fun tool(name: String) { rule.onAllNodesWithText(name).onLast().performClick(); rule.mainClock.advanceTimeBy(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_130_tools_shift() = shot("phone_130_tools_shift", Tab.EDITOR, setup = { openEditor(it, null) }, bars = true) { openMenu(); tool("إزاحة التوقيت"); rule.onNodeWithText("تأخير").performClick() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_131_tools_light() = shot("phone_131_tools_light", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 1) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_132_tools_encodings() = shot("phone_132_tools_encodings", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }, bars = true) { openMenu(); tool("الترميز"); tool("ترميز آخر") }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_133_tools_small() = shot("phone_133_tools_small", Tab.EDITOR, setup = { openEditor(it, null) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_tools() = shot("land_30_tools", Tab.EDITOR, setup = { openEditor(it, 3) }, bars = true) { openMenu() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_31_tools_shift() = shot("land_31_tools_shift", Tab.EDITOR, setup = { openEditor(it, 3) }, bars = true) { openMenu(); tool("إزاحة التوقيت") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_33_tools_encoding() = shot("land_33_tools_encoding", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 3) }, bars = true) { openMenu(); tool("الترميز") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_60_tools() = shot("tablet_60_tools", Tab.EDITOR, setup = { openEditor(it, 1) }) { openMenu() }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_61_tools_direction() = shot("tablet_61_tools_direction", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 1) }) { rule.onAllNodesWithText("اتجاه النص").onFirst().performClick(); rule.mainClock.advanceTimeBy(1_200) }
+    /** From the finger's touch on the dots to the panel at rest, every other frame of a 60 Hz screen; and back. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_134_tools_opening() = shot("phone_134_tools_opening", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        filmstrip("phone_134_strip_open", 14, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("phone_135_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+    }
+
+    /** From the menu into a small tool and back: the glass goes over to its new size while what is on it changes. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_138_small_tool() = shot("phone_138_small_tool", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }) {
+        openMenu()
+        filmstrip("phone_138_strip_a_in", 14, 48) { rule.onAllNodesWithText("إزاحة التوقيت").onLast().performClick() }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("phone_138_strip_b_back", 14, 48) { rule.onNodeWithContentDescription("رجوع").performClick() }
+    }
+
+    /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {
+        filmstrip("land_35_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("land_36_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+    }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_62_tools_opening() = shot("tablet_62_tools_opening", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+        filmstrip("tablet_62_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(1_200)
+        filmstrip("tablet_63_strip_row", 12, 32) { rule.onAllNodesWithText("إزاحة التوقيت").onFirst().performTouchInput { down(center); advanceEventTime(60); up() } }
+    }
+
+    // ------------------------------------------------------------------ 3.0.57: from line to line
+
+    private fun arrow(next: Boolean) = rule.onNodeWithContentDescription(if (next) "السطر التالي" else "السطر السابق")
+    /** A line opened out of its card, gone from line to line and shut again, frame by frame. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_136_line_to_line() = shot("phone_136_line_to_line", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        filmstrip("phone_136_strip_a_open", 11, 32) { rule.onNodeWithText("Kurbanoğlu").performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_b_next", 11, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_c_back", 11, 32) { arrow(false).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_136_strip_d_shut", 11, 32) { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }
+    }
+    /** The open line in the middle of the screen, with cards over it and under it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_137_line_to_line_midway() = shot("phone_137_line_to_line_midway", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 2) }) {
+        rule.onNodeWithContentDescription("السطر 3 من 8").performTouchInput { swipe(center, center.copy(y = center.y + 420f), 300) }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_137_strip_a_next", 11, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_137_strip_b_back", 11, 32) { arrow(false).performClick() }
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_34_line_to_line() = shot("land_34_line_to_line", Tab.EDITOR, setup = { openEditor(it, 3) }) {
+        filmstrip("land_34_strip_a_next", 9, 32) { arrow(true).performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("land_34_strip_b_back", 9, 32) { arrow(false).performClick() }
+    }
 
     /** 3.0.55: a page of the editor's tools scrolled part of the way: it fades under its title, and is not cut along a line. */
     private fun drawnUp(by: Float = 0.17f) {
@@ -342,15 +481,15 @@ class ScreenShots {
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_57b_editor_sync_scrolled() =
         shot("phone_57b_editor_sync_scrolled", Tab.EDITOR, setup = { openEditor(it, 1) }) {
             openMenu()
-            rule.onNodeWithText("ضبط التوقيت").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
+            tool("إزاحة التوقيت")
+            tool("السرعة والمدة")
             rule.onNodeWithText("الإزاحة").performClick()
             rule.mainClock.advanceTimeBy(1_000)
             drawnUp()
         }
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xxhdpi") fun phone_40b_multiple_replace_scrolled() =
         shot("phone_40b_multiple_replace_scrolled", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -518,7 +657,7 @@ class ScreenShots {
     /** Multiple replace: the rules. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_39_multiple_replace_rules() =
         shot("phone_39_multiple_replace_rules", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -527,7 +666,7 @@ class ScreenShots {
     /** Multiple replace: what the rules do, line by line. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_40_multiple_replace_preview() =
         shot("phone_40_multiple_replace_preview", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onNodeWithText("استبدال متعدد").performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -537,7 +676,7 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12_multiple_replace() =
         shot("tablet_12_multiple_replace", Tab.EDITOR, setup = { openReplaceSample(it) }) {
-            rule.onNode(androidx.compose.ui.test.hasContentDescription("المزيد")).performClick()
+            rule.onNodeWithContentDescription("الأدوات").performClick()
             rule.mainClock.advanceTimeBy(500)
             rule.onAllNodesWithText("استبدال متعدد").onFirst().performClick()
             rule.mainClock.advanceTimeBy(1_500)
@@ -589,9 +728,9 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_62_editor_encoding_manual() =
         shot("phone_62_editor_encoding_manual", Tab.EDITOR, setup = { it.editor.openBytesForTest("ترجمة قديمة.srt", oldArabic) }) {
             openMenu()
-            rule.onNodeWithText("الترميز").performClick()
-            rule.mainClock.advanceTimeBy(1_200)
-            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("قراءة الملف بهذا الترميز"))
+            tool("الترميز")
+            tool("إعادة فتح الملف بترميز آخر")
+            rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("إعادة فتح الملف بهذا الترميز"))
             rule.mainClock.advanceTimeBy(800)
         }
 
@@ -859,6 +998,14 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_123_film_time_open_light() = filmShot("phone_123_film_time_open_light", select = 283) { heldOpen(it) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_124_film_on_its_way() = filmShot("phone_124_film_on_its_way") { fingerOnBar(0.31f); rule.mainClock.advanceTimeByFrame(); fingerBy(14f, 9); repeat(12) { rule.mainClock.advanceTimeByFrame() } }
     @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_125_film_small() = filmShot("phone_125_film_small", select = 283)
+    // 3.0.57: the speeds, out of their button
+    private fun speeds() { rule.onNode(androidx.compose.ui.test.hasContentDescription("سرعة التشغيل", substring = true)).performClick(); rule.mainClock.advanceTimeBy(900) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_128_film_speeds() = filmShot("phone_128_film_speeds", select = 283) { speeds() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_25_film_speeds() = filmShot("land_25_film_speeds", full = true) { speeds() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_129_speeds_opening() = filmShot("phone_129_speeds_opening") {
+        filmstrip("phone_129_strip_open", 12, 32) { rule.onNode(androidx.compose.ui.test.hasContentDescription("سرعة التشغيل", substring = true)).performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.autoAdvance = false
+    }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_20_film() = filmShot("land_20_film", select = 283)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_21_film_time_open() = filmShot("land_21_film_time_open") { heldOpen(it) }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_22_film_whole_screen() = filmShot("land_22_film_whole_screen", full = true)
@@ -942,6 +1089,7 @@ class ScreenShots {
         }
         val dir = File("build/shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        cut("$name@own")
     }
 
     /** The region screen: picture with grips, the edges in numbers, presets, the timeline strip and steps. */
@@ -994,47 +1142,17 @@ class ScreenShots {
     }
 
     /**
-     * The window drawn by the GPU renderer (Robolectric's native HardwareRenderer), as on a phone: render
-     * nodes and the frosted glass's blur included. (captureToImage waits for a frame Robolectric never
-     * draws; a software canvas cannot draw render nodes.)
+     * The window as the phone's renderer draws it (3.0.57: through PixelCopy, which has Robolectric set the renderer up; asked for by
+     * hand it gave no frame, and every picture was a software canvas's): render nodes and blurs included. The glass's own shader is
+     * the one thing Robolectric cannot apply: the glass here is the plainer one of older phones.
      */
     private fun hardwareShot(view: android.view.View): Bitmap {
-        val w = view.width
-        val h = view.height
-        val node = android.graphics.RenderNode("shot").apply { setPosition(0, 0, w, h) }
-        val c = node.beginRecording()
-        view.draw(c)
-        node.endRecording()
-        val reader = android.media.ImageReader.newInstance(
-            w, h, android.graphics.PixelFormat.RGBA_8888, 1,
-            android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
-        )
-        val renderer = android.graphics.HardwareRenderer()
-        try {
-            renderer.setSurface(reader.surface)
-            renderer.setContentRoot(node)
-            // a frame can be dropped (a ripple's animators starting, say): draw again, up to three times
-            var image: android.media.Image? = null
-            for (attempt in 0 until 3) {
-                renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-                image = reader.acquireNextImage()
-                if (image?.hardwareBuffer != null) break
-                image?.close()
-                image = null
-                org.robolectric.shadows.ShadowLooper.idleMainLooper()
-            }
-            if (image == null) error("no frame from the renderer")
-            try {
-                val hb = image.hardwareBuffer!!
-                val wrapped = Bitmap.wrapHardwareBuffer(hb, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
-                return wrapped.copy(Bitmap.Config.ARGB_8888, false).also { hb.close() }
-            } finally {
-                image.close()
-            }
-        } finally {
-            renderer.destroy()
-            reader.close()
-        }
+        val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        var said = -1
+        android.view.PixelCopy.request(rule.activity.window, b, { said = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        check(said == android.view.PixelCopy.SUCCESS) { "PixelCopy says $said" }
+        return b
     }
 
     // phone held upright (1080 × 2340, dark)
@@ -1074,7 +1192,7 @@ class ScreenShots {
     private val runningLong = JobState.Running(running.progress.copy(title = "مسلسل البئر المظلم الحلقة 1", log = longLog, phase = "المرحلة 2 من 2 · قراءة النصوص بـ Google Lens", retries = 0))
     private val doneLong = JobState.Done(
         outputs = listOf(done.outputs[0].let { JobOutput("مسلسل البئر المظلم الحلقة 1", it.uri, List(1990) { k -> SubEntry(k * 3_000L, k * 3_000L + 2_000, "سطر") }, savedIn = "Videos", folderForSave = null) }),
-        stopped = false, elapsedSec = 231.0, summary = "تم إنشاء 1990 مقطع ترجمة"
+        stopped = false, elapsedSec = 231.0, summary = "تم إنشاء 1,990 مقطع ترجمة"
     )
     private val sandLight = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.SAND
     private fun afterJob(vm: MainViewModel) { vm.lastLog = longLog }
@@ -1414,7 +1532,7 @@ class ScreenShots {
             val at = IntArray(2).also { v.getLocationOnScreen(it) }
             c.save()
             c.translate(at[0].toFloat(), at[1].toFloat())
-            if (v !== main) c.drawColor(0x99000000.toInt())   // the dim behind a dialog
+            if (v !== main) c.drawColor(0x5C000000)   // the dim behind a dialog
             v.draw(c)
             c.restore()
         }

@@ -29,8 +29,8 @@ class LogTextTest {
         val a = row("↻ 0_12_04_310__0_12_06_120: لم يُعِد النموذج نصًا، تُقرأ الصورة مرة أخرى")
         assertEquals(LogText.Kind.AGAIN, a.kind); assertEquals(724_310L, a.at); assertEquals("لم يُعِد النموذج نصًا، تُقرأ الصورة مرة أخرى", a.text)
         // a word on the whole job is a note, whatever its mark
-        assertEquals(LogText.Kind.NOTE, row("○ تم تجاهل 3 صورة بدون توقيت في الاسم").kind)
-        assertEquals("تم تجاهل 3 صورة بدون توقيت في الاسم", row("○ تم تجاهل 3 صورة بدون توقيت في الاسم").text)
+        assertEquals(LogText.Kind.NOTE, row("○ تم تجاهل 3 صور بلا توقيت في الاسم").kind)
+        assertEquals("تم تجاهل 3 صور بلا توقيت في الاسم", row("○ تم تجاهل 3 صور بلا توقيت في الاسم").text)
         // a line that begins with a dash keeps it
         assertEquals("- هوليا", row("✓ 0_12_04_310__0_12_06_120  ←  - هوليا").text)
     }

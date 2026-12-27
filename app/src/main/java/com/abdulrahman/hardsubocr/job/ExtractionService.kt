@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.abdulrahman.hardsubocr.core.Timestamps
+import com.abdulrahman.hardsubocr.ui.Words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,7 +64,7 @@ class ExtractionService : Service() {
                             val text = buildString {
                                 if (p.phase.isNotEmpty()) append(p.phase).append('\n')
                                 append(
-                                    if (p.stage == 1) "${p.subtitlesFound} صورة ترجمة حتى الآن"
+                                    if (p.stage == 1) Words.pictures(p.subtitlesFound) + " حتى الآن"
                                     else "${p.done}/${p.total}  •  ✓${p.ok}  ○${p.empty}  ✖${p.failed}"
                                 )
                                 if (!p.etaSec.isNaN()) append("  •  المتبقي ").append(Timestamps.human(p.etaSec))

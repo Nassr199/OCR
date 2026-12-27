@@ -12,6 +12,7 @@ ADB=$(command -v adb)
 adb() { timeout 240 "$ADB" "$@"; }
 alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; sudo dmesg | tail -40 > frames/dmesg.txt 2>&1; exit 1; }; }
 adb root; sleep 4; adb wait-for-device
+adb logcat -G 16M
 # (before the screen's size: the system reads it as that changes. The emulator's launcher, too slow for the new size, put its
 # «isn't responding» over the app)
 adb shell settings put global hide_error_dialogs 1
@@ -33,20 +34,27 @@ if [ "${REGION:-0}" = 1 ]; then
   for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     # at a phone's full size
-    [ $c != GridOnDeviceTest ] || { adb shell wm size reset; adb shell wm density reset; sleep 12; }
+    case $c in GridOnDeviceTest|PanelOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
     of=$c; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
     for t in $of; do timeout 900 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
+    adb logcat -d -s HSTOUCH:I TaplEvents:D | grep -E "HSTOUCH|ACTION_(DOWN|UP)" | tail -c 300000 > frames/touches_$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done
+  case "${REGION_TESTS:-}" in *PanelOnDeviceTest*)
+    # the same on a tablet's screen
+    alive tablet; adb shell am force-stop $P; adb shell wm size 1600x2560; adb shell wm density 320; sleep 15; adb logcat -c
+    timeout 900 "$ADB" shell am instrument -w -e player 1 -e class $P.PanelOnDeviceTest#on_a_tablet $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_tablet.txt 2>&1
+    adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/tablet.txt; cat frames/tablet.txt; tail -20 frames/instrument_tablet.txt;;
+  esac
   case "${REGION_TESTS:-}" in *EditorTimeOnDeviceTest*)
     # the editor at a phone's full size, to look at
     alive pictures; adb shell am force-stop $P; adb shell wm size reset; adb shell wm density reset; sleep 12; adb logcat -c
     timeout 700 "$ADB" shell am instrument -w -e pictures 1 -e class $P.EditorTimeOnDeviceTest#looks $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
     adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/looks.txt; cat frames/looks.txt; tail -20 frames/instrument_pictures.txt;;
   esac
-  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
+  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg|gz)$'); do adb pull $D/$f frames/$f > /dev/null; done
   if [ -n "${REGION_TESTS:-}" ]; then
     apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
     adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_player.txt 2>&1; wc -l frames/profile_player.txt

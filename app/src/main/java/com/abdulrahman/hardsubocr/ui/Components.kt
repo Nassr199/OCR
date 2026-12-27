@@ -38,27 +38,17 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.Stable
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,8 +91,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,27 +108,25 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.R
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import com.abdulrahman.hardsubocr.ui.theme.FitLabel
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.OneOf
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 // ============================================================================ motion
@@ -388,12 +374,12 @@ fun SectionCard(
             CardMark(icon ?: slot?.icon ?: AppIcons.of(emoji), emoji)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    maxLines = if (slot != null) 1 else 2, overflow = TextOverflow.Ellipsis
-                )
+                Label(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = if (slot != null) 1 else 2)
                 val sub = slot?.summary ?: subtitle
-                if (sub != null) Hint(sub, maxLines = 1)
+                // (what a folded card is set to keeps to its line; what a card is about is said in full)
+                // (where the line is short for all of it, what it is set to without the name of its kind, which its icon shows)
+                if (sub != null && slot != null) OneOf(listOf(sub, sub.substringAfter(" • ")).distinct(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else if (sub != null) Hint(sub, maxLines = 2)
             }
             trailing?.invoke()
             val ok = slot?.ok
@@ -528,9 +514,9 @@ fun SettingsRow(icon: ImageVector, title: String, summary: String, divider: Bool
         CardMark(icon, "")
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(swashTitle(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Label(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = scheme.onSurfaceVariant)
@@ -618,6 +604,9 @@ fun SelectTile(
     ringed: Boolean = false,
     icon: ImageVector? = null,
     mark: Pair<Color, Color>? = null,
+    /** 3.0.57: the titles, and the words under them, of the tiles it stands among: written at one size. */
+    titles: LabelSet? = null,
+    subtitles: LabelSet? = null,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -658,14 +647,8 @@ fun SelectTile(
             Icon(icon, null, Modifier.padding(4.dp).size(28.dp), tint = tint)
         } else Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
         Spacer(Modifier.height(4.dp))
-        Text(
-            swashTitle(title), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface
-        )
-        Text(
-            subtitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
-            maxLines = 2, textAlign = TextAlign.Center
-        )
+        Label(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (selected) scheme.onPrimaryContainer else scheme.onSurface, align = TextAlign.Center, among = titles)
+        Label(subtitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, align = TextAlign.Center, lines = 2, among = subtitles, tail = false)
         if (badge != null) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -710,8 +693,8 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Label(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), tail = false)
+        Label(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -748,7 +731,7 @@ fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
         // each on one line, and beside one another where there is room for both: neither is cut short for the other
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center) {
-            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 10.dp))
+            Label(title, Modifier.align(Alignment.CenterVertically).padding(end = 10.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
         }
         Spacer(Modifier.height(4.dp))
@@ -767,7 +750,7 @@ fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
 internal fun IconText(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, null, Modifier.size(18.dp))
-        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Label(text)
     }
 }
 
@@ -909,7 +892,7 @@ fun ResultLine(text: String?, ok: Boolean) {
                 TextButton(onClick = { hidden = false }, modifier = Modifier.padding(top = 2.dp)) {
                     Box(Modifier.size(8.dp).background(c, CircleShape))
                     Spacer(Modifier.width(8.dp))
-                    Text("إظهار النتيجة", style = MaterialTheme.typography.labelLarge)
+                    Label("إظهار النتيجة", style = MaterialTheme.typography.labelLarge)
                     Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp))
                 }
             } else {
@@ -948,10 +931,14 @@ fun <T> Segmented(
     selected: T,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    /** Among the parts of one thing rather than on a page of its own: lower, its words smaller. */
+    small: Boolean = false,
     onSelect: (T) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val index = options.indexOfFirst { it.first == selected }
+    val size = if (small) 11.5.sp else 12.5.sp
+    val labels = rememberLabels(options.map { it.second }, size, FontWeight.Bold)
     val currentOptions by rememberUpdatedState(options)
     val currentOnSelect by rememberUpdatedState(onSelect)
     LiquidSelector(
@@ -961,15 +948,16 @@ fun <T> Segmented(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         axis = LensAxis.Horizontal,
-        corner = 12.dp,
+        corner = if (small) 10.5.dp else 12.dp,
         growX = 0.05f,
         growY = 0.22f,
-        background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
+        background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(if (small) 13.dp else 16.dp))
     ) {
         val g = glass
+        val room = if (small) 2.5.dp else 4.dp
         Row(
-            Modifier.fillMaxWidth().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxWidth().padding(room),
+            horizontalArrangement = Arrangement.spacedBy(room)
         ) {
             options.forEachIndexed { i, (value, label) ->
                 val on = i == index
@@ -978,21 +966,14 @@ fun <T> Segmented(
                 Box(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = if (small) 29.dp else 40.dp)
                         .liquidItem(i)
                         .selectable(selected = on, interactionSource = null, indication = null, enabled = enabled, role = Role.RadioButton) { onSelect(value) }
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                        .padding(horizontal = if (small) 2.dp else 4.dp, vertical = if (small) 3.dp else 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // never broken inside a word («منخف/ض»): the swash goes, then the size steps down
-                    FitLabel(
-                        label,
-                        color = fg,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center
-                    )
+                    // 3.0.57: each with its tail, all of one size, none cut or broken inside a word
+                    Label(label, color = fg, fontSize = size, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, align = TextAlign.Center, lines = if (small) 1 else 2, among = labels)
                 }
             }
         }
@@ -1069,6 +1050,8 @@ fun LiquidTiles(
     onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val titles = rememberLabels(tiles.map { it.title }, 14.sp, FontWeight.Bold)
+    val subtitles = rememberLabels(tiles.map { it.subtitle }, MaterialTheme.typography.labelSmall, tail = false)
     val currentOnSelect by rememberUpdatedState(onSelect)
     LiquidSelector(
         selected = selected,
@@ -1090,7 +1073,8 @@ fun LiquidTiles(
                         val i = row * columns + col
                         SelectTile(
                             t.emoji, t.title, t.subtitle, i == selected, enabled,
-                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
+                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark,
+                            titles = titles, subtitles = subtitles
                         ) { onSelect(i) }
                     }
                     if (!spanLast || row != rows.lastIndex) repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }

@@ -3,7 +3,6 @@ package com.abdulrahman.hardsubocr.ui
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -42,29 +41,21 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,6 +76,7 @@ import com.abdulrahman.hardsubocr.core.FindReplace
 import com.abdulrahman.hardsubocr.core.MultiReplace
 import com.abdulrahman.hardsubocr.core.NetRegex
 import com.abdulrahman.hardsubocr.core.SeRegex
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -163,7 +155,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             vm.message = when {
                 got.isFailure -> "تعذر استيراد القواعد: ${got.exceptionOrNull()?.message}"
                 list.isNullOrEmpty() -> "لا توجد قواعد استبدال في الملف"
-                else -> { cats.addAll(list); "استُورد ${list.size} مجموعة" }
+                else -> { cats.addAll(list); "استُوردت " + Words.count(list.size, "مجموعة واحدة", "مجموعتان", "مجموعات", "مجموعة", "مجموعة") }
             }
         }
     }
@@ -191,17 +183,17 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
-                    DropdownMenuItem(text = { Text("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
-                    DropdownMenuItem(text = { Text("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
+                    DropdownMenuItem(text = { Label("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
+                    DropdownMenuItem(text = { Label("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
+                    DropdownMenuItem(text = { Label("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
                 }
             }
         }
     }
 
-    val rulesList: @Composable (Modifier) -> Unit = { mod ->
+    val rulesList: @Composable (Modifier, HeadRoom) -> Unit = { mod, room ->
         val list = rememberLazyListState()
-        LazyColumn(mod.underHead(list), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(mod.underHead(room) { list.gone() }, list, contentPadding = remember(room, chrome) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp) }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "how") {
                 // the patterns isolated left to right (U+2066 … U+2069), so "$1" does not read "1$"
                 Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن \u2066 +([.؟!،])\u2069 ويستبدل بـ \u2066$1\u2069 يزيل المسافة قبل علامة الترقيم.")
@@ -225,23 +217,27 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                     material = GlassMaterial.Clear,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Filled.Add, null); Text("مجموعة جديدة")
+                    Icon(Icons.Filled.Add, null); Label("مجموعة جديدة")
                 }
             }
         }
     }
 
-    val previewList: @Composable (Modifier) -> Unit = { mod ->
-        Column(mod) {
+    val previewList: @Composable (Modifier, HeadRoom) -> Unit = { mod, under -> Headed(
+        mod, under,
+        head = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${ticked.size} من ${fixes.size} محدد", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Text("الكل") }
-                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Text("لا شيء") }
+                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Label("الكل") }
+                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Label("لا شيء") }
             }
+        }
+    ) { room ->
+        Column(Modifier.fillMaxSize()) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().softEnds(16.dp, { list.gone() / 40f }, { list.left() / 40f }), list,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                Modifier.weight(1f).fillMaxWidth().underHead(room) { list.gone() }.softEnds(16.dp, { 0f }, { list.left() / 40f }), list,
+                contentPadding = remember(room) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp) },
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (fixes.isEmpty()) item(key = "none") { CenterNote(if (preview == null) "…" else "لا تغيّر القواعد المفعّلة أي سطر.") }
@@ -260,25 +256,28 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 minHeight = 50.dp,
                 shapeRadius = 16.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
-            ) { Text("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
+            ) { Label("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
         }
-    }
+    } }
 
     Box(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
         if (chrome.twoPane) {
-            Column(Modifier.fillMaxSize()) {
-                header()
-                Row(Modifier.weight(1f)) {
-                    rulesList(Modifier.weight(1f).fillMaxHeight())
-                    previewList(Modifier.weight(1f).fillMaxHeight())
+            Headed(Modifier.fillMaxSize(), head = header) { room ->
+                Row(Modifier.fillMaxSize()) {
+                    rulesList(Modifier.weight(1f).fillMaxHeight(), room)
+                    previewList(Modifier.weight(1f).fillMaxHeight(), room)
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter)) {
-                header()
-                Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
-                if (tab == 0) rulesList(Modifier.weight(1f).fillMaxWidth()) else previewList(Modifier.weight(1f).fillMaxWidth())
-            }
+            Headed(
+                Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter),
+                head = {
+                    Column(Modifier.fillMaxWidth()) {
+                        header()
+                        Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
+                    }
+                }
+            ) { room -> if (tab == 0) rulesList(Modifier.fillMaxSize(), room) else previewList(Modifier.fillMaxSize(), room) }
         }
     }
 
@@ -329,6 +328,8 @@ private fun writeText(ctx: Context, uri: Uri, text: String, bom: Boolean, onMess
     onMessage(if (ok) "حُفظت القواعد" else "تعذر حفظ الملف")
 }
 
+private fun rulesOf(n: Int) = if (n == 0) "بلا قواعد" else Words.count(n, "قاعدة واحدة", "قاعدتان", "قواعد", "قاعدة", "قاعدة")
+
 @Composable
 private fun CategoryCard(
     cat: MultiReplace.Category,
@@ -350,13 +351,13 @@ private fun CategoryCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(cat.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Hint("${cat.rules.size} قاعدة" + if (cat.active) "" else " • متوقفة", maxLines = 1)
+                Hint(rulesOf(cat.rules.size) + if (cat.active) "" else " • متوقفة", maxLines = 1)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المجموعة") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("إعادة التسمية") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
+                    DropdownMenuItem(text = { Label("إعادة التسمية") }, onClick = { menu = false; onRename() })
+                    DropdownMenuItem(text = { Label("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
         }
@@ -391,13 +392,13 @@ private fun CategoryCard(
             }
         }
         TextButton(onClick = onAdd, modifier = Modifier.padding(start = 8.dp)) {
-            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("قاعدة")
+            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Label("قاعدة")
         }
     }
     if (confirm) LiquidDialog(
         onDismissRequest = { confirm = false },
         title = swashTitle("حذف «${cat.name}»؟"),
-        description = "تُحذف المجموعة و${cat.rules.size} قاعدة فيها.",
+        description = if (cat.rules.isEmpty()) "المجموعة بلا قواعد." else "تُحذف المجموعة وما فيها: ${rulesOf(cat.rules.size)}.",
         actions = listOf(
             LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirm = false },
             LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirm = false; onDelete() }
@@ -603,7 +604,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         badRegex -> "خطأ"
         total == 0 -> "لا نتائج"
         ordinal > 0 -> "$ordinal من $total"
-        else -> if (total == 1) "نتيجة" else "$total نتائج"
+        else -> Words.count(total, "نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة")
     }
     Column(
         Modifier
@@ -638,7 +639,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                 DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
                     history.forEach { h ->
                         DropdownMenuItem(
-                            text = { Text(h, maxLines = 1) },
+                            text = { Label(h) },
                             onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
                             trailingIcon = {
                                 IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
@@ -647,7 +648,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
                             }
                         )
                     }
-                    DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
+                    DropdownMenuItem(text = { Label("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
                 }
             }
             Spacer(Modifier.width(6.dp))
@@ -667,12 +668,12 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
             LiquidButton(
                 onClick = { replaceOne() }, enabled = ok && total > 0, material = GlassMaterial.Tinted,
                 minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("استبدال", fontSize = 13.sp, maxLines = 1) }
+            ) { Label("استبدال", fontSize = 13.sp) }
             Spacer(Modifier.width(4.dp))
             LiquidButton(
                 onClick = { replaceAll() }, enabled = ok && total > 0, material = GlassMaterial.Clear,
                 minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("الكل", fontSize = 13.sp, maxLines = 1) }
+            ) { Label("الكل", fontSize = 13.sp) }
         }
         // ---- Subtitle Edit's options
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -785,7 +786,7 @@ private fun OptionChip(sign: String, label: String, on: Boolean, enabled: Boolea
             style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
         )
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface, maxLines = 1)
+        Label(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface)
     }
 }
 

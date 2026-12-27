@@ -205,6 +205,9 @@ class UiOnDeviceTest {
 
     private var lastTapRect = ""
 
+    /** What is on the screen, as it is now: with nobody but this test reading it Compose tells of no change, and what was read before would be read again. */
+    private fun root() = inst.uiAutomation.apply { if (android.os.Build.VERSION.SDK_INT >= 34) clearCache() }.rootInActiveWindow
+
     /** A quick tap (down, up 40 ms later) at the middle of the lowest text on screen that reads [label] (the bar's). */
     private fun tapText(label: String): Boolean {
         val r = android.graphics.Rect()
@@ -217,7 +220,7 @@ class UiOnDeviceTest {
             if (n.text?.toString() == label || n.contentDescription?.toString() == label) nodes += n
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
-        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        walk(root(), 0)
         val node = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
             ?: return false.also { lastTapRect = ""; note("no «$label» among: ${seen.joinToString(" | ")}") }
         node.getBoundsInScreen(r)
@@ -238,7 +241,7 @@ class UiOnDeviceTest {
             if (n.text?.toString() == label || n.contentDescription?.toString() == label) found = true
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
-        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        walk(root(), 0)
         return found
     }
 
@@ -249,7 +252,13 @@ class UiOnDeviceTest {
             if (hasText(label)) return true
             Thread.sleep(300)
         }
-        note("«$label» did not come in $ms ms")
+        val seen = ArrayList<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60 || seen.size > 30) return
+            (n.text ?: n.contentDescription)?.let { seen += it.toString() }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        root().let { r -> walk(r, 0); note("«$label» did not come in $ms ms; there is, of ${r?.packageName}: ${seen.joinToString(" | ").take(400)}") }
         return false
     }
 
@@ -544,21 +553,15 @@ class UiOnDeviceTest {
             inst.runOnMainSync { val e = vm!!.editor; e.undo(); e.undo(); e.undo(); e.selected = 2 }
             Thread.sleep(800)
 
-            // 3.0.42/43: custom live-refracting Liquid Glass playback speed selector (replaces Material DropdownMenu)
-            if (tapText("1×")) {
-                note("tap 1× at=$lastTapRect")
+            // 3.0.57: the speeds, that the button's glass grows into along the deck; one chosen, and back into it
+            if (tapText("سرعة التشغيل 1×")) {
                 if (waitText("1.5×")) {
-                    Thread.sleep(700)
-                    shot("dev_2c_speed_sheet")
+                    Thread.sleep(900)
+                    shot("dev_2c_speeds")
                     tapText("1.5×")
-                    if (waitText("1.5×")) {
-                        Thread.sleep(500)
-                        if (tapText("1.5×") && waitText("سرعة التشغيل")) {
-                            tapText("1×")
-                            waitText("1×")
-                            Thread.sleep(500)
-                        }
-                    }
+                    note("the speed chosen: ${waitText("سرعة التشغيل 1.5×")}")
+                    Thread.sleep(700)
+                    if (tapText("سرعة التشغيل 1.5×") && waitText("0.25×")) { Thread.sleep(700); tapText("1×"); waitText("سرعة التشغيل 1×"); Thread.sleep(600) }
                 }
             }
 
@@ -587,38 +590,30 @@ class UiOnDeviceTest {
             inst.runOnMainSync { vm!!.editor.fullscreen = false }
             Thread.sleep(1200)
 
-            // 3.0.36/43: no line open; Tools sheet stays open when returning from any tool opened via Tools
+            // 3.0.57: no line open; the tools in the glass that grows out of the dots: the small ones in it, with the way back to
+            // the menu, and the ones that need a page of their own, from which one comes back to the editor
             inst.runOnMainSync { vm!!.editor.selected = null }
             Thread.sleep(1000)
             shot("dev_5a_editor_no_line")
-            if (tapText("المزيد")) {
-                waitText("التحرير"); waitText("تحديد الكل"); Thread.sleep(800)
+            fun menu() = tapText("الأدوات") && waitText("تحديد أسطر").also { Thread.sleep(900) }
+            if (menu()) {
                 shot("dev_5b_editor_menu")
-                if (tapText("اتجاه النص")) {
-                    waitText("إغلاق"); Thread.sleep(800); shot("dev_5c_editor_direction")
-                    tapText("إغلاق")
-                    val backToToolsRtl = waitText("تحديد الكل")
-                    note("return-to-tools after rtl: $backToToolsRtl")
-                    Thread.sleep(700)
-                }
-                if (tapText("حفظ باسم") || tapText("حفظ في ملف")) {
-                    waitText("إلغاء"); Thread.sleep(800); shot("dev_5d_editor_save_as")
-                    tapText("إلغاء")
-                    val backToToolsSave = waitText("تحديد الكل")
-                    note("return-to-tools after saveAs: $backToToolsSave")
+                for ((tool, name) in listOf("اتجاه النص" to "direction", "إزاحة التوقيت" to "shift", "الترميز" to "encoding", "حفظ باسم" to "save_as")) if (tapText(tool)) {
+                    waitText("رجوع"); Thread.sleep(900); shot("dev_5c_editor_$name")
+                    tapText("رجوع")
+                    note("back to the menu after $name: ${waitText("تحديد أسطر")}")
                     Thread.sleep(700)
                 }
                 val madeBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.made
                 val openedBeforeSync = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened
-                if (tapText("ضبط التوقيت")) {
-                    waitText("رجوع"); Thread.sleep(1200)
+                if (tapText("مزامنة تلقائية")) {
+                    waitText("رجوع"); Thread.sleep(1500)
                     shot("dev_5e_editor_sync")
                     tapText("رجوع")
-                    val backToToolsSync = waitText("تحديد الكل")
-                    note("return-to-tools after sync: $backToToolsSync")
-                    Thread.sleep(700)
+                    note("back in the editor after sync: ${waitText("الأدوات")}")
+                    Thread.sleep(900)
                 }
-                if (tapText("مزامنة بالنقاط")) {
+                if (menu() && tapText("مزامنة بالنقاط")) {
                     waitText("عبر ترجمة أخرى"); Thread.sleep(1000)
                     shot("dev_5e2_point_sync")
                     if (tapText("كم أصبحت جميلة يا فتاة")) {
@@ -627,13 +622,9 @@ class UiOnDeviceTest {
                         tapText("إلغاء"); Thread.sleep(600)
                     }
                     tapText("رجوع")
-                    val backToToolsPt = waitText("تحديد الكل")
-                    note("return-to-tools after pointSync: $backToToolsPt")
-                    Thread.sleep(600)
+                    note("back in the editor after the points: ${waitText("الأدوات")}")
+                    Thread.sleep(800)
                 }
-                // Dismiss Tools sheet back to editor
-                inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                waitText("المزيد"); Thread.sleep(600)
                 note("sync+pointsync mpv reuse: made=${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - madeBeforeSync} opened=${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - openedBeforeSync} playhead=${vm!!.editor.playheadMs}")
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
@@ -649,23 +640,15 @@ class UiOnDeviceTest {
             val landRectNoLine = videoRect()
             note("land video rect (no line): " + landRectNoLine?.joinToString())
             shot("dev_6_editor_land")
-            // 3.0.36/42/43: Tools command palette + landscape Save As dialog (bounded width, all 3 formats visible)
-            uiFrames("editor tools land open") {
-                if (tapText("المزيد")) waitText("تحديد الكل")
-            }
+            // the tools on its side: two columns, and «save as» in the same glass with all three formats in view
+            uiFrames("editor tools land open") { menu() }
             Thread.sleep(600)
             shot("dev_6a_editor_tools_land")
-            if (tapText("حفظ باسم") || tapText("حفظ في ملف")) {
-                waitText("إلغاء"); Thread.sleep(800)
-                shot("dev_6h_save_as_land")
-                tapText("إلغاء")
-                waitText("تحديد الكل")
-                Thread.sleep(600)
-            }
+            if (tapText("حفظ باسم")) { waitText("رجوع"); Thread.sleep(900); shot("dev_6h_save_as_land"); tapText("رجوع"); waitText("تحديد أسطر"); Thread.sleep(700) }
             uiFrames("editor tools land close") {
                 inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
             }
-            waitText("المزيد")
+            waitText("الأدوات")
             Thread.sleep(800)
             // 3.0.42: opening a line in landscape MUST NOT shrink or resize the video (constant-height LineStrip)
             inst.runOnMainSync { vm!!.editor.selected = 2 }
@@ -674,24 +657,18 @@ class UiOnDeviceTest {
             note("land video rect (line open): " + landRectLineOpen?.joinToString() + " same=" + landRectNoLine.contentEquals(landRectLineOpen))
             shot("dev_6e_editor_land_line")
             inst.runOnMainSync { vm!!.editor.selected = null }
-            waitText("المزيد")
+            waitText("الأدوات")
             Thread.sleep(700)
-            // 3.0.42/43: Point Sync via Other Subtitle in landscape (verify CTA button full height & return to Tools)
-            if (tapText("المزيد") && waitText("مزامنة بالنقاط")) {
-                Thread.sleep(400)
-                if (tapText("مزامنة بالنقاط") && waitText("عبر ترجمة أخرى")) {
-                    Thread.sleep(600)
-                    tapText("عبر ترجمة أخرى")
-                    waitText("اختيار ملف ترجمة مرجعي")
-                    Thread.sleep(700)
-                    shot("dev_6f_point_sync_other_land")
-                    tapText("رجوع")
-                    waitText("تحديد الكل")
-                    Thread.sleep(500)
-                    inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                    waitText("المزيد")
-                    Thread.sleep(700)
-                }
+            // 3.0.42/43: Point Sync via Other Subtitle in landscape (its button in full height)
+            if (menu() && tapText("مزامنة بالنقاط") && waitText("عبر ترجمة أخرى")) {
+                Thread.sleep(600)
+                tapText("عبر ترجمة أخرى")
+                waitText("اختيار ملف ترجمة مرجعي")
+                Thread.sleep(700)
+                shot("dev_6f_point_sync_other_land")
+                tapText("رجوع")
+                waitText("الأدوات")
+                Thread.sleep(700)
             }
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }
@@ -763,7 +740,7 @@ class UiOnDeviceTest {
                         if (n.text?.toString() == "الاستخراج") nodes += n
                         for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
                     }
-                    walk(inst.uiAutomation.rootInActiveWindow, 0)
+                    walk(root(), 0)
                     val target = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
                     if (target != null) {
                         target.getBoundsInScreen(r)
@@ -787,11 +764,11 @@ class UiOnDeviceTest {
                 vm!!.editor.selected = 2
                 tab = Tab.EDITOR
             }
-            waitText("المزيد")
+            waitText("الأدوات")
             Thread.sleep(1200)
             shot("dev_8b_dark_editor")
             // 3.0.42: OLED dark-mode live-refracting Liquid Glass EditorToolsSheet
-            if (tapText("المزيد") && waitText("تحديد الكل")) {
+            if (tapText("الأدوات") && waitText("تحديد أسطر")) {
                 Thread.sleep(900)
                 shot("dev_8e_dark_tools")
                 inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)

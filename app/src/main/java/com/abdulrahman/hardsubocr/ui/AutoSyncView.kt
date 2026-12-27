@@ -74,6 +74,7 @@ import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -84,7 +85,7 @@ import java.util.Locale
  * anything is changed. One column on a phone; on a wide screen the lines have a side of their own.
  */
 @Composable
-internal fun AutoSyncPane(vm: MainViewModel, modifier: Modifier = Modifier) {
+internal fun AutoSyncPane(vm: MainViewModel, room: HeadRoom, modifier: Modifier = Modifier) {
     val m = vm.autoSync
     val chrome = LocalChrome.current
     LaunchedEffect(vm.editor.document) { m.shownOn(vm.editor.document) }
@@ -114,20 +115,21 @@ internal fun AutoSyncPane(vm: MainViewModel, modifier: Modifier = Modifier) {
         }
     }
 
+    val padding = remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom + 8.dp) }
     if (chrome.twoPane) {
         Row(modifier.fillMaxSize()) {
             val first = rememberLazyListState()
-            LazyColumn(Modifier.weight(0.46f).fillMaxHeight().underHead(first), first, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            LazyColumn(Modifier.weight(0.46f).fillMaxHeight().underHead(room) { first.gone() }, first, contentPadding = padding) {
                 item(key = "reference") { reference(cardPad) }
                 item(key = "outcome") { outcome(cardPad) }
             }
-            LazyColumn(Modifier.weight(0.54f).fillMaxHeight().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            LazyColumn(Modifier.weight(0.54f).fillMaxHeight().underHead(room) { list.gone() }, state = list, contentPadding = padding) {
                 lines()
                 if (r == null || r.trust == AutoSync.Trust.NOTHING) item(key = "how") { HowItWorks(cardPad) }
             }
         }
     } else Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(room) { list.gone() }, state = list, contentPadding = padding) {
             item(key = "reference") { reference(cardPad) }
             item(key = "outcome") { outcome(cardPad) }
             lines()
@@ -166,12 +168,12 @@ private fun ReferenceChoice(m: AutoSyncModel, onFile: () -> Unit, onFilm: () -> 
         if (m.by == SyncBy.FILE) {
             val name = m.referenceName
             if (name == null) LiquidButton(onClick = onFile, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
-                Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Text("اختيار الملف المرجعي")
+                Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Label("اختيار الملف المرجعي")
             } else Chosen(AppIcons.Subtitles, Words.file(name), Words.lines(m.reference.size), "تغيير", onFile)
         } else {
             val film = m.film
             if (film == null) LiquidButton(onClick = onFilm, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
-                Icon(AppIcons.Movie, null, Modifier.size(20.dp)); Text("اختيار الفيديو")
+                Icon(AppIcons.Movie, null, Modifier.size(20.dp)); Label("اختيار الفيديو")
             } else {
                 Chosen(AppIcons.Movie, Words.file(film.second.ifEmpty { "فيديو" }), if (m.stage == AutoSyncModel.Stage.OPEN) "فتح الملف…" else null, "تغيير", onFilm)
                 val offered = m.offered
@@ -201,7 +203,7 @@ private fun Chosen(icon: ImageVector, name: String, note: String?, action: Strin
             if (note != null) Hint(note, maxLines = 1)
         }
         Spacer(Modifier.width(8.dp))
-        LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text(action, maxLines = 1) }
+        LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Label(action) }
     }
 }
 
@@ -258,7 +260,7 @@ private fun Working(m: AutoSyncModel, modifier: Modifier) {
         ProgressLine(stage.title, String.format(Locale.US, "%d%%", (m.part * 100).toInt()), m.part, MaterialTheme.colorScheme.primary)
         if (stage == AutoSyncModel.Stage.LISTEN) Hint("يُحلَّل الصوت على الجهاز نفسه، ويُحفظ الناتج حتى تغلق الملف.", Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(10.dp))
-        LiquidButton(onClick = { m.stop() }, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) { Text("إيقاف") }
+        LiquidButton(onClick = { m.stop() }, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp)) { Label("إيقاف") }
     }
 }
 
@@ -309,20 +311,20 @@ private fun FoundCard(m: AutoSyncModel, r: AutoSync.Result, modifier: Modifier, 
         }
         when (m.now) {
             AutoSyncModel.Now.READY -> LiquidButton(onClick = { m.apply() }, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
-                Icon(AppIcons.Done, null, Modifier.size(20.dp)); Text("تطبيق المزامنة")
+                Icon(AppIcons.Done, null, Modifier.size(20.dp)); Label("تطبيق المزامنة")
             }
             AutoSyncModel.Now.APPLIED -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.CheckCircle, null, Modifier.size(20.dp), tint = Good.ink)
                 Spacer(Modifier.width(8.dp))
-                Text("طُبّقت على الملف المفتوح، وبقي حفظه", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Label("طُبّقت على الملف المفتوح، وبقي حفظه", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 LiquidButton(onClick = { m.undo() }, material = GlassMaterial.Clear, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                    Icon(AppIcons.Undo, null, Modifier.size(18.dp)); Text("تراجع")
+                    Icon(AppIcons.Undo, null, Modifier.size(18.dp)); Label("تراجع")
                 }
             }
             AutoSyncModel.Now.CHANGED -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Hint("تغيّرت أسطر الملف بعد هذه المطابقة.", Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                LiquidButton(onClick = { m.again() }, material = GlassMaterial.Tinted, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("مطابقة من جديد") }
+                LiquidButton(onClick = { m.again() }, material = GlassMaterial.Tinted, minHeight = 38.dp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Label("مطابقة من جديد") }
             }
         }
         if (!r.bySound) SwitchRow(
@@ -351,8 +353,8 @@ private fun Fact(label: String, value: String, modifier: Modifier) {
         modifier.background(scheme.surfaceContainerHighest.copy(alpha = 0.7f), RoundedCornerShape(14.dp)).padding(horizontal = 6.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        com.abdulrahman.hardsubocr.ui.theme.FitLabel(value, color = scheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+        Label(value, color = scheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold, align = androidx.compose.ui.text.style.TextAlign.Center, tail = false)
+        Label(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, align = androidx.compose.ui.text.style.TextAlign.Center, tail = false)
     }
 }
 
@@ -437,7 +439,7 @@ private fun PartsList(m: AutoSyncModel, r: AutoSync.Result, chosen: Int, onPart:
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(24.dp).background((if (weak(p)) Amber else scheme.primary).copy(alpha = 0.18f), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
+                    Label("${k + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (weak(p)) Amber.ink else scheme.primary)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -466,7 +468,7 @@ private fun PartsList(m: AutoSyncModel, r: AutoSync.Result, chosen: Int, onPart:
 @Composable
 private fun LinesHead(m: AutoSyncModel, r: AutoSync.Result, only: Boolean, wide: Boolean, onOnly: (Boolean) -> Unit) {
     val title: @Composable (Modifier) -> Unit = { mod ->
-        Text(swashTitle(if (r.bySound) "معاينة الأسطر" else "الأسطر ونظائرها"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, modifier = mod)
+        Label(if (r.bySound) "معاينة الأسطر" else "الأسطر ونظائرها", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = mod)
     }
     val filter: @Composable (Modifier) -> Unit = { mod ->
         Segmented(listOf(false to "الكل ${m.order.size}", true to (if (r.bySound) "بلا كلام ${r.alone}" else "بلا نظير ${r.alone}")), only, modifier = mod) { onOnly(it) }

@@ -54,8 +54,8 @@ import com.abdulrahman.hardsubocr.job.Progress
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.ink
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -84,8 +84,8 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier, tight: Boolean = fa
             ProgressRing(p.fraction, "الإجمالي", size = if (tight) 98.dp else 118.dp)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(swashTitle(phase.work.ifEmpty { "تجهيز المهمة" }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
-                if (phase.by.isNotEmpty()) Hint(Words.ltr(phase.by), maxLines = 1)
+                Label(phase.work.ifEmpty { "تجهيز المهمة" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = 2)
+                if (phase.by.isNotEmpty()) Label(Words.ltr(phase.by), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, tail = false)
                 Text(
                     when {
                         p.stage == 1 -> Words.pictures(p.subtitlesFound) + " حتى الآن"
@@ -105,9 +105,9 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier, tight: Boolean = fa
             ProgressLine(
                 if (p.stage > 0) "1 · استخراج الصور" else "تحليل الفيديو",
                 // done, how fast it went no longer says anything
-                if (d >= 1f && p.frames > 0) "اكتمل • ${n(p.frames)} إطار"
+                if (d >= 1f && p.frames > 0) "اكتمل • ${frames(p.frames)}"
                 else String.format(Locale.US, "%.1f%%", d.coerceIn(0f, 1f) * 100) +
-                    (if (p.frames > 0) " • ${n(p.frames)} إطار" else "") +
+                    (if (p.frames > 0) " • ${frames(p.frames)}" else "") +
                     (if (p.framesPerSec > 0 && p.speed > 0) String.format(Locale.US, " • %.0f في الثانية", p.framesPerSec) else ""),
                 d, Amber
             )
@@ -253,7 +253,7 @@ private fun LogTitle(lines: List<LogLine>, last: LogLine?, shown: Int, open: Boo
         CardMark(AppIcons.Log, "", 38.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(swashTitle("سجل العمليات"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+            Label("سجل العمليات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             if (last != null) {
                 val r = remember(last.id, last.text) { LogText.of(last.text) }
                 Hint((r.at?.let { Words.clock(it, tenths = true) + "  " } ?: r.name?.let { Words.apart(it) + ": " } ?: "") + r.text, maxLines = 1)
@@ -325,7 +325,7 @@ private fun LogLines(shown: List<LogLine>, filter: LogFilter, page: androidx.com
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)
             ) {
                 Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.size(20.dp))
-                Text(if (fresh > 0) freshLines(fresh) else "الأحدث", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Label(if (fresh > 0) freshLines(fresh) else "الأحدث", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -63,27 +64,31 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -705,6 +710,9 @@ private class KitCheck(start: Float) {
 /** Visual style of a capsule button inside [LiquidDialog] (glass-dialog.tsx). */
 enum class DialogActionStyle { Quiet, Solid, Destructive }
 
+/** How much of the page behind a dialog is taken by its dim (the kit has 0.30). */
+private const val DIALOG_DIM = 0.36f
+
 /** One capsule action at the bottom of a [LiquidDialog]. */
 data class LiquidDialogAction(
     val label: String,
@@ -798,12 +806,15 @@ fun LiquidDialog(
     ) {
         // 3.0.45: a dialog is a window of its own: it votes for the screen's full rate too (ScreenRate.kt)
         ScreenRateEffect()
+        // 3.0.57: the page behind is dimmed once, by the window (all of the screen, the camera's side too). It was dimmed by the window
+        // and again by the dialog, down to a quarter of itself
+        val view = LocalView.current
+        DisposableEffect(view) { ScreenRate.windowOf(view)?.setDimAmount(DIALOG_DIM); onDispose { } }
         // 3.0.55: it comes in once its window is up and drawn, not while that is being made
         LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; visible = true }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.36f * fade)) }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -839,6 +850,8 @@ fun LiquidDialog(
                             radiusUnits = cornerPx / unit,
                             frostBlurUnits = blurPx / unit
                         )
+                        // (where the glass is laid flat it lets what is behind through, with nothing to blur it: the page's writing under the dialog's)
+                        if (!GlassShader.available || !drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawRoundRect(page, cornerRadius = CornerRadius(cornerPx))
                         drawKitGlass(
                             parts,
                             Offset(size.width / 2f, size.height / 2f),
@@ -914,13 +927,14 @@ fun LiquidDialog(
                             act.onClick()
                         }
                         val minCapH = if (shortLand) 40.dp else 46.dp
+                        val labels = rememberLabels(actions.map { it.label }, 15.sp, FontWeight.SemiBold)
                         if (stacked) {
                             Column(
                                 Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(if (shortLand) 8.dp else 10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.fillMaxWidth(), minHeight = minCapH) { runAction(act) }
+                                    DialogActionCapsule(act, labels, Modifier.fillMaxWidth(), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         } else {
@@ -929,7 +943,7 @@ fun LiquidDialog(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 actions.forEach { act ->
-                                    DialogActionCapsule(act, Modifier.weight(1f), minHeight = minCapH) { runAction(act) }
+                                    DialogActionCapsule(act, labels, Modifier.weight(1f), minHeight = minCapH) { runAction(act) }
                                 }
                             }
                         }
@@ -941,7 +955,7 @@ fun LiquidDialog(
 }
 
 @Composable
-private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, minHeight: Dp = 46.dp, onClick: () -> Unit) {
+private fun DialogActionCapsule(action: LiquidDialogAction, labels: LabelSet, modifier: Modifier, minHeight: Dp = 46.dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val bg = when (action.style) {
@@ -972,12 +986,6 @@ private fun DialogActionCapsule(action: LiquidDialogAction, modifier: Modifier, 
             .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            action.label,
-            color = fg,
-            style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Label(action.label, color = fg, style = MaterialTheme.typography.labelLarge, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, align = TextAlign.Center, among = labels)
     }
 }

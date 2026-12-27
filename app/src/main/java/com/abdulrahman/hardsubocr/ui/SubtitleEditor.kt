@@ -38,16 +38,16 @@ data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name:
 /** Right-to-left text direction tools applied on one line, selected lines, or the whole file ([Rtl]). */
 enum class RtlTool(val title: String, val note: String, val what: String) {
     REVERSE(
-        "عكس بداية السطر ونهايته", "قلب الترقيم والشرطة بين الطرفين",
+        "عكس بداية السطر ونهايته", "ينقل علامات الترقيم والشرطات إلى الطرف الآخر من السطر",
         "ينقل علامات الترقيم والشرطة من أول السطر إلى آخره وبالعكس، فتظهر في موضعها الصحيح في المشغّلات التي تبدأ السطر من اليسار، وتطبيقه مرة أخرى يعيده كما كان."
     ),
     EMBED(
-        "تضمين علامات اتجاه يونيكود", "توجيه السطر من اليمين لليسار",
+        "تضمين علامات اتجاه يونيكود", "تجعل المشغّل يبدأ السطر من اليمين",
         "يضع حول كل سطر عربي علامتي توجيه غير مرئيتين تجعلان المشغّل يبدأه من اليمين دون تغيير ترتيب الحروف."
     ),
     REMOVE(
-        "إزالة علامات الاتجاه", "تنظيف محارف التحكم الخفية",
-        "يزيل علامات الاتجاه الخفية من الأسطر ويعيد النص صافيًا."
+        "إزالة علامات الاتجاه", "يحذف علامات الاتجاه غير المرئية من النص",
+        "يزيل علامات الاتجاه غير المرئية من الأسطر، ولا يغيّر النص نفسه."
     )
 }
 
@@ -711,7 +711,8 @@ object PictureLoader {
                 var sample = 1
                 while (bounds.outWidth / (sample * 2) >= width) sample *= 2
                 val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.asImageBitmap()
+                // (on its way to the screen's memory while it is not yet drawn: its first frame has nothing to wait for)
+                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }?.also { it.prepareToDraw() }?.asImageBitmap()
             }.getOrNull()?.also { cache.put(key, it) }
         }
     }
