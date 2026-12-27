@@ -66,11 +66,12 @@ object FrameRate {
             var time = 0L
             for (g in gaps) {
                 val n = (g / step).roundToInt()
+                if (n < 1) continue
+                val off = abs(g - n * step)
                 // (a file that counts in thousandths of a second is one of them off at either end)
-                if (n < 1 || abs(g - n * step) > 1_100 + step * 0.0012 * n) continue
-                fits++
-                if (n == 1) ones++
-                if (n <= 60) { steps += n; time += g }
+                if (off <= 1_100 + step * 0.0012 * n) { fits++; if (n == 1) ones++ }
+                // (one that counts in six-hundredths has a frame in forty longer than the others, and all of them together their length)
+                if (n <= 60 && off <= maxOf(1_100.0, step * 0.1)) { steps += n; time += g }
             }
             if (fits < gaps.size * most || (f != said || f > 30.5) && ones < maxOf(2.0, gaps.size * 0.02)) continue
             return Found(usual(steps * 1_000_000.0 / time), true)

@@ -433,7 +433,17 @@ static int video_small(Film *m, uint8_t *to, int w, int h) {
 
 /* ------------------------------------------------------------------------------------------ what the file says of it */
 
-/* codec, its four letters, width, height, frames (number, seconds), profile, bits a colour, transfer, turned, container. */
+/* Where the picture ends, as an AVI has it at its head, with the chunks of nothing after its last frame; 0: nothing says it, or
+ * the file is cut short (it has no index then). */
+static int64_t video_ends(Film *m, int k) {
+    AVStream *s = m->f->streams[k];
+    int n = named(m, "avi") ? ff.avformat_index_get_entries_count(s) : 0;
+    const AVIndexEntry *last = n > 0 ? ff.avformat_index_get_entry(s, n - 1) : NULL;
+    if (!last || last->timestamp == AV_NOPTS_VALUE) return 0;
+    return micro(m, k, s->duration != AV_NOPTS_VALUE && s->duration > last->timestamp ? s->duration : last->timestamp + 1);
+}
+
+/* codec, its four letters, width, height, frames (number, seconds), profile, bits a colour, transfer, turned, container, end. */
 static void video_facts(Film *m, Bytes *o) {
     int k = video_stream(m);
     if (k < 0) return;
@@ -451,7 +461,7 @@ static void video_facts(Film *m, Bytes *o) {
         double by = atan2((double) x[1], (double) x[0]) * 180 / M_PI;
         turned = ((int) lround(by / 90) * 90 % 360 + 360) % 360;
     }
-    int n = snprintf(b, sizeof b, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s", ff.avcodec_get_name(q->codec_id), four, q->width, q->height, r.num, r.den, q->profile,
-        q->format == AV_PIX_FMT_YUV420P10LE || q->format == AV_PIX_FMT_YUV422P10LE || q->format == AV_PIX_FMT_YUV444P10LE ? 10 : 8, q->color_trc, turned, m->f->iformat->name);
+    int n = snprintf(b, sizeof b, "%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%s\t%lld", ff.avcodec_get_name(q->codec_id), four, q->width, q->height, r.num, r.den, q->profile,
+        q->format == AV_PIX_FMT_YUV420P10LE || q->format == AV_PIX_FMT_YUV422P10LE || q->format == AV_PIX_FMT_YUV444P10LE ? 10 : 8, q->color_trc, turned, m->f->iformat->name, (long long) video_ends(m, k));
     put(o, b, (size_t) (n < (int) sizeof b ? n : (int) sizeof b - 1));
 }

@@ -430,8 +430,8 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
                 if (pts == Film.WAIT) continue
                 val over = pts == Film.END
                 if (step > 0 && came != NONE) {
-                    // (after the last one, to the film's own end; but a file cut short may say that it is hours away)
-                    val until = if (over) minOf(film.lengthMs * 1000, came + 2_000_000) else minOf(pts, came + STANDS)
+                    // (after the last one, to where the picture ends, if the file says so: a frame or three more there are only the way its encoder ends)
+                    val until = minOf(came + STANDS, if (!over) pts else if (facts.ends > came + 4.5 * step) facts.ends else came)
                     var k = 1
                     while (goes && isActive()) {
                         val at = came + Math.round(k++ * step)

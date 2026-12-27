@@ -44,11 +44,12 @@ class Film private constructor(private var h: Long) : Closeable {
 
     /**
      * What the file says of its picture: [codec] by FFmpeg's name for it and the four [letters] the file has for it, [fps] (0: not
-     * said), its [profile], the [bits] of a colour, its [transfer] by the standards' number, how it is turned, the file's own kind.
+     * said), its [profile], the [bits] of a colour, its [transfer] by the standards' number, how it is turned, the file's own kind,
+     * and where the picture [ends] (µs) with what stands after its last frame, as an AVI says it (0: nothing does).
      */
     class Facts(
         val codec: String, val letters: String, val width: Int, val height: Int, val fps: Double, val profile: Int, val bits: Int,
-        val transfer: Int, val rotation: Int, val container: String
+        val transfer: Int, val rotation: Int, val container: String, val ends: Long = 0
     )
 
     /** Null: there is no picture in it. Of a film opened for its picture, like all that follows. */
@@ -107,7 +108,7 @@ class Film private constructor(private var h: Long) : Closeable {
             val c = String(b ?: return null, Charsets.UTF_8).split('\t')
             if (c.size < 11) return null
             fun n(k: Int) = c[k].toIntOrNull() ?: 0
-            return Facts(c[0], c[1], n(2), n(3), if (n(4) > 0 && n(5) > 0) n(4).toDouble() / n(5) else 0.0, n(6), n(7), n(8), n(9), c[10])
+            return Facts(c[0], c[1], n(2), n(3), if (n(4) > 0 && n(5) > 0) n(4).toDouble() / n(5) else 0.0, n(6), n(7), n(8), n(9), c[10], c.getOrNull(11)?.toLongOrNull() ?: 0)
         }
 
         internal fun parse(b: ByteArray?): List<Track> {

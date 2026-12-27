@@ -35,7 +35,8 @@
 /* ------------------------------------------------------------------------------------------ the libraries */
 
 #define FORMAT(X) X(avformat_version) X(avformat_alloc_context) X(avformat_open_input) X(avformat_find_stream_info) \
-    X(avformat_close_input) X(av_read_frame) X(av_seek_frame) X(avio_alloc_context) X(avio_context_free)
+    X(avformat_close_input) X(av_read_frame) X(av_seek_frame) X(avio_alloc_context) X(avio_context_free) \
+    X(avformat_index_get_entries_count) X(avformat_index_get_entry)
 #define CODEC(X) X(avcodec_version) X(avcodec_find_decoder) X(avcodec_alloc_context3) X(avcodec_parameters_to_context) \
     X(avcodec_open2) X(avcodec_send_packet) X(avcodec_receive_frame) X(avcodec_free_context) X(avcodec_flush_buffers) X(avcodec_get_name) \
     X(av_packet_alloc) X(av_packet_free) X(av_packet_unref)
@@ -532,7 +533,7 @@ J(jboolean, nativeTake)(JNIEnv *e, jclass k, jlong h, jobject to, jint wide, jin
 /* ------------------------------------------------------------------------------------------ by itself, for trying it */
 #include <fcntl.h>
 #include <stdio.h>
-/* film FILE [sound N | lines N | video [GO] | region W H X Y TIMES] */
+/* film FILE [sound N | lines N | video [GO [COUNT]] | video times [N] | region W H X Y TIMES] */
 int main(int c, char **v) {
     int fd = open(v[1], O_RDONLY);
     int picture = c > 2 && (!strcmp(v[2], "video") || !strcmp(v[2], "region"));
@@ -542,6 +543,13 @@ int main(int c, char **v) {
     if (picture) {
         video_facts(m, &o);
         fprintf(stderr, "%.*s\t%lld ms\n", (int) o.n, (const char *) o.b, (long long) length(m));
+        if (c > 3 && !strcmp(v[3], "times")) {
+            static int64_t t[4000];
+            int n = video_times(m, 0, t, c > 4 && atoi(v[4]) < 4000 ? atoi(v[4]) : 4000, 5000);
+            for (int k = 0; k < n; k++) printf("%lld\n", (long long) t[k]);
+            free(o.b);
+            return 0;
+        }
         int e = video_open(m, 4), region = !strcmp(v[2], "region");
         if (e < 0) { fprintf(stderr, "video: %d\n", e); return 2; }
         fprintf(stderr, "by place %d, deep %d\n", m->v->by_place, m->v->deep);

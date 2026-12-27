@@ -477,9 +477,9 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_142_find_options() = shot("phone_142_find_options", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, null) }, bars = true) { openFind(options = true) }
     @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_143_find_small() = shot("phone_143_find_small", Tab.EDITOR, setup = { matching(it, whole = true, case = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
     /** Everything large on a narrow screen: nothing in the bar is cut, and its two columns are two columns. */
-    @Test @Config(qualifiers = "w320dp-h640dp-port-notnight-xhdpi") fun phone_145_find_narrow() = shot("phone_145_find_narrow", Tab.EDITOR, look = graphiteLight, setup = { matching(it, whole = true); openEditor(it, null) }, bars = true) { openFind(text = "ا") }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { matching(it); openEditor(it, 3) }, bars = true) { openFind(text = "ا") }
-    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "ا") }
+    @Test @Config(qualifiers = "w320dp-h640dp-port-notnight-xhdpi") fun phone_145_find_narrow() = shot("phone_145_find_narrow", Tab.EDITOR, look = graphiteLight, setup = { matching(it, whole = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { matching(it); openEditor(it, 3) }, bars = true) { openFind(text = "هوليا") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "هوليا") }
 
     /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {

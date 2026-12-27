@@ -12,8 +12,10 @@ say() { echo "$(date -u +%H:%M:%S) $*" | tee -a walk/walk.txt >&2; }
 
 screen() { # the words on the screen, another program's «isn't responding» put away first (the emulator is slow)
   local k p
-  for k in 1 2 3; do
-    adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /dev/null 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
+  for k in 1 2 3 4 5 6 7 8; do
+    adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /data/local/tmp/u.say 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
+    # (an emulator that has just begun may give nothing for a while)
+    [ -s u.xml ] && grep -q "<node" u.xml || { say "nothing was read of the screen: $(adb shell cat /data/local/tmp/u.say | tr -d '\r' | head -1 | cut -c1-90)"; sleep 5; continue; }
     grep -q "responding" u.xml || break
     # another program is closed (told to wait, the emulator's launcher says it again at once), the app itself is waited for
     p=$(place "=Close app"); grep -q "HardSub OCR isn" u.xml && p=$(place "=Wait")
@@ -70,7 +72,7 @@ sleep 15; screen
 APK=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$APK"; adb install "$APK" | tail -1
 
 for k in 1 2 3 4; do begin; sleep 20; [ -n "$(at "=لاحقًا")" ] && break; say "started again ($k)"; done
-shot 01_new; tap "=لاحقًا" 6; shot 02_first_page
+shot 01_new; for k in 1 2 3; do tap "=لاحقًا" 6 && break; done; shot 02_first_page
 find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8 15; shot 03_film
 find "=منطقة الترجمة" 1; shot 04_region_at_once; sleep 9; shot 05_region
 p=$(at "الوقت في الفيديو")

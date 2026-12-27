@@ -103,6 +103,9 @@ class FrameRateTest {
     @Test
     fun a_film_with_all_its_frames_keeps_its_rate() {
         for (fps in listOf(24_000 / 1001.0, 24.0, 25.0, 30.0, 60_000 / 1001.0)) assertEquals(fps, FrameRate.beat(listOf(left(fps, 200, false) { true }), 0.0)!!.fps, 0.001)
+        // an AVI of 600 «frames» a second, most of them nothing, holds one of 23.976: each frame twenty-five of them, and one in forty twenty-six
+        val sixths = LongArray(200) { Math.round(it * 1_001_000 / 24_000.0 * 0.6) * 1_000_000 / 600 }
+        for (said in listOf(600.0, 0.0, 24_000 / 1001.0)) assertEquals("in six-hundredths, said $said", 24_000 / 1001.0, FrameRate.beat(listOf(sixths), said)!!.fps, 0.001)
         assertEquals("a rate no film is made at, but the file says it", 10.0, FrameRate.beat(listOf(left(10.0, 100, true) { true }), 10.0)!!.fps, 0.01)
     }
 
