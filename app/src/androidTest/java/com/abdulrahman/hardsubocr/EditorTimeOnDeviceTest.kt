@@ -148,7 +148,9 @@ class EditorTimeOnDeviceTest {
                 go(5, 4f)
                 val halt = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - halt < 200 + k * 90) { Thread.sleep(8); any = any || hand.fine }
                 go(12, 5f)
-                val far = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - far < 500) { Thread.sleep(8); any = any || hand.fine }
+                // (a finger that rests is still told of: with nothing after its last way Android leaves it where it would have been 8 ms on)
+                val far = SystemClock.uptimeMillis(); var j = 0
+                while (SystemClock.uptimeMillis() - far < 500) { send(MotionEvent.ACTION_MOVE, t, x + (if (j++ % 2 == 0) 0.4f else 0f), y); Thread.sleep(8); any = any || hand.fine }
                 val at = hand.now
                 val stands = here()
                 if (k == 0) say("under the finger " + line())
