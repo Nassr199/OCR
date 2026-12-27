@@ -105,9 +105,9 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier, tight: Boolean = fa
             ProgressLine(
                 if (p.stage > 0) "1 · استخراج الصور" else "تحليل الفيديو",
                 // done, how fast it went no longer says anything
-                if (d >= 1f && p.frames > 0) "اكتمل • ${n(p.frames)} إطار"
+                if (d >= 1f && p.frames > 0) "اكتمل • ${frames(p.frames)}"
                 else String.format(Locale.US, "%.1f%%", d.coerceIn(0f, 1f) * 100) +
-                    (if (p.frames > 0) " • ${n(p.frames)} إطار" else "") +
+                    (if (p.frames > 0) " • ${frames(p.frames)}" else "") +
                     (if (p.framesPerSec > 0 && p.speed > 0) String.format(Locale.US, " • %.0f في الثانية", p.framesPerSec) else ""),
                 d, Amber
             )

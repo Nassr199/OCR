@@ -159,7 +159,7 @@ fun PointSyncPage(
         val before = SyncTools.beforeZero(synced)
         val count = points.size
         ed.syncPoints.clear()
-        vm.message = (if (count == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ $count نقاط") +
+        vm.message = (if (count == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ ${Words.ofPoints(count)}") +
             if (before > 0) " — ${Words.lines(before)} قبل أول الفيديو" else ""
         onClose()
     }
@@ -1017,7 +1017,7 @@ private fun SyncPointsSummaryCard(
                 }
             }
             if (!wide && points.size > 4) {
-                Hint("و ${points.size - 4} نقاط أخرى…")
+                Hint("و" + Words.count(points.size - 4, "نقطة أخرى", "نقطتان أخريان", "نقاط أخرى", "نقطة أخرى", "نقطة أخرى") + "…")
             }
             // Segment speed preview / validation
             if (hasInvalidSegment) {

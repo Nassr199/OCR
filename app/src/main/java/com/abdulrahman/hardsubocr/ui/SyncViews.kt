@@ -166,7 +166,7 @@ fun SyncPage(
                     1 -> {
                         item(key = "points") {
                             PointSyncOverviewCard(vm, onOpenPointSync) { list, n ->
-                                applyList(list, if (n == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ $n نقاط")
+                                applyList(list, if (n == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ ${Words.ofPoints(n)}")
                             }
                         }
                         item(key = "twopoint") {
@@ -320,7 +320,7 @@ private fun LiveTimingPreview(
             Label("معاينة فورية", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = scheme.primary, modifier = Modifier.weight(1f))
             if (negCount > 0) {
                 Text(
-                    "$negCount سطر قبل الصفر",
+                    "${Words.lines(negCount)} قبل الصفر",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Amber.ink
@@ -1044,10 +1044,10 @@ private fun AdjustDurationCard(
         LiquidButton(
             onClick = {
                 val desc = when (mode) {
-                    SyncTools.DurationMode.SECONDS -> "عُدّلت مدة $changedCount سطر بمقدار \u2066${signedSeconds(deltaMs ?: 0L)}\u2069 ث"
-                    SyncTools.DurationMode.PERCENT -> "عُدّلت مدة $changedCount سطر بنسبة \u2066${percentText}%\u2069"
-                    SyncTools.DurationMode.FIXED -> "ضُبطت مدة $changedCount سطر إلى \u2066${fixedText}\u2069 ث"
-                    SyncTools.DurationMode.RECALCULATE -> "أُعيد حساب مدة $changedCount سطر حسب سرعة القراءة"
+                    SyncTools.DurationMode.SECONDS -> "عُدّلت مدة ${Words.ofLines(changedCount)} بمقدار \u2066${signedSeconds(deltaMs ?: 0L)}\u2069 ث"
+                    SyncTools.DurationMode.PERCENT -> "عُدّلت مدة ${Words.ofLines(changedCount)} بنسبة \u2066${percentText}%\u2069"
+                    SyncTools.DurationMode.FIXED -> "ضُبطت مدة ${Words.ofLines(changedCount)} إلى \u2066${fixedText}\u2069 ث"
+                    SyncTools.DurationMode.RECALCULATE -> "أُعيد حساب مدة ${Words.ofLines(changedCount)} حسب سرعة القراءة"
                 }
                 onApply(preview, desc)
             },

@@ -155,7 +155,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             vm.message = when {
                 got.isFailure -> "تعذر استيراد القواعد: ${got.exceptionOrNull()?.message}"
                 list.isNullOrEmpty() -> "لا توجد قواعد استبدال في الملف"
-                else -> { cats.addAll(list); "استُورد ${list.size} مجموعة" }
+                else -> { cats.addAll(list); "استُوردت " + Words.count(list.size, "مجموعة واحدة", "مجموعتان", "مجموعات", "مجموعة", "مجموعة") }
             }
         }
     }
@@ -328,6 +328,8 @@ private fun writeText(ctx: Context, uri: Uri, text: String, bom: Boolean, onMess
     onMessage(if (ok) "حُفظت القواعد" else "تعذر حفظ الملف")
 }
 
+private fun rulesOf(n: Int) = if (n == 0) "بلا قواعد" else Words.count(n, "قاعدة واحدة", "قاعدتان", "قواعد", "قاعدة", "قاعدة")
+
 @Composable
 private fun CategoryCard(
     cat: MultiReplace.Category,
@@ -349,7 +351,7 @@ private fun CategoryCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(cat.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Hint("${cat.rules.size} قاعدة" + if (cat.active) "" else " • متوقفة", maxLines = 1)
+                Hint(rulesOf(cat.rules.size) + if (cat.active) "" else " • متوقفة", maxLines = 1)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المجموعة") }
@@ -396,7 +398,7 @@ private fun CategoryCard(
     if (confirm) LiquidDialog(
         onDismissRequest = { confirm = false },
         title = swashTitle("حذف «${cat.name}»؟"),
-        description = "تُحذف المجموعة و${cat.rules.size} قاعدة فيها.",
+        description = if (cat.rules.isEmpty()) "المجموعة بلا قواعد." else "تُحذف المجموعة وما فيها: ${rulesOf(cat.rules.size)}.",
         actions = listOf(
             LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirm = false },
             LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirm = false; onDelete() }
@@ -602,7 +604,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         badRegex -> "خطأ"
         total == 0 -> "لا نتائج"
         ordinal > 0 -> "$ordinal من $total"
-        else -> if (total == 1) "نتيجة" else "$total نتائج"
+        else -> Words.count(total, "نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة")
     }
     Column(
         Modifier

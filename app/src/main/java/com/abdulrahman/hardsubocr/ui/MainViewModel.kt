@@ -337,7 +337,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         fetchedGemini = models
                         val missing = GeminiEngine.SUGGESTED_MODELS.filter { it !in models }
                         KeyTest(
-                            e, true, "✓ المفتاح يعمل — ${models.size} نموذج يقرأ الصور متاح لحسابك" +
+                            e, true, "✓ المفتاح يعمل — النماذج التي تقرأ الصور في حسابك: ${models.size}" +
                                 (if (models.isNotEmpty() && geminiModel !in models) "\n⚠️ النموذج المختار «$geminiModel» غير متاح لهذا المفتاح" else "") +
                                 (if (models.isNotEmpty() && missing.isNotEmpty() && missing.size < GeminiEngine.SUGGESTED_MODELS.size)
                                     "\nغير متاح لحسابك الآن: " + missing.joinToString("، ") else "")
@@ -762,7 +762,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             deletingImages.remove(index)
             if (ok) {
                 DiagLog.i("Video", "حُذفت صور الترجمة (${out.imageCount} صورة) من نتيجة «${out.name}»")
-                JobManager.replaceOutput(index, out.copy(images = emptyList(), imagesDeleted = true, info = "حُذفت صور الترجمة (${out.imageCount} صورة)"))
+                JobManager.replaceOutput(index, out.copy(images = emptyList(), imagesDeleted = true, info = "حُذفت صور الترجمة (${Words.pictures(out.imageCount)})"))
             } else message = "تعذر حذف صور الترجمة"
         }
     }
@@ -975,13 +975,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ================================================================== settings helpers
     fun clearResumeCache() {
         val n = FileOcrCache.clearAll(ctx)
-        message = "تم مسح ذاكرة الاستئناف ($n ملف)"
+        message = if (n == 0) "ذاكرة الاستئناف فارغة" else "تم مسح ذاكرة الاستئناف (${Words.count(n, "ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف")})"
         bumpSettings()
     }
 
     fun cacheSizeLabel(): String {
         val n = FileOcrCache.fileCount(ctx)
-        return sizeLabel(FileOcrCache.sizeBytes(ctx)) + if (n > 0) " • $n مهمة" else ""
+        return sizeLabel(FileOcrCache.sizeBytes(ctx)) + if (n > 0) " • " + Words.count(n, "مهمة واحدة", "مهمتان", "مهام", "مهمة", "مهمة") else ""
     }
 
     private fun sizeLabel(b: Long): String =

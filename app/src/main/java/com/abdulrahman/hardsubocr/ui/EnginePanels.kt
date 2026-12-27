@@ -514,7 +514,7 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                         }
                         val shown = extras.filter { filter.isBlank() || it.contains(filter.trim(), ignoreCase = true) }
                         for (id in shown.take(60)) ModelRow(id, id, null, id == selected, enabled) { choose(id) }
-                        if (shown.size > 60) Hint("و${shown.size - 60} نموذجًا آخر — اكتب جزءًا من الاسم للبحث", Modifier.padding(start = 8.dp))
+                        if (shown.size > 60) Hint("و" + Words.count(shown.size - 60, "نموذج آخر", "نموذجان آخران", "نماذج أخرى", "نموذجًا آخر", "نموذج آخر") + " — اكتب جزءًا من الاسم للبحث", Modifier.padding(start = 8.dp))
                     }
                 }
             }

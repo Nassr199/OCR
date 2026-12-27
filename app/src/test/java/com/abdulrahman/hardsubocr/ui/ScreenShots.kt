@@ -1192,7 +1192,7 @@ class ScreenShots {
     private val runningLong = JobState.Running(running.progress.copy(title = "مسلسل البئر المظلم الحلقة 1", log = longLog, phase = "المرحلة 2 من 2 · قراءة النصوص بـ Google Lens", retries = 0))
     private val doneLong = JobState.Done(
         outputs = listOf(done.outputs[0].let { JobOutput("مسلسل البئر المظلم الحلقة 1", it.uri, List(1990) { k -> SubEntry(k * 3_000L, k * 3_000L + 2_000, "سطر") }, savedIn = "Videos", folderForSave = null) }),
-        stopped = false, elapsedSec = 231.0, summary = "تم إنشاء 1990 مقطع ترجمة"
+        stopped = false, elapsedSec = 231.0, summary = "تم إنشاء 1,990 مقطع ترجمة"
     )
     private val sandLight = com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT to com.abdulrahman.hardsubocr.ui.theme.Design.SAND
     private fun afterJob(vm: MainViewModel) { vm.lastLog = longLog }

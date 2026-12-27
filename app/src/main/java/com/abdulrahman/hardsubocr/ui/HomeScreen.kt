@@ -880,7 +880,7 @@ internal fun ResultCard(
                     else if (o.plainText == null && o.entries.isNotEmpty()) add(if (o.partial) "جزئي — غير محفوظ" else "غير محفوظ")
                     else if (o.imagesSaved == 0 && o.entries.isEmpty() && o.plainText == null && o.error == null) add("لم تُكتشف أي ترجمة")
                     if (o.failures.isNotEmpty()) add("لم تُقرأ: ${Words.pictures(o.failures.size)}")
-                    if (o.withoutTimestamp > 0) add("${o.withoutTimestamp} بدون توقيت")
+                    if (o.withoutTimestamp > 0) add("${Words.pictures(o.withoutTimestamp)} بلا توقيت")
                     o.error?.let { add(it) }
                 }
                 if (info.isNotEmpty()) Hint(info.joinToString("  •  "))
