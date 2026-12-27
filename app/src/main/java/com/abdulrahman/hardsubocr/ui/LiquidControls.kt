@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -849,6 +850,8 @@ fun LiquidDialog(
                             radiusUnits = cornerPx / unit,
                             frostBlurUnits = blurPx / unit
                         )
+                        // (where the glass is laid flat it lets what is behind through, with nothing to blur it: the page's writing under the dialog's)
+                        if (!GlassShader.available || !drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawRoundRect(page, cornerRadius = CornerRadius(cornerPx))
                         drawKitGlass(
                             parts,
                             Offset(size.width / 2f, size.height / 2f),
