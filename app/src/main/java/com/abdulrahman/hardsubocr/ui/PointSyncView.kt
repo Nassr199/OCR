@@ -93,7 +93,9 @@ fun PointSyncPage(
     slot: PlayerSlot?,
     initialViaOther: Boolean = false,
     handleBack: Boolean = true,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    /** The points have been applied to the lines. */
+    onDone: () -> Unit = onClose
 ) {
     val ed = vm.editor
     val chrome = LocalChrome.current
@@ -161,7 +163,7 @@ fun PointSyncPage(
         ed.syncPoints.clear()
         vm.message = (if (count == 1) "نُقلت كل الأسطر بنقطة واحدة" else "زُومنت الأسطر بـ ${Words.ofPoints(count)}") +
             if (before > 0) " — ${Words.lines(before)} قبل أول الفيديو" else ""
-        onClose()
+        onDone()
     }
 
     Headed(
@@ -273,7 +275,7 @@ fun PointSyncPage(
                 initialTargetMs = existingMs ?: cue.e.startMs,
                 hasExistingPoint = existingMs != null,
                 slot = slot,
-                onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+                onPickVideo = { pickVideo.launch(VIDEO_TYPES) },
                 onDelete = {
                     ed.removeSyncPoint(cue.id)
                     editingIndex = null

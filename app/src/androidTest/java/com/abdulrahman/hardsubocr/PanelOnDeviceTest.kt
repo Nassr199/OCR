@@ -96,15 +96,15 @@ class PanelOnDeviceTest {
     }
     /** The tools' glass is open and still, or back on its button: the emulator draws a few frames a second, and a hand of its own would be ahead of them. */
     private fun tools(open: Boolean) {
-        wait(20_000) { (place("فتح ملف") != null || place("تقديم") != null) == open }
+        wait(20_000) { (place("فتح ترجمة") != null || place("تقديم") != null) == open }
         var last: Rect? = null
-        wait(15_000) { val now = place("فتح ملف") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
+        wait(15_000) { val now = place("فتح ترجمة") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
         Thread.sleep(if (open) 500 else 2_500)
     }
     /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
     private fun now(step: String) {
         val m = vm.editor.marking
-        if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ملف")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
+        if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ترجمة")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
     /** (With the time it is: a key without one is ten seconds late for Android, which lets it fall without a word.) */
     private fun back() {

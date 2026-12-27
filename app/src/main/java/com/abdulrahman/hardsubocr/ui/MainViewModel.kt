@@ -566,11 +566,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadVideoInfo(uri: Uri, after: Long = 250) {
         videoInfo = null
         viewModelScope.launch {
-            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() }
+            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.onFailure { DiagLog.w("Video", "تعذر فتح الفيديو: ${it.message ?: it.javaClass.simpleName}") }.getOrNull() }
             // another one was chosen meanwhile
             if (video?.uri != uri) return@launch
             videoInfo = info
-            if (info == null) message = "تعذر قراءة معلومات الفيديو"
+            if (info == null) message = "تعذر فتح الفيديو: الملف تالف أو صيغته غير مدعومة"
             else {
                 if (previewTimeUs == 0L) previewTimeUs = (info.durationUs / 3).coerceAtLeast(0)
                 getReady(uri, after)

@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -173,8 +175,10 @@ fun <T : Any> SlideStack(
     val from = if (rtl) -1f else 1f
     val dark = isDarkScheme()
     val shadow = with(LocalDensity.current) { 18.dp.toPx() }
+    // what is open on the page under, above both in the window: it goes with its page (3.0.58)
+    val lower = remember(from) { UnderPage(from, { away.value }) { stands.value } }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) it.boundsInRoot().let { b -> if (b != lower.at) lower.at = b } }) {
         val width = constraints.maxWidth.toFloat().coerceAtLeast(1f)
         val drag = rememberDraggableState { delta ->
             // toward the side the page came from: away; the other way: back in place, no further
@@ -186,20 +190,20 @@ fun <T : Any> SlideStack(
                 .fillMaxSize()
                 .graphicsLayer {
                     val p = if (shown == null) 0f else 1f - away.value
-                    translationX = -from * 0.25f * width * p
+                    translationX = -from * UNDER_SHIFT * width * p
                     alpha = if (shown != null && away.value == 0f && !held) 0f else 1f
                 }
                 .drawWithContent {
                     drawContent()
                     val p = if (shown == null) 0f else 1f - away.value
-                    if (p > 0f) drawRect(Color.Black.copy(alpha = (if (dark) 0.5f else 0.28f) * p))
+                    if (p > 0f) drawRect(Color.Black.copy(alpha = underDims(dark) * p))
                 }
                 .graphicsLayer { onePicture(moving.value || under.now) }
                 // one chain of modifiers, covered or not (see KeepTabs): nothing under the page is drawn anew as it comes
                 .then(HiddenElement(shown != null))
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
-            CompositionLocalProvider(LocalEarly provides under) { Covered(shown != null, base) }
+            CompositionLocalProvider(LocalEarly provides under, LocalUnderPage provides lower) { Covered(shown != null, lower, base) }
         }
 
         for (p in made.toList()) key(p) {
@@ -255,7 +259,7 @@ fun <T : Any> SlideStack(
                 // page under it, which then went dark at once when the page was gone.
                 Box(Modifier.fillMaxSize().graphicsLayer { clip = true; onePicture(here && moving.value || early.now) }) {
                     AppBackground()
-                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalPageStands provides stands, LocalEarly provides early) { content(p) }
+                    CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && here), LocalPageOpen provides here, LocalPageStands provides stands, LocalEarly provides early, LocalUnderPage provides null) { content(p) }
                 }
             }
         }
@@ -426,6 +430,9 @@ private fun StackBack(
 
 /** The page under a [SlideStack]'s page: shown only when its tab is and nothing covers it. 3.0.33: reads the tab by itself. */
 @Composable
-private fun Covered(covered: Boolean, content: @Composable () -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (LocalTabShown.current && !covered), content = content)
+private fun Covered(covered: Boolean, page: UnderPage, content: @Composable () -> Unit) {
+    val tab = LocalTabShown.current
+    page.covered = covered
+    page.tab = tab
+    androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (tab && !covered), content = content)
 }

@@ -6,7 +6,8 @@ import java.nio.ByteOrder
 
 /**
  * 3.0.54: a film's sound and the subtitles inside its file (native/film: film.c, libhsocr_film.so), read through the FFmpeg
- * libraries that came with the player. One thread at a time for each [Film]; [close] it after.
+ * libraries that came with the player. 3.0.58: and its picture, for the films the phone itself does not read ([FilmKind]).
+ * One thread at a time for each [Film]; [close] it after.
  */
 class Film private constructor(private var h: Long) : Closeable {
     enum class Kind { SOUND, WRITTEN, PICTURES }
@@ -41,6 +42,43 @@ class Film private constructor(private var h: Long) : Closeable {
         return true
     }
 
+    /**
+     * What the file says of its picture: [codec] by FFmpeg's name for it and the four [letters] the file has for it, [fps] (0: not
+     * said), its [profile], the [bits] of a colour, its [transfer] by the standards' number, how it is turned, the file's own kind.
+     */
+    class Facts(
+        val codec: String, val letters: String, val width: Int, val height: Int, val fps: Double, val profile: Int, val bits: Int,
+        val transfer: Int, val rotation: Int, val container: String
+    )
+
+    /** Null: there is no picture in it. Of a film opened for its picture, like all that follows. */
+    val facts: Facts? get() = if (h == 0L) null else facts(runCatching { nativeFacts(h) }.getOrNull())
+
+    /** The times of the next [count] frames from [fromUs] on, as the file has them; nothing is decoded, and it is given up after [ms]. Before [video]. */
+    fun times(fromUs: Long, count: Int, ms: Int): LongArray {
+        val t = LongArray(count)
+        return t.copyOf(if (h == 0L) 0 else runCatching { nativeTimes(h, fromUs, t, ms) }.getOrDefault(0).coerceIn(0, count))
+    }
+
+    /** Begins to read the picture, on so many [threads]; true when it can be read. Then [next]. */
+    fun video(threads: Int): Boolean = h != 0L && runCatching { nativeVideo(h, threads) }.getOrDefault(-1) == 0
+
+    /** The time (µs) the next frame is shown at, as players count it; then [take] gives its picture. [END], or [WAIT]: nothing came yet, ask again. */
+    fun next(): Long = if (h == 0L) END else nativeNext(h)
+
+    /** To the last whole frame at [us] or before it, which is then the [next] one: true when it is the film's first. Null: it cannot be gone to. */
+    fun go(us: Long): Boolean? = if (h == 0L) null else when (nativeGo(h, us)) { 1 -> true; 0 -> false; else -> null }
+
+    /** Of the frame in hand, or of the one to come before the first. */
+    val width: Int get() = if (h == 0L) 0 else (nativeSize(h) shr 32).toInt()
+    val height: Int get() = if (h == 0L) 0 else nativeSize(h).toInt()
+
+    /** The frame in hand: [wide] by [high] of 4:2:0, eight bits, its three planes one after the other in [into] (a direct buffer, [room] says how large). */
+    fun take(into: ByteBuffer, wide: Int, high: Int): Boolean = h != 0L && nativeTake(h, into, wide, high, false)
+
+    /** The frame in hand made [wide] by [high], two bytes a point (RGB 565), for the screen. */
+    fun small(into: ByteBuffer, wide: Int, high: Int): Boolean = h != 0L && nativeTake(h, into, wide, high, true)
+
     override fun close() {
         val was = h
         h = 0L
@@ -53,8 +91,21 @@ class Film private constructor(private var h: Long) : Closeable {
         /** The library is there, and FFmpeg's are of the version it was made for. */
         val usable: Boolean by lazy { lib && runCatching { nativeUsable() }.getOrDefault(false) }
 
-        /** The film open at the file descriptor [fd], which stays the caller's; null: not a film, or not one that can be read here. */
-        fun open(fd: Int): Film? = if (!usable) null else runCatching { nativeOpen(fd) }.getOrDefault(0L).let { if (it == 0L) null else Film(it) }
+        /** The film open at the file descriptor [fd], which stays the caller's; [picture]: for its picture. Null: not a film, or not one that can be read here. */
+        fun open(fd: Int, picture: Boolean = false): Film? = if (!usable) null else runCatching { nativeOpen(fd, picture) }.getOrDefault(0L).let { if (it == 0L) null else Film(it) }
+
+        const val END = Long.MIN_VALUE
+        const val WAIT = Long.MIN_VALUE + 1
+
+        /** The bytes a frame of this size takes in [take]. */
+        fun room(wide: Int, high: Int): Int = wide * high + 2 * ((wide + 1) / 2) * ((high + 1) / 2)
+
+        internal fun facts(b: ByteArray?): Facts? {
+            val c = String(b ?: return null, Charsets.UTF_8).split('\t')
+            if (c.size < 11) return null
+            fun n(k: Int) = c[k].toIntOrNull() ?: 0
+            return Facts(c[0], c[1], n(2), n(3), if (n(4) > 0 && n(5) > 0) n(4).toDouble() / n(5) else 0.0, n(6), n(7), n(8), n(9), c[10])
+        }
 
         internal fun parse(b: ByteArray?): List<Track> {
             if (b == null) return emptyList()
@@ -68,7 +119,7 @@ class Film private constructor(private var h: Long) : Closeable {
         }
 
         @JvmStatic external fun nativeUsable(): Boolean
-        @JvmStatic external fun nativeOpen(fd: Int): Long
+        @JvmStatic external fun nativeOpen(fd: Int, picture: Boolean): Long
         @JvmStatic external fun nativeClose(h: Long)
         @JvmStatic external fun nativeLength(h: Long): Long
         @JvmStatic external fun nativeDone(h: Long): Int
@@ -76,5 +127,12 @@ class Film private constructor(private var h: Long) : Closeable {
         @JvmStatic external fun nativeSound(h: Long, track: Int): Int
         @JvmStatic external fun nativeRead(h: Long, into: FloatArray): Int
         @JvmStatic external fun nativeLines(h: Long, track: Int, packets: Int): ByteArray?
+        @JvmStatic external fun nativeFacts(h: Long): ByteArray?
+        @JvmStatic external fun nativeTimes(h: Long, from: Long, to: LongArray, ms: Int): Int
+        @JvmStatic external fun nativeVideo(h: Long, threads: Int): Int
+        @JvmStatic external fun nativeNext(h: Long): Long
+        @JvmStatic external fun nativeGo(h: Long, us: Long): Int
+        @JvmStatic external fun nativeSize(h: Long): Long
+        @JvmStatic external fun nativeTake(h: Long, to: ByteBuffer, wide: Int, high: Int, small: Boolean): Boolean
     }
 }

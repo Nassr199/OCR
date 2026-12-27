@@ -18,6 +18,11 @@ for u in $(grep -iE '1080|720' tos.txt | sed "s#^#$B/#") $(grep -viE '1080|720' 
   if got src.mp4 1000000; then echo "a minute of $u"; break; fi
 done
 got src.mp4 1000000 || { echo "no film to be had"; exit 1; }
+case "${REGION_TESTS:-}" in *OldFilms*)
+  # (3.0.58, "[old]": the clip with subtitles, and it and others in the files of old works)
+  $F -stream_loop 5 -i src.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p films/clip_subs.mp4
+  rm -f src.mp4; bash tools/oldfilms.sh; exit 0;;
+esac
 # a minute with its sound, a key frame every ten seconds (the editor's player)
 $F -i src.mp4 -vf "scale=1280:-2" -map 0:v:0 -map 0:a:0? -c:v libx264 -crf 20 -g 240 -pix_fmt yuv420p -c:a copy films/talk.mp4
 # 25 frames a second, lines of every length in it; and the same film saying of itself 120
