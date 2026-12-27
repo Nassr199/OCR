@@ -2,6 +2,8 @@ package com.abdulrahman.hardsubocr.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -257,11 +259,12 @@ private fun ToolsPopup(
         AnimatedContent(
             page,
             transitionSpec = {
-                // on into a tool from the end's side, back from the start's; what leaves is gone before the glass has its new size
+                // on into a tool from the end's side, back from the start's; the glass has the new one's size from the first frame
+                // to go to, whichever is the larger, so that it and what is on it go over together
                 val on = (if (targetState.ordinal > initialState.ordinal) 1 else -1) * (if (rtl) -1 else 1)
-                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { on * it / 4 } + fadeIn(tween(190, delayMillis = 60)))
-                    .togetherWith(slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -on * it / 6 } + fadeOut(tween(110)))
-                    .using(null)
+                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { on * it / 4 } + fadeIn(tween(200, delayMillis = 40)))
+                    .togetherWith(slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -on * it / 6 } + fadeOut(tween(140)))
+                    .using(SizeTransform(clip = false) { _, _ -> snap() })
             },
             contentAlignment = Alignment.TopStart, label = "panelTool"
         ) { p ->

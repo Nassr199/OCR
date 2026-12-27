@@ -424,6 +424,14 @@ class ScreenShots {
         filmstrip("phone_135_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
     }
 
+    /** From the menu into a small tool and back: the glass goes over to its new size while what is on it changes. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_138_small_tool() = shot("phone_138_small_tool", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }) {
+        openMenu()
+        filmstrip("phone_138_strip_a_in", 14, 48) { rule.onAllNodesWithText("إزاحة التوقيت").onLast().performClick() }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("phone_138_strip_b_back", 14, 48) { rule.onNodeWithContentDescription("رجوع").performClick() }
+    }
+
     /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {
         filmstrip("land_35_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
