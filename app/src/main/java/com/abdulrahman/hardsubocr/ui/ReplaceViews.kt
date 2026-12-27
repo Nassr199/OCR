@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -643,14 +644,14 @@ fun FindReplacePanel(vm: MainViewModel) {
     }
     // the lines run down the list: up is the one before, down the one after
     val steps: @Composable (Modifier) -> Unit = { mod ->
-        GlassPlate(mod, high = FIND_HIGH) {
+        GlassPlate(mod, high = findHigh()) {
             PlateHalf("السابق", ok, Modifier.weight(1f), { previous() }) { Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.size(24.dp), tint = it) }
             PlateHalf("التالي", ok, Modifier.weight(1f), { next() }) { Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(24.dp), tint = it) }
         }
     }
     val actions: @Composable (Modifier) -> Unit = { mod ->
         val words = rememberLabels(remember { listOf("استبدال", "الكل") }, 13.5.sp, FontWeight.SemiBold)
-        GlassPlate(mod, high = FIND_HIGH) {
+        GlassPlate(mod, high = findHigh()) {
             PlateHalf("استبدال", ok, Modifier.weight(1.24f), { replaceOne() }) { Label("استبدال", Modifier.padding(horizontal = 4.dp), color = if (ok) scheme.primary else it, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, among = words) }
             Box(Modifier.width(1.dp).height(20.dp).background(scheme.onSurface.copy(alpha = 0.12f)))
             PlateHalf("استبدال الكل", ok, Modifier.weight(1f), { replaceAll() }) { Label("الكل", Modifier.padding(horizontal = 4.dp), color = it, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, among = words) }
@@ -700,8 +701,9 @@ fun FindReplacePanel(vm: MainViewModel) {
     }
 }
 
-/** The height of all that is in the find bar. */
-private val FIND_HIGH = 44.dp
+/** The height of all that is in the find bar; with the phone's largest text, that of its words. */
+@Composable
+private fun findHigh(): androidx.compose.ui.unit.Dp = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(44.dp, 27.sp.toDp()) }
 
 /** A field of the find bar: [leading] in it, the hint while it is empty, and at its end what came of it ([says]). */
 @Composable
@@ -728,7 +730,7 @@ private fun FindField(
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onGo != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Done),
         keyboardActions = if (onGo != null) androidx.compose.foundation.text.KeyboardActions(onSearch = { onGo() }) else androidx.compose.foundation.text.KeyboardActions.Default,
         modifier = modifier
-            .height(FIND_HIGH)
+            .height(findHigh())
             .onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->
             Row(
@@ -767,7 +769,7 @@ private fun FindOptionsButton(anchor: PopupAnchor, signs: List<String>, onOpen: 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(48.dp, FIND_HIGH)
+                .size(48.dp, findHigh())
                 .onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }
                 .clickable(interactionSource = src, indication = null, role = Role.Button) { anchor.at = spot[0]; anchor.face = face; onOpen() }
                 .pressScale(src)
@@ -796,7 +798,7 @@ private fun SearchedRow(text: String, onRemove: () -> Unit, onPick: () -> Unit) 
     val scheme = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().height(40.dp).panelPress(src, 15.dp).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onPick).padding(start = 13.dp),
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).panelPress(src, 15.dp).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onPick).padding(start = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(AppIcons.History, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)

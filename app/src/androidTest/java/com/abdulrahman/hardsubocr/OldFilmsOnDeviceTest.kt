@@ -30,7 +30,8 @@ import java.util.Random
  *     belongs there, read through, after a jump, and under the finger on the region screen.
  *  2. A clip with burnt-in subtitles, as MP4 by the phone's own decoder and in other files through FFmpeg: the same lines, from the
  *     same frame to the same frame; from the AVI that holds the very same H.264, of the same pixels.
- *  3. Old films of other makers (RealVideo, Windows Media…): opened, named, read to their end.
+ *  3. A clip whose pictures stay for one to four frames, written with one of them: the lines of the one that has them all.
+ *  4. Old films of other makers (RealVideo, Windows Media…): opened, named, read to their end, each frame when a player shows it.
  * What came of it goes to the log under HSREGION.
  */
 @RunWith(AndroidJUnit4::class)
@@ -153,6 +154,23 @@ class OldFilmsOnDeviceTest {
         assertEquals("films with other lines", emptyList<String>(), bad)
     }
 
+    /** A film whose still frames were left out by the one who wrote it, against the same film with all of them. */
+    @Test
+    fun a_picture_that_stays_is_given_again() {
+        Assume.assumeTrue(file("old_held.avi").exists())
+        val real = lines("clip_held.mp4")
+        assertTrue("the clip has lines", real.size > 5)
+        val bad = ArrayList<String>()
+        for (name in listOf("old_held.avi", "old_held.wmv")) {
+            val l = lines(name)
+            val far = if (l.size == real.size) l.zip(real).maxOf { (a, b) -> maxOf(Math.abs(a.from - b.from), Math.abs(a.to - b.to)) } else -1L
+            say("%-22s against the MP4 with every frame: %d lines and %d, times %.2f ms apart at the most".format(name, l.size, real.size, far / 1000.0))
+            if (l.size != real.size) for (k in 0 until maxOf(l.size, real.size)) say("    ${l.getOrNull(k)?.let { "${it.from}–${it.to}" }}    ${real.getOrNull(k)?.let { "${it.from}–${it.to}" }}")
+            if (l.size != real.size || far > 2_000) bad += name
+        }
+        assertEquals("films with other lines", emptyList<String>(), bad)
+    }
+
     @Test
     fun old_films_of_other_makers() {
         Assume.assumeTrue(file("old_real.txt").exists())
@@ -165,21 +183,20 @@ class OldFilmsOnDeviceTest {
                 var n = 0; var last = Long.MIN_VALUE; var back = 0; var with = ""
                 // when a player shows each of its frames
                 val player = file("$name.times").takeIf { it.exists() }?.readLines()?.mapNotNull { it.toDoubleOrNull() }?.map { Math.round(it * 1e6) }?.sorted().orEmpty()
-                var off = 0; var far = 0L
+                val ours = ArrayList<Long>()
                 val t0 = SystemClock.elapsedRealtime()
-                VideoDecoder(ctx, uri).apply { onCodec = { c, _ -> with = c } }.decode(isActive = { true }, want = { true }, onFrame = { us, _ ->
-                    n++; if (us <= last) back++; last = us
-                    if (player.isNotEmpty()) {
-                        val k = player.binarySearch(us).let { if (it >= 0) it else -it - 1 }
-                        val d = listOfNotNull(player.getOrNull(k), player.getOrNull(k - 1)).minOf { Math.abs(it - us) }
-                        if (d > 1_500) off++; far = maxOf(far, d)
-                    }
-                    true
-                })
+                VideoDecoder(ctx, uri).apply { onCodec = { c, _ -> with = c } }.decode(isActive = { true }, want = { true }, onFrame = { us, _ -> n++; if (us <= last) back++; last = us; ours += us; true })
+                // (ours are more where the film leaves out its still frames)
+                var off = 0; var far = 0L
+                if (ours.isNotEmpty()) for (us in player) {
+                    val k = ours.binarySearch(us).let { if (it >= 0) it else -it - 1 }
+                    val d = listOfNotNull(ours.getOrNull(k), ours.getOrNull(k - 1)).minOf { Math.abs(it - us) }
+                    if (d > 1_500) off++; far = maxOf(far, d)
+                }
                 val ms = SystemClock.elapsedRealtime() - t0
                 // (some of the samples are the beginning of a longer film)
                 val mid = FramePreview.grab(ctx, uri, last / 2)
-                say("%-18s %s • %s | %s | %d frames, the last at %.2f s of %.2f, %d ms | %d not after the one before | mpv: %d frames, %d of ours elsewhere (%.1f ms at the most) | a picture from its middle: %s | ffprobe: %s".format(
+                say("%-18s %s • %s | %s | %d frames, the last at %.2f s of %.2f, %d ms | %d not after the one before | mpv: %d frames, %d of them elsewhere than ours (%.1f ms at the most) | a picture from its middle: %s | ffprobe: %s".format(
                     name, info.label, info.codec, with, n, last / 1e6, info.durationUs / 1e6, ms, back, player.size, off, far / 1000.0, mid?.let { "${it.width}×${it.height}" }, said))
                 if (n == 0 || back > 0 || mid == null) bad += name
             } catch (e: Throwable) {

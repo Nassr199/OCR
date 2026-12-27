@@ -271,7 +271,7 @@ private fun ToolsPopup(
         visible = open, anchor = anchor, onDismiss = { onOpen(false) }, stays = true,
         look = remember(page, wide) { PopupLook(title = "أدوات التحرير") { room -> across(page).coerceAtMost(room.width) } }
     ) {
-        BackHandler(enabled = open && page != root && LocalUnderPage.current?.covered != true) { back() }
+        BackHandler(enabled = open && page != root && LocalUnderPage.current.let { it == null || !it.covered || it.leaves }) { back() }
         val scroll = rememberScrollState()
         PanelPages(trail, path, ::across) { p ->
             when (p) {

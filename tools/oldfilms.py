@@ -1,9 +1,10 @@
 """For tools/oldfilms.sh.
 oldfilms.py draw N list.txt > yuv      N frames of 640x360 whose picture stays for one to four of them, as drawn films do; each picture
                                        has its number written along its top, sixteen squares, bright for one; list: whose each frame is
-oldfilms.py avi in out W H RATE SCALE [null]
+oldfilms.py avi in out W H RATE SCALE [null|held]
                                        chunks (tools/xvid_chunks.c) into an AVI as VirtualDub wrote them: one for each frame, those the
-                                       encoder did not give left out; null: a frame that says «the same again» as a chunk of nothing
+                                       encoder did not give left out; null: a frame that says «the same again» as a chunk of nothing;
+                                       held: the pictures stay for one, two, three and four frames in turn, chunks of nothing after each
 """
 import struct
 import sys
@@ -33,7 +34,7 @@ def draw(n, name):
         out.write(bytes([140 - k % 20]) * (W * H // 4))
 
 
-def avi(src, name, w, h, rate, scale, null):
+def avi(src, name, w, h, rate, scale, how):
     d, k, chunks = open(src, 'rb').read(), 0, []
     while k < len(d):
         size, key = struct.unpack_from('<ii', d, k)
@@ -42,7 +43,10 @@ def avi(src, name, w, h, rate, scale, null):
             continue
         b = d[k:k + size]
         k += size
-        chunks.append((b'' if null and size < 20 else b, key))
+        n = len(chunks)
+        chunks.append((b'' if how == 'null' and size < 20 else b, key))
+        if how == 'held':
+            chunks += [(b'', 0)] * [0, 1, None, 2, None, None, 3][n % 10]
 
     def box(t, b):
         return t + struct.pack('<I', len(b)) + b + b'\0' * (len(b) & 1)
@@ -63,4 +67,4 @@ def avi(src, name, w, h, rate, scale, null):
 if sys.argv[1] == 'draw':
     draw(int(sys.argv[2]), sys.argv[3])
 else:
-    avi(sys.argv[2], sys.argv[3], *map(int, sys.argv[4:8]), len(sys.argv) > 8)
+    avi(sys.argv[2], sys.argv[3], *map(int, sys.argv[4:8]), sys.argv[8] if len(sys.argv) > 8 else '')

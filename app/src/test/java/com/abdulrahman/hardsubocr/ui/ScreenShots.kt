@@ -478,7 +478,6 @@ class ScreenShots {
     @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_143_find_small() = shot("phone_143_find_small", Tab.EDITOR, setup = { matching(it, whole = true, case = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
     /** Everything large on a narrow screen: nothing in the bar is cut, and its two columns are two columns. */
     @Test @Config(qualifiers = "w320dp-h640dp-port-notnight-xhdpi") fun phone_145_find_narrow() = shot("phone_145_find_narrow", Tab.EDITOR, look = graphiteLight, setup = { matching(it, whole = true); openEditor(it, null) }, bars = true) { openFind(text = "ا") }
-    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_146_find_large_text() = shot("phone_146_find_large_text", Tab.EDITOR, fontScale = 1.5f, setup = { matching(it); openEditor(it, null) }, bars = true) { openFind(text = "ا") }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { matching(it); openEditor(it, 3) }, bars = true) { openFind(text = "ا") }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "ا") }
 

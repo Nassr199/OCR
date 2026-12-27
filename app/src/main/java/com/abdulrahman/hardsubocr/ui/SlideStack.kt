@@ -203,7 +203,7 @@ fun <T : Any> SlideStack(
                 .then(HiddenElement(shown != null))
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
-            CompositionLocalProvider(LocalEarly provides under, LocalUnderPage provides lower) { Covered(shown != null, lower, base) }
+            CompositionLocalProvider(LocalEarly provides under, LocalUnderPage provides lower) { Covered(shown != null, page == null, lower, base) }
         }
 
         for (p in made.toList()) key(p) {
@@ -430,9 +430,10 @@ private fun StackBack(
 
 /** The page under a [SlideStack]'s page: shown only when its tab is and nothing covers it. 3.0.33: reads the tab by itself. */
 @Composable
-private fun Covered(covered: Boolean, page: UnderPage, content: @Composable () -> Unit) {
+private fun Covered(covered: Boolean, leaves: Boolean, page: UnderPage, content: @Composable () -> Unit) {
     val tab = LocalTabShown.current
     page.covered = covered
+    page.leaves = covered && leaves
     page.tab = tab
     androidx.compose.runtime.CompositionLocalProvider(LocalTabShown provides (tab && !covered), content = content)
 }

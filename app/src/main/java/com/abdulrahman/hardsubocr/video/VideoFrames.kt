@@ -106,11 +106,14 @@ object VideoProbe {
         }
     }
 
-    /** 3.0.58: the same of a film the phone does not read. What its frames show goes before what its file says: many round it. */
+    /**
+     * 3.0.58: the same of a film the phone does not read. What its frames show goes before what its file says: many round it. A film
+     * whose still frames were left out has the rate it was made at: that is how its frames are given ([VideoDecoder]).
+     */
     private fun byFilm(context: Context, uri: Uri): VideoInfo = FilmReader.open(context, uri).use { film ->
         val f = film.facts ?: throw IOException("لا يوجد مسار فيديو في هذا الملف")
         val dur = film.lengthMs * 1000
-        val shown = FrameRate.of(listOfNotNull(film.times(0, 160, 1_500), if (dur > 60_000_000) film.times(dur * 2 / 5, 96, 1_500) else null))
+        val shown = FilmReader.rate(context, uri, film)
         val by = if (shown != null && shown.steady) shown.fps else FrameRate.countBy(f.fps, shown)
         VideoInfo(
             dur, f.width, f.height, f.rotation, by.toFloat(), "ffmpeg/${f.codec}", shown, com.abdulrahman.hardsubocr.data.Saf.size(context, uri).coerceAtLeast(0),
@@ -389,7 +392,12 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
         throw IOException("تعذر فك ترميز الفيديو: ${lastErr?.message}", lastErr)
     }
 
-    /** The film's frames through FFmpeg, those shown after [after]. */
+    /**
+     * The film's frames through FFmpeg, those shown after [after]. A picture that stays longer than one of the film's steps is given
+     * again at each of them, as it is seen and as another file of the same film has it: an encoder that leaves out the frames that are
+     * as good as the one before (WMV, RealVideo, «the same again» of an AVI) leaves a line that stands on a still picture two or three
+     * frames to be found by.
+     */
     private fun decodeFilm(startUs: Long, after: Long, isActive: () -> Boolean, want: (Long) -> Boolean, onFrame: (Long, Picture) -> Boolean): Long =
         FilmReader.open(context, uri).use { film ->
             val facts = film.facts ?: throw IOException("لا يوجد مسار فيديو")
@@ -399,21 +407,50 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
             val from = maxOf(startUs, after)
             if (from > 0 && film.go(from) == null) throw IOException("تعذر الانتقال داخل الفيديو")
             val picture = FilmPicture(film.width, film.height)
+            val step = FilmReader.rate(context, uri)?.us ?: 0.0
             var lastPts = -1L
-            while (isActive()) {
-                val pts = film.next()
-                if (pts == Film.WAIT) continue
-                if (pts == Film.END) break
+            // the time of the last frame that came, and of the one whose picture is in [picture]
+            var came = NONE
+            var held = NONE
+            /** One frame given at [pts]; false: no more is wanted. */
+            fun give(pts: Long, before: Boolean): Boolean {
+                var more = true
                 if (pts > after && pts >= -1_000 && want(pts)) {
-                    if (!film.take(picture.whole, picture.width, picture.height)) throw IOException("تعذر فك ترميز الفيديو: $name")
-                    if (!onFrame(pts, picture)) { lastPts = maxOf(lastPts, pts); break }
+                    val of = if (before) came else pts
+                    if (held != of && !film.take(picture.whole, picture.width, picture.height, before)) throw IOException("تعذر فك ترميز الفيديو: $name")
+                    held = of
+                    more = onFrame(pts, picture)
                 }
                 if (pts > lastPts) lastPts = pts
+                return more
+            }
+            var goes = true
+            while (goes && isActive()) {
+                val pts = film.next()
+                if (pts == Film.WAIT) continue
+                val over = pts == Film.END
+                if (step > 0 && came != NONE) {
+                    // (after the last one, to the film's own end; but a file cut short may say that it is hours away)
+                    val until = if (over) minOf(film.lengthMs * 1000, came + 2_000_000) else minOf(pts, came + STANDS)
+                    var k = 1
+                    while (goes && isActive()) {
+                        val at = came + Math.round(k++ * step)
+                        if (at >= until - step / 2) break
+                        goes = give(at, before = true)
+                    }
+                }
+                if (over || !goes) break
+                goes = give(pts, before = false)
+                came = pts
             }
             lastPts
         }
 
-    private companion object { const val NONE = Long.MIN_VALUE }
+    private companion object {
+        const val NONE = Long.MIN_VALUE
+        /** So long is a picture that stays given again, at the most. */
+        const val STANDS = 120_000_000L
+    }
 
     private fun decodeOnce(
         startUs: Long,

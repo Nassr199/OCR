@@ -10,6 +10,7 @@ import android.net.Uri
 import com.abdulrahman.hardsubocr.core.DiagLog
 import com.abdulrahman.hardsubocr.core.Film
 import com.abdulrahman.hardsubocr.core.FilmKind
+import com.abdulrahman.hardsubocr.core.FrameRate
 import java.io.IOException
 import java.nio.ByteBuffer
 
@@ -128,6 +129,23 @@ object FilmReader {
     /** The film open for its picture; [IOException] when it is not one, or not one that can be read. */
     fun open(context: Context, uri: Uri): Film =
         context.contentResolver.openFileDescriptor(uri, "r")?.use { Film.open(it.fd, picture = true) } ?: throw IOException("صيغة الملف غير مدعومة")
+
+    private var paced: Pair<Uri, FrameRate.Found?>? = null
+
+    /**
+     * The rate the film at [uri] was made at, whatever its encoder left out ([FrameRate.beat]): told by a stretch at its beginning and
+     * one well into it. A file is asked once; [on] is the film, open, where its place is of no matter after.
+     */
+    fun rate(context: Context, uri: Uri, on: Film? = null): FrameRate.Found? {
+        synchronized(this) { paced?.let { if (it.first == uri) return it.second } }
+        fun told(film: Film): FrameRate.Found? {
+            val us = film.lengthMs * 1000
+            return FrameRate.beat(listOfNotNull(film.times(0, 200, 1_500), if (us > 60_000_000) film.times(us * 2 / 5, 200, 1_500) else null), film.facts?.fps ?: 0.0)
+        }
+        val r = runCatching { if (on != null) told(on) else open(context, uri).use { told(it) } }.getOrNull()
+        synchronized(this) { paced = uri to r }
+        return r
+    }
 
     /** On how many threads its frames are decoded. */
     val threads: Int get() = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)

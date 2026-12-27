@@ -2,6 +2,7 @@
 # 3.0.58: films as those of old works are, for OldFilmsOnDeviceTest (.github/workflows/frames.yml, "[old]"); after tools/films.sh.
 #  films/old_n_*     every frame has its number in it; old_src.txt says which belongs in each place, old_truth.txt where the first is
 #  films/old_clip_*  the clip with burnt-in subtitles (films/clip_subs.mp4) in other files, its sound with it
+#  films/old_held.*  the clip with each of its pictures for one to four frames, one of which is in the file; films/clip_held.mp4 has them all
 #  films/old_real_*  a few of FFmpeg's own samples, of codecs nothing here writes; old_real.txt says how many frames FFmpeg finds,
 #                    and *.times when a player shows each of them
 # Made or fetched each time, never committed.
@@ -48,11 +49,17 @@ cat films/old_truth.txt
 C=films/clip_subs.mp4
 A="-f lavfi -t 40 -i sine=frequency=330"
 $F -i $C $A -map 0:v -map 1:a -c:v copy -c:a libmp3lame -shortest films/old_clip_h264.avi
-$F -i $C -pix_fmt yuv420p -f rawvideo - | "$T/xvid" 1280 720 2 1 0 0 0 > "$T/c" && python3 tools/oldfilms.py avi "$T/c" films/old_clip_xvid.avi 1280 720 24 1; rm -f "$T/c"
+R=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 $C | head -1)
+$F -i $C -pix_fmt yuv420p -f rawvideo - | "$T/xvid" 1280 720 2 1 0 0 0 > "$T/c" && python3 tools/oldfilms.py avi "$T/c" films/old_clip_xvid.avi 1280 720 ${R%/*} ${R#*/}; rm -f "$T/c"
 $F -i $C $A -map 0:v -map 1:a -c:v mpeg4 -bf 2 -q:v 2 -g 240 -vtag DX50 -c:a libmp3lame -shortest films/old_clip_divx5.avi
 $F -i $C $A -map 0:v -map 1:a -c:v wmv2 -q:v 2 -g 240 -c:a wmav2 -shortest films/old_clip_wmv.wmv
 $F -i $C $A -map 0:v -map 1:a -c:v mpeg2video -bf 2 -q:v 2 -g 15 -c:a mp2 -shortest -f vob films/old_clip_mpeg2.vob
 $F -i $C -map 0:v -c:v libx264 -pix_fmt yuv420p10le -profile:v high10 -crf 14 films/old_clip_hi10.mkv
+# its pictures for one, two, three and four frames in turn, as drawn films have them: with every frame, and as written by those who leave out what is the same
+P="select=lt(mod(n\\,10)\\,2)+eq(mod(n\\,10)\\,3)+eq(mod(n\\,10)\\,6)"
+$F -i $C -vf "$P,fps=$R" -c:v libx264 -crf 12 -g 120 -pix_fmt yuv420p films/clip_held.mp4
+$F -i films/clip_held.mp4 -vf "$P" -fps_mode passthrough -pix_fmt yuv420p -f rawvideo - | "$T/xvid" 1280 720 0 0 0 0 0 > "$T/c" && python3 tools/oldfilms.py avi "$T/c" films/old_held.avi 1280 720 ${R%/*} ${R#*/} held; rm -f "$T/c"
+$F -i films/clip_held.mp4 -vf "$P" -fps_mode passthrough -c:v wmv2 -q:v 2 -g 80 films/old_held.wmv
 rm -f films/old_clips.txt; for f in films/old_clip_*; do echo "$(basename "$f") $(first "$f")" | tee -a films/old_clips.txt; done
 
 R=https://fate-suite.ffmpeg.org; X=https://samples.ffmpeg.org

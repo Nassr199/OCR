@@ -8,7 +8,8 @@
  * into the decoder. Frames that lean on a later one (B) come out of it in another order than they went in, and the first shown
  * has the first place, the second the second, and so on. A place of nothing is no frame's: an empty packet, and an MPEG-4 frame
  * that is «not coded», both mean that the one before stays. And two frames in one packet («packed», as DivX wrote them) have the
- * place of the packet and that of the empty one after it.
+ * place of the packet and that of the empty one after it. In ASF the times of such a film are when its frames are decoded, and the
+ * first is shown at the second of them: so FFmpeg writes them, and players show them.
  */
 #include <libavutil/pixfmt.h>
 #include <libswscale/swscale.h>
@@ -22,15 +23,15 @@
 struct Video {
     int stream;
     AVCodecContext *c;
-    /* the frame in hand, and the one that came out after it */
-    AVFrame *now, *next;
-    int held, looked, ahead, again;
+    /* the frame in hand, the one that came out after it, and the one given before it ([gave]: the one in hand has been given) */
+    AVFrame *now, *next, *past;
+    int held, looked, ahead, again, gave;
     int flushed, bad;
     int64_t us, last, begins;
     /* after a jump: nothing is given before the first whole frame */
     int whole, waited;
     /* the file tells places, not times; and the decoder puts frames in order over more than the one that follows (H.264, HEVC) */
-    int by_place, deep;
+    int by_place, deep, asf;
     int64_t sent, places, given;
     int64_t place_of[KEPT];     /* of a packet: its place, -1 where no frame comes out of it */
     int64_t time_of[KEPT];      /* of a place */
@@ -44,6 +45,7 @@ static void video_close(Film *m) {
     if (v->c) ff.avcodec_free_context(&v->c);
     if (v->now) ff.av_frame_free(&v->now);
     if (v->next) ff.av_frame_free(&v->next);
+    if (v->past) ff.av_frame_free(&v->past);
     if (v->plain) ff.sws_freeContext(v->plain);
     if (v->little) ff.sws_freeContext(v->little);
     free(v);
@@ -112,6 +114,16 @@ static int video_stream(Film *m) {
 }
 
 static int named(Film *m, const char *what) { return m->f->iformat && m->f->iformat->name && strstr(m->f->iformat->name, what) != NULL; }
+
+/* A file of a kind that may tell only the place of a frame, for this picture: every AVI; ASF; the «VfW» video of a Matroska file (it has the four letters of
+ * its codec, as an AVI has); and in an Ogg one the codecs that are not its own (OGM). */
+static int only_places(Film *m) {
+    int k = video_stream(m);
+    if (k < 0) return 0;
+    const AVCodecParameters *q = m->f->streams[k]->codecpar;
+    if (named(m, "ogg")) return q->codec_id != AV_CODEC_ID_THEORA && q->codec_id != AV_CODEC_ID_VP8 && q->codec_id != AV_CODEC_ID_DIRAC;
+    return named(m, "avi") || named(m, "asf") || (named(m, "matroska") && q->codec_tag != 0);
+}
 
 /* A packet goes into the decoder; its place is written down. */
 static void give(Film *m, AVPacket *p) {
@@ -192,6 +204,8 @@ static int64_t when(Film *m, const AVFrame *f, const AVFrame *g) {
         if (then < 0) return NO_TIME;
         at = then - (leans(g) ? 2 : 1);
     }
+    if (v->asf && v->c->has_b_frames && !v->deep) at++;
+    if (at == v->places && at > 1 && v->asf) { v->given = at + 1; return 2 * v->time_of[(at - 1) % KEPT] - v->time_of[(at - 2) % KEPT]; }
     if (at < v->given || at >= v->places || at < v->places - KEPT) return NO_TIME;
     v->given = at + 1;
     return v->time_of[at % KEPT];
@@ -200,7 +214,12 @@ static int64_t when(Film *m, const AVFrame *f, const AVFrame *g) {
 /* The next frame, in v->now with its time in v->us: 1; 0: the film has ended; -1: nothing yet, ask again. */
 static int video_next(Film *m) {
     struct Video *v = m->v;
-    if (v->again) { v->again = 0; return 1; }
+    if (v->again) { v->again = 0; v->gave = 1; return 1; }
+    if (v->gave) {
+        AVFrame *f = v->past; v->past = v->now; v->now = f;
+        ff.av_frame_unref(v->now);
+        v->gave = 0;
+    }
     for (;;) {
         if (!v->held) {
             if (!v->ahead) { int e = pull(m, v->next); if (e <= 0) return e; }
@@ -224,17 +243,19 @@ static int video_next(Film *m) {
             v->whole = 0;
         }
         v->last = v->us = us;
+        v->gave = 1;
         return 1;
     }
 }
 
 /* All that is under way is let go of: the next packet is the first. */
 static void afresh(struct Video *v) {
-    v->held = v->looked = v->ahead = v->again = v->flushed = v->bad = v->waited = v->owed = 0;
+    v->held = v->looked = v->ahead = v->again = v->gave = v->flushed = v->bad = v->waited = v->owed = 0;
     v->sent = v->places = v->given = 0;
     v->last = NO_TIME;
     ff.av_frame_unref(v->now);
     ff.av_frame_unref(v->next);
+    ff.av_frame_unref(v->past);
 }
 
 static int first_frame(Film *m) {
@@ -258,7 +279,8 @@ static int video_open(Film *m, int threads) {
     v->c = ff.avcodec_alloc_context3(d);
     v->now = ff.av_frame_alloc();
     v->next = ff.av_frame_alloc();
-    if (!v->c || !v->now || !v->next || ff.avcodec_parameters_to_context(v->c, q) < 0) { video_close(m); return -4; }
+    v->past = ff.av_frame_alloc();
+    if (!v->c || !v->now || !v->next || !v->past || ff.avcodec_parameters_to_context(v->c, q) < 0) { video_close(m); return -4; }
     v->c->pkt_timebase = s->time_base;
     v->c->flags |= AV_CODEC_FLAG_COPY_OPAQUE | AV_CODEC_FLAG_OUTPUT_CORRUPT;
     v->c->thread_count = threads < 1 ? 1 : threads;
@@ -267,7 +289,8 @@ static int video_open(Film *m, int threads) {
     v->deep = q->codec_id == AV_CODEC_ID_H264 || q->codec_id == AV_CODEC_ID_HEVC;
     v->mpeg4 = q->codec_id == AV_CODEC_ID_MPEG4;
     if (v->mpeg4 && q->extradata_size > 4) frames_in(v, q->extradata, q->extradata_size);
-    v->by_place = m->raw && (named(m, "avi") || (named(m, "ogg") && q->codec_id != AV_CODEC_ID_THEORA && q->codec_id != AV_CODEC_ID_VP8 && q->codec_id != AV_CODEC_ID_DIRAC));
+    v->by_place = m->raw && (named(m, "avi") || named(m, "ogg"));
+    v->asf = named(m, "asf");
     only(m, stream);
     if (m->raw && !v->by_place) {
         /* as this file has it: its first packets tell whether they have times of their own */
@@ -360,10 +383,10 @@ static int matrix(const AVFrame *f) {
     return c;
 }
 
-/* The frame in hand as [w] by [h] of 4:2:0, eight bits, its three planes one after the other in [to]. */
-static int video_take(Film *m, uint8_t *to, int w, int h) {
+/* The frame in hand, or ([past]) the one given before it, as [w] by [h] of 4:2:0, eight bits, its three planes one after the other in [to]. */
+static int video_take(Film *m, uint8_t *to, int w, int h, int past) {
     struct Video *v = m->v;
-    AVFrame *f = v->now;
+    AVFrame *f = past ? v->past : v->now;
     int cw = (w + 1) / 2, ch = (h + 1) / 2, down = -1;
     uint8_t *u = to + (size_t) w * h, *x = u + (size_t) cw * ch;
     if (!f->data[0]) return -1;

@@ -859,6 +859,22 @@ class LiquidTest {
         rule.waitForIdle()
         assertTrue("a touch beside it shuts it", !open.value)
         assertEquals("and nothing on it was chosen", 0, ran)
+        // back twice in a hurry: the page, and then the panel, though the page is still on its way out
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.onNodeWithText("مزامنة تلقائية").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(96)
+        assertEquals(null, page.value); assertTrue(open.value)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.autoAdvance = true
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        assertTrue("the second press shuts the panel", !open.value)
     }
 
     /** Into a tool and out of it: the glass and what is on it go by one spring, the way back the way there. */

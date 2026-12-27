@@ -73,11 +73,14 @@ class Film private constructor(private var h: Long) : Closeable {
     val width: Int get() = if (h == 0L) 0 else (nativeSize(h) shr 32).toInt()
     val height: Int get() = if (h == 0L) 0 else nativeSize(h).toInt()
 
-    /** The frame in hand: [wide] by [high] of 4:2:0, eight bits, its three planes one after the other in [into] (a direct buffer, [room] says how large). */
-    fun take(into: ByteBuffer, wide: Int, high: Int): Boolean = h != 0L && nativeTake(h, into, wide, high, false)
+    /**
+     * The frame in hand, or ([before]) the one that was before the last [next]: [wide] by [high] of 4:2:0, eight bits, its three planes
+     * one after the other in [into] (a direct buffer, [room] says how large).
+     */
+    fun take(into: ByteBuffer, wide: Int, high: Int, before: Boolean = false): Boolean = h != 0L && nativeTake(h, into, wide, high, false, before)
 
     /** The frame in hand made [wide] by [high], two bytes a point (RGB 565), for the screen. */
-    fun small(into: ByteBuffer, wide: Int, high: Int): Boolean = h != 0L && nativeTake(h, into, wide, high, true)
+    fun small(into: ByteBuffer, wide: Int, high: Int): Boolean = h != 0L && nativeTake(h, into, wide, high, true, false)
 
     override fun close() {
         val was = h
@@ -133,6 +136,6 @@ class Film private constructor(private var h: Long) : Closeable {
         @JvmStatic external fun nativeNext(h: Long): Long
         @JvmStatic external fun nativeGo(h: Long, us: Long): Int
         @JvmStatic external fun nativeSize(h: Long): Long
-        @JvmStatic external fun nativeTake(h: Long, to: ByteBuffer, wide: Int, high: Int, small: Boolean): Boolean
+        @JvmStatic external fun nativeTake(h: Long, to: ByteBuffer, wide: Int, high: Int, small: Boolean, past: Boolean): Boolean
     }
 }

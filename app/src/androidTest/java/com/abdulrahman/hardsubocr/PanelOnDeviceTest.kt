@@ -101,6 +101,11 @@ class PanelOnDeviceTest {
         wait(15_000) { val now = place("فتح ترجمة") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
         Thread.sleep(if (open) 500 else 2_500)
     }
+    /** A page has come over the open panel and stands there, or has gone from it. */
+    private fun page(over: Boolean) {
+        if (!wait(20_000) { (place("فتح ترجمة") == null) == over }) say("a page over the panel: not $over")
+        Thread.sleep(if (over) 2_500 else 900)
+    }
     /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
     private fun now(step: String) {
         val m = vm.editor.marking
@@ -251,7 +256,7 @@ class PanelOnDeviceTest {
             tap("الأدوات"); tools(true); now("!the opening")
             measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true); now("!step $k") }
             // 3.0.58: a page of a tool's own comes over the open panel, which is there when it has gone
-            measured("a page over the tools and back", 8, 700) { k -> if (k % 2 == 0) tap("استبدال متعدد") else back() }
+            measured("a page over the tools and back", 8, 300) { k -> if (k % 2 == 0) { tap("استبدال متعدد"); page(true) } else { back(); page(false) } }
             now("!the pages"); tools(true)
             back(); tools(false); now("!the end")
             say("lines are being picked by hand: ${vm.editor.marking}")

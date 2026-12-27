@@ -533,6 +533,8 @@ internal class UnderPage(val from: Float, private val away: () -> Float, private
     var at by mutableStateOf(Rect.Zero)
     /** A page is over it, or on its way there or back. */
     var covered by mutableStateOf(false)
+    /** The one over it has been let go of and is on its way out: the way back is for this one again. */
+    var leaves by mutableStateOf(false)
     /** The one over it stands in its place: nothing of this one is seen. */
     val hidden: Boolean get() = covered && stands()
     /** The tab both are in is the one shown. */
@@ -579,7 +581,7 @@ internal fun GlassPopup(visible: Boolean, anchor: PopupAnchor, onDismiss: () -> 
     val how by rememberUpdatedState(look)
     val m = anchor.motion
     LaunchedEffect(tabShown) { if (!tabShown && visible && under?.covered != true) dismiss() }
-    BackHandler(enabled = visible && here) { dismiss() }
+    BackHandler(enabled = visible && (here || under != null && under.leaves && under.tab)) { dismiss() }
     val panel: @Composable () -> Unit = remember(anchor, under) { { PopupSurface(anchor, how, there, under, onDismiss = { dismiss() }) { body() } } }
     if (overlay != null) {
         var made by remember { mutableStateOf(false) }

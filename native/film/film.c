@@ -105,6 +105,7 @@ typedef struct {
 } Film;
 
 static void video_close(Film *m);
+static int only_places(Film *m);
 
 static int take(void *o, uint8_t *b, int n) {
     Film *m = o;
@@ -142,9 +143,8 @@ static void film_close(Film *m) {
     free(m);
 }
 
-/* The file open at [fd], which stays the caller's; [picture]: for its picture. */
-static Film *film_open(int fd, int picture) {
-    if (!usable() || (picture && !ready_picture)) return NULL;
+/* The file open at [fd]; [raw]: none of the times it does not have is guessed. */
+static Film *opened(int fd, int raw) {
     Film *m = calloc(1, sizeof *m);
     if (!m) return NULL;
     m->sound = -1;
@@ -160,13 +160,23 @@ static Film *film_open(int fd, int picture) {
     m->f->max_analyze_duration = 2 * AV_TIME_BASE;
     /* on failure the context is freed and set to null by it */
     if (ff.avformat_open_input(&m->f, NULL, NULL, NULL) < 0) { film_close(m); return NULL; }
-    if (picture && m->f->iformat && m->f->iformat->name) {
-        const char *n = m->f->iformat->name;
-        m->raw = strstr(n, "avi") || strstr(n, "asf") || strstr(n, "ogg") || strstr(n, "matroska");
-        if (m->raw) m->f->flags |= AVFMT_FLAG_NOFILLIN;
-    }
+    m->raw = raw;
+    if (raw) m->f->flags |= AVFMT_FLAG_NOFILLIN;
     if (ff.avformat_find_stream_info(m->f, NULL) < 0) { film_close(m); return NULL; }
     m->zero = m->f->start_time != AV_NOPTS_VALUE && m->f->start_time > 0 ? m->f->start_time : 0;
+    return m;
+}
+
+/* The film whose file is open at [fd], which stays the caller's; [picture]: for its picture. */
+static Film *film_open(int fd, int picture) {
+    if (!usable() || (picture && !ready_picture)) return NULL;
+    Film *m = opened(fd, 0);
+    if (!m || !picture || !only_places(m)) return m;
+    /* one that may have no times but places (video.h) is opened again to be read as it is; where it begins is what was found the first time */
+    int64_t zero = m->zero;
+    film_close(m);
+    m = opened(fd, 1);
+    if (m) m->zero = zero;
     return m;
 }
 
@@ -508,15 +518,15 @@ J(jint, nativeGo)(JNIEnv *e, jclass k, jlong h, jlong us) { FILM; return m && m-
 /* Width and height of the frame in hand. */
 J(jlong, nativeSize)(JNIEnv *e, jclass k, jlong h) { FILM; return m && m->v ? (jlong) m->v->now->width << 32 | (jlong) m->v->now->height : 0; }
 
-/* The frame in hand into [to]: three planes of eight bits, 4:2:0; or, [small], one of two bytes a point for the screen. */
-J(jboolean, nativeTake)(JNIEnv *e, jclass k, jlong h, jobject to, jint wide, jint high, jboolean small) {
+/* The frame in hand into [to]: three planes of eight bits, 4:2:0; or, [small], one of two bytes a point for the screen. [past]: the one given before it (not small). */
+J(jboolean, nativeTake)(JNIEnv *e, jclass k, jlong h, jobject to, jint wide, jint high, jboolean small, jboolean past) {
     FILM;
     if (!m || !m->v || !to || wide < 2 || high < 2) return JNI_FALSE;
     uint8_t *b = (*e)->GetDirectBufferAddress(e, to);
     int64_t room = (*e)->GetDirectBufferCapacity(e, to);
     int64_t need = small ? (int64_t) wide * high * 2 : (int64_t) wide * high + 2 * (int64_t) ((wide + 1) / 2) * ((high + 1) / 2);
     if (!b || room < need) return JNI_FALSE;
-    return (small ? video_small(m, b, wide, high) : video_take(m, b, wide, high)) == 0;
+    return (small ? video_small(m, b, wide, high) : video_take(m, b, wide, high, past)) == 0;
 }
 #else
 /* ------------------------------------------------------------------------------------------ by itself, for trying it */
@@ -544,7 +554,7 @@ int main(int c, char **v) {
         long n = 0;
         while ((e = video_next(m)) != 0) {
             if (e < 0) continue;
-            if (video_take(m, b, w, h) < 0) { fprintf(stderr, "no picture\n"); return 3; }
+            if (video_take(m, b, w, h, 0) < 0) { fprintf(stderr, "no picture\n"); return 3; }
             if (region) {
                 fprintf(times, "%lld\n", (long long) m->v->us);
                 for (int y = 0; y < rh; y++) fwrite(b + (size_t) (y0 + y) * w + x0, 1, (size_t) rw, stdout);
