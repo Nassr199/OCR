@@ -119,7 +119,7 @@ class PanelOnDeviceTest {
     private fun speed(of: Int) { auto.executeShellCommand("settings put global animator_duration_scale $of").close(); Thread.sleep(1_200) }
 
     /** [run] slowed [slow] times, photographed as fast as the emulator lets it: [frames] pictures, side by side at [part] of their size. */
-    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, run: () -> Unit) {
+    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, every: Int = 0, run: () -> Unit) {
         speed(slow)
         val shots = ArrayList<Pair<Long, Bitmap>>()
         val t0 = SystemClock.uptimeMillis()
@@ -129,7 +129,8 @@ class PanelOnDeviceTest {
             val b = auto.takeScreenshot() ?: break
             shots += t to Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), (b.width * part).toInt(), (b.height * part).toInt(), true)
             b.recycle()
-            val rest = 90 - (SystemClock.uptimeMillis() - t0 - t)
+            // ([every]: ms from one to the next, of the movement as it is at its own speed)
+            val rest = maxOf(90, every * slow) - (SystemClock.uptimeMillis() - t0 - t)
             if (rest > 0) Thread.sleep(rest)
         }
         speed(1)
@@ -215,14 +216,14 @@ class PanelOnDeviceTest {
                 val of = if (side) "side" else "upright"
                 main { Appearance.mode = if (side) ThemeMode.DARK else ThemeMode.LIGHT; vm.editor.selected = 4 }; Thread.sleep(5_000)
                 shot("tablet_$of")
-                strip("tablet_${of}_open", 15, 0.25f, if (side) 3 else 5, slow = 40) { tap("الأدوات") }
+                strip("tablet_${of}_open", 15, 0.25f, if (side) 3 else 5, slow = 16, every = 42) { tap("الأدوات") }
                 Thread.sleep(2_000); shot("tablet_${of}_menu")
-                strip("tablet_${of}_shut", 12, 0.25f, if (side) 3 else 4, slow = 40) { back() }
+                strip("tablet_${of}_shut", 12, 0.25f, if (side) 3 else 4, slow = 16, every = 42) { back() }
                 Thread.sleep(2_000)
-                strip("tablet_${of}_next", 12, 0.25f, if (side) 3 else 4, slow = 40) { tap("السطر التالي") }
+                strip("tablet_${of}_next", 12, 0.25f, if (side) 3 else 4, slow = 16, every = 42) { tap("السطر التالي") }
                 Thread.sleep(2_000)
                 // (on the page's own card: the lowest that says it)
-                strip("tablet_${of}_row", 12, 0.25f, if (side) 3 else 4, slow = 40) { tap("إزاحة التوقيت") }
+                strip("tablet_${of}_row", 12, 0.25f, if (side) 3 else 4, slow = 16, every = 42) { tap("إزاحة التوقيت") }
                 Thread.sleep(2_000); shot("tablet_${of}_shift"); back(); Thread.sleep(2_000)
             }
             main { Appearance.mode = ThemeMode.SYSTEM }
