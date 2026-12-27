@@ -91,17 +91,17 @@ internal fun Modifier.goesUnder(high: Density.() -> Float, soft: Density.() -> F
     val h = ceil(high()).coerceAtMost(size.height)
     val from = (h - soft()).coerceIn(0f, h * 0.9f)
     val w = ceil(size.width).toInt()
-    val canBlur = Build.VERSION.SDK_INT >= 31 && h >= 1f && w > 0
-    val blurred = if (canBlur) obtainGraphicsLayer() else null
+    val blurred = if (Build.VERSION.SDK_INT >= 31 && h >= 1f && w > 0) obtainGraphicsLayer() else null
     val wide = EDGE_BLUR.toPx()
     blurred?.renderEffect = BlurEffect(wide, wide, TileMode.Clamp)
-    // how much of the page is seen at a height, clear and blurred: together never less than [seen]
-    val least = if (canBlur) seen else seen * 0.55f
-    fun clear(y: Float) = smoothstep(from + (h - from) * 0.12f, h, y).let { if (canBlur) it else least + (1f - least) * smoothstep(from, h, y) }
-    fun veiled(y: Float) = (least + (1f - least) * smoothstep(from, h, y)) * (1f - smoothstep(from + (h - from) * 0.55f, h, y))
+    // how much of the page is seen at a height: clear and blurred, together never less than [seen]; or only fainter
+    fun clear(y: Float) = smoothstep(from + (h - from) * 0.12f, h, y)
+    fun veiled(y: Float) = (seen + (1f - seen) * smoothstep(from, h, y)) * (1f - smoothstep(from + (h - from) * 0.55f, h, y))
+    fun faint(y: Float) = (seen * 0.55f).let { it + (1f - it) * smoothstep(from, h, y) }
     fun of(share: (Float) -> Float): List<Fade> = bands(from, h, share)
     val allClear = of(::clear)
     val allVeiled = of(::veiled)
+    val allFaint = of(::faint)
     onDrawWithContent {
         val a = amount().coerceIn(0f, 1f)
         if (a <= 0.004f || h < 1f) { drawContent(); return@onDrawWithContent }
@@ -113,7 +113,8 @@ internal fun Modifier.goesUnder(high: Density.() -> Float, soft: Density.() -> F
             for (f in fades) drawRect(f.brush, Offset(0f, f.top), Size(size.width, f.high), blendMode = BlendMode.DstIn)
             c.restore()
         }
-        if (blurred != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+        if (blurred == null || !drawContext.canvas.nativeCanvas.isHardwareAccelerated) through(if (a >= 1f) allFaint else of { 1f - a * (1f - faint(it)) }) { drawContent() }
+        else {
             // a little more than the strip, for the blur of its last rows; and over it its first rows again, turned over: the blur has
             // something to take in beyond the edge of the screen (with nothing there the page grew faint toward it)
             val over = min(ceil(wide), h)
@@ -122,8 +123,8 @@ internal fun Modifier.goesUnder(high: Density.() -> Float, soft: Density.() -> F
                 clipRect(bottom = over) { withTransform({ scale(1f, -1f, Offset(0f, over)); translate(top = over) }) { this@onDrawWithContent.drawContent() } }
             }
             through(if (a >= 1f) allVeiled else of { veiled(it) * a }) { translate(top = -over) { drawLayer(blurred) } }
+            through(if (a >= 1f) allClear else of { 1f - a * (1f - clear(it)) }) { drawContent() }
         }
-        through(if (a >= 1f) allClear else of { 1f - a * (1f - clear(it)) }) { drawContent() }
     }
 }
 /** How far out of focus a page goes at the top of the screen. */

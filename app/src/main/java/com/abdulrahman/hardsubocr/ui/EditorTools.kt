@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -267,7 +268,11 @@ private fun ToolsPopup(
             Box(Modifier.requiredWidth(across(p).coerceAtMost(room))) {
                 when (p) {
                     PanelTool.MENU -> ToolsMenu(menu, wide, { t -> if (t.panel != null) onPage(t.panel) else { onOpen(false); t.action() } }) { onOpen(false); it() }
-                    PanelTool.SHIFT -> ToolPage("إزاحة التوقيت", back) { ShiftTool(vm) { onOpen(false); onMoreTiming() } }
+                    PanelTool.SHIFT -> {
+                        val more = { onOpen(false); onMoreTiming() }
+                        // (a phone on its side has no height for a row of it: it stands beside the title)
+                        ToolPage("إزاحة التوقيت", back, end = if (wide) { { TextButton(more, Modifier.height(36.dp)) { Label("السرعة والمدة", fontSize = 13.sp) } } } else null) { ShiftTool(vm, if (wide) null else more) }
+                    }
                     PanelTool.DIRECTION -> ToolPage("اتجاه النص", back) { DirectionTool(vm) { onOpen(false) } }
                     PanelTool.ENCODING -> ToolPage("ترميز الحفظ", back) { EncodingTool(vm, onAll = { onPage(PanelTool.ENCODINGS) }, onReadIn = { onOpen(false); onReadIn() }) }
                     PanelTool.ENCODINGS -> ToolPage("كل الترميزات", back, scrolls = false) { EncodingList(vm.editor.saveEnc, includeUtf8 = false, high = if (wide) 150.dp else 300.dp) { vm.editor.saveIn(it); onPage(PanelTool.ENCODING) } }
@@ -404,12 +409,13 @@ private fun PanelLine() {
 // ---------------------------------------------------------------------------- a small tool
 
 @Composable
-private fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+private fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", Modifier.rowIcon(PopupRows.HEAD).size(20.dp)) }
             Spacer(Modifier.width(2.dp))
             Label(title, Modifier.weight(1f).rowWords(PopupRows.HEAD), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            end?.invoke()
         }
         Column((if (scrolls) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier).fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -442,7 +448,7 @@ private fun PanelChoice(title: String, note: String?, on: Boolean, enabled: Bool
 
 /** The times earlier or later by an amount: the lines behind the panel are seen to go with it. */
 @Composable
-private fun ShiftTool(vm: MainViewModel, onMore: () -> Unit) {
+private fun ShiftTool(vm: MainViewModel, onMore: (() -> Unit)?) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     var step by remember { mutableLongStateOf(vm.s.syncAdjustMs.toLong().coerceIn(10L, 3_600_000L)) }
@@ -476,7 +482,7 @@ private fun ShiftTool(vm: MainViewModel, onMore: () -> Unit) {
         )
         IconButton(onClick = { ed.undo(); if (total != 0L) total = 0L }, enabled = ed.canUndo, modifier = Modifier.size(36.dp)) { Icon(AppIcons.Undo, "تراجع", Modifier.size(20.dp)) }
     }
-    PanelRow(EditorTool(AppIcons.Clock, "السرعة والمدة", opens = ToolOpens.PAGE)) { onMore() }
+    if (onMore != null) PanelRow(EditorTool(AppIcons.Clock, "السرعة والمدة", opens = ToolOpens.PAGE)) { onMore() }
 }
 
 @Composable

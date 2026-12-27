@@ -113,6 +113,13 @@ class EditorTimeOnDeviceTest {
 
     /** Where on the screen the bar has the film's [at] (0…1): on its line, at the foot of the time's place. */
     private fun bar(): Rect = place("الوقت في الفيديو") ?: throw AssertionError("no bar")
+    /** Where on the screen the film is now, on its line. (3.0.57: the clock and the film's length stand beside the line, in the same place.) */
+    private fun here(): Float { var x = 0f; inst.runOnMainSync { x = hand.x() }; return bar().left + x }
+    /** And from where to where the line goes. */
+    private fun line(): Pair<Float, Float> {
+        fun at(us: Long): Float { inst.runOnMainSync { hand.goTo(us) }; wait(6_000) { !hand.busy }; Thread.sleep(900); return here() }
+        return at(0) to at(hand.length)
+    }
 
     @Test fun under_a_finger() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
@@ -124,9 +131,10 @@ class EditorTimeOnDeviceTest {
             val d = act.resources.displayMetrics.density
             val b = bar()
             val y = b.bottom - 12 * d
-            fun xOf(part: Float) = b.left + 9 * d + (b.width - 18 * d) * part
+            val (first, last) = line()
+            fun xOf(part: Float) = first + (last - first) * part
             val length = hand.length / 1e6
-            say(String.format(Locale.US, "the film is %.2f s, a frame of it %d us; the bar %.0f x %.0f px", length, hand.frame, b.width, b.height))
+            say(String.format(Locale.US, "the film is %.2f s, a frame of it %d us; its place %.0f x %.0f px, its line %.0f of them", length, hand.frame, b.width, b.height, last - first))
             inst.runOnMainSync { hand.goTo(12_000_000) }; Thread.sleep(2_500)
 
             // 1) on its way over the whole film, with a halt longer than any long press, twelve times
@@ -146,7 +154,7 @@ class EditorTimeOnDeviceTest {
                 send(MotionEvent.ACTION_UP, t, x, y)
                 wait(6_000) { !hand.busy }
                 if (any) opened++
-                val want = 12.0 + 80 * d / (b.width - 18 * d) * length
+                val want = 12.0 + 80 * d / (last - first) * length
                 if (k == 0) say(String.format(Locale.US, "over the whole film: 80 dp on from 12 s, let go at %.2f s (%.2f by the finger); the player then at %.2f", at / 1e6, want, hand.now / 1e6))
                 assertEquals("the playhead under the finger", want, at / 1e6, 0.7)
                 assertEquals("the player there", at / 1e6, hand.now / 1e6, 0.06)
@@ -247,7 +255,7 @@ class EditorTimeOnDeviceTest {
                     Thread.sleep(2_500); shot("$name$side")
                     send(MotionEvent.ACTION_UP, t, x + 54 * d, y); Thread.sleep(5_000)
                 }
-                bar().let { b -> held("film_open", b.left + 9 * d + (b.width - 18 * d) * hand.now / hand.length, b.bottom - 12 * d) }
+                bar().let { b -> held("film_open", here(), b.bottom - 12 * d) }
                 inst.runOnMainSync { vm.editor.selected = 6 }; Thread.sleep(4_000); shot("film_line$side")
                 inst.runOnMainSync { vm.editor.selected = null; vm.editor.fullscreen = true }; Thread.sleep(9_000); shot("film_whole$side")
                 bar().let { b -> held("film_whole_open", b.left + b.width * 0.42f, b.bottom - 12 * d) }

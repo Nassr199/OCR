@@ -538,21 +538,19 @@ private fun EditorWorkspace(vm: MainViewModel) {
                             } else Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                                 bar()
                                 // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
-                                run {
-                                    // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
-                                    // the video's surface): the lines found keep their room under the find bar
-                                    VideoPane(
-                                        vm, slot, hand, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                        videoModifier = Modifier.heightIn(max = screenH * share),
-                                        controls = !searching
-                                    )
-                                    SplitHandle(
-                                        vertical = true,
-                                        onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
-                                        onDone = { vm.s.editorVideoShare = share },
-                                        thickness = 12.dp
-                                    )
-                                }
+                                // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
+                                // the video's surface): the lines found keep their room under the find bar
+                                VideoPane(
+                                    vm, slot, hand, ui, Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                    videoModifier = Modifier.heightIn(max = screenH * share),
+                                    controls = !searching
+                                )
+                                SplitHandle(
+                                    vertical = true,
+                                    onDrag = { d -> share = (share + d / with(density) { screenH.toPx() }).coerceIn(0.16f, 0.62f) },
+                                    onDone = { vm.s.editorVideoShare = share },
+                                    thickness = 12.dp
+                                )
                                 Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
                                     lines(null)
                                     ListRail(listState, rail, right = false, foot = chrome.bottom, says = railSays)
