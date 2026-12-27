@@ -104,6 +104,34 @@ class LineTurnTest {
         rule.onNode(hasContentDescription("السطر 13 من 16")).assertExists()
     }
 
+    /** How much is written in [place] (px lighter than the place, faint ones too), on the screen as the phone's renderer has it: what is not drawn anew stays as it was. */
+    private fun written(place: Rect): Int {
+        val window = rule.activity.window
+        val image = Bitmap.createBitmap(window.decorView.width, window.decorView.height, Bitmap.Config.ARGB_8888)
+        var said = -1
+        android.view.PixelCopy.request(window, image, { said = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        check(said == android.view.PixelCopy.SUCCESS) { "PixelCopy says $said" }
+        var n = 0
+        for (y in place.top.toInt() until place.bottom.toInt()) for (x in place.left.toInt() until place.right.toInt()) if (image.getPixel(x, y) shr 8 and 255 > 64) n++
+        return n
+    }
+
+    /** As seen on the emulator: beside the list the writing was gone for the first frames, until the next line's came. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun no_frame_on_the_way_is_without_writing() {
+        // (lines of one height, with nothing over them that changes its own: then nothing else has the place drawn anew)
+        show(2, pictures = false, wide = true); rest()
+        val field = rule.onNode(hasSetTextAction()).fetchSemanticsNode().boundsInRoot
+        val inside = Rect(field.left + 14 * px, field.top + 12 * px, field.right - 14 * px, field.bottom - 12 * px)
+        for (k in listOf(3, 6)) {
+            if (k == 6) { rule.runOnUiThread { ed.selected = 5 }; rest() }
+            val still = written(inside)
+            assertTrue("something is written: $still", still > 100)
+            val all = through(n = 24, what = { written(inside).toFloat() }) { next.performClick() }
+            assertTrue("line ${k + 1}: ${all.map { it.toInt() }} (at rest $still)", all.first() > still * 0.9f && all.all { it > still * 0.2f })
+        }
+    }
+
     @Test fun in_the_list_each_line_has_its_own_picture() {
         show(2)
         pictureIs(2)

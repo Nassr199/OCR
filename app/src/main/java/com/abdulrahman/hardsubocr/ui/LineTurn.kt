@@ -172,17 +172,20 @@ internal class Gone {
     private val texts = HashMap<Int, TextLayoutResult>()
     var laid: TextLayoutResult? = null
     private var frame = 0
+    /** Counts the lines that have left, for whoever draws them: at rest nothing here was read, and nothing would have it drawn anew. */
+    private var left by mutableIntStateOf(0)
     /** Told the frame that is in the gate now, before it is laid out. */
     fun at(now: Int) {
         if (now == frame) return
         laid?.let { texts[frame] = it }
         frame = now
         texts.keys.removeAll { it == now || abs(it - now) > 3 }
+        left++
     }
     fun high(k: Int): Int? = texts[k]?.size?.height
     /** Behind what is in the gate, middle over middle, against the side the page is read from. */
     fun draw(scope: DrawScope, strip: Strip, color: Color, way: Dp = TURN) = with(scope) {
-        for ((k, t) in texts) {
+        if (left > 0) for ((k, t) in texts) {
             val off = strip.off(k)
             val a = leaves(off)
             if (a > 0.004f) drawText(t, color, Offset(side(t), (size.height - t.size.height) / 2f + off * way.toPx()), alpha = a)
