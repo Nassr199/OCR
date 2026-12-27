@@ -244,6 +244,23 @@ class PanelOnDeviceTest {
         }
     }
 
+    /** 3.0.58, as he photographed it: the light glass of the menu where a black film lies under it. */
+    @Test fun over_a_black_film() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+        Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
+        val film = File(inst.targetContext.filesDir, "black.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            editor()
+            main { Appearance.mode = ThemeMode.LIGHT; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.avi"); vm.editor.selected = null }
+            wait(60_000) { vm.editor.playheadMs != null }
+            Thread.sleep(6_000)
+            tap("الأدوات"); tools(true); Thread.sleep(1_500); shot("black_light_menu"); back(); tools(false)
+            main { Appearance.mode = ThemeMode.SYSTEM }
+            say("✓ over a black film")
+        }
+    }
+
     @Test fun first_frame_to_last() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
@@ -311,7 +328,7 @@ class PanelOnDeviceTest {
                     Thread.sleep(5_000); shot("film_dark")
                     // light glass over the film
                     main { Appearance.mode = ThemeMode.LIGHT; vm.editor.selected = null }; Thread.sleep(2_500)
-                    tap("الأدوات"); Thread.sleep(2_500); shot("film_light_menu"); back(); Thread.sleep(1_500)
+                    tap("الأدوات"); tools(true); shot("film_light_menu"); back(); tools(false)
                     main { Appearance.mode = ThemeMode.DARK; vm.editor.selected = 6 }; Thread.sleep(2_500)
                     strip("speeds_open", 24, 0.30f, 12) { tap("سرعة التشغيل") }
                     Thread.sleep(1_500); shot("speeds_dark")
