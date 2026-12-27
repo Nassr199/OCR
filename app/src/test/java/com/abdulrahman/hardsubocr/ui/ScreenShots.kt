@@ -432,55 +432,6 @@ class ScreenShots {
         filmstrip("phone_138_strip_b_back", 14, 48) { rule.onNodeWithContentDescription("رجوع").performClick() }
     }
 
-    // 3.0.58: the row that is touched becomes the tool's heading, and the heading that row again; from the top of the list, from its foot, on a phone on its side
-    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_139_small_tool_far() = shot("phone_139_small_tool_far", Tab.EDITOR, setup = { openEditor(it, null) }) {
-        openMenu()
-        filmstrip("phone_139_strip_a_in", 12, 32) { rule.onAllNodesWithText("الترميز").onLast().performClick() }
-        rule.mainClock.advanceTimeBy(800)
-        filmstrip("phone_139_strip_b_back", 12, 32) { rule.onNodeWithContentDescription("رجوع").performClick() }
-        rule.mainClock.advanceTimeBy(800)
-        filmstrip("phone_139_strip_c_quick", 12, 32) { rule.onAllNodesWithText("حفظ باسم").onLast().performClick() }
-    }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_37_small_tool() = shot("land_37_small_tool", Tab.EDITOR, setup = { openEditor(it, 3) }) {
-        openMenu()
-        filmstrip("land_37_strip_a_in", 10, 32) { rule.onAllNodesWithText("إزاحة التوقيت").onLast().performClick() }
-        rule.mainClock.advanceTimeBy(800)
-        filmstrip("land_37_strip_b_back", 10, 32) { rule.onNodeWithContentDescription("رجوع").performClick() }
-    }
-    /** A tool with a page of its own: it comes over the open panel, and the panel is there as it was when it has gone. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_140_page_over_the_tools() = shot("phone_140_page_over_the_tools", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }) {
-        openMenu()
-        filmstrip("phone_140_strip_a_in", 12, 48) { rule.onAllNodesWithText("استبدال متعدد").onLast().performClick() }
-        rule.mainClock.advanceTimeBy(900)
-        filmstrip("phone_140_strip_b_back", 12, 48) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
-    }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_38_page_over_the_tools() = shot("land_38_page_over_the_tools", Tab.EDITOR, setup = { openEditor(it, 3) }) {
-        openMenu()
-        filmstrip("land_38_strip_a_in", 10, 48) { rule.onAllNodesWithText("مزامنة تلقائية").onLast().performClick() }
-        rule.mainClock.advanceTimeBy(900)
-        filmstrip("land_38_strip_b_back", 10, 48) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
-    }
-
-    // 3.0.58: the find bar: two rows of one height, one where there is the width; how to match and the last searches in its glass
-    private fun openFind(options: Boolean = false, text: String? = null) {
-        rule.onAllNodesWithContentDescription("بحث واستبدال")[0].performClick()
-        rule.mainClock.advanceTimeBy(1_000)
-        if (text != null) { rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(text); rule.onNodeWithContentDescription("التالي").performClick(); rule.mainClock.advanceTimeBy(800) }
-        if (options) { rule.onNodeWithContentDescription("خيارات البحث").performClick(); rule.mainClock.advanceTimeBy(1_200) }
-    }
-    private fun matching(vm: MainViewModel, whole: Boolean = false, case: Boolean = false) {
-        vm.s.findWholeWord = whole
-        vm.s.findMode = if (case) com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseSensitive else com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseInsensitive
-    }
-    private val searched = listOf("ابتعدي", "Kurbanoğlu", "هوليا", "؟")
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_141_find_light() = shot("phone_141_find_light", Tab.EDITOR, look = graphiteLight, setup = { matching(it); openEditor(it, null) }, bars = true) { openFind() }
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_142_find_options() = shot("phone_142_find_options", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, null) }, bars = true) { openFind(options = true) }
-    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_143_find_small() = shot("phone_143_find_small", Tab.EDITOR, setup = { matching(it, whole = true, case = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
-    /** Everything large on a narrow screen: nothing in the bar is cut, and its two columns are two columns. */
-    @Test @Config(qualifiers = "w320dp-h640dp-port-notnight-xhdpi") fun phone_145_find_narrow() = shot("phone_145_find_narrow", Tab.EDITOR, look = graphiteLight, setup = { matching(it, whole = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { matching(it); openEditor(it, 3) }, bars = true) { openFind(text = "هوليا") }
-    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "هوليا") }
-
     /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {
         filmstrip("land_35_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
@@ -1078,15 +1029,6 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_127_list_grip_rest() = shot("phone_127_list_grip_rest", Tab.EDITOR, setup = longSubtitle)
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_24_list_grip() = shot("land_24_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(120f) }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_53_list_grip() = shot("tablet_53_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(300f) }
-
-    /** 3.0.58: one of the films of old works, which the phone itself does not read: the same is known of it. */
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_144_old_film() =
-        shot("phone_144_old_film", Tab.EXTRACT, look = graphiteLight, setup = { vm ->
-            vm.showFilmForTest("الحلقة 9.avi", com.abdulrahman.hardsubocr.video.VideoInfo(1_437_000_000L, 640, 480, 0, 23.976f, "ffmpeg/mpeg4", com.abdulrahman.hardsubocr.core.FrameRate.Found(24_000 / 1001.0, true), 183_500_000L, called = "XviD"))
-        }) {
-            rule.onNodeWithText("المصدر").performClick()
-            rule.mainClock.advanceTimeBy(1_500)
-        }
 
     /** 3.0.55: a film chosen: its kind after its name, its measures in their order; 3.0.56: each on a tag of its own. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_34b_film_chosen() =

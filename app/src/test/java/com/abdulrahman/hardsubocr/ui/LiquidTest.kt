@@ -37,8 +37,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -731,7 +729,7 @@ class LiquidTest {
         val open = mutableStateOf(false)
         var points = false
         val menu = EditorMenu(
-            listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}, EditorTool(AppIcons.Save, "حفظ باسم", opens = ToolOpens.PANEL, panel = PanelTool.SAVE)),
+            listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") {}, EditorTool(AppIcons.Save, "حفظ باسم", opens = ToolOpens.PANEL, panel = PanelTool.SAVE)),
             listOf(
                 EditorToolGroup("التوقيت", listOf(EditorTool(AppIcons.Clock, "إزاحة التوقيت", opens = ToolOpens.PANEL, panel = PanelTool.SHIFT), EditorTool(AppIcons.SetStart, "مزامنة بالنقاط", opens = ToolOpens.PAGE) { points = true })),
                 EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز", value = "UTF-8", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING)))
@@ -760,142 +758,8 @@ class LiquidTest {
         rule.mainClock.advanceTimeBy(900)
         rule.waitForIdle()
         assertTrue("the tool that needs a page is run", points)
-        assertTrue("and the panel stays: the page comes over it", open.value)
-        rule.onNodeWithText("إزاحة التوقيت").assertExists()
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        assertTrue("back from the menu puts it into its button", !open.value)
+        assertTrue("and the glass is back in its button", !open.value)
         rule.onNodeWithText("إزاحة التوقيت").assertDoesNotExist()
-    }
-
-    /** 3.0.58, his words: «when I go into one of the options and come back, the list is to stay open»: where it was, to the point. */
-    @Test
-    @Config(qualifiers = "w411dp-h420dp-port-xxhdpi")
-    fun back_from_a_tool_the_menu_is_where_it_was() {
-        val open = mutableStateOf(false)
-        val many = List(9) { k -> EditorTool(AppIcons.SetStart, "أداة $k") {} }
-        toolsOn(
-            EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}), listOf(EditorToolGroup("التوقيت", many), EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز", value = "UTF-8", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING))))),
-            someLines(), wide = false, open = open
-        )
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("الأدوات").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        rule.onNodeWithText("الترميز").performScrollTo()
-        rule.waitForIdle()
-        fun at(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
-        val was = at("الترميز"); val beside = at("أداة 8")
-        repeat(2) {
-            rule.onNodeWithText("الترميز").performClick()
-            rule.mainClock.advanceTimeBy(900)
-            rule.waitForIdle()
-            rule.onNodeWithText("ترميز الحفظ").assertExists()
-            rule.onNodeWithText("أداة 8").assertDoesNotExist()
-            rule.onNodeWithText("ترميز آخر").performScrollTo().performClick()
-            rule.mainClock.advanceTimeBy(900)
-            rule.waitForIdle()
-            rule.onNodeWithText("كل الترميزات").assertExists()
-            repeat(2) { rule.onNodeWithContentDescription("رجوع").performClick(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle() }
-            assertTrue("the panel is open", open.value)
-            assertEquals("the row is where it was in the list", was, at("الترميز"))
-            assertEquals(beside, at("أداة 8"))
-        }
-    }
-
-    /** A page opened over the page with the open panel: it covers both and takes the touches; gone, the panel is there, at its place, and can be used. */
-    @Test
-    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
-    fun a_page_comes_over_the_open_panel_and_leaves_it_as_it_was() {
-        val open = mutableStateOf(false)
-        val page = mutableStateOf<Int?>(null)
-        var touched = 0
-        var ran = 0
-        val host = ShellOverlayHost()
-        val menu = EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }), listOf(EditorToolGroup("التوقيت", listOf(EditorTool(AppIcons.Sync, "مزامنة تلقائية", opens = ToolOpens.PAGE) { page.value = 2 }, EditorTool(AppIcons.Clock, "إزاحة التوقيت", opens = ToolOpens.PANEL, panel = PanelTool.SHIFT)))))
-        val vm = someLines()
-        rule.setContent {
-            AppTheme {
-                CompositionLocalProvider(LocalShellOverlay provides host, LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false), LocalTabShown provides true) {
-                    Box(Modifier.fillMaxSize()) {
-                        SlideStack(page.value, onBack = { page.value = null }, base = {
-                            Box(Modifier.fillMaxSize()) { Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(12.dp)) { EditorToolsButton(vm, open.value, { open.value = it }, menu, onSaveIn = {}, onMoreTiming = {}, onReadIn = {}) } }
-                        }) { Box(Modifier.fillMaxSize().clickable { touched++ }) { androidx.compose.material3.Text("صفحة المزامنة") } }
-                        for (one in host.kept) one()
-                    }
-                }
-            }
-        }
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("الأدوات").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        fun at(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
-        val was = at("إزاحة التوقيت")
-        rule.onNodeWithText("مزامنة تلقائية").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        assertTrue("still open under the page", open.value)
-        rule.onNodeWithText("إزاحة التوقيت").assertDoesNotExist()
-        rule.onRoot().performTouchInput { down(was.center); advanceEventTime(40); up() }
-        rule.waitForIdle()
-        assertEquals("the page over it takes the touch", 1, touched)
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.mainClock.advanceTimeBy(1_200)
-        rule.waitForIdle()
-        assertEquals("back shuts the page alone", null, page.value)
-        assertTrue("the panel is open", open.value)
-        assertEquals("at its place", was, at("إزاحة التوقيت"))
-        rule.onNodeWithText("إزاحة التوقيت").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        rule.onNodeWithText("تأخير").assertExists()
-        rule.onNodeWithContentDescription("رجوع").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        rule.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.9f)); advanceEventTime(40); up() }
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        assertTrue("a touch beside it shuts it", !open.value)
-        assertEquals("and nothing on it was chosen", 0, ran)
-        // back twice in a hurry: the page, and then the panel, though the page is still on its way out
-        rule.onNodeWithContentDescription("الأدوات").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        rule.onNodeWithText("مزامنة تلقائية").performClick()
-        rule.mainClock.advanceTimeBy(900)
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.mainClock.advanceTimeBy(96)
-        assertEquals(null, page.value); assertTrue(open.value)
-        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
-        rule.mainClock.autoAdvance = true
-        rule.mainClock.advanceTimeBy(1_200)
-        rule.waitForIdle()
-        assertTrue("the second press shuts the panel", !open.value)
-    }
-
-    /** Into a tool and out of it: the glass and what is on it go by one spring, the way back the way there. */
-    @Test
-    fun into_a_tool_and_out_of_it_are_one_movement() {
-        val m = PopupMotion()
-        m.sized(300f, 800f); m.deep(0); m.go(1f)
-        for (k in 1..400) if (!m.step(1f / 120f)) break
-        fun go(depth: Int, high: Float): List<Pair<Float, Float>> { m.deep(depth); m.sized(300f, high); return List(60) { m.step(1f / 120f); m.depth to m.height } }
-        val there = go(1, 400f)
-        for ((d, h) in there) assertEquals("the size goes with the depth", 800f - 400f * d, h, 1.5f)
-        assertEquals(1f, there.last().first, 0.01f)
-        assertTrue("under a third of a second for nine tenths of it", there.indexOfFirst { it.first > 0.9f } < 40)
-        val back = go(0, 800f)
-        for ((a, b) in there.zip(back)) assertEquals("the way back is the way there", a.first, 1f - b.first, 0.01f)
-        // turned round half way it goes on from where it is
-        m.deep(1); m.sized(300f, 400f)
-        repeat(8) { m.step(1f / 120f) }
-        val half = m.depth
-        m.deep(0); m.sized(300f, 800f); m.step(1f / 120f)
-        assertTrue("from where it is: $half, ${m.depth}", kotlin.math.abs(m.depth - half) < 0.12f)
     }
 
     @Test
@@ -1046,7 +910,7 @@ class LiquidTest {
     @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
     fun a_touch_beside_the_tools_puts_them_back_into_the_dots() {
         val open = mutableStateOf(false)
-        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") {})))), someLines(), wide = false, open = open)
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") {}), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") {})))), someLines(), wide = false, open = open)
         rule.waitForIdle()
         rule.onNodeWithContentDescription("الأدوات").performClick()
         rule.mainClock.advanceTimeBy(700)
@@ -1069,7 +933,7 @@ class LiquidTest {
     fun on_its_way_back_the_glass_takes_no_touch_and_its_button_opens_it_again() {
         val open = mutableStateOf(false)
         var ran = 0
-        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
         rule.waitForIdle()
         val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
         rule.onNodeWithContentDescription("الأدوات").performClick()
@@ -1096,7 +960,7 @@ class LiquidTest {
     fun two_quick_touches_on_the_dots_only_open_the_tools() {
         val open = mutableStateOf(false)
         var ran = 0
-        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
         rule.waitForIdle()
         val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
         rule.mainClock.autoAdvance = false

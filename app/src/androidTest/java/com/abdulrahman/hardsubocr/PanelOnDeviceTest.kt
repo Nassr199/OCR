@@ -96,20 +96,15 @@ class PanelOnDeviceTest {
     }
     /** The tools' glass is open and still, or back on its button: the emulator draws a few frames a second, and a hand of its own would be ahead of them. */
     private fun tools(open: Boolean) {
-        wait(20_000) { (place("فتح ترجمة") != null || place("تقديم") != null) == open }
+        wait(20_000) { (place("فتح ملف") != null || place("تقديم") != null) == open }
         var last: Rect? = null
-        wait(15_000) { val now = place("فتح ترجمة") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
+        wait(15_000) { val now = place("فتح ملف") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
         Thread.sleep(if (open) 500 else 2_500)
-    }
-    /** A page has come over the open panel and stands there, or has gone from it. */
-    private fun page(over: Boolean) {
-        if (!wait(20_000) { (place("فتح ترجمة") == null) == over }) say("a page over the panel: not $over")
-        Thread.sleep(if (over) 2_500 else 900)
     }
     /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
     private fun now(step: String) {
         val m = vm.editor.marking
-        if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ترجمة")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
+        if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ملف")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
     /** (With the time it is: a key without one is ten seconds late for Android, which lets it fall without a word.) */
     private fun back() {
@@ -244,23 +239,6 @@ class PanelOnDeviceTest {
         }
     }
 
-    /** 3.0.58, as he photographed it: the light glass of the menu where a black film lies under it. */
-    @Test fun over_a_black_film() {
-        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
-        Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
-        val film = File(inst.targetContext.filesDir, "black.mp4")
-        Assume.assumeTrue(film.exists())
-        ActivityScenario.launch(MainActivity::class.java).use {
-            editor()
-            main { Appearance.mode = ThemeMode.LIGHT; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.avi"); vm.editor.selected = null }
-            wait(60_000) { vm.editor.playheadMs != null }
-            Thread.sleep(6_000)
-            tap("الأدوات"); tools(true); Thread.sleep(1_500); shot("black_light_menu"); back(); tools(false)
-            main { Appearance.mode = ThemeMode.SYSTEM }
-            say("✓ over a black film")
-        }
-    }
-
     @Test fun first_frame_to_last() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
@@ -272,9 +250,6 @@ class PanelOnDeviceTest {
             measured("the tools grow out of the dots", 6, 300) { k -> tap("الأدوات"); tools(true); now("${k}th opening"); back(); tools(false); now("${k}th closing") }
             tap("الأدوات"); tools(true); now("!the opening")
             measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true); now("!step $k") }
-            // 3.0.58: a page of a tool's own comes over the open panel, which is there when it has gone
-            measured("a page over the tools and back", 8, 300) { k -> if (k % 2 == 0) { tap("استبدال متعدد"); page(true) } else { back(); page(false) } }
-            now("!the pages"); tools(true)
             back(); tools(false); now("!the end")
             say("lines are being picked by hand: ${vm.editor.marking}")
             measured("a line opens and shuts", 8, 900) { k -> main { vm.editor.selected = if (k % 2 == 0) 2 else null } }
@@ -295,12 +270,7 @@ class PanelOnDeviceTest {
                 Thread.sleep(1_500); shot("menu_$of")
                 strip("small_$of", 20, 0.30f, 10) { tap("إزاحة التوقيت") }
                 Thread.sleep(1_500); shot("shift_$of")
-                strip("small_back_$of", 20, 0.30f, 10) { tap("رجوع") }
-                Thread.sleep(1_500)
-                strip("page_over_$of", 16, 0.30f, 8) { tap("مزامنة تلقائية") }
-                Thread.sleep(1_500)
-                strip("page_gone_$of", 16, 0.30f, 8) { back() }
-                Thread.sleep(1_500)
+                tap("رجوع"); Thread.sleep(1_500)
                 strip("shut_$of", 24, 0.30f, 12) { back() }
                 Thread.sleep(1_500)
                 strip("line_opens_$of", 20, 0.30f, 10) { main { vm.editor.selected = 2 } }
@@ -326,10 +296,6 @@ class PanelOnDeviceTest {
                 main { Appearance.mode = ThemeMode.DARK; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4"); vm.editor.selected = 6 }
                 if (wait(60_000) { vm.editor.playheadMs != null }) {
                     Thread.sleep(5_000); shot("film_dark")
-                    // light glass over the film
-                    main { Appearance.mode = ThemeMode.LIGHT; vm.editor.selected = null }; Thread.sleep(2_500)
-                    tap("الأدوات"); tools(true); shot("film_light_menu"); back(); tools(false)
-                    main { Appearance.mode = ThemeMode.DARK; vm.editor.selected = 6 }; Thread.sleep(2_500)
                     strip("speeds_open", 24, 0.30f, 12) { tap("سرعة التشغيل") }
                     Thread.sleep(1_500); shot("speeds_dark")
                     strip("speeds_shut", 18, 0.30f, 9) { back() }

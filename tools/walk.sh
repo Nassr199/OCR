@@ -2,7 +2,6 @@
 # 3.0.55: the app as it is released, its names shrunk (R8), new on the emulator and gone through as by a hand, by the words on
 # its screen: the guided setup put off, a film from the phone's own picker, its region with the finger held on its time, the
 # pictures of its subtitles saved, then their text read and written, the editor on it, and the app closed and opened again.
-# 3.0.58: and the same film once more as those of old works are, an AVI of XviD, which the phone itself does not read.
 # (.github/workflows/walk.yml, "[walk]"; pictures, what was touched and the system's own words of every end go to walk/.)
 set -u
 P=com.abdulrahman.hardsubocr
@@ -12,10 +11,8 @@ say() { echo "$(date -u +%H:%M:%S) $*" | tee -a walk/walk.txt >&2; }
 
 screen() { # the words on the screen, another program's «isn't responding» put away first (the emulator is slow)
   local k p
-  for k in 1 2 3 4 5 6 7 8; do
-    adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /data/local/tmp/u.say 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
-    # (an emulator that has just begun may give nothing for a while)
-    [ -s u.xml ] && grep -q "<node" u.xml || { say "nothing was read of the screen: $(adb shell cat /data/local/tmp/u.say | tr -d '\r' | head -1 | cut -c1-90)"; sleep 5; continue; }
+  for k in 1 2 3; do
+    adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /dev/null 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
     grep -q "responding" u.xml || break
     # another program is closed (told to wait, the emulator's launcher says it again at once), the app itself is waited for
     p=$(place "=Close app"); grep -q "HardSub OCR isn" u.xml && p=$(place "=Wait")
@@ -62,10 +59,6 @@ adb root; sleep 4; adb wait-for-device; adb logcat -G 16M
 adb shell settings put secure immersive_mode_confirmations confirmed
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb push films/clip_subs.mp4 /sdcard/Movies/clip_subs.mp4 | tail -1
-sudo apt-get -qq install -y libxvidcore-dev > /dev/null; gcc -O2 tools/xvid_chunks.c -o ./xvid -lxvidcore
-R=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 films/clip_subs.mp4 | head -1)
-ffmpeg -v error -nostdin -i films/clip_subs.mp4 -pix_fmt yuv420p -f rawvideo - | ./xvid 1280 720 2 1 0 0 0 > c.bin && python3 tools/oldfilms.py avi c.bin films/clip_old.avi 1280 720 ${R%/*} ${R#*/}; rm -f c.bin; ls -l films
-adb push films/clip_old.avi /sdcard/Movies/clip_old.avi | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
 # the phone's own list of films is behind at times: its picker is not opened before the film is in it
 for k in $(seq 1 40); do adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -q clip_subs && break; sleep 6; done
@@ -74,7 +67,7 @@ sleep 15; screen
 APK=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$APK"; adb install "$APK" | tail -1
 
 for k in 1 2 3 4; do begin; sleep 20; [ -n "$(at "=لاحقًا")" ] && break; say "started again ($k)"; done
-shot 01_new; for k in 1 2 3; do tap "=لاحقًا" 6 && break; done; shot 02_first_page
+shot 01_new; tap "=لاحقًا" 6; shot 02_first_page
 find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8 15; shot 03_film
 find "=منطقة الترجمة" 1; shot 04_region_at_once; sleep 9; shot 05_region
 p=$(at "الوقت في الفيديو")
@@ -96,16 +89,6 @@ sleep 4; shot 13_result; say "the subtitle: ${f:-none}"
 [ -n "$f" ] && { adb shell cat "/sdcard/Movies/$f" > walk/clip_subs.srt.txt; head -12 walk/clip_subs.srt.txt; }
 find "=عرض وتعديل" 8; shot 14_editor
 adb shell am force-stop $P; sleep 3; begin; sleep 20; screen; shot 15_again
-
-tap "=المصدر" 4; find "=اختيار فيديو" 8; tap "clip_old" 10 15; shot 16_old_film
-find "=منطقة الترجمة" 12; shot 17_old_region; tap "=تم" 5
-up; up; tap "=استخراج" 5; shot 18_old_under_way
-for k in $(seq 1 24); do sleep 10; o=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'clip_old.*srt$'); [ -n "$o" ] && break; [ "$k" = 3 ] && { tap "=استخراج" 5; shot 18b_old_again; }; done
-sleep 4; shot 19_old_result; say "the AVI's subtitle: ${o:-none}"
-if [ -n "$o" ]; then
-  adb shell cat "/sdcard/Movies/$o" > walk/clip_old.srt.txt
-  say "times that differ from the MP4's: $(diff <(grep -- '-->' walk/clip_subs.srt.txt | tr -d '\r') <(grep -- '-->' walk/clip_old.srt.txt | tr -d '\r') | grep -c '^[<>]'), lines in all $(diff <(tr -d '\r' < walk/clip_subs.srt.txt) <(tr -d '\r' < walk/clip_old.srt.txt) | grep -c '^[<>]')"
-fi
 
 # what the engine answered, picture by picture, as the app's own log has it
 adb shell "cat /data/data/$P/files/diagnostics/diag.log" | grep -a -E "lens|vision|Job" | grep -a -v -i -E "key|http" | cut -c1-900 > walk/answers.txt; wc -l walk/answers.txt

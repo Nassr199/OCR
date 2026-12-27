@@ -147,7 +147,7 @@ fun ExtractTab(
         pickImage = { pickImage.launch(arrayOf("image/*")) },
         pickFolder = { pickFolder.launch(null) },
         pickParent = { pickParent.launch(null) },
-        pickVideo = { pickVideo.launch(VIDEO_TYPES) },
+        pickVideo = { pickVideo.launch(arrayOf("video/*")) },
         pickOutput = { pickOutput.launch(null) }
     )
     val header: LazyListScope.() -> Unit = {

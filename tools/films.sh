@@ -18,18 +18,8 @@ for u in $(grep -iE '1080|720' tos.txt | sed "s#^#$B/#") $(grep -viE '1080|720' 
   if got src.mp4 1000000; then echo "a minute of $u"; break; fi
 done
 got src.mp4 1000000 || { echo "no film to be had"; exit 1; }
-case "${REGION_TESTS:-}" in *OldFilms*)
-  # (3.0.58, "[old]": the clip with subtitles, and it and others in the files of old works)
-  $F -stream_loop 5 -i src.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p films/clip_subs.mp4
-  rm -f src.mp4; bash tools/oldfilms.sh; exit 0;;
-esac
 # a minute with its sound, a key frame every ten seconds (the editor's player)
 $F -i src.mp4 -vf "scale=1280:-2" -map 0:v:0 -map 0:a:0? -c:v libx264 -crf 20 -g 240 -pix_fmt yuv420p -c:a copy films/talk.mp4
-# (3.0.58, "[panel]": and one that is black)
-case "${REGION_TESTS:-}" in *PanelOnDeviceTest*)
-  $F -f lavfi -i color=black:s=1280x720:r=24 -f lavfi -i anullsrc=r=44100:cl=stereo -t 20 -c:v libx264 -pix_fmt yuv420p -c:a aac films/black.mp4
-  rm -f src.mp4; ls -l films; exit 0;;
-esac
 # 25 frames a second, lines of every length in it; and the same film saying of itself 120
 $F -stream_loop 5 -i src.mp4 -t 36 -an -vf "fps=25,scale=1280:720,subtitles=bench/rust/short.ass" -c:v libx264 -crf 20 -g 50 -pix_fmt yuv420p -video_track_timescale 12000 -movflags +frag_keyframe+empty_moov+default_base_moof films/says25.mp4
 cp bench/rust/short.ass films/; cp films/says25.mp4 films/says120.mp4; python3 tools/says120.py films/says120.mp4; ffprobe -v error -show_entries stream=r_frame_rate,avg_frame_rate -of compact films/says120.mp4

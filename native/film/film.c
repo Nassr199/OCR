@@ -7,8 +7,6 @@
  * holds: gaps in it are filled with silence, so a sample's place always is its time. Where the film has a channel of its
  * own for what is said (the centre of 5.1 and 7.1), that one is what is heard, with little of the others.
  *
- * 3.0.58: and its picture, for the films the phone itself does not read (video.h).
- *
  * Java: com.abdulrahman.hardsubocr.core.Film
  */
 #define _GNU_SOURCE
@@ -28,28 +26,24 @@
 #include <libavutil/frame.h>
 #include <libavutil/mem.h>
 #include <libswresample/swresample.h>
-#include <libswscale/swscale.h>
 
 #define RATE 16000
 
 /* ------------------------------------------------------------------------------------------ the libraries */
 
 #define FORMAT(X) X(avformat_version) X(avformat_alloc_context) X(avformat_open_input) X(avformat_find_stream_info) \
-    X(avformat_close_input) X(av_read_frame) X(av_seek_frame) X(avio_alloc_context) X(avio_context_free) \
-    X(avformat_index_get_entries_count) X(avformat_index_get_entry)
+    X(avformat_close_input) X(av_read_frame) X(avio_alloc_context) X(avio_context_free)
 #define CODEC(X) X(avcodec_version) X(avcodec_find_decoder) X(avcodec_alloc_context3) X(avcodec_parameters_to_context) \
-    X(avcodec_open2) X(avcodec_send_packet) X(avcodec_receive_frame) X(avcodec_free_context) X(avcodec_flush_buffers) X(avcodec_get_name) \
+    X(avcodec_open2) X(avcodec_send_packet) X(avcodec_receive_frame) X(avcodec_free_context) X(avcodec_get_name) \
     X(av_packet_alloc) X(av_packet_free) X(av_packet_unref)
 #define UTIL(X) X(avutil_version) X(av_malloc) X(av_free) X(av_dict_get) X(av_frame_alloc) X(av_frame_free) X(av_frame_unref) \
     X(av_channel_layout_copy) X(av_channel_layout_uninit) X(av_channel_layout_compare) X(av_channel_layout_default) \
     X(av_channel_layout_index_from_channel)
 #define SWR(X) X(swresample_version) X(swr_alloc_set_opts2) X(swr_set_matrix) X(swr_init) X(swr_convert) X(swr_get_delay) X(swr_free)
-#define SWS(X) X(swscale_version) X(sws_getCachedContext) X(sws_freeContext) X(sws_getCoefficients) X(sws_setColorspaceDetails) X(sws_scale)
 
 #define FIELD(name) __typeof__(name) *name;
-static struct { FORMAT(FIELD) CODEC(FIELD) UTIL(FIELD) SWR(FIELD) SWS(FIELD) } ff;
-/* the libraries are there for the sound and the subtitles; and for the picture as well */
-static int ready, ready_picture;
+static struct { FORMAT(FIELD) CODEC(FIELD) UTIL(FIELD) SWR(FIELD) } ff;
+static int ready;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
 static void look_up(void) {
@@ -63,11 +57,6 @@ static void look_up(void) {
     FORMAT(FROM_F) CODEC(FROM_C) UTIL(FROM_U) SWR(FROM_S)
     ready = ff.avformat_version() >> 16 == LIBAVFORMAT_VERSION_MAJOR && ff.avcodec_version() >> 16 == LIBAVCODEC_VERSION_MAJOR
         && ff.avutil_version() >> 16 == LIBAVUTIL_VERSION_MAJOR && ff.swresample_version() >> 16 == LIBSWRESAMPLE_VERSION_MAJOR;
-    void *w = ready ? dlopen("libswscale.so", RTLD_NOW) : NULL;
-    if (!w) return;
-#define FROM_W(name) if (!(ff.name = (__typeof__(ff.name)) dlsym(w, #name))) return;
-    SWS(FROM_W)
-    ready_picture = ff.swscale_version() >> 16 == LIBSWSCALE_VERSION_MAJOR;
 }
 
 static int usable(void) {
@@ -100,13 +89,7 @@ typedef struct {
     /* a subtitle of pictures: when the one on the screen came */
     int64_t shown;
     int ended;
-    /* the picture; [raw]: the times are told as the file has them, none of them guessed */
-    struct Video *v;
-    int raw;
 } Film;
-
-static void video_close(Film *m);
-static int only_places(Film *m);
 
 static int take(void *o, uint8_t *b, int n) {
     Film *m = o;
@@ -131,7 +114,6 @@ static int64_t go(void *o, int64_t to, int how) {
 
 static void film_close(Film *m) {
     if (!m) return;
-    video_close(m);
     if (m->r) ff.swr_free(&m->r);
     if (m->c) ff.avcodec_free_context(&m->c);
     if (m->a) ff.av_frame_free(&m->a);
@@ -144,8 +126,9 @@ static void film_close(Film *m) {
     free(m);
 }
 
-/* The file open at [fd]; [raw]: none of the times it does not have is guessed. */
-static Film *opened(int fd, int raw) {
+/* The file open at [fd], which stays the caller's. */
+static Film *film_open(int fd) {
+    if (!usable()) return NULL;
     Film *m = calloc(1, sizeof *m);
     if (!m) return NULL;
     m->sound = -1;
@@ -160,24 +143,8 @@ static Film *opened(int fd, int raw) {
     m->f->pb = m->io;
     m->f->max_analyze_duration = 2 * AV_TIME_BASE;
     /* on failure the context is freed and set to null by it */
-    if (ff.avformat_open_input(&m->f, NULL, NULL, NULL) < 0) { film_close(m); return NULL; }
-    m->raw = raw;
-    if (raw) m->f->flags |= AVFMT_FLAG_NOFILLIN;
-    if (ff.avformat_find_stream_info(m->f, NULL) < 0) { film_close(m); return NULL; }
+    if (ff.avformat_open_input(&m->f, NULL, NULL, NULL) < 0 || ff.avformat_find_stream_info(m->f, NULL) < 0) { film_close(m); return NULL; }
     m->zero = m->f->start_time != AV_NOPTS_VALUE && m->f->start_time > 0 ? m->f->start_time : 0;
-    return m;
-}
-
-/* The film whose file is open at [fd], which stays the caller's; [picture]: for its picture. */
-static Film *film_open(int fd, int picture) {
-    if (!usable() || (picture && !ready_picture)) return NULL;
-    Film *m = opened(fd, 0);
-    if (!m || !picture || !only_places(m)) return m;
-    /* one that may have no times but places (video.h) is opened again to be read as it is; where it begins is what was found the first time */
-    int64_t zero = m->zero;
-    film_close(m);
-    m = opened(fd, 1);
-    if (m) m->zero = zero;
     return m;
 }
 
@@ -443,9 +410,6 @@ static int done(Film *m) {
     return m->size > 0 ? (int) (m->at * 1000.0 / m->size) : 0;
 }
 
-/* ------------------------------------------------------------------------------------------ its picture */
-#include "video.h"
-
 #ifndef FILM_ALONE
 /* ------------------------------------------------------------------------------------------ Java */
 #include <jni.h>
@@ -459,7 +423,7 @@ static jbyteArray given(JNIEnv *e, Bytes *o) {
 }
 
 J(jboolean, nativeUsable)(JNIEnv *e, jclass k) { return usable() ? JNI_TRUE : JNI_FALSE; }
-J(jlong, nativeOpen)(JNIEnv *e, jclass k, jint fd, jboolean picture) { return (jlong) (intptr_t) film_open(fd, picture); }
+J(jlong, nativeOpen)(JNIEnv *e, jclass k, jint fd) { return (jlong) (intptr_t) film_open(fd); }
 J(void, nativeClose)(JNIEnv *e, jclass k, jlong h) { film_close((Film *) (intptr_t) h); }
 J(jlong, nativeLength)(JNIEnv *e, jclass k, jlong h) { return h ? length((Film *) (intptr_t) h) : 0; }
 J(jint, nativeDone)(JNIEnv *e, jclass k, jlong h) { return h ? done((Film *) (intptr_t) h) : 0; }
@@ -488,98 +452,16 @@ J(jbyteArray, nativeLines)(JNIEnv *e, jclass k, jlong h, jint stream, jint packe
     if (!h || !lines_read((Film *) (intptr_t) h, stream, packets, &o)) { free(o.b); return NULL; }
     return given(e, &o);
 }
-
-/* ---- its picture */
-#define FILM Film *m = (Film *) (intptr_t) h
-J(jbyteArray, nativeFacts)(JNIEnv *e, jclass k, jlong h) {
-    Bytes o = {0};
-    if (h) video_facts((Film *) (intptr_t) h, &o);
-    return given(e, &o);
-}
-
-J(jint, nativeTimes)(JNIEnv *e, jclass k, jlong h, jlong from, jlongArray to, jint ms) {
-    if (!h || !to) return 0;
-    jsize n = (*e)->GetArrayLength(e, to);
-    int64_t *t = malloc(sizeof(int64_t) * (size_t) (n > 0 ? n : 1));
-    if (!t) return 0;
-    int had = video_times((Film *) (intptr_t) h, from, t, n, ms);
-    if (had > 0) (*e)->SetLongArrayRegion(e, to, 0, had, (const jlong *) t);
-    free(t);
-    return had;
-}
-
-J(jint, nativeVideo)(JNIEnv *e, jclass k, jlong h, jint threads) { FILM; return m ? video_open(m, threads) : -1; }
-/* The next frame's time; the lowest number there is at the end, the one after it when there is nothing yet. */
-J(jlong, nativeNext)(JNIEnv *e, jclass k, jlong h) {
-    FILM;
-    int r = m && m->v ? video_next(m) : 0;
-    return r > 0 ? (jlong) m->v->us : r < 0 ? INT64_MIN + 1 : INT64_MIN;
-}
-J(jint, nativeGo)(JNIEnv *e, jclass k, jlong h, jlong us) { FILM; return m && m->v ? video_go(m, us) : -1; }
-/* Width and height of the frame in hand. */
-J(jlong, nativeSize)(JNIEnv *e, jclass k, jlong h) { FILM; return m && m->v ? (jlong) m->v->now->width << 32 | (jlong) m->v->now->height : 0; }
-
-/* The frame in hand into [to]: three planes of eight bits, 4:2:0; or, [small], one of two bytes a point for the screen. [past]: the one given before it (not small). */
-J(jboolean, nativeTake)(JNIEnv *e, jclass k, jlong h, jobject to, jint wide, jint high, jboolean small, jboolean past) {
-    FILM;
-    if (!m || !m->v || !to || wide < 2 || high < 2) return JNI_FALSE;
-    uint8_t *b = (*e)->GetDirectBufferAddress(e, to);
-    int64_t room = (*e)->GetDirectBufferCapacity(e, to);
-    int64_t need = small ? (int64_t) wide * high * 2 : (int64_t) wide * high + 2 * (int64_t) ((wide + 1) / 2) * ((high + 1) / 2);
-    if (!b || room < need) return JNI_FALSE;
-    return (small ? video_small(m, b, wide, high) : video_take(m, b, wide, high, past)) == 0;
-}
 #else
-/* ------------------------------------------------------------------------------------------ by itself, for trying it */
+/* ------------------------------------------------------------------------------------------ by itself, for trying it: film FILE [sound N | lines N] */
 #include <fcntl.h>
 #include <stdio.h>
-/* film FILE [sound N | lines N | video [GO [COUNT]] | video times [N] | region W H X Y TIMES] */
 int main(int c, char **v) {
     int fd = open(v[1], O_RDONLY);
-    int picture = c > 2 && (!strcmp(v[2], "video") || !strcmp(v[2], "region"));
-    Film *m = film_open(fd, picture);
+    Film *m = film_open(fd);
     if (!m) { fprintf(stderr, "cannot be opened (libraries: %d)\n", usable()); return 1; }
     Bytes o = {0};
-    if (picture) {
-        video_facts(m, &o);
-        fprintf(stderr, "%.*s\t%lld ms\n", (int) o.n, (const char *) o.b, (long long) length(m));
-        if (c > 3 && !strcmp(v[3], "times")) {
-            static int64_t t[4000];
-            int n = video_times(m, 0, t, c > 4 && atoi(v[4]) < 4000 ? atoi(v[4]) : 4000, 5000);
-            for (int k = 0; k < n; k++) printf("%lld\n", (long long) t[k]);
-            free(o.b);
-            return 0;
-        }
-        int e = video_open(m, 4), region = !strcmp(v[2], "region");
-        if (e < 0) { fprintf(stderr, "video: %d\n", e); return 2; }
-        fprintf(stderr, "by place %d, deep %d\n", m->v->by_place, m->v->deep);
-        if (!region && c > 3) fprintf(stderr, "gone to: %d\n", video_go(m, atoll(v[3])));
-        int w = m->v->now->width, h = m->v->now->height, x0 = 0, y0 = 0, rw = w, rh = h;
-        if (region) { rw = atoi(v[3]); rh = atoi(v[4]); x0 = atoi(v[5]); y0 = atoi(v[6]); }
-        FILE *times = region ? fopen(v[7], "w") : NULL;
-        uint8_t *b = malloc((size_t) w * h * 3 / 2 + 4 * (size_t) (w + h));
-        int cw = (w + 1) / 2, ch = (h + 1) / 2;
-        long n = 0;
-        while ((e = video_next(m)) != 0) {
-            if (e < 0) continue;
-            if (video_take(m, b, w, h, 0) < 0) { fprintf(stderr, "no picture\n"); return 3; }
-            if (region) {
-                fprintf(times, "%lld\n", (long long) m->v->us);
-                for (int y = 0; y < rh; y++) fwrite(b + (size_t) (y0 + y) * w + x0, 1, (size_t) rw, stdout);
-                for (int p = 0; p < 2; p++) for (int y = 0; y < rh / 2; y++) fwrite(b + (size_t) w * h + (size_t) p * cw * ch + (size_t) (y0 / 2 + y) * cw + x0 / 2, 1, (size_t) rw / 2, stdout);
-            } else {
-                /* the number a test film has written in it: sixteen squares, bright for one, along its top */
-                int k = 0, side = w / 16;
-                for (int i = 0; i < 16; i++) k = k << 1 | (b[(size_t) (side / 2) * w + side * i + side / 2] > 126);
-                printf("%lld\t%d\t%d\n", (long long) m->v->us, k, m->v->now->pict_type);
-                if (c > 4 && n + 1 >= atol(v[4])) break;
-            }
-            n++;
-        }
-        if (times) fclose(times);
-        fprintf(stderr, "%ld frames\n", n);
-        free(b);
-    } else if (c < 4) { tracks(m, &o); fwrite(o.b, 1, o.n, stdout); fprintf(stderr, "%lld ms\n", (long long) length(m)); }
+    if (c < 4) { tracks(m, &o); fwrite(o.b, 1, o.n, stdout); fprintf(stderr, "%lld ms\n", (long long) length(m)); }
     else if (!strcmp(v[2], "sound")) {
         int e = sound_open(m, atoi(v[3])), n;
         if (e < 0) { fprintf(stderr, "sound: %d\n", e); return 2; }

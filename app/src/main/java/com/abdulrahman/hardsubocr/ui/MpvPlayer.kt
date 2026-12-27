@@ -195,9 +195,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.setOptionString("gpu-context", "android")
         mpv.setOptionString("opengl-es", "yes")
         mpv.setOptionString("hwdec", "mediacodec,mediacodec-copy")
-        // (3.0.58: MPEG-4 of the old films (XviD, DivX) on the processor: two of its frames in one packet, and frames without a
-        // time of their own, are not for the phone's decoder; one of these films is little work)
-        mpv.setOptionString("hwdec-codecs", "h264,hevc,mpeg2video,vp8,vp9,av1")
+        mpv.setOptionString("hwdec-codecs", "h264,hevc,mpeg4,mpeg2video,vp8,vp9,av1")
         mpv.setOptionString("ao", "audiotrack,opensles")
         // 3.0.56: going on after a pause. mpv empties the phone's sound when it pauses, and filling it again takes 0.3 s of sound
         // at once: more than the 0.2 s mpv keeps ready. Its sound ran dry every time the film went on, was begun anew, and the

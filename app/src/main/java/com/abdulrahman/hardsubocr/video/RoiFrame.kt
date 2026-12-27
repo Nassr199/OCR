@@ -1,6 +1,7 @@
 package com.abdulrahman.hardsubocr.video
 
 import android.graphics.Rect
+import android.media.Image
 import com.abdulrahman.hardsubocr.core.LumaGrid
 import com.abdulrahman.hardsubocr.core.YuvArgb
 
@@ -18,14 +19,14 @@ class RoiFrame(val w: Int, val h: Int) {
     private var row = ByteArray(0)
     var ptsUs = 0L
 
-    fun fill(image: Picture, r: Rect) {
+    fun fill(image: Image, r: Rect) {
         val hi = if (image.format == FORMAT_P010) 1 else 0
         copy(image.planes[0], r.left, r.top, w, h, hi, y)
         copy(image.planes[1], r.left / 2, r.top / 2, cw, ch, hi, u)
         copy(image.planes[2], r.left / 2, r.top / 2, cw, ch, hi, v)
     }
 
-    private fun copy(pl: Picture.Plane, x0: Int, y0: Int, cols: Int, rows: Int, hi: Int, dst: ByteArray) {
+    private fun copy(pl: Image.Plane, x0: Int, y0: Int, cols: Int, rows: Int, hi: Int, dst: ByteArray) {
         val buf = pl.buffer.duplicate()
         val rs = pl.rowStride
         val ps = pl.pixelStride

@@ -102,14 +102,11 @@ internal fun LinesInPlace(
     LaunchedEffect(gate.count) { gate.run() }
     // made anew (the phone turned, back from the whole screen), the open line is somewhere in view
     LaunchedEffect(Unit) {
-        if (gate.places.open == null) return@LaunchedEffect
+        val open = gate.places.open ?: return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
-        // (a frame later it may have been shut: 3.0.58)
-        val now = gate.places
-        val open = now.open?.takeIf { now.at >= 0 } ?: return@LaunchedEffect
         val info = list.layoutInfo
         val here = info.visibleItemsInfo.firstOrNull { it.key == open.key }
-        if (here == null || here.offset < 0 || here.offset + here.size > info.viewportEndOffset - info.afterContentPadding) list.scrollToItem(now.index(now.at))
+        if (here == null || here.offset < 0 || here.offset + here.size > info.viewportEndOffset - info.afterContentPadding) list.scrollToItem(gate.places.index(gate.places.at))
     }
     LazyColumn(modifier, state = list, contentPadding = padding) {
         items(

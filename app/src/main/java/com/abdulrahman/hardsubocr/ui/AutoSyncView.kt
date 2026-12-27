@@ -104,7 +104,7 @@ internal fun AutoSyncPane(vm: MainViewModel, room: HeadRoom, modifier: Modifier 
     }
 
     val reference: @Composable (Modifier) -> Unit = { mod ->
-        ReferenceCard(m, mod, onFile = { pickFile.launch(SUBTITLE_TYPES) }, onFilm = { pickFilm.launch(VIDEO_TYPES) })
+        ReferenceCard(m, mod, onFile = { pickFile.launch(SUBTITLE_TYPES) }, onFilm = { pickFilm.launch(arrayOf("video/*")) })
     }
     val outcome: @Composable (Modifier) -> Unit = { mod -> Outcome(m, mod, onPart = showPart) }
     val lines: LazyListScope.() -> Unit = {
