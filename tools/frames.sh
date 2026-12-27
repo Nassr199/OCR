@@ -54,7 +54,7 @@ if [ "${REGION:-0}" = 1 ]; then
     timeout 700 "$ADB" shell am instrument -w -e pictures 1 -e class $P.EditorTimeOnDeviceTest#looks $P.test/androidx.test.runner.AndroidJUnitRunner > frames/instrument_pictures.txt 2>&1
     adb logcat -d -s HSPLAYER:I | sed -E 's/.*HSPLAYER: //' | grep -v "^---" > frames/looks.txt; cat frames/looks.txt; tail -20 frames/instrument_pictures.txt;;
   esac
-  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg)$'); do adb pull $D/$f frames/$f > /dev/null; done
+  for f in $(adb shell ls $D | tr -d '\r' | grep -E 'player_.*(png|jpg|gz)$'); do adb pull $D/$f frames/$f > /dev/null; done
   if [ -n "${REGION_TESTS:-}" ]; then
     apk=$(adb shell pm path $P | head -1 | sed 's/package://' | tr -d '\r')
     adb shell "profman --dump-classes-and-methods --profile-file=/data/misc/profiles/cur/0/$P/primary.prof --apk=$apk --dex-location=$apk" > frames/profile_player.txt 2>&1; wc -l frames/profile_player.txt

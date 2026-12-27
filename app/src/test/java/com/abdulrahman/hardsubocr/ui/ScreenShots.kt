@@ -1532,7 +1532,7 @@ class ScreenShots {
             val at = IntArray(2).also { v.getLocationOnScreen(it) }
             c.save()
             c.translate(at[0].toFloat(), at[1].toFloat())
-            if (v !== main) c.drawColor(0x99000000.toInt())   // the dim behind a dialog
+            if (v !== main) c.drawColor(0x5C000000)   // the dim behind a dialog
             v.draw(c)
             c.restore()
         }

@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -707,6 +709,9 @@ private class KitCheck(start: Float) {
 /** Visual style of a capsule button inside [LiquidDialog] (glass-dialog.tsx). */
 enum class DialogActionStyle { Quiet, Solid, Destructive }
 
+/** How much of the page behind a dialog is taken by its dim (the kit has 0.30). */
+private const val DIALOG_DIM = 0.36f
+
 /** One capsule action at the bottom of a [LiquidDialog]. */
 data class LiquidDialogAction(
     val label: String,
@@ -800,12 +805,15 @@ fun LiquidDialog(
     ) {
         // 3.0.45: a dialog is a window of its own: it votes for the screen's full rate too (ScreenRate.kt)
         ScreenRateEffect()
+        // 3.0.57: the page behind is dimmed once, by the window (all of the screen, the camera's side too). It was dimmed by the window
+        // and again by the dialog, down to a quarter of itself
+        val view = LocalView.current
+        DisposableEffect(view) { ScreenRate.windowOf(view)?.setDimAmount(DIALOG_DIM); onDispose { } }
         // 3.0.55: it comes in once its window is up and drawn, not while that is being made
         LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; visible = true }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(Color.Black.copy(alpha = 0.36f * fade)) }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

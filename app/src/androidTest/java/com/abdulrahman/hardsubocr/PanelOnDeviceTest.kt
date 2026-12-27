@@ -146,6 +146,14 @@ class PanelOnDeviceTest {
         say("strip $name: ${shots.size} pictures of ${shots.last().first / slow} ms")
     }
 
+    /** What the system's threads and the drawing do while [run] goes on, for the reader (tools/frames.sh brings it, atrace's own text). */
+    private fun traced(name: String, ms: Long, run: () -> Unit) {
+        fun shell(c: String) = android.os.ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(c))
+        shell("atrace --async_start -b 40000 gfx view").use { it.readBytes() }
+        run(); Thread.sleep(ms)
+        file("$name.trace.gz").outputStream().let { java.util.zip.GZIPOutputStream(it) }.use { out -> shell("atrace --async_stop").use { it.copyTo(out) } }
+    }
+
     private val frames = ConcurrentLinkedQueue<LongArray>()
     private val listener = Window.OnFrameMetricsAvailableListener { _, m, _ ->
         frames += longArrayOf(
@@ -248,6 +256,11 @@ class PanelOnDeviceTest {
             main { vm.editor.selected = 4 }; Thread.sleep(1_500)
             measured("the next line", 10, 700) { tap("السطر التالي") }
             measured("a held arrow", 1, 300) { tap("السطر التالي", held = 3_000) }
+            // what the first dialog has to wait for
+            traced("dialog", 5_000) { if (!tap("البداية 0")) tap("النهاية 0") }
+            back(); Thread.sleep(1_500)
+            traced("dialog_again", 3_000) { if (!tap("البداية 0")) tap("النهاية 0") }
+            back(); Thread.sleep(1_500)
             // slowed, and photographed
             main { vm.editor.selected = null }; Thread.sleep(1_500)
             for (light in listOf(false, true)) {
@@ -264,7 +277,7 @@ class PanelOnDeviceTest {
                 Thread.sleep(1_500); shot("line_$of")
                 strip("line_next_$of", 20, 0.30f, 10) { tap("السطر التالي") }
                 Thread.sleep(1_500)
-                if (tap("البداية 0") || tap("النهاية 0")) { Thread.sleep(2_500); shot("dialog_$of"); tap("إلغاء"); Thread.sleep(1_500) }
+                if (tap("البداية 0") || tap("النهاية 0")) { Thread.sleep(2_500); shot("dialog_$of"); back(); Thread.sleep(1_500) }
                 strip("line_shuts_$of", 20, 0.30f, 10) { main { vm.editor.selected = null } }
                 Thread.sleep(1_500)
             }
@@ -274,7 +287,7 @@ class PanelOnDeviceTest {
             measured("on its side: the tools", 6, 2_500) { tap("الأدوات"); Thread.sleep(2_000); back() }
             measured("on its side: the next line", 10, 700) { tap("السطر التالي") }
             strip("side_open", 24, 0.32f, 6) { tap("الأدوات") }
-            Thread.sleep(1_500); shot("side_menu_light"); back(); Thread.sleep(1_500)
+            Thread.sleep(1_500); shot("side_menu_light"); back(); tools(false)
             strip("side_next", 16, 0.32f, 4) { tap("السطر التالي") }
             // with a film: the speeds
             val film = File(inst.targetContext.filesDir, "talk.mp4")
