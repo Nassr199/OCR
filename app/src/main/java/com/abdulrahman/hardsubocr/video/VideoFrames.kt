@@ -367,7 +367,7 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
         var lastErr: Exception? = null
         // the last frame given: a decoder that takes over from one that stopped goes on after it, and gives none twice
         var given = NONE
-        val give = { pts: Long, image: Picture -> given = pts; onFrame(pts, image) }
+        val give = { pts: Long, image: Picture -> given = pts + 1_000; onFrame(pts, image) }
         for (software in listOf(false, true)) {
             try {
                 return decodeOnce(startUs, given, software, isActive, want, give)

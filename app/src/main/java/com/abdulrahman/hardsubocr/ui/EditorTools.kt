@@ -552,7 +552,7 @@ private fun ToolsMenu(menu: EditorMenu, wide: Boolean, scroll: ScrollState, onRu
 
 /** A press on something of the panel: a plate of light under it. */
 @Composable
-private fun Modifier.panelPress(src: MutableInteractionSource, corner: Dp, rest: Float = 0f): Modifier {
+internal fun Modifier.panelPress(src: MutableInteractionSource, corner: Dp, rest: Float = 0f): Modifier {
     val pressed by src.collectIsPressedAsState()
     val ink = androidx.compose.material3.LocalContentColor.current
     val lit by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 60 else 260), label = "panelPress")

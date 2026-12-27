@@ -250,6 +250,9 @@ class PanelOnDeviceTest {
             measured("the tools grow out of the dots", 6, 300) { k -> tap("الأدوات"); tools(true); now("${k}th opening"); back(); tools(false); now("${k}th closing") }
             tap("الأدوات"); tools(true); now("!the opening")
             measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true); now("!step $k") }
+            // 3.0.58: a page of a tool's own comes over the open panel, which is there when it has gone
+            measured("a page over the tools and back", 8, 700) { k -> if (k % 2 == 0) tap("استبدال متعدد") else back() }
+            now("!the pages"); tools(true)
             back(); tools(false); now("!the end")
             say("lines are being picked by hand: ${vm.editor.marking}")
             measured("a line opens and shuts", 8, 900) { k -> main { vm.editor.selected = if (k % 2 == 0) 2 else null } }
@@ -270,7 +273,12 @@ class PanelOnDeviceTest {
                 Thread.sleep(1_500); shot("menu_$of")
                 strip("small_$of", 20, 0.30f, 10) { tap("إزاحة التوقيت") }
                 Thread.sleep(1_500); shot("shift_$of")
-                tap("رجوع"); Thread.sleep(1_500)
+                strip("small_back_$of", 20, 0.30f, 10) { tap("رجوع") }
+                Thread.sleep(1_500)
+                strip("page_over_$of", 16, 0.30f, 8) { tap("مزامنة تلقائية") }
+                Thread.sleep(1_500)
+                strip("page_gone_$of", 16, 0.30f, 8) { back() }
+                Thread.sleep(1_500)
                 strip("shut_$of", 24, 0.30f, 12) { back() }
                 Thread.sleep(1_500)
                 strip("line_opens_$of", 20, 0.30f, 10) { main { vm.editor.selected = 2 } }
@@ -296,6 +304,10 @@ class PanelOnDeviceTest {
                 main { Appearance.mode = ThemeMode.DARK; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4"); vm.editor.selected = 6 }
                 if (wait(60_000) { vm.editor.playheadMs != null }) {
                     Thread.sleep(5_000); shot("film_dark")
+                    // light glass over the film
+                    main { Appearance.mode = ThemeMode.LIGHT; vm.editor.selected = null }; Thread.sleep(2_500)
+                    tap("الأدوات"); Thread.sleep(2_500); shot("film_light_menu"); back(); Thread.sleep(1_500)
+                    main { Appearance.mode = ThemeMode.DARK; vm.editor.selected = 6 }; Thread.sleep(2_500)
                     strip("speeds_open", 24, 0.30f, 12) { tap("سرعة التشغيل") }
                     Thread.sleep(1_500); shot("speeds_dark")
                     strip("speeds_shut", 18, 0.30f, 9) { back() }

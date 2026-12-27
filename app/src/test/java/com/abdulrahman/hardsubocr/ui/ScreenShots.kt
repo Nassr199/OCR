@@ -468,12 +468,19 @@ class ScreenShots {
         if (text != null) { rule.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput(text); rule.onNodeWithContentDescription("التالي").performClick(); rule.mainClock.advanceTimeBy(800) }
         if (options) { rule.onNodeWithContentDescription("خيارات البحث").performClick(); rule.mainClock.advanceTimeBy(1_200) }
     }
+    private fun matching(vm: MainViewModel, whole: Boolean = false, case: Boolean = false) {
+        vm.s.findWholeWord = whole
+        vm.s.findMode = if (case) com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseSensitive else com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseInsensitive
+    }
     private val searched = listOf("ابتعدي", "Kurbanoğlu", "هوليا", "؟")
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_141_find_light() = shot("phone_141_find_light", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, null) }, bars = true) { openFind() }
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_142_find_options() = shot("phone_142_find_options", Tab.EDITOR, look = graphiteLight, setup = { it.s.findHistory = searched; openEditor(it, null) }, bars = true) { openFind(options = true) }
-    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_143_find_small() = shot("phone_143_find_small", Tab.EDITOR, setup = { it.s.findWholeWord = true; it.s.findMode = com.abdulrahman.hardsubocr.core.FindReplace.Mode.CaseSensitive; openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { openEditor(it, 3) }, bars = true) { openFind(text = "ا") }
-    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "ا") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_141_find_light() = shot("phone_141_find_light", Tab.EDITOR, look = graphiteLight, setup = { matching(it); openEditor(it, null) }, bars = true) { openFind() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_142_find_options() = shot("phone_142_find_options", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, null) }, bars = true) { openFind(options = true) }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-night-xhdpi") fun phone_143_find_small() = shot("phone_143_find_small", Tab.EDITOR, setup = { matching(it, whole = true, case = true); openEditor(it, null) }, bars = true) { openFind(text = "هوليا") }
+    /** Everything large on a narrow screen: nothing in the bar is cut, and its two columns are two columns. */
+    @Test @Config(qualifiers = "w320dp-h640dp-port-notnight-xhdpi") fun phone_145_find_narrow() = shot("phone_145_find_narrow", Tab.EDITOR, look = graphiteLight, setup = { matching(it, whole = true); openEditor(it, null) }, bars = true) { openFind(text = "ا") }
+    @Test @Config(qualifiers = "w360dp-h780dp-port-night-xxhdpi") fun phone_146_find_large_text() = shot("phone_146_find_large_text", Tab.EDITOR, fontScale = 1.5f, setup = { matching(it); openEditor(it, null) }, bars = true) { openFind(text = "ا") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_39_find() = shot("land_39_find", Tab.EDITOR, setup = { matching(it); openEditor(it, 3) }, bars = true) { openFind(text = "ا") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_66_find() = shot("tablet_66_find", Tab.EDITOR, look = graphiteLight, setup = { matching(it); it.s.findHistory = searched; openEditor(it, 1) }) { openFind(options = true, text = "ا") }
 
     /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {
@@ -1072,6 +1079,15 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_127_list_grip_rest() = shot("phone_127_list_grip_rest", Tab.EDITOR, setup = longSubtitle)
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_24_list_grip() = shot("land_24_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(120f) }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_53_list_grip() = shot("tablet_53_list_grip", Tab.EDITOR, setup = longSubtitle) { pulled(300f) }
+
+    /** 3.0.58: one of the films of old works, which the phone itself does not read: the same is known of it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_144_old_film() =
+        shot("phone_144_old_film", Tab.EXTRACT, look = graphiteLight, setup = { vm ->
+            vm.showFilmForTest("الحلقة 9.avi", com.abdulrahman.hardsubocr.video.VideoInfo(1_437_000_000L, 640, 480, 0, 23.976f, "ffmpeg/mpeg4", com.abdulrahman.hardsubocr.core.FrameRate.Found(24_000 / 1001.0, true), 183_500_000L, called = "XviD"))
+        }) {
+            rule.onNodeWithText("المصدر").performClick()
+            rule.mainClock.advanceTimeBy(1_500)
+        }
 
     /** 3.0.55: a film chosen: its kind after its name, its measures in their order; 3.0.56: each on a tag of its own. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_34b_film_chosen() =

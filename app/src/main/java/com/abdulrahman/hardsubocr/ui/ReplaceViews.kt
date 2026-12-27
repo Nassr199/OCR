@@ -48,6 +48,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import com.abdulrahman.hardsubocr.ui.theme.Good
@@ -680,9 +681,7 @@ fun FindReplacePanel(vm: MainViewModel) {
                     TextButton({ history = emptyList(); s.findHistory = emptyList() }, Modifier.height(36.dp)) { Label("مسح", fontSize = 13.sp) }
                 }
                 for (h in history) key(h) {
-                    PanelRow(EditorTool(AppIcons.History, h, undoName = "إزالة", undo = { (history - h).let { l -> history = l; s.findHistory = l } }), high = 40.dp) {
-                        optionsOpen = false; search = h; ed.findHit = null; atFirst = false; replaced = null
-                    }
+                    SearchedRow(h, onRemove = { (history - h).let { l -> history = l; s.findHistory = l } }) { optionsOpen = false; search = h; ed.findHit = null; atFirst = false; replaced = null }
                 }
             }
         }
@@ -789,6 +788,22 @@ private fun DrawScope.glyphs(icon: Painter, more: Painter, a: Rect, ink: android
     val tint = androidx.compose.ui.graphics.ColorFilter.tint(ink.copy(alpha = 1f))
     translate(a.center.x - way * 4.dp.toPx() - big / 2, a.center.y - big / 2) { with(icon) { draw(androidx.compose.ui.geometry.Size(big, big), ink.alpha, tint) } }
     translate(a.center.x + way * 13.dp.toPx() - small / 2, a.center.y - small / 2) { with(more) { draw(androidx.compose.ui.geometry.Size(small, small), ink.alpha * 0.7f, tint) } }
+}
+
+/** One of the last searches, as it was written. */
+@Composable
+private fun SearchedRow(text: String, onRemove: () -> Unit, onPick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val src = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().height(40.dp).panelPress(src, 15.dp).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onPick).padding(start = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(AppIcons.History, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+        Spacer(Modifier.width(13.dp))
+        Text(text, Modifier.weight(1f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = TextDirection.Content), textAlign = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left)
+        IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "إزالة", Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
+    }
 }
 
 /** One of the actions of a [GlassPlate], as high as it is: [content] in the ink it is to have. */

@@ -1,7 +1,8 @@
 """For tools/oldfilms.sh.
 oldfilms.py draw N list.txt > yuv      N frames of 640x360 whose picture stays for one to four of them, as drawn films do; each picture
                                        has its number written along its top, sixteen squares, bright for one; list: whose each frame is
-oldfilms.py avi in out FOURCC [null]   chunks (tools/xvid_chunks.c) into an AVI as VirtualDub wrote them: one for each frame, those the
+oldfilms.py avi in out W H RATE SCALE [null]
+                                       chunks (tools/xvid_chunks.c) into an AVI as VirtualDub wrote them: one for each frame, those the
                                        encoder did not give left out; null: a frame that says «the same again» as a chunk of nothing
 """
 import struct
@@ -32,7 +33,7 @@ def draw(n, name):
         out.write(bytes([140 - k % 20]) * (W * H // 4))
 
 
-def avi(src, name, four, null):
+def avi(src, name, w, h, rate, scale, null):
     d, k, chunks = open(src, 'rb').read(), 0, []
     while k < len(d):
         size, key = struct.unpack_from('<ii', d, k)
@@ -50,10 +51,10 @@ def avi(src, name, four, null):
         index.append(struct.pack('<4sIII', b'00dc', 0x10 if key else 0, at, len(b)))
         parts.append(box(b'00dc', b))
         at += len(parts[-1])
-    four = four.encode()
-    avih = struct.pack('<14I', 41708, 0, 0, 0x10, len(chunks), 0, 1, 0, W, H, 0, 0, 0, 0)
-    strh = struct.pack('<4s4sIHHIIIIIIII4H', b'vids', four, 0, 0, 0, 0, 1001, 24000, 0, len(chunks), 0, 0xffffffff, 0, 0, 0, W, H)
-    strf = struct.pack('<IiiHH4sIiiII', 40, W, H, 1, 24, four, W * H * 3, 0, 0, 0, 0)
+    four = b'XVID'
+    avih = struct.pack('<14I', 1000000 * scale // rate, 0, 0, 0x10, len(chunks), 0, 1, 0, w, h, 0, 0, 0, 0)
+    strh = struct.pack('<4s4sIHHIIIIIIII4H', b'vids', four, 0, 0, 0, 0, scale, rate, 0, len(chunks), 0, 0xffffffff, 0, 0, 0, w, h)
+    strf = struct.pack('<IiiHH4sIiiII', 40, w, h, 1, 24, four, w * h * 3, 0, 0, 0, 0)
     head = b'hdrl' + box(b'avih', avih) + box(b'LIST', b'strl' + box(b'strh', strh) + box(b'strf', strf))
     body = b'AVI ' + box(b'LIST', head) + box(b'LIST', b''.join(parts)) + box(b'idx1', b''.join(index))
     open(name, 'wb').write(b'RIFF' + struct.pack('<I', len(body)) + body)
@@ -62,4 +63,4 @@ def avi(src, name, four, null):
 if sys.argv[1] == 'draw':
     draw(int(sys.argv[2]), sys.argv[3])
 else:
-    avi(sys.argv[2], sys.argv[3], sys.argv[4], len(sys.argv) > 5)
+    avi(sys.argv[2], sys.argv[3], *map(int, sys.argv[4:8]), len(sys.argv) > 8)

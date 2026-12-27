@@ -135,16 +135,20 @@ class OldFilmsOnDeviceTest {
         val real = lines("clip_subs.mp4")
         assertTrue("the clip has lines", real.size > 5)
         val bad = ArrayList<String>()
-        for (f in ctx.filesDir.listFiles()!!.filter { it.name.startsWith("old_clip_") }.sortedBy { it.name }) try {
-            val l = lines(f.name)
+        for ((name, first) in file("old_clips.txt").readLines().map { it.split(' ') }) try {
+            val f = file(name)
+            // (counted from the picture's own beginning: some files begin with their sound)
+            val l = lines(f.name).map { Seg((it.from - first.toLong()).coerceAtLeast(0), it.to - first.toLong(), it.pixels) }
             val far = if (l.size == real.size) l.zip(real).maxOf { (a, b) -> maxOf(Math.abs(a.from - b.from), Math.abs(a.to - b.to)) } else -1L
             val same = if (l.size == real.size) l.zip(real).count { (a, b) -> a.pixels == b.pixels } else 0
             say("%-22s against the MP4: %d lines and %d, times %.2f ms apart at the most, %d pictures the same to the last point".format(f.name, l.size, real.size, far / 1000.0, same))
             if (l.size != real.size) for (k in 0 until maxOf(l.size, real.size)) say("    ${l.getOrNull(k)?.let { "${it.from}–${it.to}" }}    ${real.getOrNull(k)?.let { "${it.from}–${it.to}" }}")
-            if (l.size != real.size || far > 2_000) bad += f.name
-            if (f.name == "old_clip_h264.avi" && same != real.size) bad += "${f.name}: other pixels"
+            // the same picture in another file gives the very same; one compressed once more may lose a thin line in it, and what is
+            // found is found from the same frame to the same frame
+            if (f.name == "old_clip_h264.avi") { if (l.size != real.size || far > 1_000 || same != real.size) bad += f.name }
+            else if (l.size < real.size - 1 || l.any { a -> real.none { b -> Math.abs(a.from - b.from) <= 2_000 && Math.abs(a.to - b.to) <= 2_000 } }) bad += f.name
         } catch (e: Throwable) {
-            say("${f.name}: ${e.javaClass.simpleName} ${e.message}"); bad += f.name
+            say("$name: ${e.javaClass.simpleName} ${e.message}"); bad += name
         }
         assertEquals("films with other lines", emptyList<String>(), bad)
     }
@@ -159,12 +163,24 @@ class OldFilmsOnDeviceTest {
             try {
                 val info = VideoProbe.probe(ctx, uri)
                 var n = 0; var last = Long.MIN_VALUE; var back = 0; var with = ""
+                // when a player shows each of its frames
+                val player = file("$name.times").takeIf { it.exists() }?.readLines()?.mapNotNull { it.toDoubleOrNull() }?.map { Math.round(it * 1e6) }?.sorted().orEmpty()
+                var off = 0; var far = 0L
                 val t0 = SystemClock.elapsedRealtime()
-                VideoDecoder(ctx, uri).apply { onCodec = { c, _ -> with = c } }.decode(isActive = { true }, want = { true }, onFrame = { us, _ -> n++; if (us <= last) back++; last = us; true })
+                VideoDecoder(ctx, uri).apply { onCodec = { c, _ -> with = c } }.decode(isActive = { true }, want = { true }, onFrame = { us, _ ->
+                    n++; if (us <= last) back++; last = us
+                    if (player.isNotEmpty()) {
+                        val k = player.binarySearch(us).let { if (it >= 0) it else -it - 1 }
+                        val d = listOfNotNull(player.getOrNull(k), player.getOrNull(k - 1)).minOf { Math.abs(it - us) }
+                        if (d > 1_500) off++; far = maxOf(far, d)
+                    }
+                    true
+                })
                 val ms = SystemClock.elapsedRealtime() - t0
-                val mid = FramePreview.grab(ctx, uri, info.durationUs / 2)
-                say("%-18s %s • %s | %s | %d frames, the last at %.2f s of %.2f, %d ms | %d not after the one before | a picture from its middle: %s | ffprobe: %s".format(
-                    name, info.label, info.codec, with, n, last / 1e6, info.durationUs / 1e6, ms, back, mid?.let { "${it.width}×${it.height}" }, said))
+                // (some of the samples are the beginning of a longer film)
+                val mid = FramePreview.grab(ctx, uri, last / 2)
+                say("%-18s %s • %s | %s | %d frames, the last at %.2f s of %.2f, %d ms | %d not after the one before | mpv: %d frames, %d of ours elsewhere (%.1f ms at the most) | a picture from its middle: %s | ffprobe: %s".format(
+                    name, info.label, info.codec, with, n, last / 1e6, info.durationUs / 1e6, ms, back, player.size, off, far / 1000.0, mid?.let { "${it.width}×${it.height}" }, said))
                 if (n == 0 || back > 0 || mid == null) bad += name
             } catch (e: Throwable) {
                 say("$name: ${e.javaClass.simpleName} ${e.message} | ffprobe: $said"); bad += name
