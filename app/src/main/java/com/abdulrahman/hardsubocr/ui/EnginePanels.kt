@@ -464,12 +464,12 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
-                Text(chosen?.name ?: selected, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(chosen?.name ?: selected, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val note = chosen?.note ?: if (selected in extras) "من نماذج حسابك" else "اسم أُدخل يدويًا"
                 Hint(note, maxLines = 2)
                 if (chosen == null || chosen.id != chosen.name) {
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Text(selected, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                        Text(selected, fontSize = 11.sp, lineHeight = 15.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -557,11 +557,11 @@ private fun ModelRow(name: String, id: String, note: String?, selected: Boolean,
     ) {
         RadioButton(selected = selected, onClick = onClick, enabled = enabled)
         Column(Modifier.weight(1f)) {
-            Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (note != null) Hint(note, maxLines = 2)
             if (id != name) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Text(id, fontSize = 11.sp, color = scheme.onSurfaceVariant, maxLines = 1)
+                    Text(id, fontSize = 11.sp, lineHeight = 15.sp, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

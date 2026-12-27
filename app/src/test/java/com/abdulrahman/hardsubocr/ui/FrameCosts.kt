@@ -244,6 +244,15 @@ class FrameCosts {
         way("extract -> editor (400 lines)", back = { go(Tab.EXTRACT) }) { go(Tab.EDITOR) }
     }
 
+    /** 3.0.57: the editor's tools out of their dots, one of the small ones, and back. */
+    @Test fun tools() = open { vm, go ->
+        lines(vm, pictures = true)
+        rule.runOnUiThread { go(Tab.EDITOR) }; settle()
+        touched("the tools opened", back = { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }) { clickMark("الأدوات") }
+        clickMark("الأدوات"); settle()
+        touched("a small tool", back = { clickMark("رجوع") }) { click("إزاحة التوقيت") }
+    }
+
     @Test fun editor() = open { vm, go ->
         lines(vm, pictures = true)
         rule.runOnUiThread { go(Tab.EDITOR) }; settle()

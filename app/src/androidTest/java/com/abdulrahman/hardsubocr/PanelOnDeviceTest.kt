@@ -106,7 +106,14 @@ class PanelOnDeviceTest {
         val m = vm.editor.marking
         if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ملف")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
-    private fun back() { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) auto.injectInputEvent(KeyEvent(a, KeyEvent.KEYCODE_BACK), true) }
+    /** (With the time it is: a key without one is ten seconds late for Android, which lets it fall without a word.) */
+    private fun back() {
+        val at = SystemClock.uptimeMillis()
+        for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            val e = KeyEvent(at, SystemClock.uptimeMillis(), a, KeyEvent.KEYCODE_BACK, 0, 0, -1, 0, KeyEvent.FLAG_FROM_SYSTEM, InputDevice.SOURCE_KEYBOARD)
+            if (!auto.injectInputEvent(e, true)) say("the way back was not taken")
+        }
+    }
     private fun file(name: String) = File(inst.targetContext.filesDir, "player_panel_$name")
     private fun shot(name: String) { auto.takeScreenshot()?.let { b -> file("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
     private fun speed(of: Int) { auto.executeShellCommand("settings put global animator_duration_scale $of").close(); Thread.sleep(1_200) }

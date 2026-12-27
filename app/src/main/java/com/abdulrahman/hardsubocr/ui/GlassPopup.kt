@@ -554,6 +554,8 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
     val parts = rememberGlassParts(needsSoft = true, needsWide = false)
     val touch = remember { GlassTouch() }
     GlassTouchClock(touch, small = false)
+    // drawn once ahead as it will be when it is open, a 255th of it: the first time it opens nothing is left to be made on the way
+    val early = rememberEarly()
     LaunchedEffect(m) {
         snapshotFlow { m.wakes }.collectLatest {
             var last = 0L
@@ -640,7 +642,13 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 // (kept ahead and shut, it is not there for whoever reads the screen either)
                 .then(if (live) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier.clearAndSetSemantics { })
                 .drawBehind {
-                    if (!anchor.away) return@drawBehind
+                    if (!anchor.away) {
+                        if (!early.now || m.width < 1f) return@drawBehind
+                        val all = spot(m.width, m.height)
+                        val optics = popupGlass(dark, pane, corner / unit, blur)
+                        drawKitGlass(parts, all.center, Size(all.width / 2f, all.height / 2f), unit, optics, page, dark, alpha = early.light, touch = touch, room = all.inflate(12.dp.toPx()), roomOptics = optics) { if (backdrop != null) backdrop.drawAt(this, origin) else drawRect(page) }
+                        return@drawBehind
+                    }
                     val t = m.t.coerceIn(0f, 1f)
                     if (look.dims > 0f) drawRect(Color.Black.copy(alpha = look.dims * t))
                     val g = glass() ?: return@drawBehind
@@ -661,6 +669,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 Box(
                     Modifier
                         .graphicsLayer {
+                            if (!m.up) { alpha = early.light; clip = true; shape = Cut(Rect(Offset.Zero, size), corner); return@graphicsLayer }
                             val g = glass()
                             alpha = m.content
                             if (g != null) {
@@ -692,12 +701,12 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                             val l = laid(size.width, size.height, null)
                             transformOrigin = TransformOrigin((l.from.x - l.at.x) / size.width.coerceAtLeast(1f), (l.from.y - l.at.y) / size.height.coerceAtLeast(1f))
                             scaleX = l.zoom; scaleY = l.zoom
-                            val soft = m.content.let { if (it > 0f && it < 1f) 8.dp.toPx() * (1f - it) else 0f }
+                            val soft = if (!m.up) (if (early.now) 4.dp.toPx() else 0f) else m.content.let { if (it > 0f && it < 1f) 8.dp.toPx() * (1f - it) else 0f }
                             renderEffect = if (soft > 1.5f && GlassShader.available) BlurEffect(soft, soft, TileMode.Decal) else null
                         }.onPlaced { anchor.rows.on(it) }
                     ) { CompositionLocalProvider(LocalPopupRows provides anchor.rows) { content() } }
-                    // on its way back nothing in it takes a touch: a finger that comes down where the button is means the button
-                    if (m.up && !live) Box(
+                    // on its way back (and drawn ahead) nothing in it takes a touch: a finger that comes down where the button is means the button
+                    if (!live && (m.up || early.now)) Box(
                         Modifier.matchParentSize().pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
@@ -726,7 +735,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
             m.sized(p.width.toFloat(), p.height.toFloat())
             layout(c.maxWidth, c.maxHeight) {
                 // out of sight it is kept as it is laid out, and nothing of it can be touched
-                if (!m.up) return@layout
+                if (!m.up && !early.now) return@layout
                 val at = held(p.width.toFloat(), p.height.toFloat())
                 p.place(at.x.roundToInt(), at.y.roundToInt())
             }
