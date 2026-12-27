@@ -158,7 +158,7 @@ internal fun LineEditor(
             }
             if (onDone != null) {
                 Spacer(Modifier.width(8.dp))
-                GlassPlate { PlateButton(Icons.Filled.KeyboardArrowUp, "تم", glyph = 22.dp, onClick = onDone) }
+                GlassPlate { PlateButton(Icons.Filled.KeyboardArrowUp, "إغلاق السطر", glyph = 22.dp, onClick = onDone) }
             }
         }
         LinePicture(pic, turn, across, none = if (beside && ed.imagesFolder != null) "لا صورة لهذا الوقت في المجلد" else null, onHigh = { opens?.picture = it })

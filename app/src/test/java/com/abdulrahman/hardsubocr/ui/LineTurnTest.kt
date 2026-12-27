@@ -144,7 +144,7 @@ class LineTurnTest {
         rest()
         rule.onNode(header(1)).assertExists()
         val open = under()
-        val shuts = through(what = under) { rule.onNodeWithContentDescription("تم").performClick() }
+        val shuts = through(what = under) { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }
         assertEquals("nor on the way back", open, shuts.first(), 2f)
         assertTrue("${shuts.map { (it / px).toInt() }}", shuts.zipWithNext().all { (a, b) -> b <= a + 1f && a - b < 90 * px })
         rest()

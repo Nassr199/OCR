@@ -303,6 +303,16 @@ class ScreenShots {
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_51_extract_scrolled() = shot("land_51_extract_scrolled", Tab.EXTRACT, look = graphiteLight, bars = true) { push(90, 0.2f); push(90, 0.66f) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_115_editor_scrolled() = shot("phone_115_editor_scrolled", Tab.EDITOR, look = graphiteLight, bars = true, setup = { openEditor(it, null) }) { push(120) }
 
+    // 3.0.57: every page goes on to the top of the screen, upright and on its side
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_116_editor_start_scrolled() = shot("phone_116_editor_start_scrolled", Tab.EDITOR, bars = true) { push(210) }
+    /** The clock over the brightest thing there is, a tinted button: dark, and light. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_118_clock_over_a_button() = shot("phone_118_clock_over_a_button", Tab.EDITOR, bars = true) { push(243) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_118b_clock_over_a_button_light() = shot("phone_118b_clock_over_a_button_light", Tab.EDITOR, look = graphiteLight, bars = true) { push(243) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_117_editor_dark_scrolled() = shot("phone_117_editor_dark_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, null) }) { push(170) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_52_editor_scrolled() = shot("land_52_editor_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, 3) }) { push(110, 0.72f) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_53_editor_start_scrolled() = shot("land_53_editor_start_scrolled", Tab.EDITOR, bars = true) { push(110, 0.2f); push(110, 0.66f) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_64_editor_scrolled() = shot("tablet_64_editor_scrolled", Tab.EDITOR, bars = true, setup = { openEditor(it, 3) }) { push(90, 0.72f) }
+
     // ------------------------------------------------------------------ 3.0.26: the editor, the looks, the RTL fix
 
     /** A subtitle picture as the extraction writes it: the subtitle area, white letters outlined in black. */
@@ -414,6 +424,20 @@ class ScreenShots {
         filmstrip("phone_135_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
     }
 
+    /** The same on a phone on its side and on a tablet: out of the dots, and out of a row of the tablet's own card. */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_35_tools_opening() = shot("land_35_tools_opening", Tab.EDITOR, setup = { openEditor(it, 3) }) {
+        filmstrip("land_35_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        filmstrip("land_36_strip_close", 12, 32) { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }
+    }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_62_tools_opening() = shot("tablet_62_tools_opening", Tab.EDITOR, setup = { openEditor(it, 1) }) {
+        filmstrip("tablet_62_strip_open", 12, 32) { rule.onNodeWithContentDescription("الأدوات").performTouchInput { down(center); advanceEventTime(60); up() } }
+        rule.mainClock.advanceTimeBy(800)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(1_200)
+        filmstrip("tablet_63_strip_row", 12, 32) { rule.onAllNodesWithText("إزاحة التوقيت").onFirst().performTouchInput { down(center); advanceEventTime(60); up() } }
+    }
+
     // ------------------------------------------------------------------ 3.0.57: from line to line
 
     private fun arrow(next: Boolean) = rule.onNodeWithContentDescription(if (next) "السطر التالي" else "السطر السابق")
@@ -425,7 +449,7 @@ class ScreenShots {
         rule.mainClock.advanceTimeBy(900)
         filmstrip("phone_136_strip_c_back", 11, 32) { arrow(false).performClick() }
         rule.mainClock.advanceTimeBy(900)
-        filmstrip("phone_136_strip_d_shut", 11, 32) { rule.onNodeWithContentDescription("تم").performClick() }
+        filmstrip("phone_136_strip_d_shut", 11, 32) { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }
     }
     /** The open line in the middle of the screen, with cards over it and under it. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_137_line_to_line_midway() = shot("phone_137_line_to_line_midway", Tab.EDITOR, look = graphiteLight, setup = { openEditor(it, 2) }) {
@@ -1110,47 +1134,17 @@ class ScreenShots {
     }
 
     /**
-     * The window drawn by the GPU renderer (Robolectric's native HardwareRenderer), as on a phone: render
-     * nodes and the frosted glass's blur included. (captureToImage waits for a frame Robolectric never
-     * draws; a software canvas cannot draw render nodes.)
+     * The window as the phone's renderer draws it (3.0.57: through PixelCopy, which has Robolectric set the renderer up; asked for by
+     * hand it gave no frame, and every picture was a software canvas's): render nodes and blurs included. The glass's own shader is
+     * the one thing Robolectric cannot apply: the glass here is the plainer one of older phones.
      */
     private fun hardwareShot(view: android.view.View): Bitmap {
-        val w = view.width
-        val h = view.height
-        val node = android.graphics.RenderNode("shot").apply { setPosition(0, 0, w, h) }
-        val c = node.beginRecording()
-        view.draw(c)
-        node.endRecording()
-        val reader = android.media.ImageReader.newInstance(
-            w, h, android.graphics.PixelFormat.RGBA_8888, 1,
-            android.hardware.HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or android.hardware.HardwareBuffer.USAGE_GPU_COLOR_OUTPUT
-        )
-        val renderer = android.graphics.HardwareRenderer()
-        try {
-            renderer.setSurface(reader.surface)
-            renderer.setContentRoot(node)
-            // a frame can be dropped (a ripple's animators starting, say): draw again, up to three times
-            var image: android.media.Image? = null
-            for (attempt in 0 until 3) {
-                renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
-                image = reader.acquireNextImage()
-                if (image?.hardwareBuffer != null) break
-                image?.close()
-                image = null
-                org.robolectric.shadows.ShadowLooper.idleMainLooper()
-            }
-            if (image == null) error("no frame from the renderer")
-            try {
-                val hb = image.hardwareBuffer!!
-                val wrapped = Bitmap.wrapHardwareBuffer(hb, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))!!
-                return wrapped.copy(Bitmap.Config.ARGB_8888, false).also { hb.close() }
-            } finally {
-                image.close()
-            }
-        } finally {
-            renderer.destroy()
-            reader.close()
-        }
+        val b = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        var said = -1
+        android.view.PixelCopy.request(rule.activity.window, b, { said = it }, android.os.Handler(android.os.Looper.getMainLooper()))
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        check(said == android.view.PixelCopy.SUCCESS) { "PixelCopy says $said" }
+        return b
     }
 
     // phone held upright (1080 × 2340, dark)

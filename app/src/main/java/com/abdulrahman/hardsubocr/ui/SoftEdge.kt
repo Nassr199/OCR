@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import android.os.Build
 import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -7,16 +8,26 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.min
 import kotlin.math.round
 
 /**
@@ -64,6 +75,69 @@ fun Modifier.softEnds(high: Dp, above: () -> Float, below: () -> Float): Modifie
         }
         if (top > 0f) strip(0f, fade(0f, h, a))
         if (foot > 0f) strip(size.height - h, fade(size.height, size.height - h, b))
+    }
+}
+
+/**
+ * 3.0.57: a page that goes on to the very top of the screen, under what stands there over it (the phone's clock, a title that
+ * stays, a page's buttons): on its way up there it goes out of focus and grows fainter, down to [seen] of it, so that what is over
+ * it is read, and nothing of the page is cut off or left empty. [high]: how far down this reaches, px; the lowest [soft] of it is
+ * where the page goes from clear to blurred. [amount] as in [softTop].
+ *
+ * The strip is drawn twice, clear and blurred, each through a gradient of its own; the rest of the page costs what it did. Where the
+ * phone cannot blur (Android 11 and older) it is only fainter.
+ */
+internal fun Modifier.goesUnder(high: Density.() -> Float, soft: Density.() -> Float, seen: Float, amount: () -> Float): Modifier = drawWithCache {
+    val h = ceil(high()).coerceAtMost(size.height)
+    val from = (h - soft()).coerceIn(0f, h * 0.9f)
+    val w = ceil(size.width).toInt()
+    val canBlur = Build.VERSION.SDK_INT >= 31 && h >= 1f && w > 0
+    val blurred = if (canBlur) obtainGraphicsLayer() else null
+    val wide = EDGE_BLUR.toPx()
+    blurred?.renderEffect = BlurEffect(wide, wide, TileMode.Clamp)
+    // how much of the page is seen at a height, clear and blurred: together never less than [seen]
+    val least = if (canBlur) seen else seen * 0.55f
+    fun clear(y: Float) = smoothstep(from + (h - from) * 0.12f, h, y).let { if (canBlur) it else least + (1f - least) * smoothstep(from, h, y) }
+    fun veiled(y: Float) = (least + (1f - least) * smoothstep(from, h, y)) * (1f - smoothstep(from + (h - from) * 0.55f, h, y))
+    fun of(share: (Float) -> Float): List<Fade> = bands(from, h, share)
+    val allClear = of(::clear)
+    val allVeiled = of(::veiled)
+    onDrawWithContent {
+        val a = amount().coerceIn(0f, 1f)
+        if (a <= 0.004f || h < 1f) { drawContent(); return@onDrawWithContent }
+        clipRect(top = h) { this@onDrawWithContent.drawContent() }
+        val strip = Rect(0f, 0f, size.width, h)
+        fun through(fades: List<Fade>, draw: ContentDrawScope.() -> Unit) = drawIntoCanvas { c ->
+            c.saveLayer(strip, Paint())
+            clipRect(bottom = h) { this@onDrawWithContent.draw() }
+            for (f in fades) drawRect(f.brush, Offset(0f, f.top), Size(size.width, f.high), blendMode = BlendMode.DstIn)
+            c.restore()
+        }
+        if (blurred != null && drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
+            // a little more than the strip, for the blur of its last rows; and over it its first rows again, turned over: the blur has
+            // something to take in beyond the edge of the screen (with nothing there the page grew faint toward it)
+            val over = min(ceil(wide), h)
+            blurred.record(size = IntSize(w, ceil(over + min(h + wide, size.height)).toInt())) {
+                translate(top = over) { this@onDrawWithContent.drawContent() }
+                clipRect(bottom = over) { withTransform({ scale(1f, -1f, Offset(0f, over)); translate(top = over) }) { this@onDrawWithContent.drawContent() } }
+            }
+            through(if (a >= 1f) allVeiled else of { veiled(it) * a }) { translate(top = -over) { drawLayer(blurred) } }
+        }
+        through(if (a >= 1f) allClear else of { 1f - a * (1f - clear(it)) }) { drawContent() }
+    }
+}
+/** How far out of focus a page goes at the top of the screen. */
+internal val EDGE_BLUR = 13.dp
+
+/** From the top down to [to], as much left of each row as [share] says: even down to [from], and then in pieces of two colours (see [fade]). */
+private fun bands(from: Float, to: Float, share: (Float) -> Float): List<Fade> = buildList {
+    fun left(y: Float) = Color.Black.copy(alpha = share(y).coerceIn(0f, 1f))
+    val first = round(from)
+    if (first >= 1f) add(Fade(0f, first, SolidColor(left(0f))))
+    for (k in 0 until PIECES * 2) {
+        val y0 = from + (to - from) * k / (PIECES * 2f); val y1 = from + (to - from) * (k + 1) / (PIECES * 2f)
+        val r0 = round(y0); val r1 = round(y1)
+        if (r1 > r0) add(Fade(r0, r1 - r0, Brush.verticalGradient(listOf(left(y0), left(y1)), startY = y0, endY = y1)))
     }
 }
 

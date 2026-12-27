@@ -210,7 +210,7 @@ private fun LineWords(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Fl
  * plate that glides from line to line, and the list moves only as far as the line has to come into view.
  */
 @Composable
-internal fun LinesBeside(vm: MainViewModel, shown: List<Int>, list: LazyListState, short: Boolean, foot: Dp, modifier: Modifier = Modifier, none: @Composable () -> Unit) {
+internal fun LinesBeside(vm: MainViewModel, shown: List<Int>, list: LazyListState, short: Boolean, padding: PaddingValues, modifier: Modifier = Modifier, none: @Composable () -> Unit) {
     val ed = vm.editor
     val scheme = MaterialTheme.colorScheme
     val cues = ed.cues.toList()
@@ -226,7 +226,7 @@ internal fun LinesBeside(vm: MainViewModel, shown: List<Int>, list: LazyListStat
     val ring = scheme.primary.copy(alpha = 0.55f)
     LazyColumn(
         modifier.drawBehind { plate.draw(this, list, 14.dp, 4.dp, 3.dp, 18.dp, base, lit, ring) },
-        state = list, contentPadding = PaddingValues(bottom = foot)
+        state = list, contentPadding = padding
     ) {
         items(shown.size, key = { k -> shown.getOrNull(k)?.let { cues.getOrNull(it)?.id } ?: "gone$k" }) { k ->
             val i = shown.getOrNull(k)

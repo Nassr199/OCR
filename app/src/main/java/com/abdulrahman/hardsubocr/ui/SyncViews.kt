@@ -113,30 +113,36 @@ fun SyncPage(
             modifier = mod
         ) { onTab(it) }
     }
-    Column(Modifier.fillMaxSize().padding(start = chrome.start)) {
-        // Header; 3.0.54: on a wide screen the tabs stand in it, and the page gets their height
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = chrome.top + (if (compactLand) 2.dp else 4.dp), start = 8.dp, end = 8.dp, bottom = if (compactLand) 2.dp else 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            Column(if (chrome.twoPane) Modifier else Modifier.weight(1f)) {
-                Label("مزامنة التوقيت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 2)
+    // 3.0.57: its head stays, and what is under it goes on to the top of the screen
+    Headed(
+        Modifier.fillMaxSize().padding(start = chrome.start),
+        head = {
+            Column(Modifier.fillMaxWidth()) {
+                // Header; 3.0.54: on a wide screen the tabs stand in it, and the page gets their height
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = chrome.top + (if (compactLand) 2.dp else 4.dp), start = 8.dp, end = 8.dp, bottom = if (compactLand) 2.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                    Column(if (chrome.twoPane) Modifier else Modifier.weight(1f)) {
+                        Label("مزامنة التوقيت", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Hint(if (chrome.twoPane) Words.lines(ed.cues.size) else "${Words.lines(ed.cues.size)} • كل تطبيق خطوة يمكن التراجع عنها", maxLines = 2)
+                    }
+                    if (chrome.twoPane) Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
+                    IconButton(onClick = { ed.undo() }, enabled = ed.canUndo) { Icon(AppIcons.Undo, "تراجع") }
+                }
+                if (!chrome.twoPane) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
             }
-            if (chrome.twoPane) Box(Modifier.weight(1f).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
-            IconButton(onClick = { ed.undo() }, enabled = ed.canUndo) { Icon(AppIcons.Undo, "تراجع") }
         }
-        if (!chrome.twoPane) Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) { tabs(Modifier.widthIn(max = 620.dp)) }
-
-        if (tab == SyncTab.AUTO) AutoSyncPane(vm, Modifier.weight(1f))
-        else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    ) { room ->
+        if (tab == SyncTab.AUTO) AutoSyncPane(vm, room)
+        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), list,
-                contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(room) { list.gone() }, list,
+                contentPadding = remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom + 8.dp) }
             ) {
                 when (tab) {
                     0 -> {

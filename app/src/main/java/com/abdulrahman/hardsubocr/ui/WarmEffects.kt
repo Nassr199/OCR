@@ -74,7 +74,11 @@ fun WarmEffects() {
 }
 
 @Composable
-private fun Edge(on: State<Boolean>) = Spacer(Modifier.size(56.dp).softTop(24.dp, 4.dp) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
+private fun Edge(on: State<Boolean>) {
+    Spacer(Modifier.size(56.dp).softTop(24.dp, 4.dp) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
+    // the page under the phone's clock
+    Spacer(Modifier.size(56.dp).goesUnder({ 40.dp.toPx() }, { 26.dp.toPx() }, 0.5f) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
+}
 
 /** Large enough for a middle no edge comes into: the edges and the middle are drawn by programs of their own. */
 @Composable

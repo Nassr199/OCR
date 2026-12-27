@@ -164,51 +164,57 @@ fun PointSyncPage(
         onClose()
     }
 
-    Column(Modifier.fillMaxSize().padding(start = chrome.start)) {
-        // Top header bar
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = chrome.top + (if (compactLand) 2.dp else 4.dp), start = 8.dp, end = 12.dp, bottom = if (compactLand) 2.dp else 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            Column(Modifier.weight(1f)) {
-                Label("مزامنة بالنقاط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint(
-                    Words.lines(ed.cues.size) + if (points.isNotEmpty()) " • " + Words.count(points.size, "نقطة", "نقطتان", "نقاط", "نقطة", "نقطة") else " • اضغط أي سطر لتعيين نقطة",
-                    maxLines = 1
-                )
-            }
-            if (points.isNotEmpty()) {
-                LiquidButton(
-                    onClick = { applyPoints() },
-                    enabled = validPoints,
-                    material = GlassMaterial.Tinted,
-                    minHeight = 38.dp,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+    Headed(
+        Modifier.fillMaxSize().padding(start = chrome.start),
+        head = {
+            Column(Modifier.fillMaxWidth()) {
+                // Top header bar
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = chrome.top + (if (compactLand) 2.dp else 4.dp), start = 8.dp, end = 12.dp, bottom = if (compactLand) 2.dp else 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Label("تطبيق (${points.size})", fontSize = 13.sp)
+                    IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                    Column(Modifier.weight(1f)) {
+                        Label("مزامنة بالنقاط", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Hint(
+                            Words.lines(ed.cues.size) + if (points.isNotEmpty()) " • " + Words.count(points.size, "نقطة", "نقطتان", "نقاط", "نقطة", "نقطة") else " • اضغط أي سطر لتعيين نقطة",
+                            maxLines = 1
+                        )
+                    }
+                    if (points.isNotEmpty()) {
+                        LiquidButton(
+                            onClick = { applyPoints() },
+                            enabled = validPoints,
+                            material = GlassMaterial.Tinted,
+                            minHeight = 38.dp,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Label("تطبيق (${points.size})", fontSize = 13.sp)
+                        }
+                    }
+                }
+
+                // Mode selector (Point Sync vs Point Sync via Other Subtitle)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = if (compactLand) 2.dp else 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Segmented(
+                        listOf(0 to "مزامنة بالنقاط", 1 to "عبر ترجمة أخرى"),
+                        mode,
+                        modifier = Modifier.widthIn(max = 520.dp)
+                    ) { mode = it }
                 }
             }
         }
-
-        // Mode selector (Point Sync vs Point Sync via Other Subtitle)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = if (compactLand) 2.dp else 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Segmented(
-                listOf(0 to "مزامنة بالنقاط", 1 to "عبر ترجمة أخرى"),
-                mode,
-                modifier = Modifier.widthIn(max = 520.dp)
-            ) { mode = it }
-        }
-
+    ) { room ->
         if (mode == 0) {
             PointSyncMainBody(
+                room = room,
                 vm = vm,
                 entries = entries,
                 points = points,
@@ -226,6 +232,7 @@ fun PointSyncPage(
             )
         } else {
             PointSyncViaOtherBody(
+                room = room,
                 vm = vm,
                 entries = entries,
                 points = points,
@@ -286,6 +293,7 @@ fun PointSyncPage(
 
 @Composable
 private fun PointSyncMainBody(
+    room: HeadRoom,
     vm: MainViewModel,
     entries: List<SubEntry>,
     points: List<SyncTools.SyncPoint>,
@@ -312,19 +320,18 @@ private fun PointSyncMainBody(
         if (pos > 0) listState.scrollToItem((pos - 1).coerceAtLeast(0))
     }
 
-    val linesPane: @Composable (Modifier) -> Unit = { mod ->
-        Column(mod) {
+    // beside the panel the lines go on under the page's head; under the panel they have a room of their own
+    val linesPane: @Composable (Modifier, HeadRoom?) -> Unit = { mod, over ->
+        val find: @Composable () -> Unit = {
             PointSearchBar(
                 query = search,
                 onQuery = onSearch,
                 placeholder = "ابحث بنص أو رقم سطر (مثلاً 45)…",
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
             )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth().underHead(listState),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)
-            ) {
+        }
+        val lines: @Composable (Modifier, PaddingValues) -> Unit = { listMod, padding ->
+            LazyColumn(state = listState, modifier = listMod, contentPadding = padding) {
                 items(filtered, key = { ed.cues[it].id }) { idx ->
                     val entry = entries[idx]
                     val sp = pointByIndex[idx]
@@ -347,6 +354,12 @@ private fun PointSyncMainBody(
                 }
             }
         }
+        if (over != null) Headed(mod, over, head = find) { r ->
+            lines(Modifier.fillMaxSize().underHead(r) { listState.gone() }, remember(r, chrome) { r.over(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom) })
+        } else Column(mod) {
+            find()
+            lines(Modifier.weight(1f).fillMaxWidth().underHead(listState), PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom))
+        }
     }
 
     val pointsPanel: @Composable (Modifier) -> Unit = { mod ->
@@ -368,23 +381,23 @@ private fun PointSyncMainBody(
 
     if (wide) {
         Row(Modifier.fillMaxSize().padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            linesPane(Modifier.weight(0.58f).fillMaxHeight())
+            linesPane(Modifier.weight(0.58f).fillMaxHeight(), room)
             val panel = rememberScrollState()
             Column(
                 Modifier
                     .weight(0.42f)
                     .fillMaxHeight()
-                    .underHead(panel)
+                    .underHead(room) { panel.gone() }
                     .verticalScroll(panel)
-                    .padding(top = 4.dp, bottom = chrome.bottom)
+                    .padding(remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom) })
             ) {
                 pointsPanel(Modifier.fillMaxWidth())
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(remember(room) { room.over() })) {
             pointsPanel(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp))
-            linesPane(Modifier.weight(1f).fillMaxWidth())
+            linesPane(Modifier.weight(1f).fillMaxWidth(), null)
         }
     }
 }
@@ -393,6 +406,7 @@ private fun PointSyncMainBody(
 
 @Composable
 private fun PointSyncViaOtherBody(
+    room: HeadRoom,
     vm: MainViewModel,
     entries: List<SubEntry>,
     points: List<SyncTools.SyncPoint>,
@@ -425,14 +439,9 @@ private fun PointSyncViaOtherBody(
         Box(
             Modifier
                 .fillMaxSize()
-                .underHead(page)
+                .underHead(room) { page.gone() }
                 .verticalScroll(page)
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = if (wide) 8.dp else 16.dp,
-                    bottom = chrome.bottom
-                ),
+                .padding(remember(room, chrome, wide) { room.over(start = 16.dp, end = 16.dp, top = if (wide) 8.dp else 16.dp, bottom = chrome.bottom) }),
             contentAlignment = Alignment.TopCenter
         ) {
             if (wide) {
@@ -586,7 +595,7 @@ private fun PointSyncViaOtherBody(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(remember(room) { room.over() })) {
         pairBar()
         if (wide) {
             Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

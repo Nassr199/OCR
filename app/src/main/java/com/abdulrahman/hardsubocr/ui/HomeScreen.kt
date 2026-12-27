@@ -62,7 +62,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -280,9 +281,7 @@ fun TabHeader(
     status: Pair<String, Color>? = null,
     logo: Boolean = false,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-    /** 3.0.55: the title is drawn over the list, where it stays as the list goes up ([TabTitle]); here is only its place. */
-    titleOver: Boolean = false
+    trailing: (@Composable () -> Unit)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     Row(
@@ -298,10 +297,7 @@ fun TabHeader(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Label(
-                title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp),
-                modifier = if (titleOver) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier
-            )
+            Label(title, style = MaterialTheme.typography.headlineMedium.copy(fontSize = 27.sp), modifier = Modifier.semantics { heading() })
             Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2)
         }
         if (status != null) {

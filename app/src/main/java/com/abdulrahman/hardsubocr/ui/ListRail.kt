@@ -12,6 +12,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -111,10 +112,11 @@ private fun LazyListState.part(): Float {
 /**
  * The grip of [list], over it (both in one box): at its left side, or its right ([right]). There while the list is several times
  * as long as its view; faint at rest, clear while the list moves, and large under a finger, with [says] of the item it is at
- * beside it: a name and what is under it. [top] and [foot]: how much of the list's height lies under other things.
+ * beside it: a name and what is under it. [top] and [foot]: how much of the list's height lies under other things; [head]: and what
+ * lies over its top.
  */
 @Composable
-internal fun BoxScope.ListRail(list: LazyListState, hold: RailHold, right: Boolean, top: Dp = 4.dp, foot: Dp = 4.dp, says: (Int) -> Pair<String, String>?) {
+internal fun BoxScope.ListRail(list: LazyListState, hold: RailHold, right: Boolean, head: HeadRoom? = null, top: Dp = 4.dp, foot: Dp = 4.dp, says: (Int) -> Pair<String, String>?) {
     val long by remember(list) { derivedStateOf { list.layoutInfo.let { i -> i.visibleItemsInfo.isNotEmpty() && i.totalItemsCount >= 24 && i.totalItemsCount > i.visibleItemsInfo.size * 3 } } }
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
@@ -138,7 +140,7 @@ internal fun BoxScope.ListRail(list: LazyListState, hold: RailHold, right: Boole
     val grown by animateFloatAsState(if (hold.held) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 620f), label = "railGrown")
     // (left and right as they are, whatever way the page is written)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(Modifier.align(if (right) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft).fillMaxHeight().padding(top = top, bottom = foot).width(ROOM).graphicsLayer { alpha = here.value }) {
+        Box(Modifier.align(if (right) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft).fillMaxHeight().padding(remember(head, top, foot) { head?.over(top = top, bottom = foot) ?: PaddingValues(top = top, bottom = foot) }).width(ROOM).graphicsLayer { alpha = here.value }) {
             var track by remember { mutableFloatStateOf(1f) }
             /** Where the grip lies now (px): what a finger does is told as seen from it. */
             val lies = remember { FloatArray(1) }

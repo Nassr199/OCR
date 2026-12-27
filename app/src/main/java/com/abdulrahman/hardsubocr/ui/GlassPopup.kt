@@ -60,10 +60,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -149,6 +152,10 @@ internal class PopupMotion {
         private set
     /** How much of what lies on the glass is seen. */
     private var seen = 0f
+    /** How long it has been on its way out, s of its own time. */
+    private var since = 0f
+    /** Still coming out of its button: a finger that comes down there now is the second touch of two on the button. */
+    val fresh: Boolean get() = goal > 0f && since < 0.36f
     /** Away from its button: from the touch that opens it until it has landed on it again. */
     var up by mutableStateOf(false)
         private set
@@ -167,7 +174,7 @@ internal class PopupMotion {
     fun go(to: Float) {
         if (goal == to) return
         goal = to
-        if (to > 0f) up = true
+        if (to > 0f) { up = true; since = 0f }
         wakes++
     }
 
@@ -184,6 +191,7 @@ internal class PopupMotion {
     /** One frame of [dt] seconds; false once all of it rests. */
     fun step(dt: Float): Boolean {
         val open = goal > 0f
+        since += dt
         val k = Grow.PACE
         var moves = if (open) pace.by(1f, Grow.OPEN * k, Grow.OPEN_BOUNCE, dt) else pace.by(0f, Grow.CLOSE * k, Grow.CLOSE_BOUNCE, dt)
         fun shape(s: KitSpring, period: Float, bounce: Float) { if (if (open) s.by(1f, period * k, bounce, dt) else s.by(0f, Grow.CLOSE * k, Grow.CLOSE_BOUNCE, dt)) moves = true }
@@ -240,9 +248,45 @@ internal class PopupMotion {
 
 /**
  * What lies on a button and on the glass that comes out of it: drawn by the button at rest, and by the glass on its way ([g], out of
- * the button's outline [a]), so that it goes on from the one to the other. [press] how pressed the button is, [t] how far open.
+ * the button's outline [a]), so that it goes on from the one to the other. [press] how pressed the button is, [t] how far open;
+ * [rows] the first rows of what opens, as they are seen at that moment (none at rest).
  */
-internal fun interface PopupFace { fun DrawScope.draw(g: Grown, a: Rect, press: Float, t: Float, ink: Color) }
+internal fun interface PopupFace { fun DrawScope.draw(g: Grown, a: Rect, press: Float, t: Float, ink: Color, rows: PopupRows.Seen?) }
+
+/** The first rows of what opens, their icons and their words: what lies on the button is drawn out into them. */
+@Stable
+internal class PopupRows {
+    private var root: LayoutCoordinates? = null
+    private val icons = arrayOfNulls<Rect>(COUNT)
+    private val words = arrayOfNulls<Rect>(COUNT)
+    fun on(c: LayoutCoordinates) { root = c }
+    fun icon(i: Int, c: LayoutCoordinates) = put(icons, i, c)
+    fun words(i: Int, c: LayoutCoordinates) = put(words, i, c)
+    private fun put(all: Array<Rect?>, i: Int, c: LayoutCoordinates) {
+        val r = root ?: return
+        if (i in all.indices && r.isAttached && c.isAttached) all[i] = r.localBoundingBoxOf(c, clipBounds = false)
+    }
+
+    /** They as [laid] shows them now. */
+    internal fun seen(laid: Laid): Seen? = if (icons.all { it != null } && words.all { it != null }) Seen(laid) else null
+
+    internal inner class Seen(private val laid: Laid) {
+        /** The middle of an icon. */
+        fun icon(i: Int): Offset = laid.seen(icons[i]!!.center)
+        /** Where words begin, and the end of the room they have. */
+        fun words(i: Int, rtl: Boolean): Pair<Offset, Offset> = words[i]!!.let { if (rtl) laid.seen(it.centerRight) to laid.seen(it.centerLeft) else laid.seen(it.centerLeft) to laid.seen(it.centerRight) }
+    }
+
+    companion object { const val COUNT = 3 }
+}
+
+/** The rows of what opens tell their places to this. */
+internal val LocalPopupRows = staticCompositionLocalOf<PopupRows?> { null }
+
+/** What lies on the glass as it is seen now: laid with its corner at [at], [zoom] times as large from [from], and [rides] px along with the glass. */
+internal class Laid(val at: Offset, val from: Offset, val zoom: Float, val rides: Float) {
+    fun seen(p: Offset): Offset = from + (at + p - from) * zoom + Offset(rides, 0f)
+}
 
 /** A button that something opens out of: where it is, how it is pressed, and what is on it. */
 @Stable
@@ -254,6 +298,7 @@ class PopupAnchor {
     /** How far a held finger has drawn it after itself, px. */
     internal var pull by mutableStateOf(Offset.Zero)
     internal var face: PopupFace? = null
+    internal val rows = PopupRows()
     /** A finger on the button while its glass is on the way back to it: it opens again, from where it is. */
     internal var again: () -> Unit = {}
     /** Whether its glass is away, in what it opened. */
@@ -356,7 +401,7 @@ internal fun PopupButton(
                 val room = Rect(Offset(-size.width * 0.35f, -size.height * 0.35f), Size(size.width * 1.7f, size.height * 1.7f))
                 val optics = popupGlass(dark, pane, r / unit, 0f).copy(shadow = 0f)
                 drawKitGlass(parts, a.center, Size(a.width / 2f, a.height / 2f), unit, optics, page, dark, alpha = if (enabled) 1f else 0.42f, touch = anchor.touch, small = true, room = room, roomOptics = optics) { drawRect(page) }
-                with(face) { draw(Grown(a, r), a, anchor.touch.press, 0f, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f)) }
+                with(face) { draw(Grown(a, r), a, anchor.touch.press, 0f, if (enabled) ink else ink.copy(alpha = ink.alpha * 0.4f), null) }
             }
     )
 }
@@ -433,7 +478,7 @@ class PopupLook(
     val dims: Float = 0.16f,
     /** Dark glass whatever the app's colours: over a film. */
     val onFilm: Boolean = false,
-    /** What is on it comes a little larger than it is and settles; not where the button's own face goes to a place in it. */
+    /** What is on it comes a little larger than it is, along with the edge it is read from, and settles; not where the button's own face goes to a place in it. */
     val zooms: Boolean = true,
     val bounce: Float = 0.74f,
     val title: String = "",
@@ -517,6 +562,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
         }
     }
 
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val insets = WindowInsets.safeDrawing
     val corner = with(density) { look.corner.toPx() }
     val margin = with(density) { 8.dp.toPx() }
@@ -554,6 +600,23 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
         val x = if (look.centred) at.center.x - w / 2f else if (a != null && a.center.x > room.center.x) at.right - w else at.left
         return Offset(x, if (below[0] != false) at.top else at.bottom - h)
     }
+    /**
+     * How what is laid out, [w] by [h], is seen on the glass [g]: a little larger than it is as it comes, and along with the edge it is
+     * read from until that edge is in its place, so that the rows are seen from their first word on, however far the glass has to go.
+     */
+    fun laid(w: Float, h: Float, g: Grown?): Laid {
+        val at = held(w, h)
+        val a = anchor.at?.translate(-origin)?.center ?: at
+        val far = ((m.t - Grow.CONTENT_ZOOM_FROM) / (1f - Grow.CONTENT_ZOOM_FROM)).coerceIn(0f, 1f)
+        val from = Offset(if (look.centred) a.x.coerceIn(at.x, at.x + w) else if (rtl) at.x + w else at.x, a.y.coerceIn(at.y, at.y + h))
+        val rides = if (!look.zooms || look.centred || g == null) 0f else if (rtl) min(0f, g.rect.right - (at.x + w)) else max(0f, g.rect.left - at.x)
+        return Laid(at, from, if (look.zooms) 1f + Grow.CONTENT_ZOOM * (1f - far).pow(1.5f) else 1f, rides)
+    }
+    /** Whether a finger at [p] on what is laid out, [w] by [h], is where the button is. */
+    fun onButton(p: Offset, w: Float, h: Float): Boolean {
+        val l = laid(w, h, glass())
+        return anchor.at?.translate(-origin)?.inflate(with(density) { 6.dp.toPx() })?.contains(l.at + p + Offset(l.rides, 0f)) == true
+    }
 
     val wide = with(density) { room.width.toDp() }
     CompositionLocalProvider(LocalPopupTouch provides touch, LocalContentColor provides ink, LocalPopupRoom provides if (wide > 0.dp) wide else 360.dp) {
@@ -579,7 +642,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                         popupGlass(dark, pane, g.radius / unit, blur).copy(shadow = look1.shadow * smoothstep(0f, 0.6f, t)),
                         page, dark, touch = if (touch.active) touch else anchor.touch, room = all, roomOptics = look1
                     ) { if (backdrop != null) backdrop.drawAt(this, origin) else drawRect(page) }
-                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink) } }
+                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.seen(laid(m.width, m.height, g))) } }
                 },
             content = {
                 Box(
@@ -587,9 +650,22 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                         .graphicsLayer {
                             val g = glass()
                             alpha = m.content
-                            if (g != null) { clip = true; shape = Cut(g.rect.translate(-held(size.width, size.height)), g.radius) }
+                            if (g != null) {
+                                val l = laid(size.width, size.height, g)
+                                translationX = l.rides
+                                clip = true; shape = Cut(g.rect.translate(-l.at - Offset(l.rides, 0f)), g.radius)
+                            }
                         }
                         .pointerInput(Unit) { detectTapGestures { } }
+                        .pointerInput(anchor) {
+                            // two touches on the button, one after the other: the second does not choose what has come to lie there
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (!m.fresh || !onButton(down.position, size.width.toFloat(), size.height.toFloat())) return@awaitEachGesture
+                                down.consume()
+                                while (awaitPointerEvent(PointerEventPass.Initial).changes.onEach { it.consume() }.any { it.pressed }) Unit
+                            }
+                        }
                         .pointerInput(touch) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
@@ -600,24 +676,21 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 ) {
                     Box(
                         Modifier.graphicsLayer {
-                            val a = anchor.at?.translate(-origin)
-                            val c = Rect(held(size.width, size.height), size)
-                            val far = ((m.t - Grow.CONTENT_ZOOM_FROM) / (1f - Grow.CONTENT_ZOOM_FROM)).coerceIn(0f, 1f)
-                            val z = if (look.zooms) 1f + Grow.CONTENT_ZOOM * (1f - far).pow(1.5f) else 1f
-                            if (a != null) transformOrigin = TransformOrigin(((a.center.x - c.left) / c.width).coerceIn(0f, 1f), ((a.center.y - c.top) / c.height).coerceIn(0f, 1f))
-                            scaleX = z; scaleY = z
+                            val l = laid(size.width, size.height, null)
+                            transformOrigin = TransformOrigin((l.from.x - l.at.x) / size.width.coerceAtLeast(1f), (l.from.y - l.at.y) / size.height.coerceAtLeast(1f))
+                            scaleX = l.zoom; scaleY = l.zoom
                             val soft = m.content.let { if (it > 0f && it < 1f) 8.dp.toPx() * (1f - it) else 0f }
                             renderEffect = if (soft > 1.5f && GlassShader.available) BlurEffect(soft, soft, TileMode.Decal) else null
-                        }
-                    ) { content() }
+                        }.onPlaced { anchor.rows.on(it) }
+                    ) { CompositionLocalProvider(LocalPopupRows provides anchor.rows) { content() } }
                     // on its way back nothing in it takes a touch: a finger that comes down where the button is means the button
                     if (m.up && !live) Box(
                         Modifier.matchParentSize().pointerInput(Unit) {
                             awaitEachGesture {
                                 val down = awaitFirstDown()
                                 down.consume()
-                                val on = held(size.width.toFloat(), size.height.toFloat()) + down.position
-                                if (waitForUpOrCancellation() != null && anchor.at?.translate(-origin)?.inflate(6.dp.toPx())?.contains(on) == true) anchor.again()
+                                val on = onButton(down.position, size.width.toFloat(), size.height.toFloat())
+                                if (waitForUpOrCancellation() != null && on) anchor.again()
                             }
                         }
                     )

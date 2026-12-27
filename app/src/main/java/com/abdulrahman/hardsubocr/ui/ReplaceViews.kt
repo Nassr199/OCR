@@ -191,9 +191,9 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
         }
     }
 
-    val rulesList: @Composable (Modifier) -> Unit = { mod ->
+    val rulesList: @Composable (Modifier, HeadRoom) -> Unit = { mod, room ->
         val list = rememberLazyListState()
-        LazyColumn(mod.underHead(list), list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(mod.underHead(room) { list.gone() }, list, contentPadding = remember(room, chrome) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp) }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "how") {
                 // the patterns isolated left to right (U+2066 … U+2069), so "$1" does not read "1$"
                 Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن \u2066 +([.؟!،])\u2069 ويستبدل بـ \u2066$1\u2069 يزيل المسافة قبل علامة الترقيم.")
@@ -223,17 +223,21 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
         }
     }
 
-    val previewList: @Composable (Modifier) -> Unit = { mod ->
-        Column(mod) {
+    val previewList: @Composable (Modifier, HeadRoom) -> Unit = { mod, under -> Headed(
+        mod, under,
+        head = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${ticked.size} من ${fixes.size} محدد", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Label("الكل") }
                 TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Label("لا شيء") }
             }
+        }
+    ) { room ->
+        Column(Modifier.fillMaxSize()) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().softEnds(16.dp, { list.gone() / 40f }, { list.left() / 40f }), list,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                Modifier.weight(1f).fillMaxWidth().underHead(room) { list.gone() }.softEnds(16.dp, { 0f }, { list.left() / 40f }), list,
+                contentPadding = remember(room) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp) },
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (fixes.isEmpty()) item(key = "none") { CenterNote(if (preview == null) "…" else "لا تغيّر القواعد المفعّلة أي سطر.") }
@@ -254,23 +258,26 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
             ) { Label("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
         }
-    }
+    } }
 
     Box(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
         if (chrome.twoPane) {
-            Column(Modifier.fillMaxSize()) {
-                header()
-                Row(Modifier.weight(1f)) {
-                    rulesList(Modifier.weight(1f).fillMaxHeight())
-                    previewList(Modifier.weight(1f).fillMaxHeight())
+            Headed(Modifier.fillMaxSize(), head = header) { room ->
+                Row(Modifier.fillMaxSize()) {
+                    rulesList(Modifier.weight(1f).fillMaxHeight(), room)
+                    previewList(Modifier.weight(1f).fillMaxHeight(), room)
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter)) {
-                header()
-                Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
-                if (tab == 0) rulesList(Modifier.weight(1f).fillMaxWidth()) else previewList(Modifier.weight(1f).fillMaxWidth())
-            }
+            Headed(
+                Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter),
+                head = {
+                    Column(Modifier.fillMaxWidth()) {
+                        header()
+                        Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
+                    }
+                }
+            ) { room -> if (tab == 0) rulesList(Modifier.fillMaxSize(), room) else previewList(Modifier.fillMaxSize(), room) }
         }
     }
 

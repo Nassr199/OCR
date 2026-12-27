@@ -81,22 +81,26 @@ fun EncodingPage(vm: MainViewModel, handleBack: Boolean = true, onClose: () -> U
     }
     val missing = remember(ed.saveEnc, ed.cues.toList(), ed.format) { ed.unmappable() }
 
-    Column(Modifier.fillMaxSize().padding(start = chrome.start)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = chrome.top + 4.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            Column(Modifier.weight(1f)) {
-                Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("${Words.file(ed.name + ed.format.ext)} • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+    Headed(
+        Modifier.fillMaxSize().padding(start = chrome.start),
+        head = {
+            Row(
+                Modifier.fillMaxWidth().padding(top = chrome.top + 4.dp, start = 8.dp, end = 8.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
+                Column(Modifier.weight(1f)) {
+                    Text(swashTitle("الترميز"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Hint("${Words.file(ed.name + ed.format.ext)} • يُحفظ ${ed.saveEnc.title}", maxLines = 1)
+                }
             }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    ) { room ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             val list = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), list,
-                contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)
+                Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(room) { list.gone() }, list,
+                contentPadding = remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom) }
             ) {
                 item(key = "read") {
                     SectionCard("قُرئ الملف بـ", "📖", cardPad) {

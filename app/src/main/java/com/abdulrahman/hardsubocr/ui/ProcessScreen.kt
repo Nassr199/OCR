@@ -115,7 +115,7 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
         }
     }
 
-    val header: @Composable () -> Unit = { TabHeader("المعالجة", head.first, head.second, modifier = Modifier.reveal(0), titleOver = true) }
+    val header: @Composable () -> Unit = { TabHeader("المعالجة", head.first, head.second, modifier = Modifier.reveal(0)) }
     val main: @Composable () -> Unit = {
         AnimatedContent(
             targetState = kind,
@@ -152,13 +152,10 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
     // 3.0.54: the log stands beside the dashboard only when there is one to show, and fills the height of the screen
     if (chrome.twoPane && hasLog) {
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
-            Box(Modifier.weight(0.46f).fillMaxHeight()) {
-                val page = rememberScrollState()
-                Column(
-                    Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { page.gone() }.verticalScroll(page).padding(top = chrome.top + 8.dp, bottom = chrome.bottom)
-                ) { header(); main() }
-                PageTitle("المعالجة", chrome.top, { page.gone() }, Modifier.reveal(0), at = 14.dp)
-            }
+            val page = rememberScrollState()
+            Column(
+                Modifier.weight(0.46f).fillMaxHeight().underStatus(chrome.top) { page.gone() }.verticalScroll(page).padding(top = chrome.top + 8.dp, bottom = chrome.bottom)
+            ) { header(); main() }
             LogPanel(
                 { log.value }, logFilter, { logFilter = it },
                 Modifier.weight(0.54f).fillMaxHeight().padding(top = chrome.top + 14.dp, bottom = chrome.bottom - 4.dp, end = 16.dp)
@@ -171,7 +168,7 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
             BoxWithConstraints(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                 CardAndPanel(
                     screen = constraints.maxHeight, top = chrome.top + 8.dp, foot = (chrome.bottom - 10.dp).coerceAtLeast(12.dp), least = 244.dp,
-                    modifier = Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { page.gone() }.verticalScroll(page),
+                    modifier = Modifier.fillMaxSize().underStatus(chrome.top) { page.gone() }.verticalScroll(page),
                     card = { header(); main() }
                 ) {
                     if (hasLog) LogPanel(
@@ -179,7 +176,6 @@ fun ProcessTab(vm: MainViewModel, job: State<JobState>, onOpenEditor: (Int) -> U
                         open = logOpen, onToggle = { logOpen = !logOpen; vm.s.logOpen = logOpen }, page = page
                     )
                 }
-                PageTitle("المعالجة", chrome.top, { page.gone() }, Modifier.reveal(0), at = 14.dp)
             }
         }
     }

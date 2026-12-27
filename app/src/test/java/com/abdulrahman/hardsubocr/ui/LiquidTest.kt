@@ -951,6 +951,37 @@ class LiquidTest {
         rule.mainClock.autoAdvance = true
     }
 
+    /** Two quick touches on the dots open the tools: the second does not choose the one that has come to lie there. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun two_quick_touches_on_the_dots_only_open_the_tools() {
+        val open = mutableStateOf(false)
+        var ran = 0
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ملف") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        rule.waitForIdle()
+        val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
+        rule.mainClock.autoAdvance = false
+        for (wait in listOf(3, 8, 14, 20)) {
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(wait) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue("open, $wait frames after", open.value)
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertEquals("nothing was chosen, $wait frames after", 0, ran)
+            assertTrue("and it stays open, $wait frames after", open.value)
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            repeat(80) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue(!open.value)
+        }
+        // once it is there, a touch on what lies there chooses it
+        rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+        repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+        repeat(20) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        assertEquals(1, ran)
+        rule.mainClock.autoAdvance = true
+    }
+
     @Test
     @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
     fun editor_overview_pane_shows_smart_actions_not_image_link_in_landscape() {

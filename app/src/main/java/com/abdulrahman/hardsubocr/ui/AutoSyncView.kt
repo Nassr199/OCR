@@ -85,7 +85,7 @@ import java.util.Locale
  * anything is changed. One column on a phone; on a wide screen the lines have a side of their own.
  */
 @Composable
-internal fun AutoSyncPane(vm: MainViewModel, modifier: Modifier = Modifier) {
+internal fun AutoSyncPane(vm: MainViewModel, room: HeadRoom, modifier: Modifier = Modifier) {
     val m = vm.autoSync
     val chrome = LocalChrome.current
     LaunchedEffect(vm.editor.document) { m.shownOn(vm.editor.document) }
@@ -115,20 +115,21 @@ internal fun AutoSyncPane(vm: MainViewModel, modifier: Modifier = Modifier) {
         }
     }
 
+    val padding = remember(room, chrome) { room.over(top = 4.dp, bottom = chrome.bottom + 8.dp) }
     if (chrome.twoPane) {
         Row(modifier.fillMaxSize()) {
             val first = rememberLazyListState()
-            LazyColumn(Modifier.weight(0.46f).fillMaxHeight().underHead(first), first, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            LazyColumn(Modifier.weight(0.46f).fillMaxHeight().underHead(room) { first.gone() }, first, contentPadding = padding) {
                 item(key = "reference") { reference(cardPad) }
                 item(key = "outcome") { outcome(cardPad) }
             }
-            LazyColumn(Modifier.weight(0.54f).fillMaxHeight().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+            LazyColumn(Modifier.weight(0.54f).fillMaxHeight().underHead(room) { list.gone() }, state = list, contentPadding = padding) {
                 lines()
                 if (r == null || r.trust == AutoSync.Trust.NOTHING) item(key = "how") { HowItWorks(cardPad) }
             }
         }
     } else Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(list), state = list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom + 8.dp)) {
+        LazyColumn(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underHead(room) { list.gone() }, state = list, contentPadding = padding) {
             item(key = "reference") { reference(cardPad) }
             item(key = "outcome") { outcome(cardPad) }
             lines()

@@ -117,7 +117,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
     val chrome = LocalChrome.current
     val results = vm.outputs().withIndex().filter { it.value.entries.isNotEmpty() }
     val open: LazyListScope.() -> Unit = {
-            item(key = "header") { TabHeader("التحرير", "تحرير النص والتوقيت والمزامنة", modifier = Modifier.reveal(0), titleOver = true) }
+            item(key = "header") { TabHeader("التحرير", "تحرير النص والتوقيت والمزامنة", modifier = Modifier.reveal(0)) }
             if (results.isNotEmpty()) item(key = "results") {
                 SectionCard("من آخر استخراج", "🎞", cardPad.reveal(1)) {
                     results.forEachIndexed { k, (i, o) ->
@@ -196,23 +196,17 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
         Row(Modifier.fillMaxSize().padding(start = chrome.start)) {
             val first = rememberLazyListState()
             val second = rememberLazyListState()
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                LazyColumn(Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { first.gone() }, first, contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)) { open() }
-                TabTitle("التحرير", chrome.top, first)
-            }
+            LazyColumn(Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { first.gone() }, first, contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)) { open() }
             LazyColumn(Modifier.weight(1f).fillMaxHeight().underStatus(chrome.top) { second.gone() }, second, contentPadding = PaddingValues(top = chrome.top + 14.dp, bottom = chrome.bottom)) { more() }
         }
     } else Box(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         FoldsBar(list)
-        Box(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
-            LazyColumn(
-                Modifier.fillMaxSize().underTop(chrome.top, SMALL_TOP) { list.gone() },
-                state = list,
-                contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
-            ) { open(); more() }
-            TabTitle("التحرير", chrome.top, list)
-        }
+        LazyColumn(
+            Modifier.widthIn(max = COLUMN_MAX).fillMaxSize().underStatus(chrome.top) { list.gone() },
+            state = list,
+            contentPadding = PaddingValues(top = chrome.top + 8.dp, bottom = chrome.bottom)
+        ) { open(); more() }
     }
 }
 
@@ -382,7 +376,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 // a finger is taking the film somewhere: the list comes to where it halts, not to every line on the way
                 if (hand?.held == true) kotlinx.coroutines.delay(90)
                 val visible = listState.layoutInfo.visibleItemsInfo
-                val first = visible.firstOrNull()?.index ?: 0
+                // (one that is only seen under the page's head is not in view)
+                val first = visible.firstOrNull { it.offset + it.size / 2 >= 0 }?.index ?: 0
                 val last = visible.lastOrNull()?.index ?: 0
                 // one line before it stays in view, for its context
                 if (pos <= first || pos >= last - 1) {
@@ -421,17 +416,16 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start)) {
                             val total = with(density) { maxWidth.toPx() }
                             Row(Modifier.fillMaxSize()) {
-                                Column(Modifier.weight(1f - side).fillMaxHeight()) {
-                                    bar()
-                                    Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
+                                Headed(Modifier.weight(1f - side).fillMaxHeight(), head = { bar() }) { room ->
+                                    Box(Modifier.fillMaxSize().imePadding()) {
                                         LinesInPlace(
                                             vm, shown, listState, gate, steps,
-                                            padding = PaddingValues(top = 2.dp, bottom = chrome.bottom),
+                                            padding = remember(room, chrome) { room.over(top = 2.dp, bottom = chrome.bottom) },
                                             around = PaddingValues(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-                                            modifier = Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f }
+                                            modifier = Modifier.fillMaxSize().underHead(room) { listState.gone() }
                                         ) { EmptyFilter(filter) }
                                         // (on its other side is the border that is dragged)
-                                        ListRail(listState, rail, right = true, foot = 8.dp, says = railSays)
+                                        ListRail(listState, rail, right = true, head = room, foot = 8.dp, says = railSays)
                                     }
                                 }
                                 SplitHandle(
@@ -453,14 +447,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start)) {
                         val total = with(density) { maxWidth.toPx() }
                         Row(Modifier.fillMaxSize()) {
-                            Column(Modifier.weight(listShare).fillMaxHeight()) {
-                                bar()
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
+                            Headed(Modifier.weight(listShare).fillMaxHeight(), head = { bar() }) { room ->
+                                Box(Modifier.fillMaxSize()) {
                                     LinesBeside(
-                                        vm, shown, listState, short = chrome.short, foot = chrome.bottom,
-                                        modifier = Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f }
+                                        vm, shown, listState, short = chrome.short, padding = remember(room, chrome) { room.over(bottom = chrome.bottom) },
+                                        modifier = Modifier.fillMaxSize().underHead(room) { listState.gone() }
                                     ) { EmptyFilter(filter) }
-                                    ListRail(listState, rail, right = true, foot = chrome.bottom, says = railSays)
+                                    ListRail(listState, rail, right = true, head = room, foot = chrome.bottom, says = railSays)
                                 }
                             }
                             SplitHandle(
@@ -527,10 +520,25 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         var share by remember { mutableStateOf(vm.s.editorVideoShare.coerceIn(0.16f, 0.62f)) }
                         BoxWithConstraints(Modifier.fillMaxSize().padding(start = chrome.start), contentAlignment = Alignment.TopCenter) {
                             val screenH = maxHeight
-                            Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
+                            val lines: @Composable (HeadRoom?) -> Unit = { room ->
+                                LinesInPlace(
+                                    vm, shown, listState, gate, steps,
+                                    padding = remember(room, chrome) { room?.over(top = 4.dp, bottom = chrome.bottom) ?: PaddingValues(top = 4.dp, bottom = chrome.bottom) },
+                                    around = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    modifier = Modifier.fillMaxSize().then(if (room != null) Modifier.underHead(room) { listState.gone() } else Modifier.softTop(16.dp) { listState.gone() / 40f })
+                                ) { EmptyFilter(filter) }
+                            }
+                            // with no film over them the lines go on under the head, to the top of the screen
+                            if (slot == null || hand == null) Headed(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(), head = { bar() }) { room ->
+                                Box(Modifier.fillMaxSize().imePadding()) {
+                                    lines(room)
+                                    // on the left: the finger on it lies over the lines' ends, not over their words
+                                    ListRail(listState, rail, right = false, head = room, foot = chrome.bottom, says = railSays)
+                                }
+                            } else Column(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize()) {
                                 bar()
                                 // 3.0.28: the video, fixed above the lines; 3.0.29: as tall as the bar under it is dragged
-                                if (slot != null && hand != null) {
+                                run {
                                     // 3.0.37: while finding, the controls fold away (the picture keeps its size: no change of
                                     // the video's surface): the lines found keep their room under the find bar
                                     VideoPane(
@@ -546,13 +554,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     )
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth().imePadding()) {
-                                    LinesInPlace(
-                                        vm, shown, listState, gate, steps,
-                                        padding = PaddingValues(top = 4.dp, bottom = chrome.bottom),
-                                        around = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                                        modifier = Modifier.fillMaxSize().softTop(16.dp) { listState.gone() / 40f }
-                                    ) { EmptyFilter(filter) }
-                                    // on the left: the finger on it lies over the lines' ends, not over their words
+                                    lines(null)
                                     ListRail(listState, rail, right = false, foot = chrome.bottom, says = railSays)
                                 }
                             }

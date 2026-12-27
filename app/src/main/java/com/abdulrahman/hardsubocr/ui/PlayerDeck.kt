@@ -310,7 +310,7 @@ private fun SpeedButton(player: MpvPlayer, anchor: PopupAnchor, m: DeckMetrics, 
     val said = remember(player.speed, style, measurer) { measurer.measure("${fmt(player.speed)}×", style, softWrap = false, maxLines = 1) }
     val rest = if (changed) accent else if (light) Color.White else scheme.onSurface
     val face = remember(said, at, rest, onAccent) {
-        PopupFace { g, a, press, t, _ ->
+        PopupFace { g, a, press, t, _, _ ->
             // to its own place among the speeds, which are laid out from the glass's edge by the button
             val way = smoothstep(0.02f, 0.62f, t)
             val cell = (g.rect.width - 2 * pad.toPx()) / PLAYBACK_SPEEDS.size

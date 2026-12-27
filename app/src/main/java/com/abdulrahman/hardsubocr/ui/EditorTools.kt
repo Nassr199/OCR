@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -131,28 +132,40 @@ class EditorToolGroup(val title: String, val tools: List<EditorTool>)
 class EditorMenu(val quick: List<EditorTool>, val groups: List<EditorToolGroup>)
 
 /**
- * The three dots. Pressed they part a little; let go, each is drawn out into a line as the glass grows, towards the rows that come
- * into focus where the lines were; closing, the lines are drawn back into the dots.
+ * The three dots. Pressed they part a little; let go, they run to the first three rows as the glass grows, each to its row's icon with
+ * the row's words drawn out behind it, and the rows come into focus where they are; closing, they are drawn back into the dots.
  */
-internal val DotsFace = PopupFace { g, a, press, t, ink ->
-    val gone = 1f - smoothstep(0.10f, 0.46f, t)
+internal val DotsFace = PopupFace { g, a, press, t, ink, rows ->
+    val gone = 1f - smoothstep(0.24f, 0.58f, t)
     if (gone <= 0.004f) return@PopupFace
     val one = density
     val apart = (6f + 1.5f * press) * one
     val r = (2.1f + 0.25f * press) * one
-    val c = a.center
-    // how far the glass has gone from the button: the dots go with it
-    val way = smoothstep(0f, 0.55f, t)
+    val way = smoothstep(0f, 0.44f, t)
+    val opens = smoothstep(0.20f, 0.46f, t)
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    // they stay on the glass, however far it has come
+    val room = g.rect.deflate(min(r + 5f * one * way, min(g.rect.width, g.rect.height) / 2f))
+    fun kept(p: Offset) = Offset(p.x.coerceIn(room.left, room.right), p.y.coerceIn(room.top, room.bottom))
     for (i in 0..2) {
-        val from = Offset(c.x, c.y + (i - 1) * apart)
-        val y = lerpF(from.y, g.rect.top + g.rect.height * (i + 0.5f) / 3f, way)
-        val pad = min(22f * one, g.rect.width * 0.2f)
-        val left = lerpF(from.x - r, max(g.rect.left + pad, min(from.x - r, g.rect.right)), way)
-        val right = lerpF(from.x + r, g.rect.right - pad * (1f + 1.3f * (i % 2)), way)
-        val thick = lerpF(r, 1.5f * one, way)
-        drawRoundRect(ink.copy(alpha = ink.alpha * 0.92f * gone), Offset(min(left, right - 2 * thick), y - thick), Size(max(right - left, 2 * thick), 2 * thick), CornerRadius(thick))
+        val from = Offset(a.center.x, a.center.y + (i - 1) * apart)
+        val icon = rows?.icon(i) ?: from
+        val (starts, ends) = rows?.words(i, rtl) ?: (from to from)
+        val long = min(abs(ends.x - starts.x), DOTS_WORDS[i] * one)
+        val dot = kept(lerpO(from, icon, way))
+        val near = kept(lerpO(from, starts, way))
+        val far = kept(lerpO(from, starts.copy(x = starts.x + if (rtl) -long else long), way))
+        // there they open to the height of the icon and of the words, as much fainter as they are larger
+        val ball = lerpF(r, 3.4f * one, way)
+        val wide = lerpF(ball, 8.5f * one, opens)
+        drawCircle(ink.copy(alpha = ink.alpha * 0.92f * gone * ball / wide), wide, dot)
+        val high = lerpF(r, 5.5f * one, opens)
+        if (way > 0f) drawRoundRect(ink.copy(alpha = ink.alpha * 0.92f * gone * r / high), Offset(min(near.x, far.x) - r, near.y - high), Size(abs(far.x - near.x) + 2 * r, 2 * high), CornerRadius(min(high, 4f * one)))
     }
 }
+/** About as long as the words of the first rows, dp. */
+private val DOTS_WORDS = floatArrayOf(82f, 74f, 86f)
+private fun lerpO(a: Offset, b: Offset, t: Float) = Offset(lerpF(a.x, b.x, t), lerpF(a.y, b.y, t))
 
 /** The button of the tools and the panel its glass becomes. */
 @Composable
@@ -215,6 +228,8 @@ private fun ToolsPopup(
 @Composable
 private fun ToolsMenu(menu: EditorMenu, wide: Boolean, onRun: (EditorTool) -> Unit, onUndo: (() -> Unit) -> Unit) {
     val high = if (wide) 40.dp else 44.dp
+    // the rows the button's dots run to
+    val first = menu.groups.firstOrNull()?.tools.orEmpty().take(PopupRows.COUNT)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) {
         val names = rememberLabels(menu.quick.map { it.title }, 12.sp, FontWeight.Medium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -226,11 +241,11 @@ private fun ToolsMenu(menu: EditorMenu, wide: Boolean, onRun: (EditorTool) -> Un
             val times = menu.groups.filterIndexed { i, _ -> i % 2 == 0 }
             val rest = menu.groups.filterIndexed { i, _ -> i % 2 == 1 }
             for (side in listOf(times, rest)) Column(Modifier.weight(1f)) {
-                side.forEachIndexed { i, g -> if (i > 0) PanelLine(); for (t in g.tools) PanelRow(t, high, onUndo) { onRun(t) } }
+                side.forEachIndexed { i, g -> if (i > 0) PanelLine(); for (t in g.tools) PanelRow(t, high, onUndo, first.indexOf(t)) { onRun(t) } }
             }
         } else menu.groups.forEachIndexed { i, g ->
             if (i > 0) PanelLine()
-            for (t in g.tools) PanelRow(t, high, onUndo) { onRun(t) }
+            for (t in g.tools) PanelRow(t, high, onUndo, first.indexOf(t)) { onRun(t) }
         }
     }
 }
@@ -270,7 +285,8 @@ private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier
 
 /** A tool on a row of its own. */
 @Composable
-internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> Unit = { it() }, onClick: () -> Unit) {
+internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> Unit = { it() }, /** Its place among the first rows of the menu. */ row: Int = -1, onClick: () -> Unit) {
+    val rows = if (row >= 0) LocalPopupRows.current else null
     val scheme = MaterialTheme.colorScheme
     val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
     val src = remember { MutableInteractionSource() }
@@ -286,9 +302,9 @@ internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> U
             .padding(start = 11.dp, end = if (t.undo != null) 2.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(t.icon, null, Modifier.size(20.dp), tint = ink)
+        Icon(t.icon, null, (if (rows != null) Modifier.onPlaced { rows.icon(row, it) } else Modifier).size(20.dp), tint = ink)
         Spacer(Modifier.width(12.dp))
-        Label(t.title, if (t.value == null) Modifier.weight(1f) else Modifier, color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
+        Label(t.title, (if (t.value == null) Modifier.weight(1f) else Modifier).then(if (rows != null) Modifier.onPlaced { rows.words(row, it) } else Modifier), color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
         if (t.value != null) {
             Spacer(Modifier.width(8.dp))
             PanelValue(t.value, t.named, Modifier.weight(1f))

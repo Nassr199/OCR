@@ -93,6 +93,13 @@ class PanelOnDeviceTest {
         send(MotionEvent.ACTION_DOWN, at, c.x, c.y); Thread.sleep(held); send(MotionEvent.ACTION_UP, at, c.x, c.y)
         return true
     }
+    /** The tools' glass is open and still, or back on its button: the emulator draws a few frames a second, and a hand of its own would be ahead of them. */
+    private fun tools(open: Boolean) {
+        wait(20_000) { (place("فتح ملف") != null || place("تقديم") != null) == open }
+        var last: Rect? = null
+        wait(15_000) { val now = place("فتح ملف") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
+        Thread.sleep(if (open) 500 else 2_500)
+    }
     private fun back() { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) auto.injectInputEvent(KeyEvent(a, KeyEvent.KEYCODE_BACK), true) }
     private fun file(name: String) = File(inst.targetContext.filesDir, "player_panel_$name")
     private fun shot(name: String) { auto.takeScreenshot()?.let { b -> file("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
@@ -218,10 +225,10 @@ class PanelOnDeviceTest {
             editor()
             watch(thread)
             // at their own speed
-            measured("the tools grow out of the dots", 6, 2_500) { tap("الأدوات"); Thread.sleep(2_000); back() }
-            tap("الأدوات"); Thread.sleep(1_500)
-            measured("a small tool and back", 8, 900) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع") }
-            back(); Thread.sleep(2_500)
+            measured("the tools grow out of the dots", 6, 300) { tap("الأدوات"); tools(true); back(); tools(false) }
+            tap("الأدوات"); tools(true)
+            measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true) }
+            back(); tools(false)
             say("lines are being picked by hand: ${vm.editor.marking}")
             measured("a line opens and shuts", 8, 900) { k -> main { vm.editor.selected = if (k % 2 == 0) 2 else null } }
             main { vm.editor.selected = 4 }; Thread.sleep(1_500)
