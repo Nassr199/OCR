@@ -342,16 +342,19 @@ class LiquidTest {
      */
     @Test
     fun kit_glass_shader_compiles() {
-        val made = runCatching { android.graphics.RuntimeShader(KIT_GLASS_SOURCE) }
-        assertTrue("the kit's glass shader compiled: ${made.exceptionOrNull()}", made.isSuccess)
-        // and takes every uniform it declares, at its size
-        val shader = made.getOrThrow()
-        val sizes = mapOf("float" to 1, "float2" to 2, "float3" to 3, "float4" to 4)
-        val uniforms = Regex("uniform (float[234]?)\\s+(\\w+);").findAll(KIT_GLASS_SKSL).map { it.groupValues[2] to sizes.getValue(it.groupValues[1]) }.toList()
-        assertTrue("uniforms found: ${uniforms.size}", uniforms.size > 30)
-        for ((name, n) in uniforms) {
-            val set = runCatching { shader.setFloatUniform(name, FloatArray(n) { 0.5f }) }
-            assertTrue("uniform $name: ${set.exceptionOrNull()}", set.isSuccess)
+        // (3.0.57: and the small one of the frame of what opens over the page)
+        for ((name, source, least) in listOf(Triple("the kit's glass", KIT_GLASS_SOURCE, 30), Triple("its frame", KIT_FRAME_SKSL, 7))) {
+            val made = runCatching { android.graphics.RuntimeShader(source) }
+            assertTrue("$name compiled: ${made.exceptionOrNull()}", made.isSuccess)
+            // and takes every uniform it declares, at its size
+            val shader = made.getOrThrow()
+            val sizes = mapOf("float" to 1, "float2" to 2, "float3" to 3, "float4" to 4)
+            val uniforms = Regex("uniform (float[234]?)\\s+(\\w+);").findAll(source).map { it.groupValues[2] to sizes.getValue(it.groupValues[1]) }.toList()
+            assertTrue("$name, uniforms found: ${uniforms.size}", uniforms.size >= least)
+            for ((u, n) in uniforms) {
+                val set = runCatching { shader.setFloatUniform(u, FloatArray(n) { 0.5f }) }
+                assertTrue("$name, uniform $u: ${set.exceptionOrNull()}", set.isSuccess)
+            }
         }
     }
 

@@ -297,7 +297,7 @@ class LocalOnDeviceTest {
             if (n.text?.toString() == label || n.contentDescription?.toString() == label) found += n
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
-        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        walk(inst.uiAutomation.apply { if (android.os.Build.VERSION.SDK_INT >= 34) clearCache() }.rootInActiveWindow, 0)
         return found
     }
 

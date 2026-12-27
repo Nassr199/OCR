@@ -119,7 +119,6 @@ uniform float  uBorderWidth;
 uniform float4 uOutline;
 uniform float  uOutlineWidth;
 uniform float  uBezelShine;
-uniform float4 uFrame;
 uniform float  uShadow;
 uniform float  uShSoft;
 uniform float  uShOff;
@@ -169,25 +168,6 @@ float2 radialBend(float2 q, float d) {
     return -q / max(length(q), 1e-4) * k * uRadial;
 }
 float max3(float3 v) { return max(max(v.r, v.g), v.b); }
-// The frame of what opens over the page (the kit's version 4: faceFinish, faceHairline), in css px.
-float faceCover(float d, float px) { return 1.0 - smoothstep(-0.8 * px, 0.8 * px, d); }
-float faceLine(float d, float width, float px) {
-    float line = 7.0 * (faceCover(d - width * 0.173, px) + faceCover(d - width * 0.827, px)) + 16.0 * faceCover(d - width * 0.5, px);
-    return max(line / 30.0 - faceCover(d, px), 0.0);
-}
-float3 faceFinish(float3 seen, float2 n, float d, float px, float2 light) {
-    if (d <= -18.0) { return seen; }
-    float deep = max(-d, 0.0);
-    float flank = 1.0 - abs(n.y);
-    float bump = deep < 7.0 ? smoothstep(0.0, 7.0, deep) : 1.0 - smoothstep(7.0, 18.0, deep);
-    seen *= 1.0 - 0.019 * (max(-n.y, 0.0) * bump + flank * (1.0 - smoothstep(5.0, 17.0, deep)));
-    float shine = abs(n.y * n.y * n.y);
-    seen += (float3(1.0) - seen) * light.y * shine * max(1.0 - deep / 6.0, 0.0);
-    return min(seen + float3(light.x * shine * faceLine(-d, 1.02, px) / max(faceCover(d, px), 1e-4)), float3(1.0));
-}
-float faceHairline(float3 page, float2 n, float d, float px, float2 dark) {
-    return faceLine(d, 0.85, px) * min(dark.x * mix(dark.y, 1.0, 1.0 - abs(n.y)) / max(dot(page, float3(0.2126, 0.7152, 0.0722)), 0.35), 0.9);
-}
 
 half4 main(float2 coord) {
     if (coord.y >= uSize.y) { return half4(0.0); }
@@ -207,14 +187,6 @@ half4 main(float2 coord) {
 
     float aa = uDevicePx;
     float mask = 1.0 - smoothstep(-aa, aa, dist);
-    float framePx = uDevicePx / uCssPx;
-    float frameD = dist / uCssPx;
-    if (uFrame.z > 0.0 && abs(frameD) < 3.0) {
-        // a fine dark line just outside the rim, over what lies there
-        float2 out1 = normalize(float2(shape(local + float2(1.25, 0.0)) - dist, shape(local + float2(0.0, 1.25)) - dist) + float2(1e-6));
-        float line = faceHairline(sharpAt(coord), out1, frameD, framePx, uFrame.zw);
-        outsideCol.a += line * (1.0 - outsideCol.a);
-    }
     if (mask <= 0.0) { return half4(outsideCol * uAlpha); }
 
     // Surface normal from the bevel height field.
@@ -391,11 +363,52 @@ half4 main(float2 coord) {
         }
     }
 
-    // The light of the frame, from straight above: a sheen inside the top and the bottom, and a fine line on the rim.
-    if (uFrame.x > 0.0) { glass = faceFinish(clamp(glass, float3(0.0), float3(1.0)), dir, frameD, framePx, uFrame.xy); }
-
     float4 col = mix(outsideCol, float4(clamp(glass, 0.0, 1.0), 1.0), mask);
     return half4(col * uAlpha);
+}
+"""
+
+/**
+ * 3.0.57: the frame of what opens over the page (the kit's version 4: faceFinish, faceHairline), laid over its glass: a sheen inside
+ * the top and the bottom, a fine line of light on the rim, from straight above, and a fine dark line just outside it. How light the
+ * glass and the page are is told ([uSeen]), and what is laid over them brings them to what the kit makes of them.
+ *
+ * A small program of its own. In the glass's own it made that half as long again to compile, and every phone's first page waits for it.
+ */
+internal const val KIT_FRAME_SKSL = """
+uniform float2 uAt;
+uniform float2 uHalf;
+uniform float  uRadius;
+uniform float  uDp;
+uniform float4 uFrame;
+uniform float2 uSeen;
+uniform float  uAlpha;
+
+float cover(float d) { return 1.0 - smoothstep(-0.8 / uDp, 0.8 / uDp, d); }
+float line(float d, float width) {
+    float l = 7.0 * (cover(d - width * 0.173) + cover(d - width * 0.827)) + 16.0 * cover(d - width * 0.5);
+    return max(l / 30.0 - cover(d), 0.0);
+}
+
+half4 main(float2 coord) {
+    float2 p = (coord - uAt) / uDp;
+    float2 q = abs(p) - uHalf + float2(uRadius);
+    float d = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - uRadius;
+    if (d <= -18.0 || d >= 3.0) { return half4(0.0); }
+    // how much the edge here looks up or down
+    float up = q.x > 0.0 && q.y > 0.0 ? q.y / max(length(q), 1e-4) : (q.y >= q.x ? 1.0 : 0.0);
+    float shine = up * up * up;
+    float deep = max(-d, 0.0);
+    float bump = deep < 7.0 ? smoothstep(0.0, 7.0, deep) : 1.0 - smoothstep(7.0, 18.0, deep);
+    float glass = uSeen.x * (1.0 - 0.019 * ((p.y < 0.0 ? up : 0.0) * bump + (1.0 - up) * (1.0 - smoothstep(5.0, 17.0, deep))));
+    glass += (1.0 - glass) * uFrame.y * shine * max(1.0 - deep / 6.0, 0.0);
+    glass = min(glass + uFrame.x * shine * line(-d, 1.02) / max(cover(d), 1e-4), 1.0);
+    float page = uSeen.y * (1.0 - line(d, 0.85) * min(uFrame.z * mix(uFrame.w, 1.0, 1.0 - up) / max(uSeen.y, 0.65), 0.9));
+    float mask = 1.0 - smoothstep(-1.0 / uDp, 1.0 / uDp, d);
+    float was = mix(uSeen.y, uSeen.x, mask);
+    float by = mix(page, glass, mask) - was;
+    float a = clamp(by > 0.0 ? by / max(1.0 - was, 0.02) : -by / max(was, 0.02), 0.0, 1.0) * uAlpha;
+    return half4(half3(by > 0.0 ? a : 0.0), a);
 }
 """
 
@@ -784,6 +797,9 @@ class GlassParts internal constructor(
     internal val shader: Any? by lazy {
         if (enableShader && Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_GLASS_SOURCE) else null
     }
+    /** The program of the frame laid over it, for a glass that has one. */
+    internal val frame: RuntimeShader? by lazy { if (enableShader && Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_FRAME_SKSL) else null }
+    internal val frameBrush by lazy { frame?.let { androidx.compose.ui.graphics.ShaderBrush(it) } }
     internal val values = HashMap<String, FloatArray>()
     internal var changed = true
     internal var effect: androidx.compose.ui.graphics.RenderEffect? = null
@@ -1055,8 +1071,6 @@ fun DrawScope.drawKitGlass(
     s.set("uOutline", optics.outlineColor.red, optics.outlineColor.green, optics.outlineColor.blue, if (outlined > 0f) optics.outlineColor.alpha else 0f)
     s.set("uOutlineWidth", outlined * density / unit)
     s.set("uBezelShine", optics.bezelShine.coerceIn(0f, 1f))
-    val f = optics.frame
-    if (f != null) s.set("uFrame", f.shine, f.sheen, f.hairline, f.cap) else s.set("uFrame", 0f, 0f, 0f, 0f)
     s.set("uShadow", optics.shadow)
     s.set("uShSoft", optics.shadowSoftness)
     s.set("uShOff", optics.shadowOffset)
@@ -1079,7 +1093,26 @@ fun DrawScope.drawKitGlass(
         }
     }
     within(left, topY, w.toFloat(), h.toFloat()) { drawLayer(parts.sampler) }
+    optics.frame?.let { drawFrame(parts, center, half, radius * unit, it, optics, surface, alpha) }
     return Offset(left, topY)
+}
+
+/** The frame of what opens over the page, on its glass. */
+@RequiresApi(33)
+internal fun DrawScope.drawFrame(parts: GlassParts, center: Offset, half: Size, radius: Float, f: GlassFrame, optics: GlassOptics, surface: Color, alpha: Float) {
+    val s = parts.frame ?: return
+    val brush = parts.frameBrush ?: return
+    fun light(c: Color) = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+    val page = light(surface)
+    val room = 3f * density
+    s.setFloatUniform("uAt", half.width + room, half.height + room)
+    s.setFloatUniform("uHalf", half.width / density, half.height / density)
+    s.setFloatUniform("uRadius", radius / density)
+    s.setFloatUniform("uDp", density)
+    s.setFloatUniform("uFrame", f.shine, f.sheen, f.hairline, f.cap)
+    s.setFloatUniform("uSeen", page + (light(optics.frostEdge) - page) * optics.frost.coerceIn(0f, 1f), page)
+    s.setFloatUniform("uAlpha", alpha.coerceIn(0f, 1f))
+    translate(center.x - half.width - room, center.y - half.height - room) { drawRect(brush, Offset.Zero, Size((half.width + room) * 2f, (half.height + room) * 2f)) }
 }
 
 /**

@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -31,8 +32,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 /**
- * 3.0.55: the blurs of the glass, the circle that spreads under a touch and the soft edge of a scrolled page, each drawn once
- * while nothing else goes on, small and under the app's own ground, where nobody sees them.
+ * 3.0.55: the blurs of the glass, the circle that spreads under a touch, the soft edge of a scrolled page and the frame of what
+ * opens over one, each drawn once while nothing else goes on, small and under the app's own ground, where nobody sees them.
  *
  * The phone's graphics driver makes a program for every width of blur the first time that width is drawn (two: along and
  * across), and that takes a frame or several; and a lens of glass goes through one width after another on its way from frosted
@@ -78,7 +79,14 @@ private fun Edge(on: State<Boolean>) {
     Spacer(Modifier.size(56.dp).softTop(24.dp, 4.dp) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
     // the page under the phone's clock
     Spacer(Modifier.size(56.dp).goesUnder({ 40.dp.toPx() }, { 26.dp.toPx() }, 0.5f) { if (on.value) 1f else 0f }.drawBehind { if (on.value) drawRect(Color.Gray) })
+    // the frame of what opens over the page
+    if (Build.VERSION.SDK_INT >= 33) {
+        val parts = rememberGlassParts(needsSoft = false, needsWide = false)
+        Spacer(Modifier.size(56.dp).drawBehind { if (on.value) drawFrame(parts, center, Size(size.width / 2, size.height / 2), 16.dp.toPx(), GlassFrame.Dark, FRAMED, Color.Black, 1f) })
+    }
 }
+
+private val FRAMED = popupGlass(dark = true, pane = Color.Black, radiusUnits = 32f, frostBlurUnits = 0f)
 
 /** Large enough for a middle no edge comes into: the edges and the middle are drawn by programs of their own. */
 @Composable

@@ -205,6 +205,9 @@ class UiOnDeviceTest {
 
     private var lastTapRect = ""
 
+    /** What is on the screen, as it is now: with nobody but this test reading it Compose tells of no change, and what was read before would be read again. */
+    private fun root() = inst.uiAutomation.apply { if (android.os.Build.VERSION.SDK_INT >= 34) clearCache() }.rootInActiveWindow
+
     /** A quick tap (down, up 40 ms later) at the middle of the lowest text on screen that reads [label] (the bar's). */
     private fun tapText(label: String): Boolean {
         val r = android.graphics.Rect()
@@ -217,7 +220,7 @@ class UiOnDeviceTest {
             if (n.text?.toString() == label || n.contentDescription?.toString() == label) nodes += n
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
-        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        walk(root(), 0)
         val node = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
             ?: return false.also { lastTapRect = ""; note("no «$label» among: ${seen.joinToString(" | ")}") }
         node.getBoundsInScreen(r)
@@ -238,7 +241,7 @@ class UiOnDeviceTest {
             if (n.text?.toString() == label || n.contentDescription?.toString() == label) found = true
             for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
         }
-        walk(inst.uiAutomation.rootInActiveWindow, 0)
+        walk(root(), 0)
         return found
     }
 
@@ -249,7 +252,13 @@ class UiOnDeviceTest {
             if (hasText(label)) return true
             Thread.sleep(300)
         }
-        note("«$label» did not come in $ms ms")
+        val seen = ArrayList<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 60 || seen.size > 30) return
+            (n.text ?: n.contentDescription)?.let { seen += it.toString() }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        root().let { r -> walk(r, 0); note("«$label» did not come in $ms ms; there is, of ${r?.packageName}: ${seen.joinToString(" | ").take(400)}") }
         return false
     }
 
@@ -731,7 +740,7 @@ class UiOnDeviceTest {
                         if (n.text?.toString() == "الاستخراج") nodes += n
                         for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
                     }
-                    walk(inst.uiAutomation.rootInActiveWindow, 0)
+                    walk(root(), 0)
                     val target = nodes.maxByOrNull { n -> n.getBoundsInScreen(r); r.centerY() }
                     if (target != null) {
                         target.getBoundsInScreen(r)
