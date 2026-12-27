@@ -42,18 +42,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -61,7 +64,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -144,6 +147,9 @@ internal class PopupMotion {
     private val high = KitSpring()
     private var wideTo = 0f
     private var highTo = 0f
+    /** Where one stands in what is open: 0 its first page, 1 one that opened out of that, and so on. It goes by the spring of the size: the two are one movement. */
+    private val level = KitSpring()
+    private var levelTo = 0f
     var goal = 0f
         private set
     /** Every frame that moves anything. */
@@ -167,6 +173,7 @@ internal class PopupMotion {
     val content: Float get() { tick; return seen }
     val width: Float get() { tick; return wide.x }
     val height: Float get() { tick; return high.x }
+    val depth: Float get() { tick; return level.x }
     val open: Boolean get() = goal > 0f
     /** How much of the kit's bounce the far edge keeps: less, the further it goes. */
     var bounce = 0.74f
@@ -186,6 +193,13 @@ internal class PopupMotion {
         if (first) { wide.snap(w); high.snap(h) } else wakes++
     }
 
+    /** To the page at the depth [to]: there at once while it is shut. */
+    fun deep(to: Int) {
+        if (levelTo == to.toFloat()) return
+        levelTo = to.toFloat()
+        if (!up) level.snap(levelTo) else wakes++
+    }
+
     private fun KitSpring.by(to: Float, period: Float, bounce: Float, dt: Float) = step(to, (2.0 * PI).toFloat() / period, 1f - bounce, dt)
 
     /** One frame of [dt] seconds; false once all of it rests. */
@@ -201,6 +215,7 @@ internal class PopupMotion {
         shape(sizeX, Grow.SIZE_ACROSS, Grow.SIZE_ACROSS_BOUNCE * bounce)
         if (wide.by(wideTo, 0.36f, 0.06f, dt)) moves = true
         if (high.by(highTo, 0.36f, 0.06f, dt)) moves = true
+        if (level.by(levelTo, 0.36f, 0.06f, dt)) moves = true
         val follows = smoothstep(Grow.CONTENT_FROM, Grow.CONTENT_TO, pace.x.coerceIn(0f, 1f))
         seen = if (open) follows else min(follows, max(0f, seen - dt / Grow.CLOSE_FADE))
         // back on the button, as good as still
@@ -312,6 +327,9 @@ class PopupAnchor {
     internal var pull by mutableStateOf(Offset.Zero)
     internal var face: PopupFace? = null
     internal val rows = PopupRows()
+    /** What it opened is held by its right side, by its top: as it lies now. */
+    internal var byRight by mutableStateOf(false)
+    internal var byTop by mutableStateOf(true)
     /** A finger on the button while its glass is on the way back to it: it opens again, from where it is. */
     internal var again: () -> Unit = {}
     /** Whether its glass is away, in what it opened. */
@@ -370,6 +388,7 @@ internal fun PopupButton(
     val page = if (onFilm) Color.Black else scheme.background
     val parts = rememberGlassParts(needsSoft = false, needsWide = false)
     val m = anchor.motion
+    val under = LocalUnderPage.current
     anchor.face = face
     GlassTouchClock(anchor.touch, small = true)
     var drawn by remember { mutableStateOf(Offset.Zero) }
@@ -381,7 +400,13 @@ internal fun PopupButton(
     Box(
         modifier
             .semantics(mergeDescendants = true) { contentDescription = name; role = Role.Button; if (!enabled) disabled() }
-            .onGloballyPositioned { if (it.isAttached) { val b = it.boundsInRoot(); if (b.width > 1f && b.height > 1f && b != anchor.at) anchor.at = b } }
+            .onGloballyPositioned {
+                // where it is on its page, wherever that page stands under another: what lies on it goes along by itself ([UnderPage])
+                val gone = under?.gone ?: 0f
+                if (!it.isAttached || gone > 0f && gone < 1f) return@onGloballyPositioned
+                val b = Rect(it.positionInRoot() - Offset(under?.shift ?: 0f, 0f), it.size.toSize())
+                if (b.width > 1f && b.height > 1f && b != anchor.at) anchor.at = b
+            }
             .pointerInput(anchor) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -498,6 +523,39 @@ class PopupLook(
     val width: (DpSize) -> Dp
 )
 
+/**
+ * 3.0.58: the page of a [SlideStack] under the one that opens over it, for what is open on it and lies in the window's overlay, above
+ * both: it goes with its page, and is covered with it. [away] 1: nothing covers it; 0: all of it is covered. Read as things are drawn.
+ */
+@Stable
+internal class UnderPage(val from: Float, private val away: () -> Float, private val stands: () -> Boolean) {
+    /** Where the pages are, in the window. */
+    var at by mutableStateOf(Rect.Zero)
+    /** A page is over it, or on its way there or back. */
+    var covered by mutableStateOf(false)
+    /** The one over it has been let go of and is on its way out: the way back is for this one again. */
+    var leaves by mutableStateOf(false)
+    /** The one over it stands in its place: nothing of this one is seen. */
+    val hidden: Boolean get() = covered && stands()
+    /** The tab both are in is the one shown. */
+    var tab by mutableStateOf(true)
+    val gone: Float get() = if (covered) (1f - away()).coerceIn(0f, 1f) else 0f
+    /** How far the page has gone aside, px. */
+    val shift: Float get() = -from * UNDER_SHIFT * at.width * gone
+    /** What of the window the page over it has taken by now. */
+    fun taken(): Rect {
+        val w = at.width * gone
+        return if (from < 0f) Rect(at.left, at.top, at.left + w, at.bottom) else Rect(at.right - w, at.top, at.right, at.bottom)
+    }
+}
+
+/** How much of the way the page under goes with the one over it, and how dark it is under it. */
+internal const val UNDER_SHIFT = 0.25f
+internal fun underDims(dark: Boolean) = if (dark) 0.5f else 0.28f
+
+/** The page this is on, where another may open over it. */
+internal val LocalUnderPage = staticCompositionLocalOf<UnderPage?> { null }
+
 /** How wide what is open may be here. */
 internal val LocalPopupRoom = androidx.compose.runtime.compositionLocalOf { 360.dp }
 
@@ -507,25 +565,29 @@ internal val LocalPopupTouch = staticCompositionLocalOf<GlassTouch?> { null }
 /**
  * What [anchor]'s button opens, while [visible]. [content] is laid out at its own size (its height up to the room there is) and may
  * change it: the glass goes over to the new one. It is made while the app is quiet and kept, laid out and out of sight, so that the
- * first frame after the finger lifts is already on its way.
+ * first frame after the finger lifts is already on its way. [stays]: a page that opens over the one it is on covers it, and it is
+ * there when that one has gone.
  */
 @Composable
-internal fun GlassPopup(visible: Boolean, anchor: PopupAnchor, onDismiss: () -> Unit, look: PopupLook, content: @Composable () -> Unit) {
+internal fun GlassPopup(visible: Boolean, anchor: PopupAnchor, onDismiss: () -> Unit, look: PopupLook, stays: Boolean = false, content: @Composable () -> Unit) {
     val overlay = LocalShellOverlay.current
-    val tabShown = LocalTabShown.current
+    val here = LocalTabShown.current
+    val under = LocalUnderPage.current.takeIf { stays }
+    // (covered by a page of its own tab, it is still there; only not to be touched)
+    val tabShown = if (under != null && under.covered) under.tab else here
     val dismiss by rememberUpdatedState(onDismiss)
     val there = rememberUpdatedState(visible)
     val body by rememberUpdatedState(content)
     val how by rememberUpdatedState(look)
     val m = anchor.motion
-    LaunchedEffect(tabShown) { if (!tabShown && visible) dismiss() }
-    BackHandler(enabled = visible && tabShown) { dismiss() }
-    val panel: @Composable () -> Unit = remember(anchor) { { PopupSurface(anchor, how, there, onDismiss = { dismiss() }) { body() } } }
+    LaunchedEffect(tabShown) { if (!tabShown && visible && under?.covered != true) dismiss() }
+    BackHandler(enabled = visible && (here || under != null && under.leaves && under.tab)) { dismiss() }
+    val panel: @Composable () -> Unit = remember(anchor, under) { { PopupSurface(anchor, how, there, under, onDismiss = { dismiss() }) { body() } } }
     if (overlay != null) {
         var made by remember { mutableStateOf(false) }
         LaunchedEffect(overlay) { delay(700); Quiet.inTurn { made = true; withFrameNanos { }; withFrameNanos { } } }
         LaunchedEffect(visible, tabShown) { if (visible) made = true }
-        val kept = made && tabShown
+        val kept = made && (tabShown || under?.covered == true)
         DisposableEffect(overlay, kept) {
             if (kept) overlay.kept.add(panel)
             onDispose { overlay.kept.remove(panel) }
@@ -542,13 +604,14 @@ private data class Cut(val rect: Rect, val radius: Float) : Shape {
 }
 
 @Composable
-private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Boolean>, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Boolean>, under: UnderPage?, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val m = anchor.motion
-    // open, or on its way there: only then can it be touched and read
-    val live = m.up && there.value
+    // open, or on its way there, and no page over it: only then can it be touched and read
+    val live = m.up && there.value && under?.covered != true
     m.bounce = look.bounce
     val scheme = MaterialTheme.colorScheme
-    val dark = look.onFilm || isDarkScheme()
+    val isDark = isDarkScheme()
+    val dark = look.onFilm || isDark
     val density = LocalDensity.current
     val backdrop = LocalBackdrop.current
     val parts = rememberGlassParts(needsSoft = true, needsWide = false)
@@ -642,6 +705,31 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 // (kept ahead and shut, it is not there for whoever reads the screen either)
                 .then(if (live) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier.clearAndSetSemantics { })
                 .drawBehind {
+                    // the page behind it dimmed; not one that comes over them both
+                    if (!anchor.away || look.dims <= 0f) return@drawBehind
+                    val gone = under?.gone ?: 0f
+                    if (gone >= 1f) return@drawBehind
+                    val black = Color.Black.copy(alpha = look.dims * m.t.coerceIn(0f, 1f) * (1f - gone))
+                    if (gone <= 0f) drawRect(black)
+                    else under!!.taken().translate(-origin).let { t -> clipRect(t.left, t.top, t.right, t.bottom, ClipOp.Difference) { drawRect(black) } }
+                }
+                .then(
+                    if (under == null) Modifier else Modifier.graphicsLayer {
+                        val gone = under.gone
+                        if (gone <= 0f) return@graphicsLayer
+                        if (gone >= 1f) { alpha = 0f; return@graphicsLayer }
+                        translationX = under.shift
+                        val t = under.taken().translate(-origin)
+                        clip = true
+                        shape = Cut((if (under.from < 0f) Rect(t.right, 0f, size.width, size.height) else Rect(0f, 0f, t.left, size.height)).translate(Offset(-under.shift, 0f)), 0f)
+                    }.drawWithContent {
+                        drawContent()
+                        // as dark as the page it is on
+                        val gone = under.gone
+                        if (gone > 0f && anchor.away) glass()?.let { g -> drawRoundRect(Color.Black.copy(alpha = underDims(isDark) * gone), g.rect.topLeft, g.rect.size, CornerRadius(g.radius)) }
+                    }
+                )
+                .drawBehind {
                     if (!anchor.away) {
                         if (!early.now || m.width < 1f) return@drawBehind
                         val all = spot(m.width, m.height)
@@ -650,7 +738,6 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                         return@drawBehind
                     }
                     val t = m.t.coerceIn(0f, 1f)
-                    if (look.dims > 0f) drawRect(Color.Black.copy(alpha = look.dims * t))
                     val g = glass() ?: return@drawBehind
                     val a = anchor.now(density.density)?.translate(-origin) ?: return@drawBehind
                     // the room it may take on its way, so that its layer is one and the same from first to last
@@ -662,7 +749,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                         parts, g.rect.center, Size(g.rect.width / 2f, g.rect.height / 2f), unit,
                         popupGlass(dark, pane, g.radius / unit, blur).copy(shadow = look1.shadow * smoothstep(0f, 0.6f, t)),
                         page, dark, touch = if (touch.active) touch else anchor.touch, room = all, roomOptics = look1
-                    ) { if (backdrop != null) backdrop.drawAt(this, origin) else drawRect(page) }
+                    ) { if (backdrop != null) backdrop.drawAt(this, origin + Offset(under?.shift ?: 0f, 0f)) else drawRect(page) }
                     anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.Seen(laid(m.width, m.height, g))) } }
                 },
             content = {
@@ -733,9 +820,12 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 else -> p.height <= downwards || downwards >= upwards
             }
             m.sized(p.width.toFloat(), p.height.toFloat())
+            val right = a != null && a.center.x > now.center.x
+            if (anchor.byRight != right) anchor.byRight = right
+            if (anchor.byTop != (below[0] != false)) anchor.byTop = below[0] != false
             layout(c.maxWidth, c.maxHeight) {
-                // out of sight it is kept as it is laid out, and nothing of it can be touched
-                if (!m.up && !early.now) return@layout
+                // out of sight, or under a page, it is kept as it is laid out, and nothing of it can be touched
+                if (!m.up && !early.now || under?.hidden == true) return@layout
                 val at = held(p.width.toFloat(), p.height.toFloat())
                 p.place(at.x.roundToInt(), at.y.roundToInt())
             }

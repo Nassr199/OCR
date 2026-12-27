@@ -591,11 +591,12 @@ class UiOnDeviceTest {
             Thread.sleep(1200)
 
             // 3.0.57: no line open; the tools in the glass that grows out of the dots: the small ones in it, with the way back to
-            // the menu, and the ones that need a page of their own, from which one comes back to the editor
+            // the menu, and the ones that need a page of their own, over the open menu (3.0.58: from which one comes back to it)
             inst.runOnMainSync { vm!!.editor.selected = null }
             Thread.sleep(1000)
             shot("dev_5a_editor_no_line")
             fun menu() = tapText("الأدوات") && waitText("تحديد أسطر").also { Thread.sleep(900) }
+            fun shutMenu() { inst.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); Thread.sleep(1_200) }
             if (menu()) {
                 shot("dev_5b_editor_menu")
                 for ((tool, name) in listOf("اتجاه النص" to "direction", "إزاحة التوقيت" to "shift", "الترميز" to "encoding", "حفظ باسم" to "save_as")) if (tapText(tool)) {
@@ -610,10 +611,11 @@ class UiOnDeviceTest {
                     waitText("رجوع"); Thread.sleep(1500)
                     shot("dev_5e_editor_sync")
                     tapText("رجوع")
-                    note("back in the editor after sync: ${waitText("الأدوات")}")
+                    note("the menu is open after sync: ${waitText("تحديد أسطر")}")
                     Thread.sleep(900)
+                    shot("dev_5e1_menu_after_sync")
                 }
-                if (menu() && tapText("مزامنة بالنقاط")) {
+                if (tapText("مزامنة بالنقاط")) {
                     waitText("عبر ترجمة أخرى"); Thread.sleep(1000)
                     shot("dev_5e2_point_sync")
                     if (tapText("كم أصبحت جميلة يا فتاة")) {
@@ -622,9 +624,10 @@ class UiOnDeviceTest {
                         tapText("إلغاء"); Thread.sleep(600)
                     }
                     tapText("رجوع")
-                    note("back in the editor after the points: ${waitText("الأدوات")}")
+                    note("the menu is open after the points: ${waitText("تحديد أسطر")}")
                     Thread.sleep(800)
                 }
+                shutMenu()
                 note("sync+pointsync mpv reuse: made=${com.abdulrahman.hardsubocr.ui.MpvPlayer.made - madeBeforeSync} opened=${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - openedBeforeSync} playhead=${vm!!.editor.playheadMs}")
             }
             if (tapText("بحث واستبدال")) { Thread.sleep(1000); shot("dev_5f_editor_find"); tapText("بحث واستبدال"); Thread.sleep(800) }
@@ -667,8 +670,9 @@ class UiOnDeviceTest {
                 Thread.sleep(700)
                 shot("dev_6f_point_sync_other_land")
                 tapText("رجوع")
-                waitText("الأدوات")
+                note("the menu is open after the points, on its side: ${waitText("تحديد أسطر")}")
                 Thread.sleep(700)
+                shutMenu()
             }
             // 3.0.33: the other tabs on their side, and on a screen 834 dp wide (a Red Magic 12 Pro on its side)
             inst.runOnMainSync { tab = Tab.EXTRACT }

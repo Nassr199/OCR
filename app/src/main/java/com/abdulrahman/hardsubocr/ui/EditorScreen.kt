@@ -101,7 +101,7 @@ fun EditorTab(vm: MainViewModel) {
     AnimatedContent(ed.open, transitionSpec = { Motion.fadeThrough() }, label = "editorOpen") { isOpen ->
         if (isOpen) EditorWorkspace(vm)
         else EditorStart(
-            vm, onOpenFile = { vm.syncOnOpen = false; openSrt.launch(SUBTITLE_TYPES) }, onOpenVideo = { openVideo.launch(arrayOf("video/*")) },
+            vm, onOpenFile = { vm.syncOnOpen = false; openSrt.launch(SUBTITLE_TYPES) }, onOpenVideo = { openVideo.launch(VIDEO_TYPES) },
             onSync = { vm.syncOnOpen = true; openSrt.launch(SUBTITLE_TYPES) }
         )
     }
@@ -109,6 +109,8 @@ fun EditorTab(vm: MainViewModel) {
 
 /** What the subtitle pickers offer: any file (Android does not know .ass and .vtt by type everywhere). */
 internal val SUBTITLE_TYPES = arrayOf("application/x-subrip", "text/vtt", "text/x-ssa", "text/plain", "application/octet-stream", "*/*")
+/** What the film pickers offer: videos, and the old films Android has another name for (RMVB, OGM), or none (VOB on some phones). */
+internal val VIDEO_TYPES = arrayOf("video/*", "application/vnd.rn-realmedia", "application/vnd.rn-realmedia-vbr", "audio/x-pn-realaudio", "application/ogg", "application/octet-stream")
 
 // ============================================================================ nothing open
 
@@ -299,7 +301,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
         val points = ed.syncPoints.size
         EditorMenu(
             quick = listOf(
-                EditorTool(AppIcons.FileOpen, "فتح ملف", primary = !hasSubtitle) { if (ed.dirty) confirmOther = true else openOther.launch(SUBTITLE_TYPES) },
+                EditorTool(AppIcons.FileOpen, "فتح ترجمة", primary = !hasSubtitle) { if (ed.dirty) confirmOther = true else openOther.launch(SUBTITLE_TYPES) },
                 EditorTool(AppIcons.Save, "حفظ باسم", enabled = hasLines, primary = hasLines && ed.uri == null && ed.dirty, opens = ToolOpens.PANEL, panel = PanelTool.SAVE),
                 EditorTool(Icons.Filled.Share, "مشاركة", enabled = hasLines) {
                     if (ed.dirty || ed.uri == null) save()
@@ -320,8 +322,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING)
                 )),
                 EditorToolGroup("الفيديو والصور", listOf(
-                    if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(arrayOf("video/*")) }
-                    else EditorTool(AppIcons.VideoLink, "فتح فيديو", primary = hasLines && !hasPics) { pickVideo.launch(arrayOf("video/*")) },
+                    if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(VIDEO_TYPES) }
+                    else EditorTool(AppIcons.VideoLink, "فتح فيديو", primary = hasLines && !hasPics) { pickVideo.launch(VIDEO_TYPES) },
                     if (hasPics) EditorTool(AppIcons.Image, "مجلد الصور", value = if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else null, undoName = "إغلاق مجلد الصور", undo = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" }) { pickImages.launch(null) }
                     else EditorTool(AppIcons.Image, "ربط مجلد الصور") { pickImages.launch(null) }
                 ))
@@ -490,7 +492,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                             review = review,
                                             hasVideo = slot != null,
                                             bottomPadding = chrome.bottom,
-                                            onPickVideo = { pickVideo.launch(arrayOf("video/*")) },
+                                            onPickVideo = { pickVideo.launch(VIDEO_TYPES) },
                                             onAutoSync = { goSync(2, SyncTab.AUTO) },
                                             tools = if (roomy) toolsCard else null
                                         ) else Column(
@@ -576,8 +578,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 onClose = { closeSubpage() }
             )
             3 -> EncodingPage(vm, handleBack = false, onClose = { closeSubpage() })
-            4 -> PointSyncPage(vm, slot, initialViaOther = false, handleBack = false, onClose = { closeSubpage() })
-            5 -> PointSyncPage(vm, slot, initialViaOther = true, handleBack = false, onClose = { closeSubpage() })
+            // (its times applied, the lines are to be seen: the tools it was opened from are shut under it)
+            4, 5 -> PointSyncPage(vm, slot, initialViaOther = p == 5, handleBack = false, onDone = { toolsMenu = false; closeSubpage() }, onClose = { closeSubpage() })
         }
     }
 
@@ -617,7 +619,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
         LiquidDialog(
             onDismissRequest = { confirmOther = false },
             title = swashTitle("تعديلات غير محفوظة"),
-            description = "هل تحفظ التعديلات على «${ed.fileName}» قبل فتح ملف آخر؟",
+            description = "هل تحفظ التعديلات على «${ed.fileName}» قبل فتح ترجمة أخرى؟",
             actions = listOf(
                 LiquidDialogAction("حفظ", DialogActionStyle.Solid) {
                     confirmOther = false
@@ -752,11 +754,10 @@ private fun EditorBar(
                 modifier = Modifier.weight(1f)
             ) { onFilter(it) }
             Spacer(Modifier.width(8.dp))
-            GlassPlate { PlateButton(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث واستبدال", onClick = onSearch) }
+            GlassPlate(high = 44.dp) { PlateButton(if (searching) Icons.Filled.Close else Icons.Filled.Search, "بحث واستبدال", size = 44.dp, onClick = onSearch) }
         }
         AnimatedVisibility(searching, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            // 3.0.37: a compact find bar, at most a little over half the screen (it scrolls inside on a phone on its side)
-            FindReplacePanel(vm, maxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+            FindReplacePanel(vm)
         }
     }
 }
