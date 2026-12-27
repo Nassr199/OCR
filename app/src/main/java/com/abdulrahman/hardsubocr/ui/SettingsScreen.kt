@@ -146,7 +146,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
         }
         SettingsGroup("المعالجة", Modifier.reveal(1)) {
             // 3.0.45: the guided setup again (SetupFlow.kt): video processing, merging, images, one step at a time
-            SettingsRow(AppIcons.Compass, "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
+            SettingsRow(AppIcons.Compass, "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة") { vm.openSetup() }
             Entry(SettingsPage.READING, onOpen, selected,
                 "${Words.ltr("Lens / Vision")}: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(

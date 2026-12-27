@@ -253,35 +253,48 @@ internal class PopupMotion {
  */
 internal fun interface PopupFace { fun DrawScope.draw(g: Grown, a: Rect, press: Float, t: Float, ink: Color, rows: PopupRows.Seen?) }
 
-/** The first rows of what opens, their icons and their words: what lies on the button is drawn out into them. */
+/**
+ * The first rows of something, their icons and their words, in its own px: what lies on a button is drawn out into those of what
+ * opens. A small tool has its title for a row, and the way back for its icon ([HEAD]).
+ */
 @Stable
 internal class PopupRows {
     private var root: LayoutCoordinates? = null
-    private val icons = arrayOfNulls<Rect>(COUNT)
-    private val words = arrayOfNulls<Rect>(COUNT)
+    private val icons = arrayOfNulls<Rect>(COUNT + 1)
+    private val words = arrayOfNulls<Rect>(COUNT + 1)
+    /** Words in the middle of their place, under their icon. */
+    var centred = false
     fun on(c: LayoutCoordinates) { root = c }
-    fun icon(i: Int, c: LayoutCoordinates) = put(icons, i, c)
-    fun words(i: Int, c: LayoutCoordinates) = put(words, i, c)
+    fun iconAt(i: Int, c: LayoutCoordinates) = put(icons, i, c)
+    fun wordsAt(i: Int, c: LayoutCoordinates) = put(words, i, c)
     private fun put(all: Array<Rect?>, i: Int, c: LayoutCoordinates) {
         val r = root ?: return
         if (i in all.indices && r.isAttached && c.isAttached) all[i] = r.localBoundingBoxOf(c, clipBounds = false)
     }
+    /** The middle of an icon. */
+    fun icon(i: Int): Offset? = icons[i]?.center
+    /** Where words begin, and the end of the room they have. */
+    fun words(i: Int, rtl: Boolean): Pair<Offset, Offset>? = words[i]?.let { if (rtl) it.centerRight to it.centerLeft else it.centerLeft to it.centerRight }
 
     /** They as [laid] shows them now. */
-    internal fun seen(laid: Laid): Seen? = if (icons.all { it != null } && words.all { it != null }) Seen(laid) else null
-
     internal inner class Seen(private val laid: Laid) {
-        /** The middle of an icon. */
-        fun icon(i: Int): Offset = laid.seen(icons[i]!!.center)
-        /** Where words begin, and the end of the room they have. */
-        fun words(i: Int, rtl: Boolean): Pair<Offset, Offset> = words[i]!!.let { if (rtl) laid.seen(it.centerRight) to laid.seen(it.centerLeft) else laid.seen(it.centerLeft) to laid.seen(it.centerRight) }
+        fun icon(i: Int): Offset? = this@PopupRows.icon(i)?.let(laid::seen)
+        fun words(i: Int, rtl: Boolean): Pair<Offset, Offset>? = this@PopupRows.words(i, rtl)?.let { (a, b) -> laid.seen(a) to laid.seen(b) }
+        /** How much larger than they are. */
+        val zoom: Float get() = laid.zoom
     }
 
-    companion object { const val COUNT = 3 }
+    companion object { const val COUNT = 3; const val HEAD = 3 }
 }
 
 /** The rows of what opens tell their places to this. */
 internal val LocalPopupRows = staticCompositionLocalOf<PopupRows?> { null }
+
+/** The icon and the words of row [i] tell their places, where somebody asks for them. */
+@Composable
+internal fun Modifier.rowIcon(i: Int): Modifier { val r = LocalPopupRows.current; return if (r == null || i < 0) this else this.onPlaced { r.iconAt(i, it) } }
+@Composable
+internal fun Modifier.rowWords(i: Int): Modifier { val r = LocalPopupRows.current; return if (r == null || i < 0) this else this.onPlaced { r.wordsAt(i, it) } }
 
 /** What lies on the glass as it is seen now: laid with its corner at [at], [zoom] times as large from [from], and [rides] px along with the glass. */
 internal class Laid(val at: Offset, val from: Offset, val zoom: Float, val rides: Float) {
@@ -642,7 +655,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                         popupGlass(dark, pane, g.radius / unit, blur).copy(shadow = look1.shadow * smoothstep(0f, 0.6f, t)),
                         page, dark, touch = if (touch.active) touch else anchor.touch, room = all, roomOptics = look1
                     ) { if (backdrop != null) backdrop.drawAt(this, origin) else drawRect(page) }
-                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.seen(laid(m.width, m.height, g))) } }
+                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.Seen(laid(m.width, m.height, g))) } }
                 },
             content = {
                 Box(

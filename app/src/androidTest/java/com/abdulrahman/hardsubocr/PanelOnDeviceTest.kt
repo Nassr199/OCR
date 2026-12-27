@@ -91,6 +91,7 @@ class PanelOnDeviceTest {
         val c = place(t)?.center ?: return false.also { say("not on the screen: $t") }
         val at = SystemClock.uptimeMillis()
         send(MotionEvent.ACTION_DOWN, at, c.x, c.y); Thread.sleep(held); send(MotionEvent.ACTION_UP, at, c.x, c.y)
+        Log.i("HSTOUCH", "$t at ${c.x.toInt()},${c.y.toInt()} for ${SystemClock.uptimeMillis() - at} ms")
         return true
     }
     /** The tools' glass is open and still, or back on its button: the emulator draws a few frames a second, and a hand of its own would be ahead of them. */
@@ -99,6 +100,11 @@ class PanelOnDeviceTest {
         var last: Rect? = null
         wait(15_000) { val now = place("فتح ملف") ?: place("تقديم"); val still = now == last; last = now; Thread.sleep(350); still }
         Thread.sleep(if (open) 500 else 2_500)
+    }
+    /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
+    private fun now(step: String) {
+        val m = vm.editor.marking
+        if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ملف")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
     private fun back() { for (a in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) auto.injectInputEvent(KeyEvent(a, KeyEvent.KEYCODE_BACK), true) }
     private fun file(name: String) = File(inst.targetContext.filesDir, "player_panel_$name")
@@ -225,10 +231,10 @@ class PanelOnDeviceTest {
             editor()
             watch(thread)
             // at their own speed
-            measured("the tools grow out of the dots", 6, 300) { tap("الأدوات"); tools(true); back(); tools(false) }
-            tap("الأدوات"); tools(true)
-            measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true) }
-            back(); tools(false)
+            measured("the tools grow out of the dots", 6, 300) { k -> tap("الأدوات"); tools(true); now("${k}th opening"); back(); tools(false); now("${k}th closing") }
+            tap("الأدوات"); tools(true); now("!the opening")
+            measured("a small tool and back", 8, 300) { k -> if (k % 2 == 0) tap("إزاحة التوقيت") else tap("رجوع"); tools(true); now("!step $k") }
+            back(); tools(false); now("!the end")
             say("lines are being picked by hand: ${vm.editor.marking}")
             measured("a line opens and shuts", 8, 900) { k -> main { vm.editor.selected = if (k % 2 == 0) 2 else null } }
             main { vm.editor.selected = 4 }; Thread.sleep(1_500)

@@ -103,6 +103,9 @@ class LabelSet internal constructor(
         return laid.getOrPut(key) { lay(words[if (how.tail) 0 else 1][k], scale, how.lines, width) }
     }
 
+    /** Label [k] on one line at its own size, to be drawn by whoever moves it from place to place. */
+    internal fun whole(k: Int): TextLayoutResult = laid(k, Written(1f, 1, true), 1f, 0)
+
     /** How wide each is on one line; and how narrow its place may be with two. */
     private fun one(tail: Boolean): FloatArray = (if (tail) 0 else 1).let { i -> wide[i] ?: FloatArray(words[i].size) { k -> laid(k, Written(1f, 1, tail), 1f, 0).size.width.toFloat() }.also { wide[i] = it } }
     private fun two(tail: Boolean): FloatArray = (if (tail) 0 else 1).let { i ->

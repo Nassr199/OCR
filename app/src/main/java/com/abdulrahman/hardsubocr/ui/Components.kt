@@ -124,6 +124,7 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.OneOf
 import com.abdulrahman.hardsubocr.ui.theme.LabelSet
 import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -376,7 +377,9 @@ fun SectionCard(
                 Label(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = if (slot != null) 1 else 2)
                 val sub = slot?.summary ?: subtitle
                 // (what a folded card is set to keeps to its line; what a card is about is said in full)
-                if (sub != null) Hint(sub, maxLines = if (slot != null) 1 else 2)
+                // (where the line is short for all of it, what it is set to without the name of its kind, which its icon shows)
+                if (sub != null && slot != null) OneOf(listOf(sub, sub.substringAfter(" • ")).distinct(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else if (sub != null) Hint(sub, maxLines = 2)
             }
             trailing?.invoke()
             val ok = slot?.ok

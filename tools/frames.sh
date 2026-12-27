@@ -12,6 +12,7 @@ ADB=$(command -v adb)
 adb() { timeout 240 "$ADB" "$@"; }
 alive() { [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { echo "the emulator is gone, before: $1" | tee -a frames/gone.txt; sudo dmesg | tail -40 > frames/dmesg.txt 2>&1; exit 1; }; }
 adb root; sleep 4; adb wait-for-device
+adb logcat -G 16M
 # (before the screen's size: the system reads it as that changes. The emulator's launcher, too slow for the new size, put its
 # «isn't responding» over the app)
 adb shell settings put global hide_error_dialogs 1
@@ -37,6 +38,7 @@ if [ "${REGION:-0}" = 1 ]; then
     of=$c; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
     for t in $of; do timeout 900 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
+    adb logcat -d -s HSTOUCH:I TaplEvents:D | grep -E "HSTOUCH|ACTION_(DOWN|UP)" | tail -c 300000 > frames/touches_$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt
     echo "== $c"; cat frames/$c.txt; tail -40 frames/instrument_$c.txt
   done

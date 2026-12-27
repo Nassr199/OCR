@@ -57,6 +57,13 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -90,7 +97,6 @@ import com.abdulrahman.hardsubocr.ui.theme.LabelSet
 import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.max
 import kotlin.math.min
 
 // ============================================================================ the editor's tools (3.0.57)
@@ -147,7 +153,7 @@ internal val DotsFace = PopupFace { g, a, press, t, ink, rows ->
     // they stay on the glass, however far it has come
     val room = g.rect.deflate(min(r + 5f * one * way, min(g.rect.width, g.rect.height) / 2f))
     fun kept(p: Offset) = Offset(p.x.coerceIn(room.left, room.right), p.y.coerceIn(room.top, room.bottom))
-    for (i in 0..2) {
+    for (i in 0 until PopupRows.COUNT) {
         val from = Offset(a.center.x, a.center.y + (i - 1) * apart)
         val icon = rows?.icon(i) ?: from
         val (starts, ends) = rows?.words(i, rtl) ?: (from to from)
@@ -163,6 +169,32 @@ internal val DotsFace = PopupFace { g, a, press, t, ink, rows ->
         if (way > 0f) drawRoundRect(ink.copy(alpha = ink.alpha * 0.92f * gone * r / high), Offset(min(near.x, far.x) - r, near.y - high), Size(abs(far.x - near.x) + 2 * r, 2 * high), CornerRadius(min(high, 4f * one)))
     }
 }
+/**
+ * A tool of the page's own card, as its glass grows out of it: its icon goes to the place of the way back and its name to that of the
+ * title, where they are then written by the tool itself; and back again as it closes. [from]: where the two are on the tool.
+ */
+private class ToolFace(private val name: TextLayoutResult, private val sp: Float, private val icon: Painter, private val from: PopupRows) : PopupFace {
+    override fun DrawScope.draw(g: Grown, a: Rect, press: Float, t: Float, ink: Color, rows: PopupRows.Seen?) {
+        val gone = 1f - smoothstep(0.30f, 0.62f, t)
+        if (gone <= 0.004f) return
+        val rtl = layoutDirection == LayoutDirection.Rtl
+        val way = smoothstep(0.02f, 0.52f, t)
+        val lies = a.topLeft
+        val icon0 = from.icon(0)?.let { lies + it } ?: return
+        val (starts, ends) = from.words(0, rtl) ?: return
+        // (a name is written from where its place begins; one over the other, in the middle of it)
+        val slack = (abs(ends.x - starts.x) - name.size.width).coerceAtLeast(0f)
+        val name0 = lies + starts + Offset(if (from.centred) (if (rtl) -slack else slack) / 2f else 0f, 0f)
+        val at = lerpO(icon0, rows?.icon(PopupRows.HEAD) ?: icon0, way)
+        val side = 20f * density
+        translate(at.x - side / 2, at.y - side / 2) { with(icon) { draw(Size(side, side), alpha = ink.alpha * gone * (1f - smoothstep(0.2f, 0.5f, t)), colorFilter = ColorFilter.tint(ink.copy(alpha = 1f))) } }
+        val to = rows?.words(PopupRows.HEAD, rtl)?.first ?: name0
+        val p = lerpO(name0, to, way)
+        val k = lerpF(1f, 16f / sp * (rows?.zoom ?: 1f), way)
+        withTransform({ translate(p.x, p.y); scale(k, k, Offset.Zero) }) { drawText(name, ink, Offset(if (rtl) -name.size.width.toFloat() else 0f, -name.size.height / 2f), alpha = gone) }
+    }
+}
+
 /** About as long as the words of the first rows, dp. */
 private val DOTS_WORDS = floatArrayOf(82f, 74f, 86f)
 private fun lerpO(a: Offset, b: Offset, t: Float) = Offset(lerpF(a.x, b.x, t), lerpF(a.y, b.y, t))
@@ -261,7 +293,7 @@ private fun Modifier.panelPress(src: MutableInteractionSource, corner: Dp, rest:
 
 /** A tool of the file, beside its neighbours: its icon over its name. */
 @Composable
-private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier: Modifier, row: Int = -1, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
@@ -277,16 +309,15 @@ private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
-        Icon(t.icon, null, Modifier.size(22.dp), tint = ink)
+        Icon(t.icon, null, Modifier.rowIcon(row).size(22.dp), tint = ink)
         Spacer(Modifier.height(5.dp))
-        Label(t.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
+        Label(t.title, Modifier.rowWords(row), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
     }
 }
 
 /** A tool on a row of its own. */
 @Composable
 internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> Unit = { it() }, /** Its place among the first rows of the menu. */ row: Int = -1, onClick: () -> Unit) {
-    val rows = if (row >= 0) LocalPopupRows.current else null
     val scheme = MaterialTheme.colorScheme
     val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
     val src = remember { MutableInteractionSource() }
@@ -302,9 +333,9 @@ internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> U
             .padding(start = 11.dp, end = if (t.undo != null) 2.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(t.icon, null, (if (rows != null) Modifier.onPlaced { rows.icon(row, it) } else Modifier).size(20.dp), tint = ink)
+        Icon(t.icon, null, Modifier.rowIcon(row).size(20.dp), tint = ink)
         Spacer(Modifier.width(12.dp))
-        Label(t.title, (if (t.value == null) Modifier.weight(1f) else Modifier).then(if (rows != null) Modifier.onPlaced { rows.words(row, it) } else Modifier), color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
+        Label(t.title, (if (t.value == null) Modifier.weight(1f) else Modifier).rowWords(row), color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
         if (t.value != null) {
             Spacer(Modifier.width(8.dp))
             PanelValue(t.value, t.named, Modifier.weight(1f))
@@ -353,9 +384,9 @@ private fun PanelLine() {
 private fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
         Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", Modifier.size(20.dp)) }
+            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", Modifier.rowIcon(PopupRows.HEAD).size(20.dp)) }
             Spacer(Modifier.width(2.dp))
-            Label(title, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Label(title, Modifier.weight(1f).rowWords(PopupRows.HEAD), fontSize = 16.sp, fontWeight = FontWeight.Bold)
         }
         Column((if (scrolls) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier).fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -400,7 +431,7 @@ private fun ShiftTool(vm: MainViewModel, onMore: () -> Unit) {
         ed.retimeAll(SyncTools.adjust(ed.cues.map { it.e }, sign * step, scope, picked))
         total += sign * step
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             StepRound("−") { size(step - if (step > 1000) 500 else 100) }
             // (the figure and then its unit, as the page is read)
@@ -498,21 +529,30 @@ internal fun EditorToolsCard(vm: MainViewModel, menu: EditorMenu, onSaveIn: (Sub
         // 3.0.57: as the glass has them: what is done to the file at a touch, then its tools, a column for each kind
         ToolPlate(dark) {
             Column(Modifier.padding(8.dp)) {
-                @Composable fun placed(t: EditorTool, modifier: Modifier, tool: @Composable (() -> Unit) -> Unit) {
+                @Composable fun placed(t: EditorTool, modifier: Modifier, quick: Boolean, tool: @Composable (() -> Unit) -> Unit) {
                     val spot = remember { arrayOfNulls<Rect>(1) }
-                    Box(modifier.onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }) {
-                        tool { if (t.panel != null) { anchor.at = spot[0]; root = t.panel; page = t.panel; open = true } else t.action() }
+                    val lies = remember { PopupRows() }
+                    lies.centred = quick
+                    val face = if (t.panel == null) null else {
+                        val name = rememberLabels(remember(t.title) { listOf(t.title) }, (if (quick) 12 else 15).sp, FontWeight.Medium)
+                        val icon = rememberVectorPainter(t.icon)
+                        remember(name, icon) { ToolFace(name.whole(0), if (quick) 12f else 15f, icon, lies) }
+                    }
+                    Box(modifier.onPlaced { lies.on(it) }.onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }) {
+                        CompositionLocalProvider(LocalPopupRows provides lies) {
+                            tool { if (t.panel != null) { anchor.at = spot[0]; anchor.face = face; root = t.panel; page = t.panel; open = true } else t.action() }
+                        }
                     }
                 }
                 val names = rememberLabels(menu.quick.map { it.title }, 12.sp, FontWeight.Medium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (t in menu.quick) placed(t, Modifier.weight(1f)) { run -> QuickTool(t, names, true, Modifier.fillMaxWidth(), run) }
+                    for (t in menu.quick) placed(t, Modifier.weight(1f), quick = true) { run -> QuickTool(t, names, true, Modifier.fillMaxWidth(), row = 0, run) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (g in menu.groups) Column(Modifier.weight(1f)) {
                         Label(g.title, Modifier.padding(start = 11.dp, bottom = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        for (t in g.tools) placed(t, Modifier.fillMaxWidth()) { run -> PanelRow(t, onClick = run) }
+                        for (t in g.tools) placed(t, Modifier.fillMaxWidth(), quick = false) { run -> PanelRow(t, row = 0, onClick = run) }
                     }
                 }
             }

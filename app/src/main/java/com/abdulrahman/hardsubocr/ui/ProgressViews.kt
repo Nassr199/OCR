@@ -56,7 +56,6 @@ import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
 import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.ink
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -85,8 +84,8 @@ fun ProgressCard(p: Progress, modifier: Modifier = Modifier, tight: Boolean = fa
             ProgressRing(p.fraction, "الإجمالي", size = if (tight) 98.dp else 118.dp)
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(swashTitle(phase.work.ifEmpty { "تجهيز المهمة" }), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
-                if (phase.by.isNotEmpty()) Hint(Words.ltr(phase.by), maxLines = 1)
+                Label(phase.work.ifEmpty { "تجهيز المهمة" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = 2)
+                if (phase.by.isNotEmpty()) Label(Words.ltr(phase.by), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, tail = false)
                 Text(
                     when {
                         p.stage == 1 -> Words.pictures(p.subtitlesFound) + " حتى الآن"
