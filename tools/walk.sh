@@ -60,12 +60,15 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb push films/clip_subs.mp4 /sdcard/Movies/clip_subs.mp4 | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
-sleep 25; screen
+# the phone's own list of films is behind at times: its picker is not opened before the film is in it
+for k in $(seq 1 40); do adb shell content query --uri content://media/external/video/media --projection _display_name 2>/dev/null | grep -q clip_subs && break; sleep 6; done
+say "the film in the phone's list after $k looks"
+sleep 15; screen
 APK=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$APK"; adb install "$APK" | tail -1
 
 for k in 1 2 3 4; do begin; sleep 20; [ -n "$(at "=لاحقًا")" ] && break; say "started again ($k)"; done
 shot 01_new; tap "=لاحقًا" 6; shot 02_first_page
-find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8; shot 03_film
+find "اكتشاف تلقائي" 4; find "=اختيار فيديو" 8; tap "clip_subs" 8 15; shot 03_film
 find "=منطقة الترجمة" 1; shot 04_region_at_once; sleep 9; shot 05_region
 p=$(at "الوقت في الفيديو")
 if [ -n "$p" ]; then
