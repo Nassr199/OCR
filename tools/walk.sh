@@ -2,7 +2,7 @@
 # 3.0.55: the app as it is released, its names shrunk (R8), new on the emulator and gone through as by a hand, by the words on
 # its screen: the guided setup put off, a film from the phone's own picker, its region with the finger held on its time, the
 # pictures of its subtitles saved, then their text read and written, the editor on it, and the app closed and opened again.
-# 3.0.58: and the same film once more out of an AVI, which the phone itself does not read: its subtitle is to be the same.
+# 3.0.58: and the same film once more as those of old works are, an AVI of XviD, which the phone itself does not read.
 # (.github/workflows/walk.yml, "[walk]"; pictures, what was touched and the system's own words of every end go to walk/.)
 set -u
 P=com.abdulrahman.hardsubocr
@@ -62,7 +62,9 @@ adb root; sleep 4; adb wait-for-device; adb logcat -G 16M
 adb shell settings put secure immersive_mode_confirmations confirmed
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 1; done
 adb push films/clip_subs.mp4 /sdcard/Movies/clip_subs.mp4 | tail -1
-ffmpeg -v error -nostdin -y -i films/clip_subs.mp4 -f lavfi -t 40 -i sine=frequency=330 -map 0:v -map 1:a -c:v copy -c:a libmp3lame -shortest films/clip_old.avi
+sudo apt-get -qq install -y libxvidcore-dev > /dev/null; gcc -O2 tools/xvid_chunks.c -o ./xvid -lxvidcore
+R=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=nw=1:nk=1 films/clip_subs.mp4 | head -1)
+ffmpeg -v error -nostdin -i films/clip_subs.mp4 -pix_fmt yuv420p -f rawvideo - | ./xvid 1280 720 2 1 0 0 0 > c.bin && python3 tools/oldfilms.py avi c.bin films/clip_old.avi 1280 720 ${R%/*} ${R#*/}; rm -f c.bin; ls -l films
 adb push films/clip_old.avi /sdcard/Movies/clip_old.avi | tail -1
 adb shell content call --method scan_volume --uri content://media --arg external_primary | tail -1
 # the phone's own list of films is behind at times: its picker is not opened before the film is in it
