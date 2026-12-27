@@ -44,6 +44,11 @@ find() { # brought to the middle of the screen, then touched
   tap "$1" "${2:-3}"
 }
 up() { adb shell input swipe 540 800 540 1700 300; sleep 2; }
+above() { # further up the page (how far the swipes before went is not the same every time), then touched
+  local p y k
+  for k in 1 2 3 4 5 6; do p=$(at "$1"); y=${p#* }; [ -n "$p" ] && [ "$y" -gt 130 ] && break; up; done
+  tap "$1" "${2:-3}"
+}
 shot() {
   adb exec-out screencap -p > "walk/$1.png"
   say "$1: in front $(adb shell dumpsys activity activities | grep -a -m1 topResumedActivity | grep -ao 'com[^ ]*' | head -1), the app's process $(adb shell pidof $P)"
@@ -68,7 +73,7 @@ if [ -n "$p" ]; then
 else say "NOT THERE: the time of the film"; fi
 tap "=تم" 4
 
-find "=حفظ الصور فقط" 3; up; up; tap "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
+find "=حفظ الصور فقط" 3; up; above "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
 # (folded, the bar opens at the first touch and acts at the second)
 up; tap "=استخراج" 4; [ -n "$(at "=Allow")" ] || tap "=استخراج" 4; tap "=Allow" 4; shot 09_pictures
 for k in $(seq 1 14); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ "$k" -gt 3 ] && [ "$n" = "${was:-x}" ] && [ "$n" -gt 0 ] && break; was=$n; done
