@@ -1196,7 +1196,7 @@ class ScreenShots {
     private fun waits(ms: Long = 900) = rule.mainClock.advanceTimeBy(ms)
     private fun tagsOpen(page: TagPage? = null) { rule.onNodeWithContentDescription("الوسوم").performClick(); waits(); if (page != null) { rule.onAllNodesWithText(page.title).onLast().performClick(); waits(1_200) } }
 
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_150_ass_line() = assShot("phone_150_ass_line", text = tagged)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_150_ass_line() = assShot("phone_150_ass_line", text = tagged) { vm -> rule.runOnUiThread { vm.editorHandForTest!!.goTo(743_700_000) }; rule.mainClock.advanceTimeBy(900) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_151_tags() = assShot("phone_151_tags", text = tagged) { tagsOpen() }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_152_tags_place() = assShot("phone_152_tags_place", text = "{\\pos(960,300)}" + tagged) { tagsOpen(TagPage.PLACE) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_153_tags_font() = assShot("phone_153_tags_font", text = "{\\fs96}" + tagged) { tagsOpen(TagPage.FONT) }
@@ -1218,7 +1218,7 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_168_karaoke_word() = assShot("phone_168_karaoke_word", text = sung) { tagsOpen(TagPage.KARAOKE); rule.onNodeWithContentDescription("المقاطع").performTouchInput { val x = width * 0.28f; down(androidx.compose.ui.geometry.Offset(x, height * 0.4f)); up() }; waits() }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_169_tags_no_film() = assShot("phone_169_tags_no_film", text = "{\\pos(960,300)}" + tagged, film = false) { tagsOpen(TagPage.PLACE) }
     // several lines picked: their style and their tags
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_183_marked() = assShot("phone_183_marked", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285); ed.toggleMark(286) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_183_marked() = assShot("phone_183_marked", select = null, set = { ed -> ed.startMarking(0); ed.toggleMark(1); ed.toggleMark(3) })
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_64_marked_tags() = assShot("land_64_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen(TagPage.EDGES) }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_65_karaoke() = assShot("land_65_karaoke", text = sung) { tagsOpen(TagPage.KARAOKE) }
     // the styles' page, over the film's picture
