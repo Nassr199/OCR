@@ -19,7 +19,8 @@ import kotlinx.coroutines.withContext
  */
 internal class AssPictures(private val fonts: FontShelf) {
     private val hand by lazy { Executors.newSingleThreadExecutor { Thread(it, "ass-small") }.asCoroutineDispatcher() }
-    private val kept = LruCache<String, ImageBitmap>(160)
+    /** (a script may have hundreds of styles: what is kept is counted in bytes) */
+    private val kept = object : LruCache<String, ImageBitmap>(24 shl 20) { override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 }
     private var draw: AssDraw? = null
     private var shelf = -1
 
@@ -57,5 +58,5 @@ internal class AssPictures(private val fonts: FontShelf) {
         return whole.asImageBitmap().also { kept.put(key(s, words, w, h), it) }
     }
 
-    fun close() { runCatching { hand.executor.execute { draw?.close(); draw = null } } }
+    fun close() { runCatching { hand.executor.execute { draw?.close(); draw = null }; hand.close() } }
 }

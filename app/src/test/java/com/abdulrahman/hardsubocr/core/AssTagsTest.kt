@@ -219,4 +219,84 @@ class AssTagsTest {
         // a change that went on to the end of the line goes on to it
         assertEquals("{\\t(\\fs96)}نص يتغير", change("{\\t(\\fs50)}نص يتغير", 0, 0, 2, to("\\fs96")))
     }
+
+    @Test fun `what a line begins with is set before what it is on its way to`() {
+        fun size(raw: String, from: Int, to: Int, v: Double) = line(raw).set(from, to, listOf(AssProp.SIZE), listOf(TagLine.tag("fs", v)), s).toString()
+        assertEquals("{\\fs60\\t(0,500,\\fs96)}نص", size("{\\t(0,500,\\fs96)}نص", 0, 2, 60.0))
+        assertEquals("{\\t(0,500,\\fs96)}نص", size("{\\fs60\\t(0,500,\\fs96)}نص", 0, 2, 48.0))
+        assertEquals("{\\an8\\fs60\\t(0,500,\\fs96)\\i1}نص", size("{\\an8\\t(0,500,\\fs96)\\i1}نص", 0, 2, 60.0))
+        // some letters of a line that goes elsewhere as a whole: they stay as they are set, the others go on
+        assertEquals("{\\t(\\fs96\\bord4)}نص {\\fs60}آخر{\\fs48\\t(\\fs96)} هنا", size("{\\t(\\fs96\\bord4)}نص آخر هنا", 3, 6, 60.0))
+        assertEquals("{\\t(\\fs96)\\fs60}نص{\\fs48\\t(\\fs96)} آخر", size("{\\t(\\fs96)}نص آخر", 0, 2, 60.0))
+        // without its tags a word goes nowhere, and what is after it goes on
+        assertEquals("نص {\\i1}آخر", line("{\\t(\\fs96)\\i1}نص آخر").bareOver(0..1, s).toString().replace("{\\i1\\t(\\fs96)}", "{\\i1}").let { it.replace("نص{\\i1} ", "نص {\\i1}") })
+        // a new change of a word, in a line on its way as a whole
+        val a = change("{\\t(\\fs96)}نص آخر هنا", 1, 3, 6, to("\\fs30", t1 = 100, t2 = 200))
+        assertEquals("{\\t(\\fs96)}نص {\\t(100,200,\\fs30)}آخر{\\fs48\\t(\\fs96)} هنا", a)
+    }
+
+    // ---------------------------------------------------------------- whatever is written in a line
+
+    private val alt = AssStyle(name = "Alt", font = "Tahoma", size = 30.0, italic = true, primary = 0x20112233, outlineWidth = 3.0)
+    private val by: (String) -> AssStyle? = { if (it == "Alt") alt else null }
+    private val written = listOf(
+        "\\i1", "\\i0", "\\i", "\\b1", "\\b0", "\\b700", "\\u1", "\\s1", "\\fs40", "\\fs+2", "\\fs", "\\c&H0000FF&", "\\1c&H00FF00&", "\\c", "\\3c&H102030&", "\\alpha&H80&", "\\1a&H10&", "\\3a&HFF&", "\\bord3", "\\xbord1", "\\ybord0",
+        "\\bord", "\\shad0", "\\xshad-2", "\\blur2", "\\be1", "\\fscx120", "\\fscy80", "\\fsc", "\\fsp3", "\\frz15", "\\frx10", "\\fax0.1", "\\r", "\\rAlt", "\\fnTahoma", "\\fn", "\\an8", "\\pos(1,2)", "\\k20", "\\xyz",
+        "\\t(\\fs60)", "\\t(0,500,\\c&H00FF00&)", "\\t(100,300,1.5,\\bord5\\fscx150)", "\\t(\\alpha&HFF&)", "\\t(200,400,\\xbord3\\1a&H40&)", "\\t(300,900,\\frz90\\fs20)"
+    )
+    private fun any(r: java.util.Random, most: Int = 5): String {
+        val sb = StringBuilder(); val n = 3 + r.nextInt(7)
+        for (k in 0..n) {
+            if (r.nextInt(3) == 0) repeat(1 + r.nextInt(2)) { sb.append('{'); if (r.nextInt(9) == 0) sb.append("كلام") else repeat(1 + r.nextInt(most)) { sb.append(written[r.nextInt(written.size)]) }; sb.append('}') }
+            if (k < n) sb.append("ابتثجحخدذ"[k])
+        }
+        return sb.toString()
+    }
+    /** All that a letter is, and is on its way to. */
+    private fun all(l: TagLine, k: Int, but: Collection<AssProp> = emptyList()) = l.look(k, s, by).let { x -> AssProp.entries.filter { it !in but }.map { p -> "$p ${if (p == AssProp.FONT) x.font else "%.4f".format(java.util.Locale.US, x[p])} ${x.way(listOf(p)).joinToString("")}" } }
+
+    @Test fun `what is set is set, and nothing else`() {
+        val r = java.util.Random(59)
+        val tools = listOf(
+            listOf(AssProp.ITALIC) to listOf("\\i1"), listOf(AssProp.ITALIC) to listOf("\\i0"), listOf(AssProp.BOLD) to listOf("\\b1"), listOf(AssProp.SIZE) to listOf("\\fs64"), listOf(AssProp.SIZE) to listOf("\\fs48"), listOf(AssProp.COLOR1) to listOf("\\c&HAA00BB&"),
+            listOf(AssProp.ALPHA1) to listOf("\\1a&H33&"), listOf(AssProp.COLOR3) to listOf("\\3c&H0A0B0C&"), AssProp.BORDER to listOf("\\bord7"), AssProp.SHADOW to listOf("\\shad1"), listOf(AssProp.BLUR) to listOf("\\blur1"),
+            listOf(AssProp.SCALE_X) to listOf("\\fscx90"), listOf(AssProp.SPACING) to listOf("\\fsp1"), listOf(AssProp.TURN_Z) to listOf("\\frz-20"), listOf(AssProp.FONT) to listOf("\\fnTahoma"), listOf(AssProp.BORDER_X) to listOf("\\xbord6")
+        )
+        repeat(6_000) {
+            val raw = any(r); val l = line(raw); val n = l.plain.length
+            val a = r.nextInt(n); val b = a + 1 + r.nextInt(n - a)
+            val (props, tags) = tools[r.nextInt(tools.size)]
+            val said = tags.map(AssTag::of)
+            val now = line(l.set(a, b, props, said, s, by).toString())
+            val why = "$raw  $a..$b $tags  →  $now"
+            assertEquals(why, l.plain, now.plain)
+            val wanted = Look(s, by).also { x -> said.forEach(x::take) }
+            for (k in 0 until n) {
+                if (k !in a until b) assertEquals("$why at $k", all(l, k), all(now, k))
+                else {
+                    assertEquals("$why at $k", all(l, k, props), all(now, k, props))
+                    val x = now.look(k, s, by)
+                    for (p in props) if (p == AssProp.FONT) assertEquals("$why at $k", wanted.font, x.font) else assertEquals("$why at $k", wanted[p], x[p], 1e-6)
+                }
+            }
+            // set again, nothing is written
+            assertEquals(why, now.toString(), now.set(a, b, props, said, s, by).toString())
+            val bare = line(l.bareOver(a until b, s, by).toString())
+            for (k in 0 until n) assertEquals("$raw  $a..$b bare  →  $bare at $k", if (k in a until b) all(line(bare.plain), k, listOf(AssProp.ENCODING)) else all(l, k, listOf(AssProp.ENCODING)), all(bare, k, listOf(AssProp.ENCODING)))
+        }
+    }
+
+    @Test fun `a change is of its letters, and what is after them goes its way`() {
+        val r = java.util.Random(60)
+        repeat(4_000) {
+            val raw = any(r); val l = line(raw); val n = l.plain.length
+            val a = r.nextInt(n); val b = a + 1 + r.nextInt(n - a)
+            val c = listOf(to("\\fs70", t1 = 10, t2 = 20), to("\\c&H123456&", "\\bord9", t1 = 30, t2 = 90), to("\\1a&H77&", "\\frz45"))[r.nextInt(3)]
+            val now = line(l.change(l.changes().size, a, b, c, s, by).toString())
+            val props = c.tags.flatMap { AssProp.of(it.name) }
+            val why = "$raw  $a..$b ${AssLine.written(c)}  →  $now"
+            for (k in 0 until n) if (k !in a until b) assertEquals("$why at $k", all(l, k), all(now, k)) else assertEquals("$why at $k", all(l, k, props), all(now, k, props))
+            for (p in props) assertTrue(why, now.look(a, s, by).changes(p))
+        }
+    }
 }

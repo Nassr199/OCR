@@ -65,7 +65,7 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
     @Volatile private var closed = false
 
     // what is wanted: written on the screen's thread, read on the drawing one
-    @Volatile private var script: (() -> String)? = null
+    @Volatile private var script: ((LongRange) -> String)? = null
     @Volatile private var scripts = 0
     @Volatile private var alone: (() -> String?)? = null
     @Volatile private var alones = 0
@@ -76,8 +76,8 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
     @Volatile private var frame = 0L
     @Volatile private var shelf = -1
 
-    /** The script, made on the drawing thread; [footer]: what holds the fonts inside it. */
-    fun script(footer: String?, text: () -> String) { script = text; after = footer; scripts++; ahead = null; ask() }
+    /** The script, made on the drawing thread: at least the lines that are there between two times of it (ms); [footer]: what holds the fonts inside it. */
+    fun script(footer: String?, text: (LongRange) -> String) { script = text; after = footer; scripts++; ahead = null; ask() }
     /** The line whose [box] is told: a script of it alone. Null: none. */
     fun follow(text: (() -> String?)?) { alone = text; alones++; if (text == null) box = null; ask() }
     fun sized(w: Int, h: Int) { val s = IntSize(w, h); if (s != size) { size = s; ahead = null; ask() } }
@@ -110,6 +110,8 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
     private var doneShelf = -2
     private var doneAfter: String? = null
     private var doneScript = -1
+    /** The times the script was read for: what is elsewhere in a long one is not on the picture, and a change costs in it what it costs in a short one. */
+    private var part = LongRange.EMPTY
     private var doneAlone = -1
     private var doneSize = IntSize.Zero
     private var doneFilm = 0 to 0
@@ -121,7 +123,7 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
         val s = size
         if (s.width <= 0 || s.height <= 0) return
         val text = script ?: return
-        val v = scripts; val av = alones; val t = time; val f = film
+        val v = scripts; val av = alones; val t = time; val f = film; val every = frame
         fonts.ready()
         if (after !== doneAfter) { doneAfter = after; fonts.script(after) }
         val fv = fonts.version
@@ -132,7 +134,7 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
         }
         val d = draw ?: return
         if (doneSize != s || doneFilm != f) { d.size(s.width, s.height, f.first, f.second); doneSize = s; doneFilm = f; boxOf = null }
-        if (doneScript != v) { d.script(text()); doneScript = v; boxOf = null }
+        if (doneScript != v || t !in part || t + every !in part) { part = t - ABOUT..t + 2 * ABOUT; d.script(text(part)); doneScript = v; boxOf = null }
         if (doneAlone != av) { d.script(alone?.invoke(), alone = true); doneAlone = av; boxOf = null }
         val now = take(d, t, s)
         // (where the line is, is asked again only when something of it may have changed)
@@ -145,9 +147,10 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
             boxOf = key
         }
         said(d)
-        give { if (v == scripts && s == size) { if (shot !== now) shot = now; if (again && av == alones) box = where; drawn = true } }
+        // (what is drawn is shown, though it was written anew meanwhile: under a finger that goes on it always is, and what is drawn
+        // next comes after it)
+        give { if (s == size) { if (shot !== now) shot = now; if (again && alone != null) box = where; drawn = true } }
         // the film goes on: the next frame's, before it is asked for
-        val every = frame
         if (every > 0 && time == t && scripts == v) {
             val next = take(d, t + every, s)
             give { if (v == scripts && s == size && time == t) ahead = (t + every) to next }
@@ -180,6 +183,7 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
     }
 
     companion object {
+        private const val ABOUT = 20_000L
         /** The tests' pictures: drawn in the same turn as they are asked for. */
         internal var atOnce = false
     }
@@ -214,7 +218,7 @@ internal fun rememberAssScreen(fonts: FontShelf): AssScreen? {
 internal fun WholeScript(ed: SubtitleEditor, screen: AssScreen) {
     LaunchedEffect(screen) {
         snapshotFlow { Triple(ed.cues.toList(), ed.head, ed.after) }.collect { (cues, head, after) ->
-            screen.script(after) { SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.map { it.e }), "") }
+            screen.script(after) { part -> SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.mapNotNull { c -> c.e.takeIf { it.startMs <= part.last && it.endMs >= part.first } }), "") }
         }
     }
 }

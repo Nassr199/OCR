@@ -87,4 +87,40 @@ class AssCutTest {
             for (ms in listOf(1_100L, 1_900L, 2_100L, 2_900L)) assertEquals("$ms", top(listOf(whole), ms), top(two, ms))
         }
     }
+
+    // ---------------------------------------------------------------- whatever is written in a line
+
+    private val written = listOf(
+        "\\i1", "\\i0", "\\b1", "\\fs40", "\\fs", "\\c&H0000FF&", "\\1c&H00FF00&", "\\3c&H102030&", "\\alpha&H80&", "\\1a&H10&", "\\bord3", "\\xbord1", "\\shad0", "\\blur2", "\\fscx120", "\\fsp3", "\\frz15", "\\r", "\\rAlt", "\\fnTahoma",
+        "\\an8", "\\pos(1,2)", "\\t(\\fs60)", "\\t(0,500,\\c&H00FF00&)", "\\t(100,900,1.5,\\bord5\\fscx150)", "\\t(\\alpha&HFF&)", "\\t(200,1400,\\xbord3\\1a&H40&)", "\\t(1300,1900,\\frz90\\fs20)"
+    )
+
+    @Test fun `cut anywhere and made one again, every letter looks as it did at every moment`() {
+        val r = java.util.Random(61); val st = AssStyle(); val long = 2_000
+        var cut = 0
+        repeat(5_000) {
+            val sb = StringBuilder(); val n = 4 + r.nextInt(6)
+            for (k in 0..n) { if (r.nextInt(3) == 0) { sb.append('{'); repeat(1 + r.nextInt(4)) { sb.append(written[r.nextInt(written.size)]) }; sb.append('}') }; if (k < n) sb.append("ابتثجحخدذ ر"[k]) }
+            val raw = sb.toString(); val l = TagLine.parse(raw)
+            val e = SubEntry(0, long.toLong(), raw)
+            val (x, y) = AssCut.split(e, 1 + r.nextInt(n - 1), st, by) ?: return@repeat
+            cut++
+            val lx = TagLine.parse(x.text); val ly = TagLine.parse(y.text); val at = x.endMs.toInt()
+            val one = AssCut.merge(x, y, st, st, by); val lo = TagLine.parse(one.text)
+            val why = "$raw\n → ${x.text}\n + ${y.text} at $at\n → ${one.text}"
+            assertEquals(why, l.plain.filterNot { it.isWhitespace() }, (lx.plain + ly.plain).filterNot { it.isWhitespace() })
+            val b = l.plain.length - ly.plain.length
+            fun same(a: Look, z: Look, w: String) { assertEquals("$why\n$w", a.font, z.font); for (p in AssProp.entries) if (p != AssProp.ENCODING) assertEquals("$why\n$w $p", a[p], z[p], 1e-3) }
+            for (ms in listOf(0, 1, 250, 700, 999, 1_350, 1_600, 1_950)) for (k in l.plain.indices) {
+                if (l.plain[k].isWhitespace()) continue
+                val was = l.lookAt(k, st, ms, long, by)
+                if (k < lx.plain.length) { if (ms < at) same(was, lx.lookAt(k, st, ms, at, by), "the first, letter $k at $ms") }
+                else if (ms >= at) same(was, ly.lookAt(k - b, st, ms - at, long - at, by), "the second, letter $k at $ms")
+                val o = if (k < lx.plain.length) k else k - b + lo.plain.length - ly.plain.length
+                // (of the two each is told only of the time it was there)
+                if ((k < lx.plain.length) == (ms < at)) same(was, lo.lookAt(o, st, ms, long, by), "made one, letter $k at $ms")
+            }
+        }
+        assertTrue("$cut", cut > 4_000)
+    }
 }

@@ -33,6 +33,7 @@ import com.abdulrahman.hardsubocr.core.AssStyle
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.data.FontShelf
+import com.abdulrahman.hardsubocr.ui.AssScreen
 import com.abdulrahman.hardsubocr.ui.EditorPlayerUi
 import com.abdulrahman.hardsubocr.ui.MainActivity
 import com.abdulrahman.hardsubocr.ui.MainViewModel
@@ -170,6 +171,32 @@ class ScriptOnDeviceTest {
         }
     }
 
+    /** Set anew as often as a finger moves, the lines are drawn as they go: in a short script, and in one of thousands of lines. */
+    @Test fun goes_along_with_a_finger() {
+        asked()
+        val ctx = inst.targetContext
+        val fonts = FontShelf(ctx).apply { ready() }
+        val head = AssHead.fresh("x", 1920, 1080, AssStyle(font = "Roboto", size = 78.0)).toString()
+        for (n in listOf(400, 12_000)) {
+            val all = List(n) { k -> SubEntry(k * 2_000L, k * 2_000L + 1_900, "سطر من الترجمة رقمه $k") }
+            lateinit var s: AssScreen
+            main { s = AssScreen(ctx, fonts); s.film(1920, 1080); s.sized(1080, 608) }
+            var pictures = 0; var last: AssScreen.Shot? = null; var none = 0L; var longest = 0L; var at = SystemClock.uptimeMillis()
+            fun look() { val now = SystemClock.uptimeMillis(); if (s.shot !== last) { last = s.shot; pictures++; longest = maxOf(longest, now - at); at = now } else none++ }
+            for (k in 0 until 180) {
+                main {
+                    s.script(null) { part -> com.abdulrahman.hardsubocr.core.SubFormats.toText(com.abdulrahman.hardsubocr.core.SubDoc(SubFormat.ASSA, head, null, all.filter { it.startMs <= part.last && it.endMs >= part.first }.map { if (it.startMs == 60_000L) it.copy(text = "{\\pos(${600 + k * 4},${900 - k * 4})}" + it.text) else it }), "") }
+                    s.seen(60_500L); look()
+                }
+                Thread.sleep(8)
+            }
+            Thread.sleep(400); main { look() }
+            say("$n lines, set anew 180 times, 8 ms apart: $pictures pictures of them, at most $longest ms from one to the next")
+            assertTrue("$pictures", pictures > 40)
+            main { s.close() }
+        }
+    }
+
     // ---------------------------------------------------------------- the editor
 
     private val words = listOf("لم أنظر إلى أحد غيرك قط", "أعرف ذلك", "كنا نظن أن الشتاء لن ينتهي\nلكن الربيع جاء في موعده", "هل رأيت إلى أين ذهب؟", "سأعود قبل أن تغيب الشمس", "شكرًا لك… لن أنسى هذا أبدًا", "انتبه! الحافة قريبة جدًا")
@@ -220,7 +247,7 @@ class ScriptOnDeviceTest {
                 val r = EditorPlayerUi.placeForTest ?: return@page
                 val at = SystemClock.uptimeMillis(); val x = r.center.x; val y = r.bottom - r.height * 0.09f
                 send(MotionEvent.ACTION_DOWN, at, x, y); for (k in 1..24) { Thread.sleep(30); send(MotionEvent.ACTION_MOVE, at, x + k * 2f, y - k * r.height * 0.02f) }
-                Thread.sleep(700); shot("script_place_held"); send(MotionEvent.ACTION_UP, at, x + 48f, y - 24 * r.height * 0.02f); Thread.sleep(1_500)
+                Thread.sleep(4_000); shot("script_place_held"); send(MotionEvent.ACTION_UP, at, x + 48f, y - 24 * r.height * 0.02f); Thread.sleep(1_500)
                 say("moved by a finger: ${vm.editor.cues[3].e.text}")
             }
             main { vm.tags.shut() }; Thread.sleep(1_500)
@@ -231,8 +258,8 @@ class ScriptOnDeviceTest {
             line(3, "{\\pos(960,400)\\frz-18}هل رأيت إلى أين ذهب؟"); page(3, "الدوران", "turn")
             // the styles
             main { vm.editor.selected = null }; Thread.sleep(1_500)
-            tap("الأدوات"); still("الأنماط"); shot("script_menu"); tap("الأنماط"); still("أغنية"); Thread.sleep(2_500); shot("script_styles")
-            tap("أغنية"); still("الألوان"); Thread.sleep(2_000); shot("script_style"); tap("الألوان"); Thread.sleep(3_500); shot("script_style_colors")
+            tap("الأدوات"); still("الأنماط"); shot("script_menu"); tap("الأنماط"); still("\u2068أغنية\u2069"); Thread.sleep(2_500); shot("script_styles")
+            tap("\u2068أغنية\u2069"); still("الألوان"); Thread.sleep(2_000); shot("script_style"); tap("الألوان"); Thread.sleep(3_500); shot("script_style_colors")
             say("✓ looked at")
         }
     }

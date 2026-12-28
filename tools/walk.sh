@@ -95,6 +95,17 @@ for k in $(seq 1 24); do sleep 10; f=$(adb shell ls /sdcard/Movies 2>/dev/null |
 sleep 4; shot 13_result; say "the subtitle: ${f:-none}"
 [ -n "$f" ] && { adb shell cat "/sdcard/Movies/$f" > walk/clip_subs.srt.txt; head -12 walk/clip_subs.srt.txt; }
 find "=عرض وتعديل" 8; shot 14_editor
+# 3.0.59: the same subtitle as a script (ASS): a line drawn over the film by the libass inside the player, its tags, the styles, and the file
+tap "صيغة الترجمة" 4; shot 14a_formats
+if tap "Advanced Sub Station Alpha" 6; then
+  back() { adb shell input keyevent 4; sleep "${1:-3}"; }
+  tap "هل رأيت" 9; shot 14b_line
+  tap "=الوسوم" 6; shot 14c_tags; tap "=الألوان" 6; shot 14d_colors; back; back 4
+  tap "الأدوات" 5; tap "=الأنماط" 9; shot 14e_styles; tap "Default" 8; shot 14f_style; back; back 5
+  tap "=حفظ" 8; shot 14g_saved
+  a=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'ass$'); say "the script: ${a:-none}"
+  [ -n "$a" ] && { adb shell cat "/sdcard/Movies/$a" > walk/clip_subs.ass.txt; head -24 walk/clip_subs.ass.txt; }
+fi
 adb shell am force-stop $P; sleep 3; begin; sleep 20; screen; shot 15_again
 
 tap "=المصدر" 4; find "=اختيار فيديو" 8; tap "clip_old" 10 15; shot 16_old_film

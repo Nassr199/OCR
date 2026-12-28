@@ -106,9 +106,27 @@ class Look(private val own: AssStyle, private val styles: (String) -> AssStyle? 
     var drawing = 0
         private set
 
-    /** What a {\t} before it is taking elsewhere: a tag after that one ends it for the letters that follow. */
-    private val under = BooleanArray(AssProp.entries.size)
-    fun changes(p: AssProp): Boolean = under[p.ordinal]
+    /** The {\t}s before it that take each of these elsewhere: a tag after them ends them for the letters that follow. */
+    private val goes = Array<List<AssTag>>(AssProp.entries.size) { emptyList() }
+    private var on = emptyList<AssTag>()
+    fun changes(p: AssProp): Boolean = goes[p.ordinal].isNotEmpty()
+    /** Whether that very tag is one of them. */
+    internal fun changes(p: AssProp, t: AssTag): Boolean = goes[p.ordinal].any { it === t }
+    /** Those that change any of [props], as they come, each with what of it does. */
+    internal fun way(props: Collection<AssProp>): List<AssTag> {
+        if (props.all { goes[it.ordinal].isEmpty() }) return emptyList()
+        return on.mapNotNull { t ->
+            val here = props.filter { changes(it, t) }
+            if (here.isEmpty()) return@mapNotNull null
+            val c = AssLine.change(t) ?: return@mapNotNull null
+            val tags = c.tags.flatMap { x ->
+                val does = AssProp.of(x.name)
+                // (a tag that sets others as well says it of these alone)
+                if (does.isNotEmpty() && here.containsAll(does)) listOf(x) else if (x.name == "r") emptyList() else does.filter { it in here }.map { AssTag(it.tag, x.body) }
+            }
+            if (tags.isEmpty()) null else if (tags == c.tags) AssTag(t.name, t.body) else AssLine.written(c.copy(tags = tags))
+        }
+    }
 
     operator fun get(p: AssProp): Double = v[p.ordinal]
     val bold: Boolean get() = this[AssProp.BOLD] != 0.0
@@ -134,7 +152,7 @@ class Look(private val own: AssStyle, private val styles: (String) -> AssStyle? 
         put(AssProp.ENCODING, s.encoding.toDouble())
     }
 
-    private fun put(p: AssProp, d: Double) { v[p.ordinal] = d; under[p.ordinal] = false }
+    private fun put(p: AssProp, d: Double) { v[p.ordinal] = d; goes[p.ordinal] = emptyList() }
 
     init { reset(own) }
 
@@ -181,7 +199,10 @@ class Look(private val own: AssStyle, private val styles: (String) -> AssStyle? 
             "fay" -> put(AssProp.SHEAR_Y, n ?: 0.0)
             "fe" -> put(AssProp.ENCODING, n ?: own.encoding.toDouble())
             "p" -> drawing = n?.toInt()?.coerceAtLeast(0) ?: 0
-            "t" -> AssLine.change(t)?.tags?.forEach { x -> for (p in AssProp.of(x.name)) under[p.ordinal] = true }
+            "t" -> AssLine.change(t)?.tags?.let { l ->
+                val does = l.flatMapTo(LinkedHashSet()) { AssProp.of(it.name) }
+                if (does.isNotEmpty()) { on = on.filter { o -> goes.any { g -> g.any { it === o } } } + t; for (p in does) goes[p.ordinal] = goes[p.ordinal] + t }
+            }
             "r" -> reset(if (a == null) own else styles(a) ?: own)
         }
     }
@@ -248,6 +269,9 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         return l
     }
 
+    /** The same but for what stands before that letter itself. */
+    private fun before(place: Int, style: AssStyle, styles: (String) -> AssStyle?): Look = Look(style, styles).also { l -> each(place - 1) { _, t -> l.take(t) } }
+
     /** How it looks [ms] from the line's beginning, of the [length] ms it is there: the changes as far as they have come by then. */
     fun lookAt(place: Int, style: AssStyle, ms: Int, length: Int, styles: (String) -> AssStyle? = { null }): Look {
         val l = Look(style, styles)
@@ -313,7 +337,8 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
     fun bareOver(range: IntRange, style: AssStyle, styles: (String) -> AssStyle? = { null }): TagLine {
         val own = Look(style, styles)
         val props = AssProp.entries.toList()
-        return set(range.first, range.last + 1, props, back(own, props), style, styles)
+        // (nor do they go on to anything)
+        return with { map(range) { if (it.name == "t") emptyList() else listOf(it) } }.set(range.first, range.last + 1, props, back(own, props), style, styles, this)
     }
 
     /**
@@ -388,12 +413,11 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         for ((k, g) in at) { val p = place(k); t[p] = t[p].orEmpty() + g }
         return TagLine(now, t)
     }
-    /** What the tags before the letter [place], but for its own, have made of the letters that follow: as few tags as say it. */
+    /** What the tags before the letter [place], but for its own, have made of the letters that follow, and what they are on their way to: as few tags as say it. */
     fun said(place: Int, style: AssStyle, styles: (String) -> AssStyle? = { null }): List<AssTag> {
-        val l = Look(style, styles)
-        each(place - 1) { _, t -> l.take(t) }
+        val l = before(place, style, styles)
         val own = Look(style)
-        return back(l, AssProp.entries.filter { p -> if (p == AssProp.FONT) l.font != own.font else p != AssProp.ENCODING && kotlin.math.abs(l[p] - own[p]) > 1e-6 })
+        return stands(l, AssProp.entries.filter { p -> if (p == AssProp.FONT) l.font != own.font else p != AssProp.ENCODING && kotlin.math.abs(l[p] - own[p]) > 1e-6 }) + l.way(AssProp.entries)
     }
     /** Each tag as [f] makes it. */
     fun each(f: (AssTag) -> List<AssTag>): TagLine = with { map(0..plain.length, f) }
@@ -412,13 +436,16 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
 
     /**
      * [props] of the letters from [from] to [to] made what [tags] say, all of them alike, and nothing else changed: what of them
-     * was said among these letters goes, what comes after them looks as it did, and no tag is written that changes nothing.
+     * was said among these letters goes, what comes after them looks as it did, and no tag is written that changes nothing. A {\t} that
+     * is of these letters alone goes on from there; one that began before them, or goes on after them, is over for them.
+     * [was]: the line whose letters after them are to look as they did.
      */
-    fun set(from: Int, to: Int, props: List<AssProp>, tags: List<AssTag>, style: AssStyle, styles: (String) -> AssStyle? = { null }): TagLine {
+    fun set(from: Int, to: Int, props: List<AssProp>, tags: List<AssTag>, style: AssStyle, styles: (String) -> AssStyle? = { null }, was: TagLine = this): TagLine {
         val a = from.coerceIn(0, plain.length)
         val b = to.coerceIn(a, plain.length)
         if (a == b && plain.isNotEmpty()) return this
-        val after = if (b < plain.length) look(b, style, styles) else null
+        val after = if (b < plain.length) was.look(b, style, styles) else null
+        val now = look(a, style, styles)
         val range = a..(if (after == null) plain.length else b - 1)
         val mine = props.toSet()
         // what of a tag touches others as well (\r, \alpha, \bord) stays, and is answered at once
@@ -428,15 +455,29 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
                 when { does.isEmpty() || does.none { it in mine } -> listOf(t); mine.containsAll(does) -> emptyList(); else -> listOf(t) + tags }
             }
         }
-        val wanted = Look(style, styles).also { l -> line.each(a) { _, t -> l.take(t) }; tags.forEach(l::take) }
-        if (!same(line.look(a, style, styles), wanted, props)) line = line.with { tags.forEach { append(a, it) } }
+        val own = line.groups(a).flatMap { it.tags.orEmpty() }.filter { t -> t.name == "t" && props.any { now.changes(it, t) } }
+        if (own.isNotEmpty() && own.none { t -> after != null && props.any { after.changes(it, t) } }) line = line.before(a, own[0], props, tags, style, styles)
+        else {
+            val wanted = Look(style, styles).also { l -> line.each(a) { _, t -> l.take(t) }; tags.forEach(l::take) }
+            if (!same(line.look(a, style, styles), wanted, props)) line = line.with { tags.forEach { append(a, it) } }
+        }
         for (k in line.at.keys.toList()) if (k in range) line = line.tidy(k, props, style, styles)
         if (after != null) {
-            if (!same(line.look(b, style, styles), after, props)) line = line.with { prepend(b, back(after, props)) }
+            if (!same(line.look(b, style, styles), after, props)) line = line.with { prepend(b, back(was.before(b, style, styles), props)) }
             // (and what was said there to end what is no more)
             if (b in line.at) line = line.tidy(b, props, style, styles)
         }
         return line
+    }
+
+    /** [tags] said just before the {\t} [t] at [place], unless what they say is so by then. */
+    private fun before(place: Int, t: AssTag, props: List<AssProp>, tags: List<AssTag>, style: AssStyle, styles: (String) -> AssStyle?): TagLine {
+        val by = Look(style, styles); val wanted = Look(style, styles)
+        var there = false
+        each(place) { _, x -> if (x === t) there = true; if (!there) { by.take(x); wanted.take(x) } }
+        tags.forEach(wanted::take)
+        if (same(by, wanted, props)) return this
+        return with { this[place] = this[place]!!.map { g -> g.tags?.indexOfFirst { it === t }?.takeIf { it >= 0 }?.let { k -> Group(g.tags.take(k) + tags + g.tags.drop(k)) } ?: g } }
     }
 
     /** At [place], tags of [props] that leave them as they are without them go (what a wider tag was answered with, when that said the same). */
@@ -452,7 +493,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         return line
     }
 
-    private fun same(a: Look, b: Look, props: List<AssProp>): Boolean = props.all { if (it == AssProp.FONT) a.font == b.font else kotlin.math.abs(a[it] - b[it]) < 1e-6 && a.changes(it) == b.changes(it) }
+    private fun same(a: Look, b: Look, props: List<AssProp>): Boolean = props.all { if (it == AssProp.FONT) a.font == b.font else kotlin.math.abs(a[it] - b[it]) < 1e-6 } && props.all { a.changes(it) == b.changes(it) && (!a.changes(it) || a.way(listOf(it)) == b.way(listOf(it))) }
 
     /** A {\t} of the line and where it is written: before the letter [place], in the group [group] there, the tag [k] of it. */
     class Change(val place: Int, val group: Int, val k: Int, val what: AssChange)
@@ -473,14 +514,16 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         var line = if (was != null) swap(was.place, was.group, was.k, tag) else if (tag == null) this else with { append(a, tag) }
         if (after != null) {
             val moved = line.look(b, style, styles)
-            props.filter { moved.changes(it) && !after.changes(it) }.let { p -> if (p.isNotEmpty()) line = line.with { prepend(b, back(after, p)) } }
+            val had = was?.what?.tags.orEmpty().flatMap { AssProp.of(it.name) }
+            props.filter { it !in had && !same(moved, after, listOf(it)) }.let { p -> if (p.isNotEmpty()) line = line.with { prepend(b, back(before(b, style, styles), p)) } }
             if (b in line.at) line = line.tidy(b, props, style, styles)
         }
         return line
     }
 
-    /** The tags that make [props] what they are in [l]. */
-    private fun back(l: Look, props: List<AssProp>): List<AssTag> {
+    /** The tags that make [props] what they are in [l], and take them where they are on their way to. */
+    private fun back(l: Look, props: List<AssProp>): List<AssTag> = stands(l, props) + l.way(props)
+    private fun stands(l: Look, props: List<AssProp>): List<AssTag> {
         val left = props.toMutableList()
         val out = ArrayList<AssTag>()
         if (left.containsAll(AssProp.BORDER) && l[AssProp.BORDER_X] == l[AssProp.BORDER_Y]) { out.add(tag("bord", l[AssProp.BORDER_X])); left.removeAll(AssProp.BORDER) }

@@ -92,7 +92,7 @@ import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 /** The tools of the tags, each a small page of one panel. */
 internal enum class TagPage(val title: String) {
     ALL("الوسوم"), FONT("الخط"), FONTS("اختيار الخط"), COLORS("الألوان"), EDGES("الحد والظل"), PLACE("الموضع"), TURN("الدوران"), FADE("التلاشي"), CLIP("الاقتصاص"),
-    CHANGE("التحوّل"), KARAOKE("كاريوكي"), LINE("الطبقة والهوامش"), RAW("نص الوسوم");
+    CHANGE("التحوّل"), KARAOKE("كاريوكي"), LINE("خصائص السطر"), RAW("نص الوسوم");
 
     companion object {
         /** The tool a tag is set with. */
@@ -356,7 +356,7 @@ private val TOOLS: List<List<Triple<ImageVector, String, Any?>>> = listOf(
     listOf(Triple(AppIcons.Bold, "عريض", AssProp.BOLD), Triple(AppIcons.Italic, "مائل", AssProp.ITALIC), Triple(AppIcons.Underline, "تسطير", AssProp.UNDERLINE), Triple(AppIcons.Strikeout, "يتوسطه خط", AssProp.STRIKEOUT)),
     listOf(Triple(AppIcons.Font, "الخط", TagPage.FONT), Triple(AppIcons.Palette, "الألوان", TagPage.COLORS), Triple(AppIcons.Edges, "الحد والظل", TagPage.EDGES), Triple(AppIcons.Place, "الموضع", TagPage.PLACE)),
     listOf(Triple(AppIcons.Turn, "الدوران", TagPage.TURN), Triple(AppIcons.Fade, "التلاشي", TagPage.FADE), Triple(AppIcons.Clip, "الاقتصاص", TagPage.CLIP), Triple(AppIcons.Change, "التحوّل", TagPage.CHANGE)),
-    listOf(Triple(AppIcons.Mic, "كاريوكي", TagPage.KARAOKE), Triple(AppIcons.Layers, "الطبقة والهوامش", TagPage.LINE), Triple(AppIcons.Braces, "نص الوسوم", TagPage.RAW), Triple(AppIcons.NoTags, "إزالة الوسوم", null))
+    listOf(Triple(AppIcons.Mic, "كاريوكي", TagPage.KARAOKE), Triple(AppIcons.Layers, "خصائص السطر", TagPage.LINE), Triple(AppIcons.Braces, "نص الوسوم", TagPage.RAW), Triple(AppIcons.NoTags, "إزالة الوسوم", null))
 )
 
 /** A tool of the tags: its icon over its name; [on]: what is set at a touch is set; [marked]: something of it is in the line. */

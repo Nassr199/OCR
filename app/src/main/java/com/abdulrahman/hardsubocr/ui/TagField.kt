@@ -287,7 +287,7 @@ private fun TagChip(panel: TagPanel, t: AssTag, onRemove: () -> Unit) {
             else Icon(said.icon, null, Modifier.size(15.dp), tint = scheme.primary)
             Spacer(Modifier.width(6.dp))
             Label(said.title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-            if (said.value != null) { Spacer(Modifier.width(5.dp)); Text(said.value, fontSize = 12.5.sp, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
+            if (said.value != null) { Spacer(Modifier.width(5.dp)); Text(said.value, fontSize = 12.5.sp, lineHeight = 20.sp, color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false) }
         }
         Box(Modifier.size(30.dp, 32.dp).tapped("حذف ${said.title}", 16.dp) { onRemove() }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, null, Modifier.size(14.dp), tint = scheme.onSurfaceVariant) }
     }

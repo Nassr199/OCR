@@ -90,7 +90,7 @@ internal fun FontRow(name: String?, fonts: FontShelf, to: Any?, onOpen: () -> Un
             if (!there) { Icon(Icons.Filled.Warning, null, Modifier.size(16.dp), tint = Amber.ink); Spacer(Modifier.width(4.dp)) }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant.copy(alpha = 0.7f))
         }
-        if (!there) { Spacer(Modifier.height(6.dp)); ToolNote("هذا الخط غير موجود على الهاتف، فيُعرض النص هنا بخط بديل. أضف ملفه لتراه كما هو.", warns = true) }
+        if (!there) { Spacer(Modifier.height(6.dp)); ToolNote("هذا الخط غير موجود على الهاتف، فيُعرض النص هنا بخط بديل قد يختلف حجمه. أضف ملفه لتراه كما هو.", warns = true) }
     }
 }
 

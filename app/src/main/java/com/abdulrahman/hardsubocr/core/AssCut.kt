@@ -56,11 +56,10 @@ object AssCut {
         val over = WHOLE.toSet()
         val whole = ArrayList<AssTag>()
         for (p in l.places) for (g in l.groups(p)) g.tags?.filterTo(whole) { it.name in over || it.name == "fade" && it.args.size == 7 }
-        val changes = l.changes().filter { it.place < b }.flatMap { c -> later(AssLine.written(c.what), by, long) }
         x = x.without("fad"); y = y.without("fad", "fade", *WHOLE)
         val inside = whole.filter { w -> (0 until a).none { p -> x.groups(p).any { g -> g.tags?.any { it.name == w.name } == true } } }
         x = x.begun(inside.flatMap { later(it, 0, long) })
-        y = y.begun(whole.flatMap { later(it, by, long) } + l.said(b, style, styles) + changes)
+        y = y.begun((whole + l.said(b, style, styles)).flatMap { later(it, by, long) })
         if (fade != null) { if (fade.first > 0) x = AssLine.faded(x, fade.first, 0); if (fade.second > 0) y = AssLine.faded(y, 0, fade.second) }
         if (kind != null) {
             val times = AssKaraoke.times(parts)
@@ -88,7 +87,7 @@ object AssCut {
         val x = la.each { later(it, 0, (a.endMs - a.startMs).toInt()) }.without("fad")
         var y = lb.each { later(it, -by, (b.endMs - b.startMs).toInt()) }.without("fad", "fade", *WHOLE)
         // the second looks as it did, whatever the first has left open, and whatever style it is in
-        val left = x.said(x.plain.length + 1, sa, styles).isNotEmpty() || x.changes().isNotEmpty()
+        val left = x.said(x.plain.length + 1, sa, styles).isNotEmpty()
         val other = sb.name != sa.name
         if (AssKaraoke.kind(lb) != null) (by / 10 - AssKaraoke.parts(la).sumOf { it.cs }).let { gap -> if (gap > 0) y = y.begun(listOf(AssTag("k", "$gap"))) }
         if (left || other) y = y.begun(listOf(AssTag("r", if (other) sb.name else "")))
