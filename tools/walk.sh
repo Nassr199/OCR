@@ -14,8 +14,7 @@ say() { echo "$(date -u +%H:%M:%S) $*" | tee -a walk/walk.txt >&2; }
 gone() {
   say "the emulator is gone"
   [ -f walk/dmesg.txt ] && exit 1
-  { sudo dmesg | tail -30; echo; free -m; echo; pgrep -af "qemu|emulator" | cut -c1-200; echo; sudo journalctl --no-pager --since "4 min ago" 2>/dev/null | grep -viE "apparmor|audit|CRON|sudo" | tail -80; } > walk/dmesg.txt 2>&1
-  for f in $(sudo find /tmp "$HOME/.android" /var/crash -name "*.dmp" -newer walk/walk.begin 2>/dev/null | head -2); do sudo cat "$f" | gzip > "walk/$(basename "$f").gz"; done
+  bash tools/gone.sh walk/dmesg.txt
   exit 1
 }
 : > walk/walk.begin

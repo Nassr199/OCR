@@ -217,6 +217,39 @@ class ScriptOnDeviceTest {
         if (close) { main { vm.tags.shut() }; Thread.sleep(3_500) }
     }
 
+    /**
+     * The colours' tool again and again, dark and light, a colour and white: an emulator's own program came to its end more than once as
+     * the released app showed it (tools/walk.sh). Each step is told as it begins, so that the last one told is the one it ended in.
+     * (By itself: «[ass] [colours]».)
+     */
+    @Test fun colours() {
+        asked()
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("alone") == "1")
+        val film = File(inst.targetContext.filesDir, "talk.mp4")
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(4_000)
+            val a = act
+            main { vm = ViewModelProvider(a)[MainViewModel::class.java]; vm.closeSetup(); vm.setBackgroundCardForTest(true); vm.editor.previewForTest("الحلقة 12", talk, emptyList(), null); vm.editor.convertTo(SubFormat.ASSA) }
+            wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
+            fun step(name: String, light: Boolean, text: String, part: String = "الألوان") {
+                inst.sendStatus(0, android.os.Bundle().apply { putString("stream", "\n$name") }); say(name)
+                main { Appearance.mode = if (light) ThemeMode.LIGHT else ThemeMode.DARK; vm.editor.setText(3, text) }; Thread.sleep(3_000)
+                main { vm.editor.selected = 3 }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم")
+                tap(part); still("رجوع"); Thread.sleep(6_000)
+                main { vm.tags.shut() }; Thread.sleep(5_000)
+            }
+            val white = "هل رأيت إلى أين ذهب؟"; val amber = "هل رأيت {\\c&H4DC9FF&}إلى أين{\\c} ذهب؟"
+            for (n in 0..1) {
+                if (n == 1) { main { vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4") }; wait(60_000) { vm.editor.playheadMs != null } }
+                val on = if (n == 0) "no film" else "a film"
+                step("$on, dark, a colour", false, amber); step("$on, dark, white", false, white); step("$on, light, a colour", true, amber); step("$on, light, white", true, white)
+                step("$on, light, the edges", true, white, "الحد والظل"); step("$on, light, white again", true, white)
+            }
+            main { Appearance.mode = ThemeMode.SYSTEM }
+            say("✓ the colours, twelve times")
+        }
+    }
+
     @Test fun looks() {
         asked()
         val film = File(inst.targetContext.filesDir, "talk.mp4")
