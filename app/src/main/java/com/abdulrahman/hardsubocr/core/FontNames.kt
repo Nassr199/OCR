@@ -100,7 +100,7 @@ object AssFonts {
         for (l in footer.lineSequence()) {
             val t = l.trim()
             when {
-                t.startsWith('[') && t.endsWith(']') && t.length < 40 -> { end(); here = t.equals("[Fonts]", true) }
+                heading(t) -> { end(); here = t.equals("[Fonts]", true) }
                 !here -> {}
                 t.startsWith("fontname:", true) -> { end(); name = t.substring(9).trim() }
                 name != null -> text.append(t)
@@ -109,6 +109,9 @@ object AssFonts {
         end()
         return out
     }
+
+    /** A section begins. (A line of a font may be between such brackets as well: it has no small letters and no spaces.) */
+    private fun heading(t: String) = t.startsWith('[') && t.endsWith(']') && t.length in 3..39 && (t.any { it > '`' || it == ' ' } || t == "[FONTS]" || t == "[GRAPHICS]" || t == "[EVENTS]")
 
     private fun decode(s: CharSequence): ByteArray? {
         if (s.isEmpty() || s.length % 4 == 1) return null
@@ -137,7 +140,7 @@ object AssFonts {
         fun end() { if (one.isNotEmpty()) { if (read("[Fonts]\n$one").none { gone(it.name, it.data) }) fonts.append(one.trimEnd('\n')).append('\n'); one.setLength(0) } }
         for (l in footer.orEmpty().lineSequence()) {
             val t = l.trim()
-            if (t.startsWith('[') && t.endsWith(']') && t.length < 40) {
+            if (heading(t)) {
                 end()
                 if (t.equals("[Fonts]", true)) { there = true; continue }
                 if (there == true) there = false

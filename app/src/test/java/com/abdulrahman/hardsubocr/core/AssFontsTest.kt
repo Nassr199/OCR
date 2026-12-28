@@ -24,6 +24,15 @@ class AssFontsTest {
         }
     }
 
+    @Test fun `a line of a font that looks like a section's name is a line of the font`() {
+        val data = byteArrayOf(0xE8.toByte(), 0, 0x3C)
+        val f = AssFonts.with("[Graphics]\nfilename: x.png\n!!!!", listOf("a.otf" to data), none)!!
+        assertTrue(f, f.endsWith("\nfontname: a.otf\n[!!]")); assertArrayEquals(data, AssFonts.read(f).single().data)
+        val g = AssFonts.with(f, listOf("b.otf" to data), none)
+        assertEquals(listOf("a.otf", "b.otf"), AssFonts.read(g).map { it.name }); assertArrayEquals(data, AssFonts.read(g)[0].data)
+        assertEquals("[Graphics]\nfilename: x.png\n!!!!", AssFonts.with(g, emptyList()) { _, _ -> true })
+    }
+
     @Test fun `one more, one anew, one less, and the rest as it is`() {
         val r = Random(6)
         fun font() = ByteArray(300).also(r::nextBytes)

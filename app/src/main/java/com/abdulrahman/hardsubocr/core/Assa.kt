@@ -266,7 +266,8 @@ object Assa {
                             layer = layer,
                             isComment = trimmedLine.startsWith("comment:", true)
                         )
-                        out.add(SubEntry(s, e, normalizeNewLines(text), info))
+                        // (3.0.59: a soft break is a space to a player unless the script says otherwise, and stays what it is; Subtitle Edit makes it a hard one)
+                        out.add(SubEntry(s, e, text.replace("\\N", NL), info))
                     } catch (ex: RuntimeException) {
                         errorCount++
                         if (errorChars < 2000) errorChars += line.length + 40

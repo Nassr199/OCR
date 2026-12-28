@@ -1149,7 +1149,7 @@ class ScreenShots {
     /** The same subtitle as a script, in styles of its own, over the film; [text]: of the open line. */
     private fun assShot(
         name: String, select: Int? = 283, text: String? = null, film: Boolean = true, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
-        set: (SubtitleEditor) -> Unit = {}, act: (MainViewModel) -> Unit = {}
+        first: (MainViewModel) -> Unit = {}, set: (SubtitleEditor) -> Unit = {}, act: (MainViewModel) -> Unit = {}
     ) {
         lateinit var vm: MainViewModel
         AssScreen.atOnce = true
@@ -1159,6 +1159,7 @@ class ScreenShots {
         try {
             shot(name, Tab.EDITOR, look = look, setup = { v ->
                 vm = v
+                first(v)
                 v.framesForTest = SceneFrames()
                 v.s.heldFilmTold = 99
                 v.editor.previewForTest("الحلقة 12", filmLines, emptyList(), null)
@@ -1242,22 +1243,22 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_181_format() = shot("phone_181_format", Tab.EDITOR, setup = { openEditor(it, null) }) { rule.onNodeWithContentDescription("صيغة الترجمة: SRT").performClick(); waits(1_200) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_182_ass_list() = assShot("phone_182_ass_list", select = null) { openMenu() }
 
-    /** A font brought to the app from a file, which the script takes along. */
-    private fun fontOfHisOwn(): String {
+    /** A font brought to the app from a file, which the script takes along; into the folder of the view model's own Application (that of the first test). */
+    private fun fontOfHisOwn(vm: MainViewModel): String {
         val all = File(System.getenv("HSOCR_PHONE_FONTS") ?: "/usr/share/fonts").walkTopDown().toList()
         val from = all.firstOrNull { it.name.startsWith("NotoNaskhArabic-") && it.name.endsWith("Bold.ttf") } ?: all.first { it.name == "DejaVuSans.ttf" }
-        val to = File(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().filesDir, "fonts").apply { mkdirs() }
+        val to = File(vm.getApplication<android.app.Application>().filesDir, "fonts").apply { mkdirs() }
         from.copyTo(File(to, from.name), true)
         com.abdulrahman.hardsubocr.data.FontShelf.phones = emptyList()
         return com.abdulrahman.hardsubocr.core.FontNames.of(from.path).first().family
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_184_font_attached() {
-        var family = ""
-        assShot("phone_184_font_attached", select = null, set = { ed -> family = fontOfHisOwn(); ed.editStyle("أغنية", ed.styles.first { it.name == "أغنية" }.copy(font = family)) }) { vm ->
+        var family = ""; var folder: File? = null
+        try { assShot("phone_184_font_attached", select = null, first = { family = fontOfHisOwn(it); folder = File(it.getApplication<android.app.Application>().filesDir, "fonts") }, set = { ed -> ed.editStyle("أغنية", ed.styles.first { it.name == "أغنية" }.copy(font = family)) }) { vm ->
             stylesOpen("أغنية"); rule.runOnUiThread { vm.attachFont(family, true) }
             for (k in 0 until 200) { rule.runOnUiThread { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }; rule.mainClock.advanceTimeBy(60); Thread.sleep(20); if (vm.fonts.inside.isNotEmpty() && k > 40) break }
             check(vm.fonts.inside.isNotEmpty()); rule.mainClock.advanceTimeBy(900)
-        }
+        } } finally { folder?.listFiles()?.forEach { it.delete() } }
     }
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_68_script_tools() = assShot("land_68_script_tools", text = tagged) { openMenu() }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_75_script_tools() = assShot("tablet_75_script_tools", text = tagged)

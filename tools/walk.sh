@@ -10,10 +10,25 @@ mkdir -p walk
 ADB=$(command -v adb); adb() { timeout 120 "$ADB" "$@"; }
 say() { echo "$(date -u +%H:%M:%S) $*" | tee -a walk/walk.txt >&2; }
 
+# the emulator's own end, for whoever reads the run: what the machine had left, who stopped it, and what it wrote of itself
+gone() {
+  say "the emulator is gone"
+  [ -f walk/dmesg.txt ] && exit 1
+  { sudo dmesg | tail -30; echo; free -m; echo; pgrep -af "qemu|emulator" | cut -c1-200; echo; sudo journalctl --no-pager --since "4 min ago" 2>/dev/null | grep -viE "apparmor|audit|CRON|sudo" | tail -80; } > walk/dmesg.txt 2>&1
+  for f in $(sudo find /tmp "$HOME/.android" /var/crash -name "*.dmp" -newer walk/walk.begin 2>/dev/null | head -2); do sudo cat "$f" | gzip > "walk/$(basename "$f").gz"; done
+  exit 1
+}
+: > walk/walk.begin
+# every two seconds what the emulator's program holds on this machine and what the machine has left, MB; and what the app holds in the emulator
+( while sleep 2; do echo "$(date -u +%H:%M:%S) $(ps -eo rss=,args= | grep -a "[q]emu-system" | awk '{s+=$1} END {printf "%d", s/1024}') $(free -m | awk '/^Mem/ {m=$7} /^Swap/ {print m, $3}') $(timeout 5 "$ADB" shell "grep -h -E 'VmRSS|RssAnon' /proc/\$(pidof $P)/status 2>/dev/null; grep -h -E 'MemAvailable' /proc/meminfo" 2>/dev/null | awk '{printf "%d ", $2/1024}')"; done > walk/mem.txt ) &
+MEM=$!; trap 'kill $MEM 2>/dev/null' EXIT
+# how many frames the app draws in five seconds in which nothing is touched
+still() { adb shell dumpsys gfxinfo $P reset > /dev/null 2>&1; sleep 5; say "$1: $(adb shell dumpsys gfxinfo $P 2>/dev/null | grep -a -m1 'Total frames rendered' | tr -d '\r') in five seconds in which nothing is touched"; }
+
 screen() { # the words on the screen, another program's «isn't responding» put away first (the emulator is slow)
   local k p
   for k in 1 2 3 4 5 6 7 8; do
-    [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { say "the emulator is gone"; sudo dmesg | tail -30 > walk/dmesg.txt 2>&1; exit 1; }
+    [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || gone
     adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /data/local/tmp/u.say 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
     # (an emulator that has just begun may give nothing for a while)
     [ -s u.xml ] && grep -q "<node" u.xml || { say "nothing was read of the screen: $(adb shell cat /data/local/tmp/u.say | tr -d '\r' | head -1 | cut -c1-90)"; sleep 5; continue; }
@@ -100,8 +115,10 @@ find "=عرض وتعديل" 8; shot 14_editor
 tap "صيغة الترجمة" 4; shot 14a_formats
 if tap "Advanced Sub Station Alpha" 6; then
   back() { adb shell input keyevent 4; sleep "${1:-3}"; }
-  tap "هل رأيت" 9; shot 14b_line
-  tap "=الوسوم" 6; shot 14c_tags; tap "=الألوان" 6; shot 14d_colors; back; back 4
+  tap "هل رأيت" 9; shot 14b_line; still "a line of a script open"
+  tap "=الوسوم" 6; shot 14c_tags; still "its tags open"; tap "=الألوان" 6; shot 14d_colors; still "their colours"; back; back 4
+  # (and once more: an emulator ended here twice)
+  for k in 1 2 3; do tap "=الوسوم" 5; tap "=الألوان" 5; back; back 4; say "the colours open and shut, $k"; done
   tap "الأدوات" 5; tap "=الأنماط" 9; shot 14e_styles; tap "Arial" 9; shot 14f_style
   # (out of the style, out of the styles, and the menu they were opened from)
   back 5; back 6; back 6
