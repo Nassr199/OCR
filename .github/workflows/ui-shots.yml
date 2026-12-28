@@ -51,7 +51,7 @@ jobs:
           set -o pipefail
           export LD_LIBRARY_PATH="$PWD/native/rust/target/release:/tmp/ass" FONTCONFIG_FILE=/tmp/ass/fonts.conf HSOCR_PHONE_FONTS=/tmp/phone
           export HSOCR_SIZES=1
-          ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" 2>&1 | tee shots.log
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" --tests "com.abdulrahman.hardsubocr.data.*" 2>&1 | tee shots.log
 
       - name: Publish (branch ui-shots-results)
         if: always()

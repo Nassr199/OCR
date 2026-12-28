@@ -80,6 +80,7 @@ internal fun assColor(c: Int): Color = Color(AssColor.toArgb(c))
 
 /** The squares behind what can be seen through. */
 internal fun DrawScope.squares(at: Rect, side: Float) {
+    if (side < 0.5f || at.isEmpty) return
     drawRect(Color.White, at.topLeft, at.size)
     var y = at.top; var j = 0
     while (y < at.bottom) {
@@ -106,6 +107,7 @@ internal fun DrawScope.drop(c: Int, at: Offset, r: Float, ring: Color) {
 /** The four colours of the text side by side, the one that is set marked. */
 @Composable
 internal fun ColorTabs(names: List<String>, colors: List<Int?>, at: Int, onPick: (Int) -> Unit) {
+    if (!ColorParts.on(1)) return
     val scheme = MaterialTheme.colorScheme
     val ink = LocalContentColor.current
     val labels = rememberLabels(names, 12.sp, FontWeight.Bold)
@@ -188,6 +190,7 @@ internal fun ColorPicker(color: Int, used: List<Int>, onHold: () -> Unit, onColo
                 Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "التشبع والسطوع" }.clip(androidx.compose.foundation.shape.RoundedCornerShape(round))
                     .slides { x, y -> hsv.s = x; hsv.v = 1f - y }
                     .drawBehind {
+                        if (!ColorParts.on(2)) return@drawBehind
                         drawRect(Color.hsv(hsv.h.coerceIn(0f, 360f), 1f, 1f))
                         drawRect(Brush.horizontalGradient(listOf(Color.White, Color.White.copy(alpha = 0f))))
                         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
@@ -202,13 +205,14 @@ internal fun ColorPicker(color: Int, used: List<Int>, onHold: () -> Unit, onColo
                     .slides { _, y -> hsv.h = y * 360f }
                     .drawWithCache {
                         val b = Brush.verticalGradient((0..6).map { Color.hsv((it * 60f).coerceAtMost(359.9f), 1f, 1f) })
-                        onDrawBehind { drawRect(b); val r = 10.dp.toPx(); thumb(Offset(size.width / 2f, (hsv.h / 360f * size.height).coerceIn(r + 2, size.height - r - 2)), r, Color.hsv(hsv.h.coerceIn(0f, 359.9f), 1f, 1f)) }
+                        onDrawBehind { if (!ColorParts.on(4)) return@onDrawBehind; drawRect(b); val r = 10.dp.toPx(); thumb(Offset(size.width / 2f, (hsv.h / 360f * size.height).coerceIn(r + 2, size.height - r - 2)), r, Color.hsv(hsv.h.coerceIn(0f, 359.9f), 1f, 1f)) }
                     }
             )
             Box(
                 Modifier.width(26.dp).fillMaxHeight().semantics { contentDescription = "الشفافية" }.clip(androidx.compose.foundation.shape.RoundedCornerShape(13.dp))
                     .slides { _, y -> hsv.a = 1f - y }
                     .drawBehind {
+                        if (!ColorParts.on(8)) return@drawBehind
                         val c = assColor(AssColor.withAlpha(hsv.color(), 0))
                         squares(Rect(Offset.Zero, size), size.width / 4f)
                         drawRect(Brush.verticalGradient(listOf(c, c.copy(alpha = 0f))))
@@ -219,7 +223,7 @@ internal fun ColorPicker(color: Int, used: List<Int>, onHold: () -> Unit, onColo
             )
         }
     }
-    Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (ColorParts.on(16)) Row(Modifier.fillMaxWidth().height(38.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (film != null) {
             val lit by animateFloatAsState(if (film.on) 1f else 0f, Motion.quick(), label = "dropper")
             Row(
@@ -242,7 +246,7 @@ internal fun ColorPicker(color: Int, used: List<Int>, onHold: () -> Unit, onColo
             drawRect(assColor(color)); drawRoundRect(edge, cornerRadius = CornerRadius(9.dp.toPx()), style = Stroke(1.dp.toPx()))
         })
     }
-    if (used.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (used.isNotEmpty() && ColorParts.on(32)) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (c in used) Box(
             Modifier.size(34.dp).tapped("لون \u2066#${AssColor.hex(c)}\u2069", 17.dp) { holds(); act(c) }
                 .drawBehind { drop(c, center, 12.dp.toPx(), ink.copy(alpha = 0.3f)); if (c == color) drawCircle(scheme.primary, 15.dp.toPx(), center, style = Stroke(1.8.dp.toPx())) }
@@ -283,3 +287,6 @@ private fun HexField(color: Int, modifier: Modifier, onColor: (Int) -> Unit) {
         }
     )
 }
+
+/** (experiment) which parts of the tool are drawn */
+object ColorParts { @Volatile var only = 63; fun on(k: Int) = only and k != 0 }

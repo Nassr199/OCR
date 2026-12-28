@@ -239,12 +239,11 @@ class ScriptOnDeviceTest {
                 main { vm.tags.shut() }; Thread.sleep(5_000)
             }
             val white = "هل رأيت إلى أين ذهب؟"; val amber = "هل رأيت {\\c&H4DC9FF&}إلى أين{\\c} ذهب؟"
-            for (n in 0..1) {
-                if (n == 1) { main { vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4") }; wait(60_000) { vm.editor.playheadMs != null } }
-                val on = if (n == 0) "no film" else "a film"
-                step("$on, dark, a colour", false, amber); step("$on, dark, white", false, white); step("$on, light, a colour", true, amber); step("$on, light, white", true, white)
-                step("$on, light, the edges", true, white, "الحد والظل"); step("$on, light, white again", true, white)
-            }
+            val parts = listOf(0 to "nothing", 1 to "the tabs", 16 to "the row", 32 to "the used ones", 4 to "the hues", 2 to "the plane", 8 to "the alpha")
+            for (k in 1..2) for ((p, n) in parts) { com.abdulrahman.hardsubocr.ui.ColorParts.only = p; step("light, $k, only $n", true, amber) }
+            com.abdulrahman.hardsubocr.ui.ColorParts.only = 63 - 8; step("light, all but the alpha", true, amber); step("light, all but the alpha", true, amber)
+            com.abdulrahman.hardsubocr.ui.ColorParts.only = 63 - 2; step("light, all but the plane", true, amber); step("light, all but the plane", true, amber)
+            com.abdulrahman.hardsubocr.ui.ColorParts.only = 63; step("light, all", true, amber); step("light, all", true, white)
             main { Appearance.mode = ThemeMode.SYSTEM }
             say("✓ the colours, twelve times")
         }
