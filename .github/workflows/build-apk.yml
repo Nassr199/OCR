@@ -61,6 +61,10 @@ jobs:
       - name: Film reader (NDK build for all ABIs, 16 KB pages)
         run: bash native/film/build_android.sh
 
+      # 3.0.59: a script's lines drawn by the libass inside the player the app carries
+      - name: Subtitles as players draw them (NDK build for all ABIs, 16 KB pages)
+        run: bash native/ass/build_android.sh
+
       # 3.0.46: the local models' runtime (llama.cpp at a pinned commit + the app's reading engine). Kept in the
       # cache: built again only when its script, its sources or the NDK change
       - name: Cache the local models runtime

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -301,17 +303,29 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
             drawPath(shape, Color.Black.copy(alpha = 0.30f * seen), style = Stroke(3.dp.toPx()))
             clipPath(shape) {
                 drawRect(Color(0xFF11151A).copy(alpha = seen), box.topLeft, box.size)
-                withTransform({ scale(0.35f + 0.65f * z, 1f, Offset(x, 0f)) }) {
-                    val each = (film.height * 16f / 9f).coerceAtLeast(1f)
-                    withTransform({ translate(left = film.left) }) { frames(hand, emptyList(), Rect(0f, film.top, film.width, film.bottom), seen, (film.width / each).roundToInt().coerceIn(4, 24)) }
+                val deep = hand.deep()
+                val flat = seen * (1f - deep)
+                val inside = Rect(0f, film.top, film.width, film.bottom)
+                if (flat > 0f) {
+                    withTransform({ scale(0.35f + 0.65f * z, 1f, Offset(x, 0f)) }) {
+                        val each = (film.height * 16f / 9f).coerceAtLeast(1f)
+                        withTransform({ translate(left = film.left) }) { frames(hand, emptyList(), inside, flat, (film.width / each).roundToInt().coerceIn(4, 24)) }
+                    }
+                    withTransform({ translate(left = film.left) }) { ruler(hand, inside, flat, marks, measurer, times) }
                 }
-                withTransform({ translate(left = film.left) }) { ruler(hand, Rect(0f, film.top, film.width, film.bottom), seen, marks, measurer, times) }
+                if (deep > 0f) withTransform({ translate(left = film.left) }) { cells(hand, inside, seen * deep, measurer, times) }
                 drawRect(Color(0xFF0B0E12).copy(alpha = seen), Offset(box.left, film.bottom), Size(box.width, box.bottom - film.bottom))
                 val gap = 1.5.dp.toPx()
                 val from = hand.from
                 val span = hand.span.coerceAtLeast(1)
                 fun at(us: Long) = box.left + ((us - from).toDouble() / span * box.width).toFloat()
+                val small = times.copy(fontSize = if (tight) 9.sp else 10.sp)
                 for (l in told(from, from + span)) {
+                    // (among the frames themselves: where it begins and ends is seen against them)
+                    if (deep > 0f) for (us in longArrayOf(l.from, l.to)) if (us in from..from + span) {
+                        val c = if (l.now || l.open) lerp(scheme.primary, Color.White, 0.25f) else Color.White.copy(alpha = 0.6f)
+                        drawLine(c.copy(alpha = c.alpha * seen * deep), Offset(at(us), film.top), Offset(at(us), film.bottom), 1.6.dp.toPx())
+                    }
                     val a = at(l.from).coerceAtLeast(box.left - 12f)
                     val b = at(l.to).coerceAtMost(box.right + 12f)
                     val block = Rect(a, film.bottom + gap, maxOf(b, a + 3f), box.bottom - gap)
@@ -320,8 +334,17 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
                     drawRoundRect(fill.copy(alpha = fill.alpha * seen), block.topLeft, block.size, round)
                     if (l.open && !l.now) drawRoundRect(scheme.primary.copy(alpha = seen), block.topLeft, block.size, round, style = Stroke(1.2.dp.toPx()))
                     val pad = 5.dp.toPx()
-                    val left = maxOf(block.left, box.left) + pad
-                    val right = minOf(block.right, box.right) - pad
+                    var left = maxOf(block.left, box.left) + pad
+                    var right = minOf(block.right, box.right) - pad
+                    // deeper than the frames, when it begins and when it ends stand at its ends
+                    if (deep > 0.5f) for (begins in listOf(true, false)) {
+                        val us = if (begins) l.from else l.to
+                        if (us !in from..from + span) continue
+                        val t = measurer.measure(toMs(us), small, maxLines = 1, softWrap = false)
+                        if (right - left < t.size.width + pad) continue
+                        drawText(t, if (l.now) scheme.onPrimary else Color.White, Offset(if (begins) left else right - t.size.width, block.center.y - t.size.height / 2f), alpha = seen * (deep - 0.5f) * 2f)
+                        if (begins) left += t.size.width + 2 * pad else right -= t.size.width + 2 * pad
+                    }
                     if (right - left > 10.dp.toPx()) {
                         val t = measurer.measure(l.words, words, maxLines = 1, softWrap = false)
                         val rtl = t.getParagraphDirection(0) == ResolvedTextDirection.Rtl
@@ -339,6 +362,125 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
         }
     })
 }
+
+/** A time as the rulers have it: the seconds of its minute, to the thousandth. */
+private fun toMs(us: Long): String { val ms = (us + 500) / 1000; return "%02d.%03d".format(java.util.Locale.US, ms / 1000 % 60, ms % 1000) }
+
+/**
+ * Deeper than the frames: each of them as wide as it is long, from the time it comes on, which is told at its beginning; under them a
+ * ruler of hundredths, and of thousandths as they grow apart.
+ */
+private fun DrawScope.cells(hand: TimeHand, box: Rect, alpha: Float, measurer: androidx.compose.ui.text.TextMeasurer, style: TextStyle) {
+    if (box.height < 4f || box.width < 4f) return
+    val from = hand.from; val span = hand.span.coerceAtLeast(1); val f = hand.frame.coerceAtLeast(1)
+    fun x(us: Long) = ((us - from).toDouble() / span * box.width).toFloat()
+    /** How wide a thousandth is, dp. */
+    val ms = (box.width / (span / 1000.0)).toFloat() / density
+    val shots = hand.frames?.shots.orEmpty()
+    // (those that are here at their own times; those still to come, evenly beside them)
+    val starts = ArrayList<Pair<Long, ImageBitmap?>>()
+    for (s in shots) if (s.us > from - 2 * f && s.us <= from + span) starts.add(s.us to s.picture)
+    if (starts.isEmpty()) starts.add(from / f * f to null)
+    while (starts[0].first > from && starts.size < 400) starts.add(0, starts[0].first - f to null)
+    while (starts.last().first + f <= from + span && starts.size < 400) starts.add(starts.last().first + f to null)
+    val told = smoothstep(1.6f, 3.4f, ms)
+    for ((k, s) in starts.withIndex()) {
+        val a = x(s.first); val b = x(starts.getOrNull(k + 1)?.first?.takeIf { it - s.first < f * 8 / 5 } ?: (s.first + f))
+        if (b < 0f || a > box.width) continue
+        val p = s.second
+        if (p != null) clipRect(a, box.top, b, box.bottom) {
+            val wide = (box.height * p.width / p.height).coerceAtLeast(1f)
+            if (b - a <= wide) fitted(p, Rect(a, box.top, b, box.bottom), alpha)
+            // (longer than its picture is wide: the picture, and behind it the same one still)
+            else { var l = a; while (l < b) { fitted(p, Rect(l, box.top, l + wide, box.bottom), if (l == a) alpha else alpha * 0.34f); l += wide } }
+        }
+        // (clear over the pictures, faint among the ruler's figures)
+        val waist = box.bottom - 23.dp.toPx()
+        drawLine(Color.Black.copy(alpha = 0.5f * alpha), Offset(a, box.top), Offset(a, waist), 3.dp.toPx())
+        drawLine(Color.White.copy(alpha = 0.92f * alpha), Offset(a, box.top), Offset(a, waist), 1.2.dp.toPx())
+        drawLine(Color.White.copy(alpha = 0.26f * alpha), Offset(a, waist), Offset(a, box.bottom), 1.2.dp.toPx())
+    }
+    val deep = 24.dp.toPx()
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.74f * alpha)), box.bottom - deep, box.bottom), Offset(0f, box.bottom - deep), Size(box.width, deep))
+    // when each frame comes on, at its beginning; on a low strip the ruler's own figures give way to it
+    class Told(val text: TextLayoutResult, val x: Float)
+    val names = if (told <= 0f) emptyList() else starts.map { x(it.first) to it.first }.filter { it.first > -60.dp.toPx() && it.first < box.width }.map { (a, us) -> Told(measurer.measure(toMs(us), style, maxLines = 1, softWrap = false), a + 4.dp.toPx()) }
+    val lowly = box.height < 42.dp.toPx() && told > 0.5f
+    val low = box.bottom - 2.5.dp.toPx()
+    for (step in longArrayOf(1, 10, 100, 1000)) {
+        val gap = step * ms
+        val seen = smoothstep(2.4f, 4.2f, gap)
+        if (seen <= 0f) continue
+        val high = lerpF(4f, 9f, smoothstep(8f, 44f, gap)).dp.toPx()
+        val named = smoothstep(36f, 46f, gap)
+        var t = (from / 1000 + step - 1) / step * step
+        while (t * 1000 <= from + span) {
+            // (one that belongs to a longer step is drawn with it)
+            if (step == 1000L || t % (step * 10) != 0L) {
+                val at = x(t * 1000)
+                val mid = t / step % 5 == 0L && named < 1f
+                drawLine(Color.White.copy(alpha = 0.85f * alpha * seen), Offset(at, low), Offset(at, low - if (mid) high * 1.4f else high), 1.1.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+                if (named > 0f) {
+                    val m = measurer.measure(toMs(t * 1000), style, maxLines = 1, softWrap = false)
+                    val half = m.size.width / 2f + 3.dp.toPx()
+                    if (!lowly || names.none { it.x < at + half && it.x + it.text.size.width + 8.dp.toPx() > at - half }) drawText(m, topLeft = Offset(at - m.size.width / 2f, low - 9.5.dp.toPx() - m.size.height), alpha = alpha * named)
+                }
+            }
+            t += step
+        }
+    }
+    for (n in names) {
+        val at = Offset(n.x, box.top + 3.dp.toPx())
+        drawRoundRect(Color.Black.copy(alpha = 0.62f * alpha * told), at, Size(n.text.size.width + 8.dp.toPx(), n.text.size.height + 1.dp.toPx()), CornerRadius(5.dp.toPx()))
+        drawText(n.text, topLeft = at + Offset(4.dp.toPx(), 0.5.dp.toPx()), alpha = alpha * told)
+    }
+}
+
+/** How deep the finger is in the time, and how much deeper it may go, at the side of the picture it is not on: the higher the finger, the finer. */
+@Composable
+internal fun BoxScope.DepthOnPicture(hand: TimeHand) {
+    if (!hand.deepens) return
+    val scheme = MaterialTheme.colorScheme
+    val there by remember(hand) { derivedStateOf { hand.fine && hand.held } }
+    val a by animateFloatAsState(if (there) 1f else 0f, Motion.quick(), label = "depth")
+    if (a <= 0.004f) return
+    val left = remember(there) { hand.x() > hand.middle }
+    val at by animateFloatAsState(hand.depth.toFloat(), androidx.compose.animation.core.spring(0.9f, 700f), label = "depthAt")
+    val measurer = rememberTextMeasurer(8)
+    val style = TextStyle(color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = MaterialTheme.typography.labelLarge.fontFamily, textDirection = TextDirection.Content, fontFeatureSettings = "tnum")
+    val names = remember(style, measurer) { DEPTHS.map { measurer.measure(it, style, maxLines = 1, softWrap = false) } }
+    Spacer(
+        Modifier
+            .align(if (left) androidx.compose.ui.AbsoluteAlignment.CenterLeft else androidx.compose.ui.AbsoluteAlignment.CenterRight)
+            .padding(horizontal = 10.dp)
+            .size(64.dp, 96.dp)
+            .graphicsLayer { alpha = a; translationX = (1f - a) * (if (left) -10 else 10).dp.toPx() }
+            .semantics { text = AnnotatedString(DEPTHS[hand.depth]) }
+            .drawBehind {
+                val row = size.height / 3f
+                drawRoundRect(Color.Black.copy(alpha = 0.62f), cornerRadius = CornerRadius(16.dp.toPx()))
+                val g = 4.dp.toPx()
+                drawRoundRect(scheme.primary, Offset(g, row * (2f - at) + g), Size(size.width - 2 * g, row - 2 * g), CornerRadius(12.dp.toPx()))
+                for ((k, n) in names.withIndex()) {
+                    val on = (1f - kotlin.math.abs(at - k)).coerceIn(0f, 1f)
+                    drawText(n, lerp(Color.White.copy(alpha = 0.72f), scheme.onPrimary, on), Offset((size.width - n.size.width) / 2f, row * (2 - k) + (row - n.size.height) / 2f))
+                }
+            }
+    )
+}
+/** Under the time on the picture: how far it is from the line that is nearest, or, the first times, how to go deeper. */
+@Composable
+internal fun BesideOnPicture(hand: TimeHand, near: () -> String?, hint: Boolean) {
+    val told by rememberUpdatedState(near)
+    val said by remember(hand, hint) { derivedStateOf { if (!hand.deepens || !hand.fine) null else if (hand.depth > 0) told() else if (hint && hand.held) "اسحب إصبعك إلى أعلى لزيادة الدقة" else null } }
+    val now = said ?: return
+    Text(
+        now, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = TextStyle(textDirection = TextDirection.Rtl, fontFeatureSettings = "tnum", fontFamily = MaterialTheme.typography.labelLarge.fontFamily),
+        modifier = Modifier.background(Color.Black.copy(alpha = 0.66f), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 3.dp)
+    )
+}
+/** A step of the finger at each depth. */
+internal val DEPTHS = listOf("إطار", "\u20660.01\u2069 ث", "\u20660.001\u2069 ث")
 
 // ---------------------------------------------------------------------------- the clock
 
@@ -397,15 +539,16 @@ private class ClockFace(private val signs: List<TextLayoutResult>) {
 
 /** On the picture while it goes frame by frame: the time of the frame shown, and that it does. */
 @Composable
-internal fun BoxScope.TimeOnPicture(hand: TimeHand, top: Dp = 8.dp) {
+internal fun BoxScope.TimeOnPicture(hand: TimeHand, top: Dp = 8.dp, beside: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val there by remember(hand) { derivedStateOf { hand.fine || hand.open.value > 0f } }
     if (!there) return
+    Column(
+        Modifier.align(Alignment.TopCenter).padding(top = top).graphicsLayer { val a = few(hand.open.value); alpha = a; translationY = (a - 1f) * 8.dp.toPx() },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
     Row(
         Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = top)
-            .graphicsLayer { val a = few(hand.open.value); alpha = a; translationY = (a - 1f) * 8.dp.toPx() }
             .background(Color.Black.copy(alpha = 0.66f), RoundedCornerShape(50))
             .padding(start = 12.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -413,8 +556,10 @@ internal fun BoxScope.TimeOnPicture(hand: TimeHand, top: Dp = 8.dp) {
     ) {
         RunningClock({ hand.shown }, Color.White, 14.sp, fine = Color.White.copy(alpha = 0.78f))
         Text(
-            "إطار بإطار", color = scheme.onPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            if (hand.depth == 0) "إطار بإطار" else DEPTHS[hand.depth], color = scheme.onPrimary, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, style = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = TextDirection.Rtl),
             modifier = Modifier.background(scheme.primary, RoundedCornerShape(50)).padding(horizontal = 9.dp, vertical = 2.dp)
         )
+    }
+    beside?.invoke()
     }
 }

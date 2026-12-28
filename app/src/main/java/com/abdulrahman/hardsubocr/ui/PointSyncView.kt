@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -1207,7 +1208,8 @@ private fun PointSearchBar(query: String, onQuery: (String) -> Unit, placeholder
         } else null,
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        textStyle = fieldStyle()
     )
 }
 

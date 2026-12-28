@@ -11,6 +11,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.abdulrahman.hardsubocr.core.AssHead
+import com.abdulrahman.hardsubocr.core.AssStyle
+import com.abdulrahman.hardsubocr.core.AssTag
+import com.abdulrahman.hardsubocr.core.CueInfo
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.Rtl
 import com.abdulrahman.hardsubocr.core.SeEncoding
@@ -19,6 +23,7 @@ import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SubFormats
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.TextEnc
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.FolderRef
@@ -76,10 +81,36 @@ enum class EncHow(val title: String) {
 class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope, private val settings: Settings) {
     var open by mutableStateOf(false); private set
     var name by mutableStateOf(""); private set
-    /** 3.0.36: the subtitle's format, and what the format keeps beyond its lines (an ASSA script's header, a WebVTT file's STYLE). */
+    /** 3.0.36: the subtitle's format, and what the format keeps beyond its lines (a WebVTT file's STYLE; an ASS script's fonts and pictures). */
     var format by mutableStateOf(SubFormat.SUBRIP); private set
     private var header: String? = null
-    private var footer: String? = null
+    private var footer by mutableStateOf<String?>(null)
+    /** 3.0.59: what an ASS script has before its lines: its information and its styles. Null in the other formats, which have none. */
+    var head by mutableStateOf<AssHead?>(null); private set
+    /** The film's own size, points across and down, as it is shown; null: no film, or it is not known yet. */
+    var film by mutableStateOf<Pair<Int, Int>?>(null); private set
+    /** The head this app has made for the lines, as long as nothing of it was changed: it takes the film's measure once that is known. */
+    private var made: AssHead? = null
+    fun filmIs(size: Pair<Int, Int>) {
+        if (film == size) return
+        film = size
+        if (made != null && head === made && cues.none { '{' in it.e.text }) toScript()
+    }
+    private fun toScript() { made = AssHead.fresh(name, film?.first ?: 0, film?.second ?: 0, asShown()); head = made }
+    /** What was just opened, or begun, is worked on as the start page has it: a SubRip subtitle as a script, where styles and tags are wanted. */
+    private fun workAs() {
+        if (!settings.editorAss || format != SubFormat.SUBRIP) return
+        val d = SubFormats.convert(doc(), SubFormat.ASSA)
+        for (k in cues.indices) d.entries.getOrNull(k)?.let { if (cues[k].e != it) cues[k] = cues[k].copy(e = it) }
+        formatIs(SubFormat.ASSA, d.header, d.footer)
+        toScript()
+    }
+
+    private fun formatIs(f: SubFormat, h: String?, foot: String?) {
+        format = f; footer = foot
+        header = if (f == SubFormat.ASSA) null else h
+        head = if (f != SubFormat.ASSA) null else if (h != null && h.contains("[V4+ Styles]")) AssHead.parse(h) else AssHead.usual(name)
+    }
     /**
      * 3.0.36: Subtitle Edit's encodings of the open file: [readEnc] what its text was read in (null: not
      * read from a file), [readHow] how that was found, [saveEnc] what it is saved in (SE's «Encoding» on
@@ -108,6 +139,9 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     val fileName: String get() = name + format.ext
     /** The file it saves to; null: «save as» first. */
     var uri by mutableStateOf<Uri?>(null); private set
+    /** 3.0.59: the format the file at [uri] is in: a subtitle that has another one by now is not written into it. */
+    private var uriFormat = SubFormat.SUBRIP
+    private fun fileIs(u: Uri?) { uri = u; uriFormat = format }
     /** The job result it came from (its card is kept in step on saving). */
     var jobIndex by mutableStateOf<Int?>(null); private set
     var folderForSave: FolderRef? = null; private set
@@ -127,19 +161,21 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private var nextId = 1L
     /** 3.0.54: counts the subtitles opened: what was found for one of them is not of the next ([AutoSyncModel]). */
     var document by androidx.compose.runtime.mutableIntStateOf(0); private set
-    private class Snap(val cues: List<Cue>, val selected: Int?)
+    /** The subtitle as it was: 3.0.59, its format and its styles too. */
+    private class Snap(val cues: List<Cue>, val selected: Int?, val format: SubFormat, val header: String?, val footer: String?, val head: AssHead?)
+    private fun snap() = Snap(cues.toList(), selected, format, header, footer, head)
     private val undo = ArrayDeque<Snap>()
     private val redo = ArrayDeque<Snap>()
-    /** The cue being typed into: its typing is one undo step. */
-    private var typing: Long? = null
+    /** What is being changed: the cue typed into, a slider under a finger. As long as it is the same, all of it is one undo step. */
+    private var typing: Any? = null
 
     private fun cuesOf(list: List<SubEntry>) = list.map { Cue(nextId++, it) }
 
     private fun reset(entries: List<SubEntry>, keepVideo: Boolean = false) {
         picsJob?.cancel(); picsJob = null; picsLoading = false
         marked.clear(); marking = false; findHit = null
-        if (!keepVideo) { video = null; videoName = null; playheadMs = null; fullscreen = false }
-        format = SubFormat.SUBRIP; header = null; footer = null
+        if (!keepVideo) { video = null; videoName = null; playheadMs = null; fullscreen = false; film = null }
+        formatIs(SubFormat.SUBRIP, null, null)
         source = null; sourceName = ""; readEnc = null; readHow = EncHow.DETECTED; saveEnc = defaultUtf8()
         syncPoints.clear()
         cues.clear(); cues.addAll(cuesOf(entries))
@@ -158,9 +194,10 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         val mode = settings.rtlMode
         val texts = Rtl.forSubtitle(o.entries.map { it.text }, mode)
         reset(o.entries.mapIndexed { k, e -> e.copy(text = texts[k]) })
-        name = o.name; uri = o.uri; jobIndex = index; folderForSave = o.folderForSave
+        name = o.name; fileIs(o.uri); jobIndex = index; folderForSave = o.folderForSave
         readEnc = defaultUtf8(); readHow = EncHow.WRITTEN
         openNote = noteOf(texts)
+        workAs()
         val folder = if (o.imagesDeleted) null else o.images.firstOrNull { it.name.endsWith("RGBImages") } ?: o.images.firstOrNull()
         if (folder != null) linkImages(folder)
     }
@@ -191,13 +228,15 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun show(got: Opened, target: Uri) {
         val doc = got.doc; val display = got.display
         reset(doc.entries, keepVideo = open && video != null)
-        format = doc.format; header = doc.header; footer = doc.footer
+        name = display.substringBeforeLast('.').ifEmpty { display }
+        formatIs(doc.format, doc.header, doc.footer)
         source = got.bytes; sourceName = display
         readEnc = got.enc; readHow = if (got.enc.isUtf8 && SeEncoding.hasUtf8Bom(got.bytes) || got.enc.codePage in BOM_PAGES && hasBom(got.bytes)) EncHow.BOM else EncHow.DETECTED
         saveEnc = saveEncFor(got.enc, got.bytes)
-        name = display.substringBeforeLast('.').ifEmpty { display }; uri = target; jobIndex = null; folderForSave = null
+        fileIs(target); jobIndex = null; folderForSave = null
         // what the file holds, as it is: the marks of «Fix RTL via Unicode tags» cannot be seen in its text
         openNote = noteOf(doc.entries.map { it.text })
+        workAs()
     }
 
     private class Opened(val doc: SubDoc, val display: String, val bytes: ByteArray, val enc: TextEnc)
@@ -228,10 +267,11 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         undo.clear(); redo.clear(); typing = null
         canUndo = false; canRedo = false
         selected = null
-        format = doc.format; header = doc.header; footer = doc.footer
+        formatIs(doc.format, doc.header, doc.footer)
         readEnc = enc; readHow = EncHow.MANUAL
         saveEnc = saveEncFor(enc, bytes)
         openNote = noteOf(doc.entries.map { it.text })
+        workAs()
         dirty = false
         return true
     }
@@ -249,7 +289,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     /** 3.0.36: a video alone, for a new subtitle (Subtitle Edit's «Untitled» with a video): lines are added at the video's place. */
     fun openVideoOnly(target: Uri, display: String? = null) {
         reset(emptyList())
-        name = "بلا عنوان"; uri = null; jobIndex = null; folderForSave = null
+        name = "بلا عنوان"; fileIs(null); jobIndex = null; folderForSave = null
+        workAs()
         linkVideo(target, display)
     }
 
@@ -310,13 +351,19 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         return pics.getOrNull(i)
     }
 
+    /** The file is shut. Its page goes as it is, lines and film, and what it held goes after it ([gone]): it is never seen emptied. */
     fun close() {
         picsJob?.cancel(); picsJob = null; picsLoading = false
+        open = false; dirty = false; fullscreen = false
+    }
+    /** The page of the file that was shut is not there any more. */
+    fun gone() {
+        if (open) return
         marked.clear(); marking = false; findHit = null
-        video = null; videoName = null; playheadMs = null; fullscreen = false
-        format = SubFormat.SUBRIP; header = null; footer = null
-        open = false; cues.clear(); pics = emptyList(); spans = emptyList(); imagesFolder = null
-        undo.clear(); redo.clear(); canUndo = false; canRedo = false; dirty = false; selected = null
+        video = null; videoName = null; playheadMs = null; film = null
+        formatIs(SubFormat.SUBRIP, null, null)
+        cues.clear(); pics = emptyList(); spans = emptyList(); imagesFolder = null
+        undo.clear(); redo.clear(); canUndo = false; canRedo = false; selected = null
     }
 
     // ------------------------------------------------------------------ editing
@@ -324,7 +371,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     private fun entries() = cues.map { it.e }
 
     private fun push() {
-        undo.addLast(Snap(cues.toList(), selected))
+        undo.addLast(snap())
         if (undo.size > 200) undo.removeFirst()
         redo.clear()
         canUndo = true; canRedo = false
@@ -423,6 +470,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     fun markAll() { marked.clear(); marked.addAll(cues.map { it.id }); marking = true; selected = null }
     fun markNone() { marked.clear() }
+    /** These lines are the ones picked. */
+    fun markOnly(lines: List<Int>) { marked.clear(); marked.addAll(lines.mapNotNull { cues.getOrNull(it)?.id }); marking = true; selected = null }
     fun endMarking() { marked.clear(); marking = false }
 
     fun rtlToolMarked(tool: RtlTool) {
@@ -441,6 +490,13 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     fun texts(): List<String> = cues.map { it.e.text }
 
+    /** What is searched and replaced: the words, as they are shown. Of a script the tags are no part of them, unless they are shown as written. */
+    private val wordsOnly: Boolean get() = head != null && !rawTags
+    fun words(): List<String> = if (!wordsOnly) texts() else cues.map { com.abdulrahman.hardsubocr.core.TagLine.plain(it.e.text) }
+    /** [words] made others, the tags staying with the letters they are of. */
+    fun setWords(words: List<String>, joinLast: Boolean = false) =
+        setTexts(if (!wordsOnly) words else words.mapIndexed { k, w -> cues.getOrNull(k)?.e?.text?.let { com.abdulrahman.hardsubocr.core.TagLine.parse(it).reworded(w).toString() } ?: w }, joinLast)
+
     /**
      * New texts for the same cues — their ids, so the marks, kept — as one undo step, or as part of
      * the last one ([joinLast]: the second pass of «replace all», as in Subtitle Edit).
@@ -455,10 +511,10 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     /** The ticked fixes of a multiple replace, each where its line still reads as it did: one undo step. */
     fun applyFixes(fixes: List<com.abdulrahman.hardsubocr.core.MultiReplace.Fix>): Int {
-        val t = texts().toMutableList()
+        val t = words().toMutableList()
         var n = 0
         for (f in fixes) if (f.index in t.indices && t[f.index] == f.before) { t[f.index] = f.after; n++ }
-        setTexts(t)
+        setWords(t)
         return n
     }
 
@@ -491,6 +547,23 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     /** The lines on the screen at some time from [fromMs] to [toMs], in the order they begin. */
     fun within(fromMs: Long, toMs: Long): List<Int> = index.within(fromMs, toMs)
+
+    /** 3.0.59: the beginning or the end of a line that is nearest to [ms], and no farther than [within]: the line, whether it is its beginning, and when. */
+    fun edgeNear(ms: Long, within: Long): Triple<Int, Boolean, Long>? {
+        var best: Triple<Int, Boolean, Long>? = null
+        fun off(e: Triple<Int, Boolean, Long>) = kotlin.math.abs(e.third - ms) * 2 - if (e.first == selected) 1 else 0
+        for (k in within(ms - within, ms + within)) {
+            val e = cues.getOrNull(k)?.e ?: continue
+            for (x in listOf(Triple(k, true, e.startMs), Triple(k, false, e.endMs))) if (kotlin.math.abs(x.third - ms) <= within && (best == null || off(x) < off(best!!))) best = x
+        }
+        return best
+    }
+    /** How far the film is from it, in words. */
+    fun beside(ms: Long): String? = edgeNear(ms, 999)?.let { (k, begins, at) ->
+        val what = "${if (begins) "بداية" else "نهاية"} السطر ${k + 1}"
+        val by = com.abdulrahman.hardsubocr.ui.Words.ltr("%.3f".format(java.util.Locale.US, kotlin.math.abs(ms - at) / 1000.0))
+        if (ms == at) what else "${if (ms > at) "بعد" else "قبل"} $what بـ $by ث"
+    }
 
     /** 3.0.29: the line before or after the video's place (to go there): the next one that starts after it, or the one before. */
     fun neighbourCue(forward: Boolean): Int? {
@@ -575,15 +648,34 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         return listOfNotNull(selected)
     }
 
-    fun mergeNext(i: Int) = replace(SubEdit.mergeNext(entries(), i), i)
-    fun split(i: Int, at: Int? = null) = replace(SubEdit.split(entries(), i, at), i)
+    // (of a script, how a line looks goes with its words: [AssCut])
+    private fun styled(name: String) = head?.styles?.lastOrNull { it.name == name }
+    fun mergeNext(i: Int) {
+        val all = entries()
+        val a = all.getOrNull(i); val b = all.getOrNull(i + 1)
+        if (head == null || a == null || b == null) return replace(SubEdit.mergeNext(all, i), i)
+        replace(all.toMutableList().also { it[i] = com.abdulrahman.hardsubocr.core.AssCut.merge(a, b, styleOf(a), styleOf(b), ::styled); it.removeAt(i + 1) }, i)
+    }
+    /** At [at] in its text as it is written, or where it is best. */
+    fun split(i: Int, at: Int? = null) {
+        val all = entries()
+        val e = all.getOrNull(i)
+        if (head == null || e == null) return replace(SubEdit.split(all, i, at), i)
+        fun mark(c: Char) = c == Rtl.RLE || c == Rtl.PDF
+        val letter = at?.let { a -> com.abdulrahman.hardsubocr.core.TagLine.letters(e.text.filterNot(::mark), a - e.text.take(a).count(::mark)) }
+        val (x, y) = com.abdulrahman.hardsubocr.core.AssCut.split(e, letter, styleOf(e), ::styled) ?: return
+        replace(all.toMutableList().also { it[i] = x; it.add(i + 1, y) }, i)
+    }
+    /** Its words on two lines as evenly as they go, or on one. */
+    fun broken(e: SubEntry): String = if (head == null) SubEdit.autoBreak(e.text) else com.abdulrahman.hardsubocr.core.AssCut.broken(e.text) { SubEdit.autoBreak(it) }
+    private fun unbroken(e: SubEntry): String = if (head == null) SubEdit.unbreak(e.text) else com.abdulrahman.hardsubocr.core.AssCut.broken(e.text) { SubEdit.unbreak(it) }
     fun insertBefore(i: Int) = replace(SubEdit.insertBefore(entries(), i), i)
     fun insertAfter(i: Int) = replace(SubEdit.insertAfter(entries(), i), i + 1)
     fun delete(i: Int) = replace(SubEdit.delete(entries(), i), if (i >= cues.size - 1) i - 1 else i)
 
     fun autoBreak(i: Int) {
         val c = cues.getOrNull(i) ?: return
-        val next = SubEdit.autoBreak(c.e.text)
+        val next = broken(c.e)
         if (next != c.e.text) {
             push(); typing = null
             cues[i] = c.copy(e = c.e.copy(text = next))
@@ -593,7 +685,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     fun unbreak(i: Int) {
         val c = cues.getOrNull(i) ?: return
-        val next = SubEdit.unbreak(c.e.text)
+        val next = unbroken(c.e)
         if (next != c.e.text) {
             push(); typing = null
             cues[i] = c.copy(e = c.e.copy(text = next))
@@ -601,21 +693,133 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         }
     }
 
+    private fun back(s: Snap) {
+        // (only the lines that differ, so that those that do not stay as they are on the screen)
+        if (s.cues.size == cues.size && s.cues.indices.all { s.cues[it].id == cues[it].id }) { for (k in cues.indices) if (cues[k] != s.cues[k]) cues[k] = s.cues[k] }
+        else { cues.clear(); cues.addAll(s.cues) }
+        selected = s.selected
+        format = s.format; header = s.header; footer = s.footer; head = s.head
+        typing = null; dirty = true
+    }
+
     fun undo() {
         val s = undo.removeLastOrNull() ?: return
-        redo.addLast(Snap(cues.toList(), selected))
-        cues.clear(); cues.addAll(s.cues); selected = s.selected
-        typing = null; dirty = true
+        redo.addLast(snap())
+        back(s)
         canUndo = undo.isNotEmpty(); canRedo = true
     }
 
     fun redo() {
         val s = redo.removeLastOrNull() ?: return
-        undo.addLast(Snap(cues.toList(), selected))
-        cues.clear(); cues.addAll(s.cues); selected = s.selected
-        typing = null; dirty = true
+        undo.addLast(snap())
+        back(s)
         canUndo = true; canRedo = redo.isNotEmpty()
     }
+
+    // ------------------------------------------------------------------ styles and tags (3.0.59)
+
+    val styles: List<AssStyle> get() = head?.styles ?: emptyList()
+    /** The script's own measure, which the places and sizes of its lines are in. */
+    val playRes: Pair<Int, Int> get() = head?.playRes ?: (384 to 288)
+
+    /** The name a line's style is written by: its own, where there is one of that name; else the one it is written in ([Assa.toText]). */
+    fun styleName(e: SubEntry): String {
+        val own = e.info?.extra
+        val all = styles
+        return when {
+            own.isNullOrEmpty() -> all.firstOrNull()?.name ?: "Default"
+            all.any { it.name == own } -> own
+            else -> "Default"
+        }
+    }
+    fun styleOf(e: SubEntry): AssStyle = head?.style(styleName(e)) ?: styles.firstOrNull() ?: AssStyle()
+    /** How many lines have each style. */
+    val styleUses: Map<String, Int> by androidx.compose.runtime.derivedStateOf { if (head == null) emptyMap() else cues.groupingBy { styleName(it.e) }.eachCount() }
+
+    /** The style most of the lines have: it goes without saying. */
+    val mainStyle: String? by androidx.compose.runtime.derivedStateOf { styleUses.maxByOrNull { it.value }?.key }
+    /** The tags are shown as they are written, not as signs ([Settings.editorRawTags]). */
+    var rawTags by mutableStateOf(settings.editorRawTags); private set
+    fun showRawTags(on: Boolean) { rawTags = on; settings.editorRawTags = on }
+
+    /** A change that goes on: [key] is the same for as long as it is one. */
+    private fun step(key: Any?) {
+        if (key == null || typing != key) push()
+        typing = key
+        dirty = true
+    }
+
+    /** The styles of the file made [next], and its lines given to [moved] of them (a style's name, and the one it goes to). */
+    fun restyle(next: List<AssStyle>, moved: Map<String, String> = emptyMap(), key: Any? = null) {
+        val h = head ?: return
+        val to = h.withStyles(next)
+        if (to === h && moved.isEmpty()) return
+        val names = cues.map { styleName(it.e) }
+        step(key)
+        head = to
+        if (moved.isNotEmpty()) for (k in cues.indices) {
+            val e = cues[k].e
+            val text = if ("\\r" !in e.text) e.text else TagLine.parse(e.text).renamed(moved)
+            val style = moved[names[k]]
+            if (style != null || text != e.text) cues[k] = cues[k].copy(e = e.copy(text = text, info = if (style == null) e.info else (e.info ?: CueInfo()).copy(extra = style)))
+        }
+    }
+
+    /** The style [name] as [to]: its lines go with it when its name is another. */
+    fun editStyle(name: String, to: AssStyle, key: Any? = null) {
+        val at = styles.indexOfLast { it.name == name }
+        if (at < 0 || styles[at] == to) return
+        restyle(styles.toMutableList().apply { this[at] = to }, if (to.name != name) mapOf(name to to.name) else emptyMap(), key)
+    }
+
+    /** The lines [lines] in the style [name]. */
+    fun assign(lines: List<Int>, name: String) {
+        val those = lines.filter { it in cues.indices && styleName(cues[it].e) != name }
+        if (those.isEmpty() || head == null) return
+        step(null)
+        for (k in those) cues[k] = cues[k].let { c -> c.copy(e = c.e.copy(info = (c.e.info ?: CueInfo()).copy(extra = name))) }
+    }
+
+    /** The texts of [lines] made what [f] makes of them (which line, its text, all of it), as one step with what was done before by the same [key]. */
+    fun retag(lines: List<Int>, key: Any? = null, f: (Int, TagLine, SubEntry) -> TagLine) {
+        val next = lines.filter { it in cues.indices }.mapNotNull { k ->
+            val e = cues[k].e
+            f(k, TagLine.parse(e.text), e).toString().takeIf { it != e.text }?.let { k to it }
+        }
+        if (next.isEmpty()) return
+        step(key)
+        for ((k, t) in next) cues[k] = cues[k].let { it.copy(e = it.e.copy(text = t)) }
+    }
+
+    /** What a script keeps of a line beside its text and its style: its layer, its own margins, whether it is only a note. */
+    fun reinfo(lines: List<Int>, key: Any? = null, f: (CueInfo) -> CueInfo) {
+        val next = lines.filter { it in cues.indices }.mapNotNull { k -> val was = cues[k].e.info ?: CueInfo(); f(was).takeIf { it != was }?.let { k to it } }
+        if (next.isEmpty()) return
+        step(key)
+        for ((k, i) in next) cues[k] = cues[k].let { it.copy(e = it.e.copy(info = i)) }
+    }
+
+    /** 3.0.59: these fonts, a name and what is in the file, put into the script; those of the same names there go. */
+    fun attach(fonts: List<Pair<String, ByteArray>>, gone: (String, ByteArray) -> Boolean) {
+        if (head == null) return
+        val to = com.abdulrahman.hardsubocr.core.AssFonts.with(footer, fonts, gone)
+        if (to == footer) return
+        step(null)
+        footer = to
+    }
+
+    /** The script's information and its measures changed together. */
+    fun rehead(to: AssHead, entries: List<SubEntry>? = null) {
+        if (head == null) return
+        step(null)
+        head = to
+        if (entries != null && entries.size == cues.size) for (k in cues.indices) if (cues[k].e != entries[k]) cues[k] = cues[k].copy(e = entries[k])
+    }
+
+    /** The script as it is saved, but for the fonts inside it ([footer]): what is drawn on the film. */
+    fun script(lines: List<SubEntry> = entries()): String = SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, lines), name)
+    /** What is after the lines of a script: its fonts and pictures, as they are written there. */
+    val after: String? get() = footer
 
     /** What each cue may need a look at (no text, no Arabic, very short, overlapping, more than two lines). */
     private val allFlags by androidx.compose.runtime.derivedStateOf {
@@ -627,7 +831,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     // ------------------------------------------------------------------ saving
 
-    private fun doc() = SubDoc(format, header, footer, entries())
+    internal fun docForTest() = doc()
+    private fun doc() = SubDoc(format, if (format == SubFormat.ASSA) head?.toString() else header, footer, entries())
 
     /** The file as its format writes it, in [saveEnc]; line endings from the subtitle file settings. */
     fun bytes(): ByteArray = SubFormats.bytes(doc(), name, saveEnc, settings.crlf)
@@ -640,15 +845,31 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         if (to == format) return
         val d = SubFormats.convert(doc(), to)
         push(); typing = null
-        cues.clear(); cues.addAll(cuesOf(d.entries))
-        selected = selected?.takeIf { it < cues.size }
-        format = to; header = d.header; footer = d.footer
+        // (the lines are the same ones: what is open or picked stays)
+        if (d.entries.size != cues.size) { cues.clear(); cues.addAll(cuesOf(d.entries)); selected = selected?.takeIf { it < cues.size } }
+        else for (k in cues.indices) if (cues[k].e != d.entries[k]) cues[k] = cues[k].copy(e = d.entries[k])
+        formatIs(to, d.header, d.footer)
+        // 3.0.59: a script of the film's own measure, in a style that shows the lines as the player has shown them until now
+        if (to == SubFormat.ASSA) toScript()
         dirty = true
     }
 
-    /** Writes the file it came from. False when there is none to write (a «save as» is needed). */
+    /** The style of the lines as the app's own player shows those of a subtitle that has no styles: as large, as high, and with the same border. */
+    private fun asShown(): AssStyle {
+        val h = film?.second?.takeIf { it > 0 } ?: 1080
+        val em = settings.playerSubSize.toDouble() * h
+        val margin = Math.round((1 - settings.playerSubY) * h).toInt().coerceAtLeast(0)
+        return AssStyle(
+            // (a size here is a letter's whole height, from the top of the highest to the foot of the lowest: 1.117 of an em in Arial)
+            size = Math.round(em * 1.117).toDouble(), bold = true, outlineWidth = Math.round(em * 0.065 * 10) / 10.0, shadowDepth = Math.round(em * 0.055 * 10) / 10.0,
+            shadow = com.abdulrahman.hardsubocr.core.AssColor.of(0, 0, 0, 0x73), secondary = 0x0000FFFF,
+            marginL = Math.round(h * 0.055).toInt(), marginR = Math.round(h * 0.055).toInt(), marginV = margin
+        )
+    }
+
+    /** Writes the file it came from. False when there is none to write, or it is in another format (a «save as» is needed). */
     fun save(onSaved: (Uri, List<SubEntry>) -> Unit, onError: (String) -> Unit): Boolean {
-        val target = uri
+        val target = uri.takeIf { uriFormat == format }
         val data = bytes()
         val written = when {
             target != null && Saf.overwrite(ctx, target, data) -> target
@@ -656,14 +877,14 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
             else -> null
         }
         if (written == null) return false
-        uri = written; dirty = false
+        fileIs(written); dirty = false
         onSaved(written, entries())
         return true
     }
 
     fun saveAs(target: Uri, onSaved: (Uri, List<SubEntry>) -> Unit, onError: (String) -> Unit) {
         if (Saf.overwrite(ctx, target, bytes())) {
-            uri = target; dirty = false
+            fileIs(target); dirty = false
             name = Saf.displayName(ctx, target).let { n -> if (n.endsWith(format.ext, true)) n.dropLast(format.ext.length) else n.substringBeforeLast('.').ifEmpty { n } }
             onSaved(target, entries())
         } else onError("تعذر الحفظ في الملف المختار")
@@ -679,7 +900,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     internal fun previewForTest(name: String, entries: List<SubEntry>, pictures: List<EditorPic>, select: Int?) {
         reset(entries)
-        this.name = name; uri = Uri.parse("content://sample/$name.srt")
+        this.name = name; fileIs(Uri.parse("content://sample/$name.srt"))
         pics = pictures; spans = pictures.map { it.startMs to it.endMs }
         selected = select
     }

@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -108,6 +109,15 @@ class EditorPlayerUi {
     internal val place = TimePlace()
     /** What a touch on the picture did. */
     internal var sign by mutableStateOf<Sign?>(null)
+    /** The film's own view: what it shows now can be taken from it. */
+    internal var view: android.view.TextureView? = null
+    /** What the film shows now, no wider than 1280 points; null: no film. */
+    internal fun still(): android.graphics.Bitmap? = stillForTest ?: view?.takeIf { it.isAvailable && it.width > 0 }?.let { v -> val w = v.width.coerceAtMost(1280); runCatching { v.getBitmap(w, (w.toLong() * v.height / v.width).toInt().coerceAtLeast(1)) }.getOrNull() }
+    internal companion object {
+        /** Tests only: the film's picture, where no player draws one; and where on the screen it is. */
+        var stillForTest: android.graphics.Bitmap? = null
+        var placeForTest: Rect? = null
+    }
     /** How much of the whole screen the controls cover from its bottom (px): the subtitle stands above them. */
     internal var covered by mutableFloatStateOf(0f)
 }
@@ -315,7 +325,7 @@ internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier)
         val top = pos.y + (mh - h) / 2f
         val next = Rect(left, top, left + w, top + h)
         val was = ui.spot
-        if (was == null || maxOf(abs(was.left - next.left), abs(was.top - next.top), abs(was.right - next.right), abs(was.bottom - next.bottom)) > 0.25f) ui.spot = next
+        if (was == null || maxOf(abs(was.left - next.left), abs(was.top - next.top), abs(was.right - next.right), abs(was.bottom - next.bottom)) > 0.25f) { ui.spot = next; EditorPlayerUi.placeForTest = next }
     } }
     Layout(
         content = {},
@@ -351,7 +361,11 @@ internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier)
  * at a side go five seconds back or on, and the subtitle stands above the controls while they are there.
  */
 @Composable
-fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: SubtitleLook, ui: EditorPlayerUi, full: Boolean, parked: Boolean = false) {
+internal fun VideoLayer(
+    vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: SubtitleLook, ui: EditorPlayerUi, full: Boolean, parked: Boolean = false,
+    /** 3.0.59: the lines of an ASS script, drawn as players draw them. */
+    ass: AssScreen? = null, /** What is done to the open line on the picture itself. */ hands: LineHands? = null
+) {
     val ed = vm.editor
     val player = slot.player
     // (open to the few seconds, the strip stands over the deck by that much more)
@@ -380,33 +394,43 @@ fun VideoLayer(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: Subtit
             }
             .onSizeChanged { high = it.height.toFloat() }
     ) {
-        VideoBox(slot, Modifier.fillMaxSize(), shape = if (full) RectangleShape else RoundedCornerShape(18.dp)) {
+        VideoBox(slot, Modifier.fillMaxSize(), shape = if (full) RectangleShape else RoundedCornerShape(18.dp), onView = { ui.view = it }) {
             HandPicture(hand)
             // 3.0.51: every line of this moment, each at its place: a second character's at the top ({\an8}); of two at
             // the bottom the later above the earlier, as players stack them
-            val on = ed.showing.mapNotNull { ed.cues.getOrNull(it)?.e?.text }
+            val script = ass != null && ed.format == com.abdulrahman.hardsubocr.core.SubFormat.ASSA
+            val on = if (script) emptyList() else ed.showing.mapNotNull { ed.cues.getOrNull(it)?.e?.text }
+            if (script && ass != null) {
+                val plays = player?.paused == false; val file = player?.fileSize
+                SideEffect { ass.goesOn(plays, hand.frame / 1000); if (file != null) ass.film(file.first, file.second) }
+                AssLines(ass, Modifier.matchParentSize().graphicsLayer()) { ed.playheadMs ?: 0L }
+            }
+            val tapped = {
+                if (!parked) {
+                    if (full) ui.controls = !ui.controls
+                    else if (player != null && player.loaded) { ui.sign = Sign(if (player.paused) AppIcons.Play else AppIcons.Pause, null, 0); playOrStop(player, hand) }
+                }
+            }
             SubtitleLayer(
                 text = on.filterNot(Regions::isTop).reversed().joinToString("\n").ifEmpty { null },
                 top = on.filter(Regions::isTop).joinToString("\n").ifEmpty { null },
                 look = look,
                 editable = player != null && !parked,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",
-                onTap = {
-                    if (!parked) {
-                        if (full) ui.controls = !ui.controls
-                        else if (player != null && player.loaded) { ui.sign = Sign(if (player.paused) AppIcons.Play else AppIcons.Pause, null, 0); playOrStop(player, hand) }
-                    }
-                },
+                onTap = tapped,
                 rtl = ed.rtlMode,
                 hand = hand.takeIf { player != null && !parked },
                 sides = if (full && player != null) { side -> ui.sign = Sign(if (side < 0) AppIcons.Back5 else AppIcons.On5, null, side); hand.skip(side * 5_000_000L) } else null,
                 // the picture may end above the screen's end
-                covered = { h -> if (lifted <= 0f) 0f else (lifted - (high - h) / 2f).coerceAtLeast(0f) }
+                covered = { h -> if (lifted <= 0f) 0f else (lifted - (high - h) / 2f).coerceAtLeast(0f) },
+                own = !script
             )
+            if (script && ass != null && hands != null && !parked) HandsOnPicture(ass, hands, Modifier.matchParentSize(), tapped, { hands.first?.let { e -> ed.playheadMs?.let { (it - e.startMs).toInt() } } }) { ui.still() }
             if (player != null && !parked) {
                 OnItsWay(player, hand)
                 SignOnPicture { ui.sign }
-                TimeOnPicture(hand, top = if (full) 14.dp else 8.dp)
+                TimeOnPicture(hand, top = if (full) 14.dp else 8.dp) { BesideOnPicture(hand, near = { ed.beside(hand.shown / 1000) }, hint = !vm.s.knowsDepth) }
+                DepthOnPicture(hand)
                 if (!full) {
                     HeldTold(vm, player, hand)
                     // 3.0.57: the whole screen is the picture's own matter, not the time's: its button is at the picture's corner

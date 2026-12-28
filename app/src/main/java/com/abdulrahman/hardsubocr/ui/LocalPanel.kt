@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -150,7 +151,8 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
                 minLines = 3,
                 maxLines = 8,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = fieldStyle()
             )
         }
     }
@@ -421,7 +423,8 @@ private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Un
                     value = q, onValueChange = { q = it; if (listing != null || l.hfError != null) l.hfReset() }, singleLine = true,
                     placeholder = { Text("unsloth/Qwen3-VL-8B-Instruct-GGUF") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
             l.hfError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
@@ -480,14 +483,16 @@ private fun LinkDialog(onDismiss: () -> Unit, onSubmit: (String, String) -> Stri
                     value = a, onValueChange = { a = it; err = null }, singleLine = true,
                     placeholder = { Text("https://…/model-Q4_K_M.gguf") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = b, onValueChange = { b = it; err = null }, singleLine = true,
                     placeholder = { Text("https://…/mmproj-f16.gguf") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
         }

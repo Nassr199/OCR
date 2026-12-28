@@ -96,9 +96,9 @@ import java.util.Locale
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import com.abdulrahman.hardsubocr.ui.theme.Label
 
-fun shareSrt(context: Context, uri: Uri) {
+fun shareSrt(context: Context, uri: Uri, mime: String = "application/x-subrip") {
     val i = Intent(Intent.ACTION_SEND).apply {
-        type = "application/x-subrip"
+        type = mime
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }

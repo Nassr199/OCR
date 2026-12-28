@@ -2,6 +2,7 @@
 
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.BuildConfig
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -329,7 +330,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         SettingsPage.LENS -> SettingsCard(null) {
             OutlinedTextField(
                 u.region, { u.region = it; s.lensRegion = it },
-                label = { Text("رمز الدولة") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text("رمز الدولة") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                textStyle = fieldStyle()
             )
             Spacer(Modifier.height(6.dp))
             Hint("رمز الدولة الذي يُرسل مع كل طلب (الافتراضي US). لغة القراءة تُضبط تلقائيًا من «لغة الترجمة» في الشاشة الرئيسية.")
@@ -398,6 +400,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("عزل النص وقراءته", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. والجمل التي دُرّبت عليها من مجموعة OpenSubtitles v2018 في مشروع OPUS ‏(opensubtitles.org)، ومن قائمة كلمات FrequencyWords ‏(Hermit Dave). التفاصيل في ملف NOTICE.md.")
                 PointLine("المزامنة التلقائية", "محرك التطبيق بلغة Rust، بُني بعد دراسة ثلاثة مشاريع مفتوحة المصدر: \u2066alass\u2069 (Kaegi) و\u2066ffsubsync\u2069 (Stephen Macke) و\u2066AutoSubSync\u2069 (Deniz Şafak). وتُحدَّد مواضع الكلام بشبكة \u2066Silero VAD\u2069 بترخيص MIT.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
+                // 3.0.59: written anew after Aegisub's own source and manual (BSD-3-Clause: NOTICE.md)
+                PointLine("الأنماط والوسوم", "بُنيت على طريقة Aegisub وتسمياته العربية (Aegisub Project، بترخيص BSD). وترسم المعاينة مكتبة libass نفسها التي يرسم بها المشغّل.")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
                 PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen) حتى إصداره \u20664.0.5\u2069، بترخيص MIT.")
                 if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {

@@ -19,9 +19,11 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.ui.MainActivity
 import com.abdulrahman.hardsubocr.ui.MainViewModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +44,7 @@ class RestOnDeviceTest {
         var done = false
         inst.runOnMainSync {
             root(a.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)
-                ?.lastOrNull { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true && n.config.getOrNull(SemanticsActions.OnClick) != null }
+                ?.lastOrNull { n -> (n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true || n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it == t } == true) && n.config.getOrNull(SemanticsActions.OnClick) != null }
                 ?.config?.getOrNull(SemanticsActions.OnClick)?.action?.let { it(); done = true }
         }
         return done
@@ -121,10 +123,27 @@ class RestOnDeviceTest {
             rests("a film in the editor, its tab not shown", 20_000)
             say("to the editor: " + press(a, "التحرير"))
             rests("the film stands in the editor", 24_000)
+            // 3.0.59: a script, its line open, drawn over the film by the app; its tools, and what a finger takes hold of on the film
+            inst.runOnMainSync {
+                vm.editor.convertTo(SubFormat.ASSA)
+                vm.editor.setText(3, "{\\pos(960,700)\\fad(200,300)\\fe-1}سطر {\\c&H4DC9FF&}من{\\c} الترجمة"); vm.editor.selected = 3
+            }
+            rests("a line of a script open over the film", 16_000)
+            say("its tags: " + press(a, "الوسوم"))
+            rests("the tags open", 16_000)
+            say("its place: " + press(a, "الموضع"))
+            rests("the hands on the film", 14_000)
+            inst.runOnMainSync { vm.tags.shut() }
+            rests("the tags shut", 10_000)
+            inst.runOnMainSync { vm.editor.selected = null }
             say("to the settings: " + press(a, "الإعدادات"))
             rests("the settings, a film in the editor", 12_000)
-            inst.runOnMainSync { vm.editor.unlinkVideo(); vm.editor.close() }
-            rests("the film closed", 12_000)
+            // the file shut on its own page, its film with it: that goes as it is, and nothing of it is left
+            say("to the editor again: " + press(a, "التحرير")); Thread.sleep(8_000)
+            inst.runOnMainSync { vm.editor.close() }
+            rests("the file shut", 12_000)
+            inst.runOnMainSync { assertTrue("nothing of it is left", !vm.editor.open && vm.editor.cues.isEmpty() && vm.editor.video == null && vm.editor.head == null && vm.editor.playheadMs == null) }
+            assertEquals("its player is gone", 0, Thread.getAllStackTraces().keys.count { it.name.contains("mpv", true) })
             assertEquals("drawn at rest", emptyList<String>(), said.filter { it.substringAfterLast(' ').toInt() > 4 })
             say("✓ at rest")
         }

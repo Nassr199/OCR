@@ -38,10 +38,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +52,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -60,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -70,11 +75,26 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import com.abdulrahman.hardsubocr.core.AssLine
 import com.abdulrahman.hardsubocr.core.SubEdit
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.Timestamps
+import com.abdulrahman.hardsubocr.core.WrittenLine
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import com.abdulrahman.hardsubocr.ui.theme.Label
@@ -104,17 +124,35 @@ internal fun LineEditor(
     val across = if (beside) 1600 else 1080
     ReadAhead(ed, i, across)
     var hadEmbedding by remember(cue.id) { mutableStateOf(CueTextEdit.hasEmbedding(cue.e.text)) }
-    var field by remember(cue.id) {
-        val clean = CueTextEdit.toEditable(cue.e.text)
-        mutableStateOf(TextFieldValue(clean, TextRange(clean.length)))
-    }
-    // changes from outside (undo, the direction's tools, find & replace, the balance of two lines) come into the field
-    LaunchedEffect(cue.id, cue.e.text) {
-        if (CueTextEdit.fromEditable(field.text, hadEmbedding) != cue.e.text) {
+    // 3.0.59: in a script the tags are signs among the letters ([WrittenLine]); in the other formats the text is what it is
+    val ass = ed.head != null
+    val raw = ed.rawTags
+    val signs = remember(cue.id, ass, raw) { if (ass && !raw) WrittenLine.Signs() else null }
+    var written by remember(cue.id, ass, raw) { mutableStateOf(WrittenLine.of(CueTextEdit.toEditable(cue.e.text), signs)) }
+    var field by remember(cue.id, ass, raw) { mutableStateOf(TextFieldValue(written.text, TextRange(written.text.length))) }
+    // changes from outside (undo, the direction's tools, find & replace, the balance of two lines, the tools of the tags) come into the field
+    LaunchedEffect(cue.id, cue.e.text, ass, raw) {
+        if (CueTextEdit.fromEditable(written.raw, hadEmbedding) != cue.e.text) {
             hadEmbedding = CueTextEdit.hasEmbedding(cue.e.text)
-            val clean = CueTextEdit.toEditable(cue.e.text)
-            field = TextFieldValue(clean, TextRange(clean.length))
+            val next = WrittenLine.of(CueTextEdit.toEditable(cue.e.text), signs)
+            // (only the tags are others: the letters that were chosen are the same ones)
+            val same = ass && next.words == written.words
+            val a = written.letters(field.selection.min); val b = written.letters(field.selection.max)
+            field = TextFieldValue(next.text, if (!same) TextRange(next.text.length) else if (a == b) TextRange(next.place(a, after = false)) else TextRange(next.place(a, after = true), next.place(b, after = false)))
+            written = next
         }
+    }
+    val live = i == ed.selected
+    val hands = vm.hands
+    if (ass && live) {
+        // the letters chosen in the field are what the tools of the tags work on
+        val chosen = field.selection.takeIf { !it.collapsed }?.let { r ->
+            fun letter(at: Int) = TagLine.letters(cue.e.text, CueTextEdit.editableToRawOffset(cue.e.text, written.toRaw(at)))
+            (letter(r.min) until letter(r.max)).takeIf { !it.isEmpty() }
+        }
+        SideEffect { if (hands.letters != chosen) hands.letters = chosen }
+        LaunchedEffect(hands.wholes) { if (hands.wholes > 0) field = field.copy(selection = TextRange(field.selection.max)) }
+        DisposableEffect(cue.id) { onDispose { hands.letters = null } }
     }
     var timeDialog by remember { mutableStateOf(false) }
     var directionDialog by remember { mutableStateOf(false) }
@@ -124,10 +162,12 @@ internal fun LineEditor(
     val lengths = remember(cue.e.text) { SubEdit.lineLengths(cue.e.text) }
     val badDur = durMs < SubEdit.MIN_DISPLAY_MS || durMs > SubEdit.MAX_DISPLAY_MS
     val twoLines = field.text.contains('\n')
+    val parts = if (ass) 4 else 3
     // 3.0.55: its text first, then the rest a part a frame, while the card is still opening: all of it in one frame held the
     // screen for several
     var made by remember { mutableStateOf(0) }
-    LaunchedEffect(Unit) { while (made < 3) { androidx.compose.runtime.withFrameNanos { }; made++ } }
+    // (3.0.59: of a line in the list that has not begun to open all of it at once: nothing moves yet that a longer frame would hold up)
+    LaunchedEffect(parts) { while (made < parts) { androidx.compose.runtime.withFrameNanos { }; if (opens != null && opens.o <= 0f) made = parts else made++ } }
 
     Column(Modifier.fillMaxWidth()) {
         // over the line, and always at the same place under the finger, however long the lines are
@@ -164,22 +204,52 @@ internal fun LineEditor(
         LinePicture(pic, turn, across, none = if (beside && ed.imagesFolder != null) "لا صورة لهذا الوقت في المجلد" else null, onHigh = { opens?.picture = it })
         // what the card showed under the picture, as it goes and as it comes again: it takes no room of its own
         if (face != null && opens != null) Box(Modifier.fillMaxWidth().faceOf(opens)) { face() }
-        Column(Modifier.fillMaxWidth().bodyOf(opens), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // the match of find & replace lit in place
+            val hit = CueTextEdit.mapFindHit(ed.findHit, i, if (ass && !raw) TagLine.plain(cue.e.text) else cue.e.text)?.let { h ->
+                if (!ass) h
+                else if (raw) { val a = written.fromRaw(h.index); h.copy(index = a, text = written.text.substring(a, written.fromRaw(h.index + h.text.length).coerceAtLeast(a))) }
+                // (found among the words alone: from its first letter to its last, whatever signs are among them)
+                else { val a = written.place(h.index, after = true); h.copy(index = a, text = written.text.substring(a, written.place(h.index + h.text.length, after = false).coerceAtLeast(a))) }
+            }
+            val found = findHighlight(hit, i, field.text, scheme.primary.copy(alpha = 0.32f))
+            var writes by remember { mutableStateOf(false) }
+            val rtl = readsByItself(ed, cue.e)
+            val style = if (ass && !raw) ed.styleOf(cue.e) else null
+            val looks = remember { HashMap<String, SignLook>() }
+            val painters = if (!ass) emptyMap() else rememberPainters(written.signsAt().mapNotNull { k -> written.braces(written.text[k])?.let { looks.getOrPut(it) { signLook(it) }.icon } })
             LineField(
                 field,
-                { v -> field = v; ed.setText(i, CueTextEdit.fromEditable(v.text, hadEmbedding)) },
+                { v ->
+                    var next = written.typed(v.text)
+                    // (the first tags typed among an Arabic line's letters leave its words in their order; the last ones deleted, it is as it was)
+                    if (style != null && next.signsAt().isEmpty() != written.signsAt().isEmpty()) {
+                        val kept = AssLine.inOrder(TagLine.parse(written.raw), TagLine.parse(next.raw), style).toString()
+                        if (kept != next.raw) next = WrittenLine.of(kept, signs)
+                    }
+                    // (braces that were just shut have become a sign: the cursor is after it)
+                    field = if (next.text == v.text) v else TextFieldValue(next.text, TextRange(next.place(TagLine.letters(written.rawOf(v.text), written.typedToRaw(v.text, v.selection.end)), after = true).coerceAtMost(next.text.length)))
+                    written = next
+                    ed.setText(i, CueTextEdit.fromEditable(next.raw, hadEmbedding))
+                },
                 turn,
-                // the match of find & replace lit in place
-                visualTransformation = findHighlight(CueTextEdit.mapFindHit(ed.findHit, i, cue.e.text), i, field.text, scheme.primary.copy(alpha = 0.32f)),
-                // by its own letters in the field, so that the cursor and Backspace go the way the text reads
-                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content, textAlign = TextAlign.Start, fontSize = if (beside) 18.sp else 16.5.sp),
+                visualTransformation = if (style == null) found else remember(written, style, found, field.selection, writes, scheme.primary) {
+                    SignInk(written, style, field.selection.takeIf { !it.collapsed && !writes }?.let { it.min until it.max }, scheme.primary.copy(alpha = 0.26f), found)
+                },
+                signs = if (!ass || written.signsAt().isEmpty()) null else { laid -> drawSigns(laid, written, { looks.getOrPut(it) { signLook(it) } }, painters, scheme.primary, scheme.onSurface) },
+                onWrites = { writes = it },
+                // as its card has it; written in, by its own letters, so that the cursor and Backspace go the way the text reads
+                textStyle = lineStyle(rtl).let { t -> t.copy(textDirection = if (writes || hadEmbedding || ass && written.signsAt().isNotEmpty()) TextDirection.Content else t.textDirection, fontSize = if (beside) 18.sp else t.fontSize) },
+                opens = opens,
                 modifier = Modifier.padding(top = if (pic != null || beside && ed.imagesFolder != null) 6.dp else 0.dp)
             )
-            Column(Modifier.fillMaxWidth().restOf(opens) { made >= 3 }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (made >= 1) StepsRow(stepMs, onStepMs, keepDuration, onKeepDuration)
-                if (made >= 2) LineTimes(ed, i, stepMs, keepDuration, badDur) { timeDialog = true }
+            Column(Modifier.fillMaxWidth().restOf(opens) { made >= parts }.bodyOf(opens), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // 3.0.59: what is before its first letter, its style, and what is done to its look
+                if (ass && made >= 1) { if (!raw) TagChips(vm, i, cue.e.text); LookBar(vm, live) }
+                if (made >= parts - 2) StepsRow(stepMs, onStepMs, keepDuration, onKeepDuration)
+                if (made >= parts - 1) LineTimes(ed, i, stepMs, keepDuration, badDur) { timeDialog = true }
                 // what is done to the line
-                if (made >= 3) {
+                if (made >= parts) {
                     val names = rememberLabels(ACTIONS, 11.sp, FontWeight.Medium)
                     Row(
                         Modifier
@@ -193,10 +263,10 @@ internal fun LineEditor(
                         LineAction(AppIcons.Merge, ACTIONS[0], names, enabled = i < ed.cues.size - 1) { ed.mergeNext(i) }
                         LineAction(AppIcons.Split, ACTIONS[1], names, enabled = cue.e.text.isNotBlank()) {
                             val at = field.selection.start.takeIf { field.selection.collapsed && it in 1 until field.text.length }
-                            ed.split(i, at?.let { CueTextEdit.editableToRawOffset(cue.e.text, it) })
+                            ed.split(i, at?.let { CueTextEdit.editableToRawOffset(cue.e.text, written.toRaw(it)) })
                         }
                         LineAction(AppIcons.Insert, ACTIONS[2], names, onHeld = { ed.insertBefore(i); vm.message = "أُدرج سطر جديد قبل السطر ${i + 1}" }) { ed.insertAfter(i) }
-                        val balanced = remember(cue.e.text) { SubEdit.autoBreak(cue.e.text) != cue.e.text }
+                        val balanced = remember(cue.e.text) { ed.broken(cue.e) != cue.e.text }
                         if (twoLines) LineAction(AppIcons.OneLine, ACTIONS[4], names) { ed.unbreak(i) } else LineAction(AppIcons.TwoLines, ACTIONS[3], names, enabled = balanced) { ed.autoBreak(i) }
                         LineAction(AppIcons.Direction, ACTIONS[5], names) { directionDialog = true }
                         LineAction(Icons.Filled.Delete, ACTIONS[6], names, tint = scheme.error) { ed.delete(i) }
@@ -303,10 +373,18 @@ private val ACTIONS = listOf("دمج", "تقسيم", "إدراج", "موازنة
  * as the next one's comes in, its height goes over with them, and the cursor and the keyboard stay.
  */
 @Composable
-private fun LineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, turn: LineTurn, visualTransformation: VisualTransformation, textStyle: TextStyle, modifier: Modifier = Modifier) {
+private fun LineField(
+    value: TextFieldValue, onChange: (TextFieldValue) -> Unit, turn: LineTurn, visualTransformation: VisualTransformation, textStyle: TextStyle, modifier: Modifier = Modifier,
+    /** 3.0.59: what is drawn in the gaps of the text, and whether it is written in now. */
+    signs: (DrawScope.(TextLayoutResult?) -> Unit)? = null, onWrites: (Boolean) -> Unit = {},
+    /** The line on its way open or shut: the frame of the field is as clear as it is open, and its words come from where its card had them. */
+    opens: OpenLine? = null
+) {
     val scheme = MaterialTheme.colorScheme
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
+    val writes by rememberUpdatedState(onWrites)
+    LaunchedEffect(focused) { writes(focused) }
     val edge by animateColorAsState(if (focused) scheme.primary else scheme.outline, Motion.quick(), label = "lineField")
     val shape = RoundedCornerShape(15.dp)
     val strip = turn.strip
@@ -319,28 +397,67 @@ private fun LineField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit,
         modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
         textStyle = textStyle.copy(color = ink),
         visualTransformation = visualTransformation,
-        onTextLayout = { gone.laid = it },
+        onTextLayout = { gone.laid = it; opens?.own = it },
         interactionSource = touches,
         cursorBrush = SolidColor(scheme.primary),
         minLines = 1,
-        maxLines = 4,
+        // (the signs lie where the text is laid out: a script's line is seen whole, never moved up inside its field)
+        maxLines = if (signs == null) 4 else 24,
         decorationBox = { text ->
             Box(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).border(if (focused) 2.dp else 1.dp, edge, shape).clip(shape).padding(horizontal = 16.dp, vertical = 15.dp),
+                Modifier
+                    .fillMaxWidth().heightIn(min = 56.dp)
+                    .drawBehind {
+                        val w = (if (focused) 2 else 1).dp.toPx()
+                        val r = 15.dp.toPx() - w / 2f
+                        drawRoundRect(edge, Offset(w / 2f, w / 2f), Size(size.width - w, size.height - w), CornerRadius(r), Stroke(w), alpha = opens?.clear ?: 1f)
+                    }
+                    // (on their way the words are not in the field yet)
+                    .graphicsLayer { this.shape = shape; clip = opens == null || opens.o >= 1f }
+                    .padding(horizontal = 16.dp, vertical = 15.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
                 Box(Modifier.fillMaxWidth().drawBehind { gone.draw(this, strip, ink) }.stripHeight(strip, gone::high), propagateMinConstraints = true) {
                     Box(
-                        Modifier.graphicsLayer {
-                            val off = strip.off(frame)
-                            if (off != 0f) { translationY = off * TURN.toPx(); alpha = comes(off) }
-                        },
+                        Modifier
+                            .outset(INK)
+                            .graphicsLayer {
+                                val off = strip.off(frame)
+                                if (off != 0f) { translationY = off * TURN.toPx(); alpha = comes(off) }
+                                else if (opens != null && opens.o < 1f && !opens.glides()) alpha = opens.clear
+                            }
+                            .padding(INK)
+                            .then(if (opens == null) Modifier else Modifier.onPlaced { opens.ownAt = it }.drawWithContent { opens.way().let { w -> if (opens.o < 1f && opens.glides()) translate(w.x, w.y) { this@drawWithContent.drawContent() } else drawContent() } }),
                         propagateMinConstraints = true
-                    ) { text() }
+                    ) { Box((if (signs == null) Modifier else Modifier.drawBehind { signs(gone.laid) }).wholeInk(ink) { gone.laid }, propagateMinConstraints = true) { text() } }
                 }
             }
         }
     )
+}
+
+/**
+ * A field shows of its letters what is inside its lines, and no more: the points under a last ي, which reach below the line in the
+ * app's own letters, were cut off as soon as a line was opened. What of the letters lies beyond the field's edge is drawn beside it.
+ * The layer it is drawn in has to be larger than the letters' lines ([outset]): Compose draws no text where nothing of the layer is
+ * left to draw on, and a layer that ends where the lines end has nothing beyond them.
+ */
+internal fun Modifier.wholeInk(ink: Color, laid: () -> TextLayoutResult?): Modifier = this.drawWithContent {
+    drawContent()
+    val t = laid() ?: return@drawWithContent
+    // (written longer than it is high, it is moved inside itself, and is cut where it is)
+    if (t.size.height > size.height + 1f) return@drawWithContent
+    clipRect(0f, 0f, size.width, size.height, ClipOp.Difference) { drawText(t, ink) }
+}
+
+/** How far a letter may reach beyond its line. */
+internal val INK = 14.dp
+
+/** Laid out with [room] round it that nothing beside it knows of: the layer that follows takes in what is drawn beyond its edges. */
+internal fun Modifier.outset(room: Dp): Modifier = this.layout { m, c ->
+    val r = room.roundToPx()
+    val p = m.measure(c.offset(2 * r, 2 * r))
+    layout(p.width - 2 * r, p.height - 2 * r) { p.place(-r, -r) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

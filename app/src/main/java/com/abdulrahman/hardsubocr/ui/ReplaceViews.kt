@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.content.Context
 import android.net.Uri
@@ -147,7 +148,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
     }
     LaunchedEffect(cats.toList(), ed.cues.toList()) {
         delay(150)
-        val texts = ed.texts()
+        val texts = ed.words()
         val rules = cats.toList()
         preview = withContext(Dispatchers.Default) { MultiReplace.preview(texts, rules) }
     }
@@ -322,7 +323,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 }
             )
         ) {
-            OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
         }
     }
 }
@@ -463,10 +464,10 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
         actions = actions
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
             if (error != null) Text("تعبير نمطي غير صالح: $error", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
+            OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
             Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
             if (type == MultiReplace.Type.RegularExpression) Hint("صيغة التعابير النمطية: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
             SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
@@ -536,7 +537,7 @@ fun FindReplacePanel(vm: MainViewModel) {
         val hit = ed.findHit
         val line = if (fromTop) 0 else hit?.line ?: (ed.selected ?: 0)
         val index = if (fromTop) 0 else hit?.let { it.index + it.text.length } ?: 0
-        val f = finder.findNext(search, ed.texts(), line, index)
+        val f = finder.findNext(search, ed.words(), line, index)
         if (f != null) { show(f); return }
         if (line == 0 && index == 0) { notFound(); return }
         wrap = "لم يُعثر على «$search» حتى آخر سطر. هل تبحث من البداية مرة أخرى؟"
@@ -548,8 +549,8 @@ fun FindReplacePanel(vm: MainViewModel) {
         keep(search)
         val hit = ed.findHit
         val line = hit?.line ?: (ed.selected ?: (ed.cues.size - 1))
-        val index = hit?.let { it.index - 1 } ?: (ed.cues.getOrNull(line)?.e?.text?.length ?: 0) - 1
-        val f = finder.findPrevious(search, ed.texts(), line, index)
+        val index = hit?.let { it.index - 1 } ?: (ed.words().getOrNull(line)?.length ?: 0) - 1
+        val f = finder.findPrevious(search, ed.words(), line, index)
         atFirst = f == null
         if (f != null) show(f)
     }
@@ -558,12 +559,12 @@ fun FindReplacePanel(vm: MainViewModel) {
         keep(search)
         val hit = ed.findHit
         if (hit != null) {
-            val texts = ed.texts()
+            val texts = ed.words()
             val done = texts.getOrNull(hit.line)?.let { finder.replaceOne(it, hit, search, replace) }
             if (done != null) {
-                ed.setTexts(texts.mapIndexed { k, t -> if (k == hit.line) done.first else t })
+                ed.setWords(texts.mapIndexed { k, t -> if (k == hit.line) done.first else t })
                 replaced = (replaced ?: 0) + 1
-                val f = finder.findNext(search, ed.texts(), hit.line, done.second)
+                val f = finder.findNext(search, ed.words(), hit.line, done.second)
                 if (f != null) { show(f); return }
                 show(null)
                 return
@@ -575,9 +576,9 @@ fun FindReplacePanel(vm: MainViewModel) {
     fun replaceAll() {
         keep(search)
         val start = ed.findHit?.line ?: (ed.selected ?: 0)
-        val lines = ed.texts().toMutableList()
+        val lines = ed.words().toMutableList()
         val n = finder.replaceAll(search, replace, lines, start)
-        ed.setTexts(lines)
+        ed.setWords(lines)
         show(null)
         fun report(total: Int) {
             replaced = total
@@ -586,9 +587,9 @@ fun FindReplacePanel(vm: MainViewModel) {
         if (start > 0) {
             wrap = (if (n > 0) "استُبدل $n حتى آخر سطر. " else "لم يُعثر على «$search» حتى آخر سطر. ") + "هل تتابع من البداية؟"
             wrapAction = {
-                val again = ed.texts().toMutableList()
+                val again = ed.words().toMutableList()
                 val m = finder.replaceAll(search, replace, again, 0, start)
-                ed.setTexts(again, joinLast = n > 0)
+                ed.setWords(again, joinLast = n > 0)
                 report(n + m)
             }
             wrapNo = { report(n) }
@@ -596,7 +597,7 @@ fun FindReplacePanel(vm: MainViewModel) {
     }
 
     // Subtitle Edit's «Count», shown as one types (3.0.35 did): how many, and which one the line opened is
-    val texts = remember(ed.cues.toList()) { ed.texts() }
+    val texts = remember(ed.cues.toList()) { ed.words() }
     val total = remember(search, mode, whole, texts, badRegex) { if (search.isEmpty() || badRegex) 0 else finder.count(search, texts) }
     val ordinal = remember(ed.findHit, search, mode, whole, texts) {
         val hit = ed.findHit
@@ -725,7 +726,7 @@ private fun FindField(
     androidx.compose.foundation.text.BasicTextField(
         value, onChange,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+        textStyle = fieldStyle(MaterialTheme.typography.bodyLarge).copy(color = scheme.onSurface, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onGo != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Done),
         keyboardActions = if (onGo != null) androidx.compose.foundation.text.KeyboardActions(onSearch = { onGo() }) else androidx.compose.foundation.text.KeyboardActions.Default,

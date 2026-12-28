@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performImeAction
@@ -520,6 +521,70 @@ class ScreenShots {
         filmstrip("land_34_strip_a_next", 9, 32) { arrow(true).performClick() }
         rule.mainClock.advanceTimeBy(900)
         filmstrip("land_34_strip_b_back", 9, 32) { arrow(false).performClick() }
+    }
+
+    /** Where things are on the screen (px), frame by frame of a movement: what goes one way never turns back on the way, not by a point. */
+    private fun ways(name: String, frames: Int = 60, act: () -> Unit): Map<String, List<Float>> {
+        rule.mainClock.autoAdvance = false
+        val out = java.util.TreeMap<String, MutableList<Float>>()
+        fun look(k: Int) {
+            val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+            val seen = HashSet<String>()
+            fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+                val c = n.config
+                val t = c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull() ?: c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text?.let { "field" } ?: c.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.firstOrNull()?.text
+                if (t != null && seen.add(t)) out.getOrPut(t) { MutableList(k) { Float.NaN } }.add(n.positionInRoot.y)
+                n.children.forEach(::walk)
+            }
+            walk(root)
+            for (l in out.values) while (l.size <= k) l.add(Float.NaN)
+        }
+        look(0)
+        act()
+        for (k in 1..frames) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle(); org.robolectric.shadows.ShadowLooper.idleMainLooper(); look(k) }
+        rule.mainClock.autoAdvance = true
+        File("build/shots").mkdirs()
+        File("build/shots/$name.txt").writeText(out.entries.joinToString("\n") { (k, v) -> k.replace('\n', ' ').take(40) + "\t" + v.joinToString(" ") { if (it.isNaN()) "-" else "%.2f".format(java.util.Locale.US, it) } })
+        return out
+    }
+    /** Its words on their way into the field, and out of it: in the app's own letters the points under a last ي are there all the way. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_190_words_on_their_way() = shot("phone_190_words_on_their_way", Tab.EDITOR, look = graphiteLight, setup = { vm ->
+        openEditor(vm, null)
+        vm.editor.setText(2, "..أنا ساسكي، أناشدك"); vm.editor.setText(3, "أريد أن أعود إلى قريتي\nوأرى أمي وأخي")
+    }) {
+        filmstrip("phone_190_strip_a_open", 12, 32) { rule.onNodeWithText("..أنا ساسكي، أناشدك").performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_190_strip_b_shut", 12, 32) { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }
+        rule.mainClock.advanceTimeBy(900)
+        filmstrip("phone_190_strip_c_two", 12, 32) { rule.onNodeWithText("أريد أن أعود إلى قريتي\nوأرى أمي وأخي").performClick() }
+        rule.mainClock.advanceTimeBy(900)
+    }
+    /** A file shut: its page goes as it was, and the start page comes. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_195_file_shut() = assShot("phone_195_file_shut", text = tagged) { vm ->
+        filmstrip("phone_195_strip_shut", 12, 16) { rule.onNodeWithContentDescription("إغلاق الملف").performClick(); if (vm.editor.dirty) { rule.mainClock.advanceTimeBy(600); rule.onNodeWithText("إغلاق دون حفظ").performClick() } }
+        rule.mainClock.advanceTimeBy(900); check(!vm.editor.open && vm.editor.cues.isEmpty() && vm.editor.video == null && vm.editor.head == null && !vm.editor.canUndo)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun ways_of_a_line() = shot("ways_of_a_line", Tab.EDITOR, setup = { openEditor(it, null) }) {
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, centerY + 300f), Offset(centerX, centerY), 400) }
+        rule.mainClock.advanceTimeBy(1_500)
+        fun oneWay(what: String, w: Map<String, List<Float>>, vararg lines: String) {
+            for (l in lines) {
+                val y = w[l]?.filterNot { it.isNaN() } ?: continue
+                val way = if (y.last() >= y.first()) 1 else -1
+                val back = y.zipWithNext { a, b -> (b - a) * way }.withIndex().filter { it.value < -0.01f }
+                org.junit.Assert.assertTrue("$what: «$l» turned back at $back", back.isEmpty())
+            }
+        }
+        val others = arrayOf("هوليا. ساعدوني\nماذا حدث؟", "أريد أمي", "بخير بخير أجل أنا بخير", "- هوليا\n- ابتعدي يا جوليزار")
+        oneWay("open", ways("ways_open") { rule.onNodeWithText("Kurbanoğlu").performClick() }, *others, "صورة السطر", "10 م.ث")
+        oneWay("next", ways("ways_next") { arrow(true).performClick() }, others[1], others[2], others[3])
+        oneWay("shut", ways("ways_shut") { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }, *others, "صورة السطر")
+        oneWay("again", ways("ways_again") { rule.onAllNodesWithText("أريد أمي").onFirst().performClick() }, others[0], others[2], "صورة السطر")
+        // one under it is touched while it is open, and one over it
+        rule.onRoot().performTouchInput { swipe(Offset(centerX, centerY + 500f), Offset(centerX, centerY), 400) }
+        rule.mainClock.advanceTimeBy(1_500)
+        oneWay("other", ways("ways_other") { rule.onAllNodesWithText("بخير بخير أجل أنا بخير").onFirst().performClick() }, "أبي", "هوليا. استيقظي")
+        oneWay("other shut", ways("ways_other_shut") { rule.onNodeWithContentDescription("إغلاق السطر").performClick() }, "أبي", "هوليا. استيقظي", "صورة السطر", "بخير بخير أجل أنا بخير")
     }
 
     /** 3.0.55: a page of the editor's tools scrolled part of the way: it fades under its title, and is not cut along a line. */
@@ -1062,6 +1127,151 @@ class ScreenShots {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_50_film() = filmShot("tablet_50_film", select = 283)
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_51_film_time_open() = filmShot("tablet_51_film_time_open", select = 283) { heldOpen(it) }
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_52_film_upright() = filmShot("tablet_52_film_upright", select = 283) { heldOpen(it) }
+
+    // ------------------------------------------------------------------ 3.0.59: deeper than the frames
+
+    /** A finger stays on the film ([x], [y] of the screen), rises by [up] dp and goes over it by [by] dp. */
+    private fun heldOnFilm(x: Float, y: Float, up: Float, by: Float) {
+        rule.mainClock.autoAdvance = false
+        fun frames(n: Int) = repeat(n) { rule.mainClock.advanceTimeByFrame() }
+        // (where the strip lies is known once it has been drawn)
+        rule.activity.window.decorView.let { v -> v.draw(android.graphics.Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888))) }
+        rule.onRoot().performTouchInput { down(Offset(width * x, height * y)) }
+        frames(50)
+        repeat(10) { rule.onRoot().performTouchInput { moveBy(Offset(0f, -(up / 10).dp.toPx())) }; frames(1) }
+        frames(40)
+        repeat(20) { rule.onRoot().performTouchInput { moveBy(Offset((by / 20).dp.toPx(), 0f)) }; frames(1) }
+        frames(40)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_191_held_frames() = filmShot("phone_191_held_frames", select = 283) { heldOnFilm(0.6f, 0.3f, 0f, 30f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_192_held_hundredths() = filmShot("phone_192_held_hundredths", select = 283) { heldOnFilm(0.6f, 0.3f, 40f, 30f) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_193_held_thousandths() = filmShot("phone_193_held_thousandths", select = 283) { heldOnFilm(0.6f, 0.3f, 90f, 25f) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_67_held_thousandths() = filmShot("land_67_held_thousandths", select = 283, full = true) { heldOnFilm(0.3f, 0.42f, 90f, 25f) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_74_held_hundredths() = filmShot("tablet_74_held_hundredths", select = 283) { heldOnFilm(0.2f, 0.25f, 40f, 30f) }
+
+    // ------------------------------------------------------------------ 3.0.59: the styles and the tags of a script
+
+    /** The same subtitle as a script, in styles of its own, over the film; [text]: of the open line. */
+    private fun assShot(
+        name: String, select: Int? = 283, text: String? = null, film: Boolean = true, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
+        first: (MainViewModel) -> Unit = {}, set: (SubtitleEditor) -> Unit = {}, act: (MainViewModel) -> Unit = {}
+    ) {
+        lateinit var vm: MainViewModel
+        AssScreen.atOnce = true
+        com.abdulrahman.hardsubocr.data.FontShelf.phones = File(System.getenv("HSOCR_PHONE_FONTS") ?: "/usr/share/fonts").walkTopDown().filter { it.isDirectory }.map { it.path }.toList()
+        MpvPlayer.pretended = { it.pretend(length = 2_532.0, shape = 16f / 9f, at = 743.2, plays = false) }
+        if (film) EditorPlayerUi.stillForTest = sceneAt(743_200_000)
+        try {
+            shot(name, Tab.EDITOR, look = look, setup = { v ->
+                vm = v
+                first(v)
+                v.framesForTest = SceneFrames()
+                v.s.heldFilmTold = 99
+                v.editor.previewForTest("الحلقة 12", filmLines, emptyList(), null)
+                v.editor.filmIs(1920 to 1080)
+                v.editor.convertTo(com.abdulrahman.hardsubocr.core.SubFormat.ASSA)
+                asScript(v.editor)
+                if (select != null && text != null) v.editor.setText(select, text)
+                set(v.editor)
+                if (film) v.editor.linkVideo(android.net.Uri.parse("content://sample/film.mp4"), "الحلقة 12.mp4")
+            }) {
+                rule.mainClock.autoAdvance = false
+                if (film) rule.runOnUiThread { vm.editorHandForTest!!.let { h -> h.frames!!.want(743_200_000, 741_500_000, 746_000_000); h.goTo(743_200_000) } }
+                rule.mainClock.advanceTimeBy(600)
+                if (select != null) { rule.runOnUiThread { vm.editor.selected = select }; rule.mainClock.advanceTimeBy(1_200) }
+                act(vm)
+                rule.mainClock.advanceTimeBy(300)
+            }
+        } finally { MpvPlayer.pretended = null; AssScreen.atOnce = false; EditorPlayerUi.stillForTest = null }
+    }
+
+    private fun asScript(ed: SubtitleEditor) {
+        val own = ed.styles.first()
+        val c = com.abdulrahman.hardsubocr.core.AssColor
+        ed.restyle(listOf(
+            own,
+            own.copy(name = "أعلى الشاشة", alignment = 8, primary = c.of(0xFF, 0xE0, 0x8A)),
+            own.copy(name = "لافتة", size = 64.0, primary = c.of(0x23, 0x2A, 0x33), outline = c.of(0xF4, 0xF1, 0xE6), outlineWidth = 5.0, shadowDepth = 0.0),
+            own.copy(name = "أغنية", italic = true, primary = c.of(0xC9, 0xF0, 0xFF), outline = c.of(0x16, 0x4A, 0x7A), outlineWidth = 4.0, shadowDepth = 0.0),
+            own.copy(name = "ملاحظة المترجم", size = 44.0, alignment = 8, border = com.abdulrahman.hardsubocr.core.AssStyle.BOX, outline = c.of(0, 0, 0, 0x60))
+        ))
+        ed.assign(ed.cues.indices.filter { it % 9 == 4 }, "أغنية"); ed.assign(ed.cues.indices.filter { it % 17 == 11 }, "لافتة"); ed.assign(ed.cues.indices.filter { it % 23 == 5 }, "أعلى الشاشة")
+    }
+    private val tagged = "{\\fad(200,300)\\fe-1}هل رأيت {\\i1\\c&H4DC9FF&}إلى أين{\\i0\\c} ذهب؟"
+    private fun waits(ms: Long = 900) = rule.mainClock.advanceTimeBy(ms)
+    private fun tagsOpen(page: TagPage? = null) { rule.onNodeWithContentDescription("الوسوم").performClick(); waits(); if (page != null) { rule.onAllNodesWithText(page.title).onLast().performClick(); waits(1_200) } }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_150_ass_line() = assShot("phone_150_ass_line", text = tagged) { vm -> rule.runOnUiThread { vm.editorHandForTest!!.goTo(743_700_000) }; rule.mainClock.advanceTimeBy(900) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_151_tags() = assShot("phone_151_tags", text = tagged) { tagsOpen() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_152_tags_place() = assShot("phone_152_tags_place", text = "{\\pos(960,300)}" + tagged) { tagsOpen(TagPage.PLACE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_153_tags_font() = assShot("phone_153_tags_font", text = "{\\fs96}" + tagged) { tagsOpen(TagPage.FONT) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_154_tags_colors() = assShot("phone_154_tags_colors", text = tagged) { tagsOpen(TagPage.COLORS) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_155_tags_edges() = assShot("phone_155_tags_edges", text = "{\\bord8\\blur3}" + tagged) { tagsOpen(TagPage.EDGES) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_156_tags_turn() = assShot("phone_156_tags_turn", text = "{\\pos(960,540)\\frz-18\\fs90}" + tagged) { tagsOpen(TagPage.TURN) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_157_tags_fade() = assShot("phone_157_tags_fade", text = tagged) { tagsOpen(TagPage.FADE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_158_tags_clip() = assShot("phone_158_tags_clip", text = "{\\clip(700,900,1300,1080)}" + tagged) { tagsOpen(TagPage.CLIP) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_159_tags_line() = assShot("phone_159_tags_line", text = tagged) { tagsOpen(TagPage.LINE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_160_tags_raw() = assShot("phone_160_tags_raw", text = "{\\pos(960,300)}" + tagged) { tagsOpen(TagPage.RAW) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_161_fonts() = assShot("phone_161_fonts", text = tagged) { tagsOpen(TagPage.FONT); rule.onNodeWithContentDescription("الخط: Arial").performClick(); waits(1_500) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_162_line_styles() = assShot("phone_162_line_styles", text = tagged) { rule.onNodeWithContentDescription("النمط:", substring = true).performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_163_tags_move() = assShot("phone_163_tags_move", text = "{\\move(500,500,1400,300)}" + tagged) { tagsOpen(TagPage.PLACE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_164_tags_depth() = assShot("phone_164_tags_depth", text = "{\\pos(960,540)\\frx35\\fry-40\\fs110}" + tagged) { tagsOpen(TagPage.TURN); rule.onNodeWithText("في العمق").performClick(); waits() }
+    private val sung = "{\\fe-1\\k60}هل {\\k90}رأيت {\\k40}إلى {\\k60}أين {\\k100}ذهب؟"
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_165_tags_change() = assShot("phone_165_tags_change", text = "{\\t(300,1500,1.6,\\fs110\\c&H4DC9FF&)}" + tagged) { tagsOpen(TagPage.CHANGE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_166_change_colors() = assShot("phone_166_change_colors", text = "{\\t(300,1500,1.6,\\fs110\\c&H4DC9FF&)}" + tagged) { tagsOpen(TagPage.CHANGE); rule.onAllNodesWithText("الألوان").onLast().performClick(); waits(1_500) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_167_karaoke() = assShot("phone_167_karaoke", text = sung) { tagsOpen(TagPage.KARAOKE) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_168_karaoke_word() = assShot("phone_168_karaoke_word", text = sung) { tagsOpen(TagPage.KARAOKE); rule.onNodeWithContentDescription("المقاطع").performTouchInput { val x = width * 0.28f; down(androidx.compose.ui.geometry.Offset(x, height * 0.4f)); up() }; waits() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_169_tags_no_film() = assShot("phone_169_tags_no_film", text = "{\\pos(960,300)}" + tagged, film = false) { tagsOpen(TagPage.PLACE) }
+    // several lines picked: their style and their tags
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_183_marked() = assShot("phone_183_marked", select = null, set = { ed -> ed.startMarking(0); ed.toggleMark(1); ed.toggleMark(3) })
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_64_marked_tags() = assShot("land_64_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen(TagPage.EDGES) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_65_karaoke() = assShot("land_65_karaoke", text = sung) { tagsOpen(TagPage.KARAOKE) }
+    // the styles' page, over the film's picture
+    private fun stylesOpen(edit: String? = null, part: String? = null) {
+        openMenu(); rule.onAllNodesWithText("الأنماط").onLast().performClick(); waits(1_500)
+        if (edit != null) { rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("\u2068$edit\u2069")); waits(300); rule.onAllNodesWithText("\u2068$edit\u2069").onLast().performClick(); waits(1_500) }
+        if (part != null) { rule.onAllNodesWithText(part).onLast().performClick(); waits(900) }
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_170_styles() = assShot("phone_170_styles", select = null) { stylesOpen() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_171_style_font() = assShot("phone_171_style_font", select = null) { stylesOpen("أغنية") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_172_style_colors() = assShot("phone_172_style_colors", select = null) { stylesOpen("أغنية", "الألوان") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_173_style_place() = assShot("phone_173_style_place", select = null) { stylesOpen("أعلى الشاشة", "المحاذاة") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_174_style_edge() = assShot("phone_174_style_edge", select = null) { stylesOpen("ملاحظة المترجم", "الحدود") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_175_style_more() = assShot("phone_175_style_more", select = null) { stylesOpen("لافتة", "متنوع") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_176_style_preview() = assShot("phone_176_style_preview", select = null) { stylesOpen("Default", "المعاينة") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_177_style_menu() = assShot("phone_177_style_menu", select = null) { stylesOpen(); rule.onNodeWithContentDescription("خيارات النمط لافتة").performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_62_styles() = assShot("land_62_styles", select = null) { stylesOpen() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_63_style() = assShot("land_63_style", select = null) { stylesOpen("أغنية") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_72_styles() = assShot("tablet_72_styles") { stylesOpen() }
+    // SRT or ASS, on the start page and beside the file's name
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_180_work_as() = shot("phone_180_work_as", Tab.EDITOR, doneImages, setup = { it.chooseEditorAss(true) })
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_181_format() = shot("phone_181_format", Tab.EDITOR, setup = { openEditor(it, null) }) { rule.onNodeWithContentDescription("صيغة الترجمة: SRT").performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_182_ass_list() = assShot("phone_182_ass_list", select = null) { openMenu() }
+
+    /** A font brought to the app from a file, which the script takes along; into the folder of the view model's own Application (that of the first test). */
+    private fun fontOfHisOwn(vm: MainViewModel): String {
+        val all = File(System.getenv("HSOCR_PHONE_FONTS") ?: "/usr/share/fonts").walkTopDown().toList()
+        val from = all.firstOrNull { it.name.startsWith("NotoNaskhArabic-") && it.name.endsWith("Bold.ttf") } ?: all.first { it.name == "DejaVuSans.ttf" }
+        val to = File(vm.getApplication<android.app.Application>().filesDir, "fonts").apply { mkdirs() }
+        from.copyTo(File(to, from.name), true)
+        com.abdulrahman.hardsubocr.data.FontShelf.phones = emptyList()
+        return com.abdulrahman.hardsubocr.core.FontNames.of(from.path).first().family
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_184_font_attached() {
+        var family = ""; var folder: File? = null
+        try { assShot("phone_184_font_attached", select = null, first = { family = fontOfHisOwn(it); folder = File(it.getApplication<android.app.Application>().filesDir, "fonts") }, set = { ed -> ed.editStyle("أغنية", ed.styles.first { it.name == "أغنية" }.copy(font = family)) }) { vm ->
+            stylesOpen("أغنية"); rule.runOnUiThread { vm.attachFont(family, true) }
+            for (k in 0 until 200) { rule.runOnUiThread { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle() }; rule.mainClock.advanceTimeBy(60); Thread.sleep(20); if (vm.fonts.inside.isNotEmpty() && k > 40) break }
+            check(vm.fonts.inside.isNotEmpty()); rule.mainClock.advanceTimeBy(900)
+        } } finally { folder?.listFiles()?.forEach { it.delete() } }
+    }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_68_script_tools() = assShot("land_68_script_tools", text = tagged) { openMenu() }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_75_script_tools() = assShot("tablet_75_script_tools", text = tagged)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_76_script_tools_upright() = assShot("tablet_76_script_tools_upright", text = tagged) { openMenu() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_60_tags() = assShot("land_60_tags", text = tagged) { tagsOpen() }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_61_tags_place() = assShot("land_61_tags_place", text = "{\\pos(960,300)}" + tagged) { tagsOpen(TagPage.PLACE) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_70_tags() = assShot("tablet_70_tags", text = tagged) { tagsOpen() }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_71_tags_colors() = assShot("tablet_71_tags_colors", text = tagged) { tagsOpen(TagPage.COLORS) }
 
     // ------------------------------------------------------------------ 3.0.56: the grip at a long list's side
 

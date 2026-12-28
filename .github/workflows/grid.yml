@@ -41,7 +41,7 @@ jobs:
           mkdir -p apks
           for v in new old; do
             d=.; [ $v = new ] || d=../old
-            ( cd $d; chmod +x gradlew; bash tools/fonts.sh; bash native/rust/build_android.sh; bash native/film/build_android.sh
+            ( cd $d; chmod +x gradlew; bash tools/fonts.sh; bash native/rust/build_android.sh; bash native/film/build_android.sh; [ ! -f native/ass/build_android.sh ] || bash native/ass/build_android.sh
               ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest )
             cp $d/app/build/outputs/apk/bench/app-bench.apk apks/$v.apk
             cp $d/app/build/outputs/apk/androidTest/bench/app-bench-androidTest.apk apks/$v-test.apk

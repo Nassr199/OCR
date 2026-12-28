@@ -508,7 +508,7 @@ internal fun PlateButton(
 
 /** How what opens lies: [up] over its button upwards where there is room, [centred] on it; as wide as [width] says for the room there is. */
 @Immutable
-class PopupLook(
+internal class PopupLook(
     val up: Boolean = false,
     val centred: Boolean = false,
     val corner: Dp = 26.dp,
@@ -520,8 +520,28 @@ class PopupLook(
     val zooms: Boolean = true,
     val bounce: Float = 0.74f,
     val title: String = "",
+    /**
+     * 3.0.59: what stays as it is while this is open: the film a tool works on. This lies beside it, never over it, and may take all of
+     * the room there is on its side.
+     */
+    val through: (() -> Kept?)? = null,
     val width: (DpSize) -> Dp
 )
+
+/** What stays to be [seen], and what stays to be [touched] (the film with its controls, which may be covered where there is no other room); in the window. */
+@Immutable
+internal class Kept(val seen: Rect, val touched: Rect)
+
+/** Of [all], the part on the side of [film] that [at] is on: under it, over it, or beside it; the largest that has it. */
+internal fun beside(all: Rect, film: Rect?, at: Offset?, gap: Float): Rect {
+    if (film == null || !film.overlaps(all)) return all
+    val sides = listOf(
+        Rect(all.left, film.bottom + gap, all.right, all.bottom), Rect(all.left, all.top, all.right, film.top - gap),
+        Rect(film.right + gap, all.top, all.right, all.bottom), Rect(all.left, all.top, film.left - gap, all.bottom)
+    ).filter { it.width > 0f && it.height > 0f }
+    val area = { r: Rect -> r.width * r.height }
+    return sides.filter { at != null && it.contains(at) }.maxByOrNull(area) ?: sides.maxByOrNull(area) ?: all
+}
 
 /**
  * 3.0.58: the page of a [SlideStack] under the one that opens over it, for what is open on it and lies in the window's overlay, above
@@ -703,7 +723,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                 .fillMaxSize()
                 .onGloballyPositioned { if (it.isAttached) origin = it.positionInRoot() }
                 // (kept ahead and shut, it is not there for whoever reads the screen either)
-                .then(if (live) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier.clearAndSetSemantics { })
+                .then(if (live) Modifier.semantics { if (look.title.isNotEmpty()) paneTitle = look.title }.then(if (look.through != null) Modifier else Modifier.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } }) else Modifier.clearAndSetSemantics { })
                 .drawBehind {
                     // the page behind it dimmed; not one that comes over them both
                     if (!anchor.away || look.dims <= 0f) return@drawBehind
@@ -753,6 +773,8 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                     anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.Seen(laid(m.width, m.height, g))) } }
                 },
             content = {
+                // (all about what stays to be touched, a touch shuts this)
+                if (look.through != null) repeat(4) { Box(if (live) Modifier.pointerInput(Unit) { detectTapGestures { if (m.open) onDismiss() } } else Modifier) }
                 Box(
                     Modifier
                         .graphicsLayer {
@@ -807,14 +829,21 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
             }
         ) { measurables, c ->
             val l = insets.getLeft(this, layoutDirection); val r = insets.getRight(this, layoutDirection)
-            val now = Rect(l + margin, insets.getTop(this) + margin * 0.5f, c.maxWidth - r - margin, c.maxHeight - insets.getBottom(this) - margin)
-            if (room != now) room = now
             val a = anchor.at?.translate(-origin)
-            val downwards = if (a == null) now.height else now.bottom - a.top.coerceAtLeast(now.top)
-            val upwards = if (a == null) now.height else a.bottom.coerceAtMost(now.bottom) - now.top
+            val kept = look.through?.invoke()
+            val film = kept?.seen?.translate(-origin)
+            val now = beside(Rect(l + margin, insets.getTop(this) + margin * 0.5f, c.maxWidth - r - margin, c.maxHeight - insets.getBottom(this) - margin), film, a?.center, margin)
+            if (room != now) room = now
+            val downwards = if (a == null || film != null) now.height else now.bottom - a.top.coerceAtLeast(now.top)
+            val upwards = if (a == null || film != null) now.height else a.bottom.coerceAtMost(now.bottom) - now.top
             val w = look.width(DpSize(now.width.toDp(), now.height.toDp())).toPx().coerceAtMost(now.width).roundToInt().coerceAtLeast(1)
             val most = max(downwards, upwards).coerceAtLeast(1f)
-            val p = measurables[0].measure(Constraints(minWidth = w, maxWidth = w, maxHeight = most.roundToInt()))
+            val p = measurables.last().measure(Constraints(minWidth = w, maxWidth = w, maxHeight = most.roundToInt()))
+            val about = if (measurables.size == 1) emptyList() else {
+                val f = kept?.touched?.translate(-origin) ?: Rect.Zero
+                listOf(Rect(0f, 0f, c.maxWidth.toFloat(), f.top), Rect(0f, f.bottom, c.maxWidth.toFloat(), c.maxHeight.toFloat()), Rect(0f, f.top, f.left, f.bottom), Rect(f.right, f.top, c.maxWidth.toFloat(), f.bottom))
+                    .mapIndexed { k, q -> q to measurables[k].measure(Constraints.fixed(q.width.roundToInt().coerceAtLeast(0), q.height.roundToInt().coerceAtLeast(0))) }
+            }
             if (below[0] == null || !m.up) below[0] = when {
                 look.up -> p.height > upwards && downwards > upwards
                 else -> p.height <= downwards || downwards >= upwards
@@ -826,6 +855,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
             layout(c.maxWidth, c.maxHeight) {
                 // out of sight, or under a page, it is kept as it is laid out, and nothing of it can be touched
                 if (!m.up && !early.now || under?.hidden == true) return@layout
+                if (m.up) for ((q, box) in about) box.place(q.left.roundToInt(), q.top.roundToInt())
                 val at = held(p.width.toFloat(), p.height.toFloat())
                 p.place(at.x.roundToInt(), at.y.roundToInt())
             }

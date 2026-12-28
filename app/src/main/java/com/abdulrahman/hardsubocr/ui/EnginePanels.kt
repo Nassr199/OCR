@@ -2,6 +2,7 @@
 
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -338,7 +339,8 @@ private fun KeyPanel(
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) { Icon(Icons.Filled.Lock, contentDescription = if (showKey) "إخفاء" else "إظهار") }
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
                 Spacer(Modifier.height(8.dp))
                 RowSpaced {
@@ -508,7 +510,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                         if (extras.size > 20) {
                             OutlinedTextField(
                                 value = filter, onValueChange = { filter = it }, singleLine = true,
-                                placeholder = { Text("بحث…") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()
+                                placeholder = { Text("بحث…") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),
+                                textStyle = fieldStyle()
                             )
                             Spacer(Modifier.height(4.dp))
                         }
@@ -532,7 +535,8 @@ private fun ModelPicker(vm: MainViewModel, enabled: Boolean, models: List<ModelI
                     enabled = enabled,
                     label = { Text("اسم النموذج كما في الـ API") },
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
         }
@@ -602,7 +606,8 @@ internal fun KeyEntry(vm: MainViewModel, e: EngineKind, onGuide: () -> Unit, onC
             trailingIcon = {
                 IconButton(onClick = { show = !show }) { Icon(Icons.Filled.Lock, contentDescription = if (show) "إخفاء" else "إظهار") }
             },
-            modifier = Modifier.fillMaxWidth().focusRequester(focus)
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            textStyle = fieldStyle()
         )
         Spacer(Modifier.height(10.dp))
         RowSpaced {

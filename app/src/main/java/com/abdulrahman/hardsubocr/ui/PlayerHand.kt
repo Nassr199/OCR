@@ -131,7 +131,14 @@ internal fun EditorHandEffects(vm: MainViewModel, slot: PlayerSlot, hand: TimeHa
     val ed = vm.editor
     val player = slot.player ?: return
     val length = (player.duration * 1e6).toLong()
-    SideEffect { hand.length = length }
+    SideEffect { hand.length = length; player.shownSize?.let(ed::filmIs) }
+    // 3.0.59: over the lines of a subtitle a finger goes deeper than the frames, and feels where a line begins and ends
+    DisposableEffect(hand, ed) {
+        hand.deepens = true
+        hand.edge = { us, by -> ed.edgeNear((us + 500) / 1000, by / 1000)?.let { it.third * 1000 } }
+        onDispose { hand.deepens = false; hand.edge = null }
+    }
+    LaunchedEffect(hand) { snapshotFlow { hand.depth > 0 }.collect { if (it) vm.s.knowsDepth = true } }
     LaunchedEffect(hand, ed.video) {
         val uri = ed.video ?: return@LaunchedEffect
         val us = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri).frameUs }.getOrNull() }
@@ -151,7 +158,7 @@ internal fun EditorHandEffects(vm: MainViewModel, slot: PlayerSlot, hand: TimeHa
     LaunchedEffect(player, hand) { snapshotFlow { player.settled && !hand.held && hand.busy }.collect { if (it) hand.landed() } }
     LaunchedEffect(player, hand, ed.selected, player.loaded) {
         val i = ed.selected ?: return@LaunchedEffect
-        if (player.loaded) ed.cues.getOrNull(i)?.let { hand.goTo(it.e.startMs * 1000) }
+        if (player.loaded) ed.cues.getOrNull(i)?.let { hand.goToLine(it.e.startMs) }
     }
     val here = LocalTabShown.current
     LaunchedEffect(hand, here) { if (!here) hand.leaves() }

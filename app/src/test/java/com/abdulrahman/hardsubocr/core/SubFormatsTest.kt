@@ -76,9 +76,10 @@ class SubFormatsTest {
     // ------------------------------------------------------------------ Assa/AssaTimeCodes
 
     @Test
-    fun assa_writing_with_correct_rounding() {
+    fun assa_times_are_cut_to_the_hundredth() {
+        // (Subtitle Edit's own expects 0:03:44.04,0:03:46.00: a line that begins on a frame came one late in the players)
         val res = Assa.toText(null, null, listOf(SubEntry(3 * 60_000 + 44_037L, 3 * 60_000 + 45_997L, "Text 1")), "")
-        assertTrue(res, res.contains("0,0:03:44.04,0:03:46.00"))
+        assertTrue(res, res.contains("0,0:03:44.03,0:03:45.99"))
     }
 
     // ------------------------------------------------------------------ Assa/AssaLineBreakToSrtTest
@@ -101,7 +102,8 @@ class SubFormatsTest {
             assertTrue(Assa.isMine(l, ""))
             val loaded = Assa.load(l)
             assertEquals(1, loaded.entries.size)
-            assertEquals("First line${nl}Second line", loaded.entries[0].text)
+            // (3.0.59: the soft one is a break only once the text leaves the script: SubFormats.convert)
+            assertEquals("First line${nl}Second line", Assa.removeNativeFormatting(loaded.entries)[0].text)
         }
     }
 
@@ -388,5 +390,22 @@ class SubFormatsTest {
         // and back from ASSA to SubRip
         val back = SubFormats.convert(SubFormats.load(SubFormats.toText(ass, "a"), "a.ass"), SubFormat.SUBRIP)
         assertEquals("<i>مرحبا</i> <font color=\"#ff0000\">بك</font>", back.entries[0].text)
+    }
+
+    // ------------------------------------------------------------------ 3.0.59
+
+    @Test
+    fun a_script_is_written_as_it_was_read() {
+        val h = headerWithEventsFormat(standardEventsFormatLine).replace("\r\n", "\n")
+        val events = listOf(
+            "Dialogue: 0,0:00:01.00,0:00:02.34,Default,,0,0,0,,one\\nand one\\Nand another",
+            "Comment: 3,0:00:01.00,0:00:02.34,Default,note,0010,0,0,fx,{\\an8}{=1}two\\hwords{ a note }",
+            "Dialogue: 0,1:02:03.04,1:02:03.05,Default,,0,0,0,,{\\t(0,200,\\frx20\\fscx120)\\clip(m 0 0 l 10 10 10 0)}three, with a comma"
+        )
+        val whole = h + "\n" + events.joinToString("\n") + "\n\n[Aegisub Extradata]\nData: 1,x,ey\n"
+        val doc = SubFormats.load(whole, "a.ass")
+        assertEquals(whole.trim(), SubFormats.toText(doc, "a").trim())
+        // to SubRip both breaks are breaks, as Subtitle Edit has them
+        assertEquals("one\nand one\nand another", SubFormats.convert(doc, SubFormat.SUBRIP).entries[0].text)
     }
 }

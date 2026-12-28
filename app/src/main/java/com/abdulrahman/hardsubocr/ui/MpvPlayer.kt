@@ -77,6 +77,11 @@ class MpvPlayer private constructor(private val ctx: Context) {
     private var dw = 0L
     private var dh = 0L
     private var rotate = 0L
+    private var fw = 0L
+    private var fh = 0L
+    /** 3.0.59: its size as it is shown, points across and down (no wider or narrower than the film is), and as its file has it; null before it is known. */
+    var shownSize by mutableStateOf<Pair<Int, Int>?>(null); private set
+    var fileSize by mutableStateOf<Pair<Int, Int>?>(null); private set
     /** The surface mpv draws on now: a view that goes away detaches only its own. */
     private var surface: Surface? = null
 
@@ -88,9 +93,16 @@ class MpvPlayer private constructor(private val ctx: Context) {
                     "video-params/dw" -> dw = value
                     "video-params/dh" -> dh = value
                     "video-params/rotate" -> rotate = value
+                    "video-params/w" -> fw = value
+                    "video-params/h" -> fh = value
                     else -> return@post
                 }
-                if (dw > 0 && dh > 0) aspect = if (rotate % 180L == 90L) dh.toFloat() / dw else dw.toFloat() / dh
+                val lies = rotate % 180L == 90L
+                if (dw > 0 && dh > 0) {
+                    aspect = if (lies) dh.toFloat() / dw else dw.toFloat() / dh
+                    shownSize = if (lies) dh.toInt() to dw.toInt() else dw.toInt() to dh.toInt()
+                }
+                if (fw > 0 && fh > 0) fileSize = if (lies) fh.toInt() to fw.toInt() else fw.toInt() to fh.toInt()
             }
         }
         override fun eventProperty(property: String, value: Boolean) {
@@ -226,6 +238,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.observeProperty("video-params/dw", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/dh", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/rotate", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        mpv.observeProperty("video-params/w", MPVLib.MpvFormat.MPV_FORMAT_INT64)
+        mpv.observeProperty("video-params/h", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("video-params/primaries", MPVLib.MpvFormat.MPV_FORMAT_STRING)
         mpv.observeProperty("video-params/gamma", MPVLib.MpvFormat.MPV_FORMAT_STRING)
     }
@@ -234,6 +248,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
     internal var pretends = false; private set
     internal fun pretend(length: Double, shape: Float, at: Double, plays: Boolean = false): MpvPlayer {
         duration = length; aspect = shape; position = at; paused = !plays
+        shownSize = Math.round(shape * 1080) to 1080; fileSize = shownSize
         loaded = true; settled = true; begun = true
         return this
     }
@@ -315,7 +330,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
      */
     fun load(uri: Uri, from: Double = 0.0) {
         if (released || pretends) return
-        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0; settled = false; begun = false; ended = false
+        loaded = false; error = null; aspect = 0f; dw = 0; dh = 0; rotate = 0; fw = 0; fh = 0; shownSize = null; fileSize = null; settled = false; begun = false; ended = false
         want = null; sent = null; reached = false
         main.removeCallbacks(late); main.removeCallbacks(settle)
         if (from > 0) at(from)

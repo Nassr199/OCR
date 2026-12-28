@@ -282,6 +282,42 @@ class Settings(context: Context) {
         get() = sp.getInt("held_film_told", 0)
         set(v) = sp.edit().putInt("held_film_told", v).apply()
 
+    /** 3.0.59: a finger held on the film has gone deeper than its frames: how is no longer told. */
+    var knowsDepth: Boolean
+        get() = sp.getBoolean("knows_depth", false)
+        set(v) = sp.edit().putBoolean("knows_depth", v).apply()
+
+    /** 3.0.59: the tags of a script's lines are shown as they are written, in the list and in the field, rather than as signs. */
+    var editorRawTags: Boolean
+        get() = sp.getBoolean("editor_raw_tags", false)
+        set(v) = putBool("editor_raw_tags", v)
+
+    /** 3.0.59: the storage of styles that is open. */
+    var styleStorage: String
+        get() = sp.getString("style_storage", null) ?: ""
+        set(v) = sp.edit().putString("style_storage", v).apply()
+
+    /** 3.0.59: what a style is previewed with: words of one's own (empty: a line of the file), on the film's picture or on a colour (0xRRGGBB). */
+    var stylePreviewText: String
+        get() = sp.getString("style_preview_text", null) ?: ""
+        set(v) = sp.edit().putString("style_preview_text", v).apply()
+    var stylePreviewFilm: Boolean
+        get() = sp.getBoolean("style_preview_film", true)
+        set(v) = putBool("style_preview_film", v)
+    var stylePreviewColor: Int
+        get() = sp.getInt("style_preview_color", 0x7D99B0)
+        set(v) = sp.edit().putInt("style_preview_color", v).apply()
+
+    /** 3.0.59: what a subtitle is worked on as: its text and its times alone (SRT), or with styles and tags (ASS): what is new, read from a film or in an SRT file opens as one. */
+    var editorAss: Boolean
+        get() = sp.getBoolean("editor_ass", false)
+        set(v) = putBool("editor_ass", v)
+
+    /** 3.0.59: the colours used last in the styles and the tags, as a script writes them, the newest first. */
+    var assColors: String
+        get() = sp.getString("ass_colors", null) ?: ""
+        set(v) = sp.edit().putString("ass_colors", v).apply()
+
     /** 3.0.56: the job's log stands open under its card, or folded up to its title. */
     var logOpen: Boolean
         get() = sp.getBoolean("log_open", true)

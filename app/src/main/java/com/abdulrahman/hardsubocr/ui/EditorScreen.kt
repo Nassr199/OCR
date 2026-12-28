@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -99,8 +100,11 @@ fun EditorTab(vm: MainViewModel) {
         if (uri != null) ed.openVideoOnly(uri)
     }
     AnimatedContent(ed.open, transitionSpec = { Motion.fadeThrough() }, label = "editorOpen") { isOpen ->
-        if (isOpen) EditorWorkspace(vm)
-        else EditorStart(
+        if (isOpen) {
+            // (left last of all that is on the page: what is there still reads the file as it goes)
+            androidx.compose.runtime.DisposableEffect(ed) { onDispose { ed.gone() } }
+            EditorWorkspace(vm)
+        } else EditorStart(
             vm, onOpenFile = { vm.syncOnOpen = false; openSrt.launch(SUBTITLE_TYPES) }, onOpenVideo = { openVideo.launch(VIDEO_TYPES) },
             onSync = { vm.syncOnOpen = true; openSrt.launch(SUBTITLE_TYPES) }
         )
@@ -112,6 +116,9 @@ internal val SUBTITLE_TYPES = arrayOf("application/x-subrip", "text/vtt", "text/
 /** What the film pickers offer: videos, and the old films Android has another name for (RMVB, OGM), or none (VOB on some phones). */
 internal val VIDEO_TYPES = arrayOf("video/*", "application/vnd.rn-realmedia", "application/vnd.rn-realmedia-vbr", "audio/x-pn-realaudio", "application/ogg", "application/octet-stream")
 
+/** What the font picker offers: Android has several names for them, and older ones have none. */
+internal val FONT_TYPES = arrayOf("font/ttf", "font/otf", "font/collection", "font/sfnt", "application/x-font-ttf", "application/x-font-otf", "application/vnd.ms-opentype", "application/font-sfnt", "application/octet-stream")
+
 // ============================================================================ nothing open
 
 @Composable
@@ -120,6 +127,8 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
     val results = vm.outputs().withIndex().filter { it.value.entries.isNotEmpty() }
     val open: LazyListScope.() -> Unit = {
             item(key = "header") { TabHeader("التحرير", "تحرير النص والتوقيت والمزامنة", modifier = Modifier.reveal(0)) }
+            // 3.0.59: for its text and its times, or for how it looks as well
+            item(key = "work") { WorkAs(vm.editorAss, { vm.chooseEditorAss(it) }, cardPad.reveal(1)) }
             if (results.isNotEmpty()) item(key = "results") {
                 SectionCard("من آخر استخراج", "🎞", cardPad.reveal(1)) {
                     results.forEachIndexed { k, (i, o) ->
@@ -241,7 +250,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     // opening another subtitle asks about unsaved changes first
     var confirmOther by remember { mutableStateOf(false) }
-    // 1 = Multiple Replace, 2 = Sync, 3 = Encoding, 4 = Point Sync, 5 = Point Sync via Other Subtitle
+    // 1 = Multiple Replace, 2 = Sync, 3 = Encoding, 4 = Point Sync, 5 = Point Sync via Other Subtitle, 6 = Styles (3.0.59)
     var page by rememberSaveable { mutableStateOf(0) }
     var syncTab by rememberSaveable { mutableStateOf(SyncTab.AUTO) }
     // 3.0.54: opened from the start page to be put in step at once
@@ -266,6 +275,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val openOther = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) ed.openFile(uri) { vm.message = it }
     }
+    // 3.0.59: a font from a file, for the styles and the tags
+    val openFont = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.addFont(uri)
+    }
     // «save as» in each format, under its own type (Android names the file by it)
     val onSavedAs: (android.net.Uri?) -> Unit = { uri -> if (uri != null) ed.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it }) }
     val saveAsSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.SUBRIP.mime), onSavedAs)
@@ -289,9 +302,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
             else ed.selected.let { sel -> if (sel == null || sel !in ed.cues.indices || review.binarySearch(sel) >= 0) review else (review + sel).sorted() }
         }
     }
+    val ui = remember { EditorPlayerUi() }
     val steps = LineSteps(stepMs, { stepMs = it }, keepDuration) { keepDuration = it }
 
     // 3.0.57: the tools, once: in the glass the three dots grow into and, on a tablet, under the open line
+    // the film's picture as it is now: the styles are seen on it
+    var still by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val goStyles: () -> Unit = { still = ui.still(); page = 6 }
     val goSync: (Int, Int) -> Unit = { to, tab -> pointSyncFromSync = false; syncTab = tab; page = to }
     val menu: () -> EditorMenu = {
         val hasLines = ed.cues.isNotEmpty()
@@ -305,11 +322,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 EditorTool(AppIcons.Save, "حفظ باسم", enabled = hasLines, primary = hasLines && ed.uri == null && ed.dirty, opens = ToolOpens.PANEL, panel = PanelTool.SAVE),
                 EditorTool(Icons.Filled.Share, "مشاركة", enabled = hasLines) {
                     if (ed.dirty || ed.uri == null) save()
-                    ed.uri?.let { shareSrt(context, it) }
+                    ed.uri?.let { shareSrt(context, it, ed.format.mime) }
                 },
                 EditorTool(AppIcons.SelectLines, "تحديد أسطر", enabled = hasLines) { ed.startMarking(ed.selected ?: -1) }
             ),
-            groups = listOf(
+            groups = listOfNotNull(
                 EditorToolGroup("التوقيت", listOf(
                     EditorTool(AppIcons.Sync, "مزامنة تلقائية", enabled = hasLines, opens = ToolOpens.PAGE) { goSync(2, SyncTab.AUTO) },
                     EditorTool(AppIcons.Clock, "إزاحة التوقيت", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.SHIFT),
@@ -320,6 +337,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     EditorTool(AppIcons.FindReplace, "استبدال متعدد", enabled = hasLines, opens = ToolOpens.PAGE) { page = 1 },
                     EditorTool(AppIcons.Direction, "اتجاه النص", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.DIRECTION),
                     EditorTool(AppIcons.Encoding, "الترميز", value = if (ed.saveEnc.isUtf8) "UTF-8" else "${ed.saveEnc.codePage}", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING)
+                )),
+                // 3.0.59: a script's: the other formats have none, and nothing is said of it there
+                if (ed.head == null) null else EditorToolGroup("التنسيق", listOf(
+                    EditorTool(AppIcons.Styles, "الأنماط", value = Words.num(ed.styles.size), opens = ToolOpens.PAGE) { goStyles() },
+                    EditorTool(AppIcons.Tags, "الوسوم", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.TAGS)
                 )),
                 EditorToolGroup("الفيديو والصور", listOf(
                     if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(VIDEO_TYPES) }
@@ -353,9 +375,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.31: kept while another tab is shown: its video waits, paused (stays active across Point Sync preview)
     PauseWhenHidden(slot)
     val look = remember { SubtitleLook(vm.s) }
-    val ui = remember { EditorPlayerUi() }
     val hand = if (slot != null) rememberEditorHand(vm, slot) else null
     if (slot != null && hand != null) EditorHandEffects(vm, slot, hand)
+    // 3.0.59: the lines of an ASS script over the film, drawn as players draw them
+    val ass = if (slot != null && ed.format == SubFormat.ASSA) rememberAssScreen(vm.fonts) else null
+    if (ass != null) WholeScript(ed, ass)
+    // (the fonts inside it, whether there is a film to draw it on or not)
+    if (ed.format == SubFormat.ASSA) LaunchedEffect(ed.after) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.fonts.script(ed.after) } }
     val full = page == 0 && slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()
@@ -561,8 +587,14 @@ private fun EditorWorkspace(vm: MainViewModel) {
                         }
                     }
                 }
+                // 3.0.59: the tools of the tags and the file's styles, out of the open line; the film beside them stays in use
+                if (ed.head != null) {
+                    val film = slot?.player?.let { p -> hand?.let { h -> remember(p, h) { ToolFilm(p, h) } } }
+                    TagsPopup(vm, vm.tags, ui, film) { openFont.launch(FONT_TYPES) }
+                    StylesPopup(vm, ui, film != null) { goStyles() }
+                }
                 if (slot != null && hand != null) {
-                    VideoLayer(vm, slot, hand, look, ui, full, parked = page != 0)
+                    VideoLayer(vm, slot, hand, look, ui, full, parked = page != 0, ass = ass, hands = vm.tags.now)
                     if (full) FullscreenControls(vm, slot, hand, ui)
                 }
             }
@@ -578,6 +610,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 onClose = { closeSubpage() }
             )
             3 -> EncodingPage(vm, handleBack = false, onClose = { closeSubpage() })
+            6 -> StylesPage(vm, still, onLines = { toolsMenu = false; closeSubpage() }, onAddFont = { openFont.launch(FONT_TYPES) }, onClose = { closeSubpage() })
             // (its times applied, the lines are to be seen: the tools it was opened from are shut under it)
             4, 5 -> PointSyncPage(vm, slot, initialViaOther = p == 5, handleBack = false, onDone = { toolsMenu = false; closeSubpage() }, onClose = { closeSubpage() })
         }
@@ -671,8 +704,13 @@ private fun EditorBar(
                 Text("${ed.marked.size} محدد", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (ed.marked.size < ed.cues.size) TextButton(onClick = { ed.markAll() }) { Label("الكل") }
                 else TextButton(onClick = { ed.markNone() }) { Label("لا شيء") }
-                IconButton(onClick = { markMenu = true }, enabled = ed.marked.isNotEmpty()) { Icon(AppIcons.Direction, "اتجاه النص") }
-                IconButton(onClick = onDeleteMarked, enabled = ed.marked.isNotEmpty()) { Icon(Icons.Filled.Delete, "حذف المحدد", tint = scheme.error) }
+                // 3.0.59: of a script: the style of all of them, and the tools of the tags on them
+                if (ed.head != null) {
+                    GrowsButton(AppIcons.Styles, "النمط", ed.marked.isNotEmpty()) { at, face -> vm.stylePicker.anchor.at = at; vm.stylePicker.anchor.face = face; vm.stylePicker.show() }
+                    GrowsButton(AppIcons.Tags, "الوسوم", ed.marked.isNotEmpty()) { at, face -> vm.tags.show(TagPage.ALL, at, face) }
+                }
+                IconButton(onClick = { markMenu = true }, enabled = ed.marked.isNotEmpty(), modifier = Modifier.size(42.dp)) { Icon(AppIcons.Direction, "اتجاه النص") }
+                IconButton(onClick = onDeleteMarked, enabled = ed.marked.isNotEmpty(), modifier = Modifier.size(42.dp)) { Icon(Icons.Filled.Delete, "حذف المحدد", tint = scheme.error) }
             }
         }
         if (markMenu) {
@@ -715,11 +753,14 @@ private fun EditorBar(
                             Box(Modifier.size(7.dp).background(Amber, CircleShape)); Spacer(Modifier.width(6.dp))
                         }
                     }
+                    // 3.0.59: what it is worked on as, in its three letters, and the way to the others
+                    FormatButton(vm)
+                    Spacer(Modifier.width(7.dp))
                     val lines = Words.lines(ed.cues.size)
-                    val kind = "${Words.ltr(ed.format.title)} • $lines"
+                    val kind = lines
                     val pics = when { ed.picsLoading -> " • تحميل الصور…"; ed.pics.isNotEmpty() -> " • " + Words.pictures(ed.pics.size); else -> "" }
                     val code = ed.readEnc?.takeIf { !it.isUtf8 }?.let { " • \u2066${it.javaName}\u2069" } ?: ""
-                    OneOf(listOf(kind + pics + code, kind + pics, kind, lines).distinct(), Modifier, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
+                    OneOf(listOf(kind + pics + code, kind + pics, kind).distinct(), Modifier, MaterialTheme.typography.bodySmall, scheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -861,7 +902,8 @@ internal fun DirectTimeDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
                 OutlinedTextField(
                     endText,
@@ -877,7 +919,8 @@ internal fun DirectTimeDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
                 OutlinedTextField(
                     durText,
@@ -893,7 +936,8 @@ internal fun DirectTimeDialog(
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
             if (!valid) {

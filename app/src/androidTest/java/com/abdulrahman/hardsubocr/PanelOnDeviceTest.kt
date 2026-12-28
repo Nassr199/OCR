@@ -109,6 +109,7 @@ class PanelOnDeviceTest {
     /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
     private fun now(step: String) {
         val m = vm.editor.marking
+        if (step.contains("opening") && place("فتح ترجمة") == null) { say("  the tools are not there after $step; the app has the window: ${act.hasWindowFocus()}"); shot("lost_${step.filter { it.isLetterOrDigit() }}") }
         if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ترجمة")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
     /** (With the time it is: a key without one is ten seconds late for Android, which lets it fall without a word.) */
@@ -129,9 +130,11 @@ class PanelOnDeviceTest {
         val shots = ArrayList<Pair<Long, Bitmap>>()
         val t0 = SystemClock.uptimeMillis()
         run()
+        var none = 0
         while (shots.size < frames) {
             val t = SystemClock.uptimeMillis() - t0
-            val b = auto.takeScreenshot() ?: break
+            // (an emulator that is behind gives none now and then)
+            val b = auto.takeScreenshot() ?: if (++none > 40) break else { Thread.sleep(250); continue }
             shots += t to Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), (b.width * part).toInt(), (b.height * part).toInt(), true)
             b.recycle()
             // ([every]: ms from one to the next, of the movement as it is at its own speed)
@@ -291,18 +294,19 @@ class PanelOnDeviceTest {
             for (light in listOf(false, true)) {
                 main { Appearance.mode = if (light) ThemeMode.LIGHT else ThemeMode.DARK }; Thread.sleep(2_500)
                 val of = if (light) "light" else "dark"
+                // (each of them where it was going before the next: an emulator may be long behind)
                 strip("open_$of", 28, 0.30f, 14) { tap("الأدوات") }
-                Thread.sleep(1_500); shot("menu_$of")
+                tools(true); shot("menu_$of")
                 strip("small_$of", 20, 0.30f, 10) { tap("إزاحة التوقيت") }
-                Thread.sleep(1_500); shot("shift_$of")
+                tools(true); shot("shift_$of")
                 strip("small_back_$of", 20, 0.30f, 10) { tap("رجوع") }
-                Thread.sleep(1_500)
+                tools(true)
                 strip("page_over_$of", 16, 0.30f, 8) { tap("مزامنة تلقائية") }
-                Thread.sleep(1_500)
+                page(true)
                 strip("page_gone_$of", 16, 0.30f, 8) { back() }
-                Thread.sleep(1_500)
+                page(false); tools(true)
                 strip("shut_$of", 24, 0.30f, 12) { back() }
-                Thread.sleep(1_500)
+                tools(false)
                 strip("line_opens_$of", 20, 0.30f, 10) { main { vm.editor.selected = 2 } }
                 Thread.sleep(1_500); shot("line_$of")
                 strip("line_next_$of", 20, 0.30f, 10) { tap("السطر التالي") }

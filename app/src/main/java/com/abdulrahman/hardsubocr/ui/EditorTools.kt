@@ -98,8 +98,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.abdulrahman.hardsubocr.core.AssLine
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SyncTools
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.TextEnc
 import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.LabelSet
@@ -121,7 +123,7 @@ import kotlin.math.sqrt
 enum class ToolOpens { NOTHING, PANEL, PAGE }
 
 /** The small tools of the panel. */
-enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE }
+enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE, TAGS }
 
 /**
  * One tool: its icon and its whole name; [value] what it is set to now (shown at its end); [primary] the step that comes next here
@@ -136,7 +138,7 @@ class EditorTool(
     val named: Boolean = false,
     val primary: Boolean = false,
     val opens: ToolOpens = ToolOpens.NOTHING,
-    val panel: PanelTool? = null,
+    val panel: Any? = null,
     val undoName: String? = null,
     val undo: (() -> Unit)? = null,
     val action: () -> Unit = {}
@@ -273,11 +275,11 @@ private fun ToolsPopup(
     ) {
         BackHandler(enabled = open && page != root && LocalUnderPage.current.let { it == null || !it.covered || it.leaves }) { back() }
         val scroll = rememberScrollState()
-        PanelPages(trail, path, ::across) { p ->
-            when (p) {
+        PanelPages(trail, path, { across(it as PanelTool) }) { p ->
+            when (p as PanelTool) {
                 PanelTool.MENU -> ToolsMenu(menu, wide, scroll, { t ->
                     when {
-                        t.panel != null -> { trail.leave(PanelTool.MENU, t.panel); onPage(t.panel) }
+                        t.panel is PanelTool -> { trail.leave(PanelTool.MENU, t.panel); onPage(t.panel) }
                         t.opens == ToolOpens.PAGE -> t.action()
                         else -> { onOpen(false); t.action() }
                     }
@@ -288,239 +290,12 @@ private fun ToolsPopup(
                 PanelTool.ENCODING -> ToolPage("ترميز الحفظ", back) { EncodingTool(vm, onAll = { trail.leave(PanelTool.ENCODING, PanelTool.ENCODINGS); onPage(PanelTool.ENCODINGS) }, onReadIn = onReadIn) }
                 PanelTool.ENCODINGS -> ToolPage("كل الترميزات", back, scrolls = false) { EncodingList(vm.editor.saveEnc, includeUtf8 = false, high = if (wide) 150.dp else 300.dp) { vm.editor.saveIn(it); onPage(PanelTool.ENCODING) } }
                 PanelTool.SAVE -> ToolPage("حفظ باسم", back) { SaveTool(vm) { onOpen(false); onSaveIn(it) } }
+                PanelTool.TAGS -> ToolPage("الوسوم", back) { FileTags(vm) }
             }
         }
         // shut, it is as new: the menu from its top, and its tools made again when they are asked for
         LaunchedEffect(open, path) { if (!open) { kotlinx.coroutines.delay(460); scroll.scrollTo(0); trail.only(path) } }
     }
-}
-
-// ---------------------------------------------------------------------------- from the menu into a tool, and back
-//
-// 3.0.58: into a tool and out of it again are one movement, the same way there and back, told by how deep one stands
-// ([PopupMotion.depth]): the menu goes up until the row that was touched is where a tool has its heading, and the row becomes it, its
-// icon the way back; the other rows go, and what the tool has comes in under the heading, as far from it as it will be, while the glass
-// goes over to its size: all of it one piece, by one spring, nothing across anything else. It can be turned round anywhere on the way.
-// The menu is never left: it stays made, where it was in the list, and it is there when the heading has gone back to its row.
-
-/** Where the icon of a row (its middle) and its words (their beginning) are, px from the side the panel is held by and from its top; [sp] the size of the words. */
-private class RowSpot(val icon: Offset, val words: Offset, val sp: Float)
-
-/** The panel's pages, one deeper than the other. */
-@Stable
-private class PanelTrail(val anchor: PopupAnchor) {
-    val motion get() = anchor.motion
-    /** From the first page to the one shown, and after it the one still on its way out. */
-    var lanes by mutableStateOf(emptyList<PanelTool>())
-        private set
-    /** Those that are made and laid out, seen or not. */
-    val made = mutableStateListOf<PanelTool>()
-    private val pages = HashMap<PanelTool, PanelPage>()
-    /** Where the row is that a page came out of, on the page before it. */
-    val spots = HashMap<PanelTool, RowSpot>()
-
-    fun page(t: PanelTool) = pages.getOrPut(t) { PanelPage(t, this) }
-    fun go(path: List<PanelTool>) { lanes = path + lanes.drop(path.size); path.forEach { make(it) } }
-    fun only(path: List<PanelTool>) { lanes = path; made.removeAll { it !in path } }
-    fun make(t: PanelTool) { if (t !in made) made.add(t) }
-    /** From a row of [here] into [to]: where the row is, is kept for the way there and the way back. */
-    fun leave(here: PanelTool, to: PanelTool) { page(here).spot(to)?.let { spots[to] = it } }
-
-    /** Which of [lanes] are seen at all, a bit for each. */
-    val seen by derivedStateOf {
-        val d = motion.depth
-        lanes.indices.sumOf { i -> if (if (d >= i) d - i < GOES else i - d < 0.985f) 1 shl i else 0 }
-    }
-
-    companion object {
-        /** The page that is left has gone this far into the way. */
-        const val GOES = 0.82f
-    }
-}
-
-/** One page of the panel, and where it is on the way. Read as things are drawn. */
-@Stable
-private class PanelPage(val tool: PanelTool, val trail: PanelTrail) {
-    var at: LayoutCoordinates? = null
-    private val icons = HashMap<PanelTool, LayoutCoordinates>()
-    private val words = HashMap<PanelTool, LayoutCoordinates>()
-    private val sizes = HashMap<PanelTool, FloatArray>()
-    private val lane: Int get() = trail.lanes.indexOf(tool)
-    /** 0: it stands in its place; 1: it has gone, into one of its tools. */
-    val under: Float get() = lane.let { if (it < 0) 0f else (trail.motion.depth - it).coerceIn(0f, 1f) }
-    /** 0: it is still its row on the page before it; 1: it stands in its place. */
-    val come: Float get() = lane.let { if (it <= 0) 1f else (trail.motion.depth - it + 1).coerceIn(0f, 1f) }
-    /** The page that comes out of this one, or goes back into it. */
-    val next: PanelPage? get() = lane.let { if (it < 0) null else trail.lanes.getOrNull(it + 1)?.let(trail::page) }
-    val from: RowSpot? get() = if (lane > 0) trail.spots[tool] else null
-
-    private fun side(x: Float): Float = if (trail.anchor.byRight) x - (at?.size?.width ?: 0) else x
-
-    fun iconAt(t: PanelTool, c: LayoutCoordinates) { icons[t] = c }
-    /** [wide]: how much of its place the words take, in the middle of it (0: they begin where it does). */
-    fun wordsAt(t: PanelTool, c: LayoutCoordinates, sp: Float, wide: Float) { words[t] = c; sizes[t] = floatArrayOf(sp, wide) }
-    fun spot(t: PanelTool): RowSpot? {
-        val root = at?.takeIf { it.isAttached } ?: return null
-        val i = icons[t]?.takeIf { it.isAttached }?.let { root.localBoundingBoxOf(it, clipBounds = false) } ?: return null
-        val w = words[t]?.takeIf { it.isAttached }?.let { root.localBoundingBoxOf(it, clipBounds = false) } ?: return null
-        val (sp, wide) = sizes[t] ?: return null
-        val rtl = rtl
-        val x = if (wide > 0f) w.center.x + (if (rtl) wide else -wide) / 2f else if (rtl) w.right else w.left
-        return RowSpot(Offset(side(i.center.x), i.center.y), Offset(side(x), w.center.y), sp)
-    }
-    var rtl = true
-    var density = 1f
-    /** Where its heading is, once it stands (a [ToolPage]'s). */
-    fun head(): RowSpot {
-        val w = (at?.size?.width ?: 0).toFloat()
-        fun x(dp: Float) = side(if (rtl) w - dp * density else dp * density)
-        return RowSpot(Offset(x(28f), 28f * density), Offset(x(50f), 28f * density), 16f)
-    }
-    /** How far [row] goes to be the heading, px; all that is on the panel goes with it. */
-    fun lift(row: RowSpot?): Float = if (row == null) 0f else 28f * density - row.words.y
-}
-
-private val LocalPanelPage = staticCompositionLocalOf<PanelPage?> { null }
-
-/** The pages of the panel laid one over the other by the side and the edge the glass is held by; as large as the last of [path], which is the one shown. */
-@Composable
-private fun PanelPages(trail: PanelTrail, path: List<PanelTool>, across: (PanelTool) -> Dp, content: @Composable (PanelTool) -> Unit) {
-    val room = LocalPopupRoom.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val dots = LocalDensity.current.density
-    remember(trail, path) { trail.go(path) }
-    SideEffect { trail.motion.deep(path.lastIndex) }
-    val shown = path.last()
-    Layout(content = {
-        for (p in trail.made.toList()) key(p) {
-            val pg = remember { trail.page(p) }
-            pg.rtl = rtl; pg.density = dots
-            Box(
-                Modifier
-                    .graphicsLayer { pg.under.let { u -> if (u > 0f) translationY = pg.lift(pg.next?.from) * u } }
-                    .drawWithContent { goes(pg) }
-                    .onPlaced { pg.at = it }
-                    .then(HiddenElement(p != shown))
-            ) { CompositionLocalProvider(LocalPanelPage provides pg) { content(p) } }
-        }
-    }) { all, c ->
-        val pages = trail.made.toList()
-        val laid = all.mapIndexed { k, m -> across(pages[k]).coerceAtMost(room).roundToPx().let { w -> m.measure(Constraints(minWidth = w, maxWidth = w, maxHeight = c.maxHeight)) } }
-        val now = laid[pages.indexOf(shown)]
-        layout(now.width, now.height) {
-            val seen = trail.seen
-            trail.lanes.forEachIndexed { i, t ->
-                val k = pages.indexOf(t)
-                if (k < 0 || seen shr i and 1 == 0) return@forEachIndexed
-                laid[k].place(if (trail.anchor.byRight) now.width - laid[k].width else 0, if (trail.anchor.byTop) 0 else now.height - laid[k].height, i.toFloat())
-            }
-        }
-    }
-}
-
-/**
- * A page that is left: the row that was touched gives way to the heading at once; what is under it goes before what the tool has comes
- * there; what is over it, where nothing comes, goes with the way.
- */
-private fun ContentDrawScope.goes(pg: PanelPage) {
-    val u = pg.under
-    if (u <= 0f) { drawContent(); return }
-    val row = pg.next?.from
-    fun part(top: Float, bottom: Float, alpha: Float) {
-        if (alpha <= 0.004f || bottom <= top) return
-        val all = Rect(0f, top, size.width, bottom)
-        drawContext.canvas.saveLayer(all, Paint().also { it.alpha = alpha })
-        drawContext.canvas.clipRect(all)
-        drawContent()
-        drawContext.canvas.restore()
-    }
-    if (row == null) { part(0f, size.height, 1f - smoothstep(0f, 0.5f, u)); return }
-    val top = (min(row.icon.y, row.words.y) - 19.dp.toPx()).coerceAtLeast(0f)
-    val bottom = (max(row.icon.y, row.words.y) + 19.dp.toPx()).coerceAtMost(size.height)
-    part(0f, top, 1f - smoothstep(0.15f, PanelTrail.GOES, u))
-    part(top, bottom, 1f - smoothstep(0.08f, 0.30f, u))
-    part(bottom, size.height, 1f - smoothstep(0f, 0.44f, u))
-}
-
-/** The icon of a row that opens [to] here: on its way to the heading of what it opened, or back from there. */
-@Composable
-private fun Modifier.rowGoes(to: PanelTool?): Modifier {
-    val pg = LocalPanelPage.current
-    if (pg == null || to == null) return this
-    return onPlaced { pg.iconAt(to, it) }.graphicsLayer {
-        val u = pg.under
-        val next = pg.next
-        if (u <= 0f || next?.tool != to) return@graphicsLayer
-        val row = next.from ?: return@graphicsLayer
-        val d = next.head().icon - row.icon
-        translationX = d.x * u; translationY = (d.y - pg.lift(row)) * u
-    }
-}
-
-/** And its words, [sp] large; [wide]: how much of their place they take, in the middle of it (0: they begin where it does). */
-@Composable
-private fun Modifier.rowSays(to: PanelTool?, sp: Float, wide: Float = 0f): Modifier {
-    val pg = LocalPanelPage.current
-    if (pg == null || to == null) return this
-    return onPlaced { pg.wordsAt(to, it, sp, wide) }.graphicsLayer {
-        val u = pg.under
-        val next = pg.next
-        if (u <= 0f || next?.tool != to) return@graphicsLayer
-        val row = next.from ?: return@graphicsLayer
-        val d = next.head().words - row.words
-        translationX = d.x * u; translationY = (d.y - pg.lift(row)) * u
-        val k = lerpF(1f, 16f / sp, u)
-        // (from where the words begin)
-        val begins = if (wide <= 0f) (if (pg.rtl) 1f else 0f) else 0.5f + (if (pg.rtl) wide else -wide) / 2f / size.width.coerceAtLeast(1f)
-        transformOrigin = TransformOrigin(begins, 0.5f)
-        scaleX = k; scaleY = k
-    }
-}
-
-/** What a tool's heading is made of, out of the row it was: its [icon], or its words. */
-@Composable
-private fun Modifier.headComes(icon: Boolean): Modifier {
-    val pg = LocalPanelPage.current ?: return this
-    return graphicsLayer {
-        val c = pg.come
-        if (c >= 1f) return@graphicsLayer
-        val row = pg.from
-        alpha = when {
-            row == null -> smoothstep(0.3f, 0.8f, c)
-            !icon -> smoothstep(0f, 0.18f, c)
-            // (an icon over its words comes to stand before them only at the end of the way)
-            abs(row.icon.y - row.words.y) > 8f * pg.density -> smoothstep(0.5f, 0.86f, c)
-            else -> smoothstep(0.06f, 0.32f, c)
-        }
-        if (row == null) return@graphicsLayer
-        val head = pg.head()
-        val d = if (icon) row.icon - head.icon else row.words - head.words
-        translationX = d.x * (1f - c); translationY = d.y * (1f - c)
-        if (icon) return@graphicsLayer
-        transformOrigin = TransformOrigin(if (pg.rtl) 1f else 0f, 0.5f)
-        val k = lerpF(row.sp / head.sp, 1f, c)
-        scaleX = k; scaleY = k
-    }
-}
-
-/** What a tool has under its heading. */
-@Composable
-private fun Modifier.toolComes(): Modifier {
-    val pg = LocalPanelPage.current ?: return this
-    return graphicsLayer {
-        val c = pg.come
-        if (c >= 1f) return@graphicsLayer
-        alpha = smoothstep(0.26f, 0.76f, c)
-        translationY = -pg.lift(pg.from) * (1f - c)
-    }
-}
-
-/** What a row opens in the panel is made as the finger comes down on it: when it lifts, there is nothing left to be made on the way. */
-@Composable
-private fun MadeAtTheTouch(src: MutableInteractionSource, to: PanelTool?) {
-    val pg = LocalPanelPage.current ?: return
-    if (to == null) return
-    LaunchedEffect(src, to) { src.interactions.collect { if (it is PressInteraction.Press) pg.trail.make(to) } }
 }
 
 // ---------------------------------------------------------------------------- the menu
@@ -547,154 +322,6 @@ private fun ToolsMenu(menu: EditorMenu, wide: Boolean, scroll: ScrollState, onRu
             if (i > 0) PanelLine()
             for (t in g.tools) PanelRow(t, high, onUndo, first.indexOf(t)) { onRun(t) }
         }
-    }
-}
-
-/** A press on something of the panel: a plate of light under it. */
-@Composable
-internal fun Modifier.panelPress(src: MutableInteractionSource, corner: Dp, rest: Float = 0f): Modifier {
-    val pressed by src.collectIsPressedAsState()
-    val ink = androidx.compose.material3.LocalContentColor.current
-    val lit by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 60 else 260), label = "panelPress")
-    return this.drawBehind { drawRoundRect(ink.copy(alpha = rest + 0.10f * lit), cornerRadius = CornerRadius(corner.toPx())) }
-}
-
-/** A tool of the file, beside its neighbours: its icon over its name. */
-@Composable
-private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier: Modifier, row: Int = -1, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    MadeAtTheTouch(src, t.panel)
-    Column(
-        modifier
-            .pressScale(src)
-            .panelPress(src, 18.dp, rest = 0.055f)
-            .clickable(interactionSource = src, indication = null, enabled = t.enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (t.enabled) 1f else 0.38f)
-            .heightIn(min = if (compact) 54.dp else 64.dp)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-    ) {
-        val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
-        Icon(t.icon, null, Modifier.rowIcon(row).rowGoes(t.panel).size(22.dp), tint = ink)
-        Spacer(Modifier.height(5.dp))
-        val wide = if (t.panel == null) 0f else remember(names, t.title) { names.wide(t.title) }
-        Label(t.title, Modifier.rowWords(row).rowSays(t.panel, 12f, wide), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
-    }
-}
-
-/** A tool on a row of its own. */
-@Composable
-internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> Unit = { it() }, /** Its place among the first rows of the menu. */ row: Int = -1, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    MadeAtTheTouch(src, t.panel)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .panelPress(src, 15.dp)
-            .clickable(interactionSource = src, indication = null, enabled = t.enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (t.enabled) 1f else 0.38f)
-            .heightIn(min = high)
-            .padding(start = 11.dp, end = if (t.undo != null) 2.dp else 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(t.icon, null, Modifier.rowIcon(row).rowGoes(t.panel).size(20.dp), tint = ink)
-        Spacer(Modifier.width(12.dp))
-        Label(t.title, (if (t.value == null) Modifier.weight(1f) else Modifier).rowWords(row).rowSays(t.panel, 15f), color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
-        if (t.value != null) {
-            Spacer(Modifier.width(8.dp))
-            PanelValue(t.value, t.named, Modifier.weight(1f))
-        }
-        if (t.undo != null) IconButton(onClick = { onUndo(t.undo) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, t.undoName, Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
-        else if (t.opens != ToolOpens.NOTHING) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(start = 2.dp).size(18.dp), tint = scheme.onSurfaceVariant.copy(alpha = 0.7f))
-    }
-}
-
-/** What a tool is set to, at the end of its row: all of it, or, where there is no room for it, nothing; only a [name] of a file ends in dots. */
-@Composable
-private fun PanelValue(text: String, name: Boolean, modifier: Modifier) {
-    val measurer = rememberTextMeasurer(3)
-    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 12.5.sp, color = Color.Unspecified))
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier.height(24.dp).semantics { this.text = AnnotatedString(text) }.drawWithCache {
-            val all = measurer.measure(text, style, softWrap = false, maxLines = 1)
-            val fits = size.width / all.size.width.coerceAtLeast(1)
-            val s = fits.coerceAtMost(1f)
-            val said = when {
-                fits >= 0.86f -> all
-                name && size.width >= 56.dp.toPx() -> measurer.measure(text, style, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = size.width.toInt()))
-                else -> null
-            }
-            val rtl = layoutDirection == LayoutDirection.Rtl
-            onDrawBehind {
-                if (said == null) return@onDrawBehind
-                val k = if (said === all) s else 1f
-                val at = Offset(if (rtl) 0f else size.width - said.size.width * k, (size.height - said.size.height * k) / 2f)
-                withTransform({ translate(at.x, at.y); if (k < 1f) scale(k, k, Offset.Zero) }) { drawText(said, ink) }
-            }
-        }
-    )
-}
-
-@Composable
-private fun PanelLine() {
-    val ink = androidx.compose.material3.LocalContentColor.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 5.dp).height(0.7.dp).background(ink.copy(alpha = 0.13f)))
-}
-
-// ---------------------------------------------------------------------------- a small tool
-
-@Composable
-private fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    // (its measures are told to [PanelPage.head])
-    Column(Modifier.fillMaxWidth().padding(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).panelPress(src, 20.dp).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", Modifier.rowIcon(PopupRows.HEAD).headComes(icon = true).size(20.dp))
-            }
-            Spacer(Modifier.width(2.dp))
-            Label(title, Modifier.weight(1f).rowWords(PopupRows.HEAD).headComes(icon = false), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            if (end != null) Box(Modifier.toolComes()) { end() }
-        }
-        Column((if (scrolls) Modifier.weight(1f, fill = false).toolComes().verticalScroll(rememberScrollState()) else Modifier.toolComes()).fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
-
-/** A choice of a small tool: its name, a word on it, and a mark on the one in use. */
-@Composable
-internal fun PanelChoice(title: String, note: String?, on: Boolean, enabled: Boolean = true, /** What stands for it elsewhere. */ sign: String? = null, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (on) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-            .panelPress(src, 16.dp, rest = if (on) 0f else 0.055f)
-            .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (sign != null) {
-            Text(
-                sign, Modifier.width(28.dp), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (on) scheme.primary else scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center, style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
-            )
-            Spacer(Modifier.width(11.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Label(title, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) scheme.primary else Color.Unspecified)
-            if (note != null) Text(note, fontSize = 12.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
-        }
-        if (on) { Spacer(Modifier.width(8.dp)); Icon(AppIcons.Done, null, Modifier.size(19.dp), tint = scheme.primary) }
     }
 }
 
@@ -735,17 +362,6 @@ private fun ShiftTool(vm: MainViewModel, onMore: (() -> Unit)?) {
         IconButton(onClick = { ed.undo(); if (total != 0L) total = 0L }, enabled = ed.canUndo, modifier = Modifier.size(36.dp)) { Icon(AppIcons.Undo, "تراجع", Modifier.size(20.dp)) }
     }
     if (onMore != null) PanelRow(EditorTool(AppIcons.Clock, "السرعة والمدة", opens = ToolOpens.PAGE)) { onMore() }
-}
-
-@Composable
-private fun StepRound(sign: String, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val ink = androidx.compose.material3.LocalContentColor.current
-    Box(
-        Modifier.size(40.dp).pressScale(src).clip(RoundedCornerShape(50)).panelPress(src, 20.dp, rest = 0.075f)
-            .clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) { Text(sign, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = ink) }
 }
 
 /** How the text is shown, and what sets its direction right for good. */
@@ -795,6 +411,28 @@ private fun SaveTool(vm: MainViewModel, onPick: (SubFormat) -> Unit) {
     Text("عند تغيير الصيغة تُحوَّل الوسوم تلقائيًا، ويمكن التراجع.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** The tags of all the file's lines, or of those picked. */
+@Composable
+private fun FileTags(vm: MainViewModel) {
+    val ed = vm.editor
+    val picked = ed.marking && ed.marked.isNotEmpty()
+    val those = if (picked) ed.selection().toList() else ed.cues.indices.toList()
+    val lines = remember(ed.cues.toList(), ed.head, those) { those.map { it to TagLine.parse(ed.cues[it].e.text) }.filter { it.second.hasTags } }
+    // (read by the players piece by piece, from the left)
+    val apart = remember(lines, ed.head) { lines.filter { (k, l) -> l.inner && l.fromRight && !AssLine.auto(l, ed.styleOf(ed.cues[k].e)) }.map { it.first } }
+    SwitchRow("إظهار الوسوم كما تُكتب", "في القائمة وفي حقل السطر، بدل عرضها رموزًا", ed.rawTags) { ed.showRawTags(it) }
+    PanelChoice(
+        "إزالة كل الوسوم", if (lines.isEmpty()) (if (picked) "لا وسوم في الأسطر المحددة" else "لا وسوم في الملف") else "من ${Words.ofLines(lines.size)}، وتبقى الأنماط والتوقيت كما هي", on = false, enabled = lines.isNotEmpty()
+    ) {
+        ed.retag(lines.map { it.first }) { _, l, _ -> l.bare() }
+        vm.message = "أُزيلت الوسوم من ${Words.ofLines(lines.size)} (يمكن التراجع)"
+    }
+    if (apart.isNotEmpty()) PanelChoice("ترتيب الكلمات حول الوسوم", "تعرض المشغلات أجزاء السطر العربي الذي تتخلله وسوم بترتيب معكوس. يُضاف وسم الاتجاه التلقائي ${Words.ltr("\\fe-1")} إلى ${Words.ofLines(apart.size)}.", on = false) {
+        ed.retag(apart) { _, l, _ -> l.whole(com.abdulrahman.hardsubocr.core.AssTag("fe", "-1")) }
+        vm.message = "ضُبط ترتيب الكلمات في ${Words.ofLines(apart.size)} (يمكن التراجع)"
+    }
+}
+
 // ---------------------------------------------------------------------------- the same tools on a tablet's page
 
 /** 3.0.54: the tools laid on the page itself, under the open line of a tablet, in one card; 3.0.57: a small tool grows out of its own row. */
@@ -821,7 +459,7 @@ internal fun EditorToolsCard(vm: MainViewModel, menu: EditorMenu, onSaveIn: (Sub
                     }
                     Box(modifier.onPlaced { lies.on(it) }.onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }) {
                         CompositionLocalProvider(LocalPopupRows provides lies) {
-                            tool { if (t.panel != null) { anchor.at = spot[0]; anchor.face = face; root = t.panel; page = t.panel; open = true } else t.action() }
+                            tool { if (t.panel is PanelTool) { anchor.at = spot[0]; anchor.face = face; root = t.panel; page = t.panel; open = true } else t.action() }
                         }
                     }
                 }
