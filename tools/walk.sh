@@ -13,6 +13,7 @@ say() { echo "$(date -u +%H:%M:%S) $*" | tee -a walk/walk.txt >&2; }
 screen() { # the words on the screen, another program's «isn't responding» put away first (the emulator is slow)
   local k p
   for k in 1 2 3 4 5 6 7 8; do
+    [ "$(timeout 20 "$ADB" get-state 2>/dev/null)" = device ] || { say "the emulator is gone"; sudo dmesg | tail -30 > walk/dmesg.txt 2>&1; exit 1; }
     adb shell "rm -f /data/local/tmp/u.xml; uiautomator dump /data/local/tmp/u.xml > /data/local/tmp/u.say 2>&1; cat /data/local/tmp/u.xml" > u.xml 2>/dev/null
     # (an emulator that has just begun may give nothing for a while)
     [ -s u.xml ] && grep -q "<node" u.xml || { say "nothing was read of the screen: $(adb shell cat /data/local/tmp/u.say | tr -d '\r' | head -1 | cut -c1-90)"; sleep 5; continue; }

@@ -241,6 +241,7 @@ class ScriptOnDeviceTest {
             // the fonts of the phone
             val f0 = SystemClock.elapsedRealtime(); vm.fonts.ready(); say("the phone's fonts: ${vm.fonts.phone.size} families, ${vm.fonts.phone.count { it.arabic }} with Arabic letters, looked through in ${SystemClock.elapsedRealtime() - f0} ms")
             line(3, "{\\fad(200,300)\\fe-1}هل رأيت {\\i1\\c&H4DC9FF&}إلى أين{\\i0\\c} ذهب؟")
+            main { vm.editor.selected = 3 }; still("الوسوم"); Thread.sleep(4_000); shot("script_line")
             page(3, "", "tags"); page(3, "الألوان", "colors")
             page(3, "الموضع", "place", close = false) {
                 // the line taken by a finger, and by two
