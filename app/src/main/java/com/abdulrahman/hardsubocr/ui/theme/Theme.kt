@@ -70,6 +70,14 @@ fun appTypography(family: FontFamily?): Typography {
 }
 
 /**
+ * 3.0.59: how letters are set in a field. A field cuts what of them reaches beyond its lines, and in the app's own letters the points
+ * under a last ي do (0.6 em under the line, where a line gives them 0.35): the lines of a field have the room for them.
+ */
+@Composable
+fun fieldStyle(from: TextStyle = androidx.compose.material3.LocalTextStyle.current): TextStyle =
+    from.copy(lineHeight = from.fontSize * 1.72f, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment(0.2f), LineHeightStyle.Trim.None))
+
+/**
  * The app's theme: the look chosen on the appearance page ([Appearance]: 3.0.26), light or dark as the
  * phone is or as chosen there. A change of either crossfades the colours (300 ms) instead of jumping.
  */

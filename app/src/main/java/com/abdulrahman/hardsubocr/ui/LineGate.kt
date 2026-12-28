@@ -17,8 +17,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
@@ -45,14 +48,56 @@ internal class OpenLine(val key: String, id: Long, open: Boolean, private val ga
         internal set
     /** Somebody writes in it. */
     var written = false
+    /** All its parts are there: before that it does not begin to open. */
+    internal var ready = open
     // told by its parts as they are laid out (px)
     internal var picture = 0
     internal var words = 0
     internal var head = 0
+    /** How high it was laid out last, shut and open. */
+    internal var shut = 0
+    internal var whole = 0
+    /** How much of its head is laid out now. */
+    internal var headNow = 0
     internal var missing = 0
     internal var rest: Int
         get() = gate.rest
         set(v) { gate.rest = v }
+
+    /** Between two points of the screen where it lies: see [LineGate.off]. */
+    internal fun off(): Float = gate.off(this)
+    /** The same of its upper edge. */
+    internal fun top(): Float = gate.top(this)
+    internal fun high(exact: Float, laid: Int) = gate.high(this, exact, laid)
+
+    // 3.0.59: its words, as its card has them and as its field has them. Broken into the same lines they are one and the same: they go from
+    // the one place to the other, and nothing of them is seen twice
+    internal var card: TextLayoutResult? = null
+    internal var cardAt: LayoutCoordinates? = null
+    internal var own: TextLayoutResult? = null
+    internal var ownAt: LayoutCoordinates? = null
+    private var asked: Pair<TextLayoutResult, TextLayoutResult>? = null
+    private var alike = false
+    /** The words are the same in both, line by line. */
+    fun glides(): Boolean {
+        val a = card ?: return false
+        val b = own ?: return false
+        if (asked?.first !== a || asked?.second !== b) {
+            asked = a to b
+            alike = a.lineCount == b.lineCount && !a.hasVisualOverflow && a.layoutInput.style.fontSize == b.layoutInput.style.fontSize &&
+                (0 until a.lineCount).all { k -> abs((a.getLineRight(k) - a.getLineLeft(k)) - (b.getLineRight(k) - b.getLineLeft(k))) < 1.5f }
+        }
+        return alike
+    }
+    /** From where the field has them to where they are now, right edge on right edge. */
+    fun way(): Offset {
+        val o = o
+        val a = cardAt; val b = ownAt
+        if (o >= 1f || a == null || b == null || !a.isAttached || !b.isAttached) return Offset.Zero
+        val p = b.localPositionOf(a, Offset.Zero)
+        // (they are there before the parts under the field are clear)
+        return Offset(p.x + a.size.width - b.size.width, p.y) * (1f - smoothstep(0f, 0.66f, o))
+    }
 }
 
 @Stable
@@ -69,8 +114,12 @@ internal class LineGate(private val list: LazyListState) {
 
     private class Pass(var from: Float, var to: Float, val below: Boolean)
 
-    var places by mutableStateOf(Places(-1, 0, null, emptyList()))
-        private set
+    private var shown by mutableStateOf(Places(-1, 0, null, emptyList()))
+    /** The same for what is asked as things are laid out: a change of it is told by the list, which is composed anew. */
+    private var laid = shown
+    var places: Places
+        get() = shown
+        private set(p) { laid = p; shown = p }
     /** How many ways there have been: one more, and [run] is to go on it. */
     var count by mutableIntStateOf(0)
         private set
@@ -92,7 +141,7 @@ internal class LineGate(private val list: LazyListState) {
     var letGo = false
 
     /** The list has just been made: what is open is open. */
-    fun fresh() { begun = false; now = null; shuts.clear(); passes.clear(); v = 1f; asks = false; places = Places(-1, 0, null, emptyList()) }
+    fun fresh() { begun = false; now = null; shuts.clear(); passes.clear(); edges.clear(); seenAt.clear(); part = 0f; over = false; v = 1f; asks = false; places = Places(-1, 0, null, emptyList()) }
 
     /**
      * Line [id], the [pos]th of the [lines] shown, is the open one (null: none); [where] says where a line is, [of] which is there.
@@ -101,6 +150,8 @@ internal class LineGate(private val list: LazyListState) {
     fun to(id: Long?, pos: Int, lines: Int, where: (Long) -> Int, of: (Int) -> Long?) {
         val was = now
         val more = lines - had
+        // (what was over is over: its cards are whole)
+        if (over && id != was?.id) { over = false; passes.clear() }
         had = lines
         if (!begun) {
             begun = true
@@ -153,12 +204,62 @@ internal class LineGate(private val list: LazyListState) {
                 now = null
                 held = if (lay != null) old else -1
                 y0 = lay?.offset ?: 0; y1 = y0.coerceAtLeast(0)
+                // (near the list's end it comes to lie lower, as what is under it would not reach the screen's foot: it goes there at once,
+                // rather than up a little with its own head and then down with the list)
+                val last = seen.lastOrNull()
+                if (lay != null && last != null && was!!.shut > 0 && last.index == info.totalItemsCount - 1) {
+                    val under = last.offset + last.size - lay.offset - lay.size
+                    y1 = maxOf(y1, info.viewportEndOffset - info.afterContentPadding - under - was.shut)
+                    seen.firstOrNull()?.takeIf { it.index == 0 }?.let { y1 = minOf(y1, maxOf(y0, lay.offset - it.offset)) }
+                }
             }
         }
         places = Places(if (id == null) -1 else pos, card, now, shuts.toList())
         asks = held >= 0
         v = 0f
         count++
+    }
+
+    // ---------------------------------------------------------------- whole points
+    //
+    // Things are laid out on whole points of the screen, and here several of them move at once, some up and some down: each brought to
+    // its nearest point by itself, what lies on two of them trembled by a point to and fro. So a height is what is left between two
+    // edges, each at the nearest point to where it is: what goes one way goes only that way.
+
+    /** How far where the held line really is lies from the point it is laid out at. */
+    private var part = 0f
+    /** The same of the farther edge of each line that grows or shrinks, by its place in the list: as it was laid out last. */
+    private val edges = HashMap<Int, Float>()
+    private fun placeOf(line: OpenLine?, card: Long): Int {
+        val p = laid
+        if (line != null && line === p.open) return p.index(p.at)
+        return seenAt[line?.id ?: card] ?: -1
+    }
+    private val seenAt = HashMap<Long, Int>()
+    /** Told as the list is composed: the place of a line in it. */
+    internal fun seen(id: Long, at: Int) { seenAt[id] = at }
+    private fun near(at: Int): Float {
+        if (at < 0 || v >= 1f || held < 0) return 0f
+        val h = laid.index(held)
+        if (at == h) return part
+        val beside = if (at > h) edges.keys.filter { it in h until at }.maxOrNull() else edges.keys.filter { it in at + 1 until h }.minOrNull()
+        return if (beside == null) part else edges.getValue(beside)
+    }
+    /** What is told to a height so that its lower edge comes to the nearest point (of a line over the held one: its upper edge). */
+    internal fun off(line: OpenLine): Float = near(placeOf(line, 0L)).let { if (above(placeOf(line, 0L))) -it else it }
+    internal fun top(line: OpenLine): Float {
+        val at = placeOf(line, 0L)
+        val e = near(at)
+        // (over the held one it is its lower edge that is known: how high it is, from how high it was open)
+        return if (!above(at) || line.whole <= 0) e else lerpF(line.shut.toFloat(), line.whole.toFloat(), line.o).let { exact -> e - exact + (exact - e).roundToInt() }
+    }
+    private fun above(at: Int) = held >= 0 && at in 0 until laid.index(held)
+    /** A line's height as it really is, and as it was laid out. */
+    internal fun high(line: OpenLine?, exact: Float, laid: Int, card: Long = 0L) {
+        val at = placeOf(line, card)
+        if (at < 0) return
+        val e = near(at)
+        edges[at] = if (above(at)) e - exact + laid else e + exact - laid
     }
 
     /** Before the frame of a change is laid out: what is held stays where it is on the screen. */
@@ -175,9 +276,12 @@ internal class LineGate(private val list: LazyListState) {
         val way = TargetBasedAnimation(spring(1f, TURN_STIFF, 0.0008f), Float.VectorConverter, 0f, 1f)
         // (the frame that is on the screen is the first one: this one is the next)
         var begin = Long.MIN_VALUE
+        var waits = 0
         var follows = held >= 0
         do {
             val done = withFrameNanos { t ->
+                // (until all of the line's parts are there, and it is known how high it will be, nothing moves: all under it would jump as they come)
+                if (begin == Long.MIN_VALUE && now?.ready == false && waits++ < 10) return@withFrameNanos false
                 if (begin == Long.MIN_VALUE) begin = t - 8_000_000L
                 val at = if (scale <= 0f) Long.MAX_VALUE else ((t - begin) / scale).toLong()
                 val end = scale <= 0f || way.isFinishedFromNanos(at)
@@ -186,26 +290,44 @@ internal class LineGate(private val list: LazyListState) {
                 for (s in shuts) s.o = lerpF(s.from, s.to, v)
                 // (a finger that moves the list takes it from here)
                 if (list.isScrollInProgress) follows = false
-                if (follows) list.requestScrollToItem(places.index(held).coerceAtLeast(0), -lerpF(y0.toFloat(), y1.toFloat(), v).roundToInt())
+                if (follows) {
+                    val y = lerpF(y0.toFloat(), y1.toFloat(), v)
+                    part = y - y.roundToInt()
+                    list.requestScrollToItem(places.index(held).coerceAtLeast(0), -y.roundToInt())
+                } else part = 0f
+                edges.clear()
                 end
             }
         } while (!done)
-        passes.clear(); shuts.clear()
+        shuts.clear(); edges.clear(); part = 0f
         now?.faced = false
         places = Places(places.at, 0, now, emptyList())
         held = -1
+        over = true
     }
+    /** Everything is in its place, but the card that has gone in is in the list still: until it is not, it stays gone. */
+    private var over = false
+    /** The list has been composed with the lines as they are at last. */
+    fun settled() { if (over) { over = false; passes.clear(); seenAt.clear() } }
 
     /** How much of a line's card is out of the open one, and at which side of it. */
     internal fun out(id: Long): Float { count; val q = passes[id]; return if (q == null) { v; 1f } else lerpF(q.from, q.to, v).coerceIn(0f, 1f) }
     internal fun below(id: Long): Boolean = passes[id]?.below == true
+    /** A card that goes in or comes out, on whole points. */
+    internal fun cardHigh(id: Long, exact: Float): Int {
+        val at = seenAt[id] ?: return exact.roundToInt()
+        val e = near(at)
+        val h = (exact + if (above(at)) -e else e).roundToInt().coerceAtLeast(0)
+        high(null, exact, h, id)
+        return h
+    }
 }
 
 /** A line's card in the list: as much of it as is out of the open one, which it goes into or comes out of. */
 internal fun Modifier.outOf(gate: LineGate, id: Long): Modifier = this.clipToBounds().layout { m, c ->
     val p = m.measure(c)
     val out = gate.out(id)
-    val h = if (out >= 1f) p.height else (p.height * out).roundToInt()
+    val h = if (out >= 1f) p.height else gate.cardHigh(id, p.height * out)
     layout(p.width, h) { if (h > 0) p.place(0, if (gate.below(id)) h - p.height else 0) }
 }
 
@@ -214,8 +336,11 @@ internal fun Modifier.asOpen(line: OpenLine): Modifier = this.layout { m, c ->
     val p = m.measure(c)
     val o = line.o
     val h = if (o >= 1f) p.height + line.missing else {
-        val all = p.height + line.missing + ((1f - o) * line.head).roundToInt()
-        lerpF((line.picture + line.words + 20.dp.roundToPx()).toFloat(), all.toFloat(), o).roundToInt()
+        // (its head is laid out in part: all of it is what it will be)
+        val all = p.height - line.headNow + line.head + line.missing
+        line.shut = line.picture + line.words + 20.dp.roundToPx(); line.whole = all
+        val exact = lerpF(line.shut.toFloat(), all.toFloat(), o)
+        (exact + line.off()).roundToInt().coerceAtLeast(0).also { line.high(exact, it) }
     }
     layout(p.width, h.coerceAtLeast(0)) { p.place(0, 0) }
 }
@@ -229,8 +354,10 @@ internal fun Modifier.headOf(line: OpenLine?): Modifier = if (line == null) this
     val all = p.height + LINE_GAP.roundToPx()
     line.head = all
     val o = line.o
-    val h = (all * o).roundToInt()
-    layout(p.width, h) { if (o >= 1f) p.place(0, 0) else p.placeWithLayer(0, h - all) { alpha = ((line.o - 0.3f) / 0.5f).coerceIn(0f, 1f) } }
+    // (what is under it stands at the nearest point to where it is, whatever the point the card's own edge is at)
+    val h = if (o >= 1f) all else (all * o + line.top()).roundToInt().coerceIn(0, all)
+    line.headNow = h
+    layout(p.width, h) { if (o >= 1f) p.place(0, 0) else p.placeWithLayer(0, h - all) { alpha = line.clear } }
 }
 
 /** What the card says under its picture, over the open line's own parts and without a room of its own: clear while it is shut. */
@@ -241,12 +368,14 @@ internal fun Modifier.faceOf(line: OpenLine): Modifier = this.layout { m, c ->
     layout(p.width, 0) { p.placeWithLayer(0, lead) { alpha = (1f - line.o * 3.4f).coerceIn(0f, 1f) } }
 }
 
+/** How clear the open line's own parts are: they come together, as what its card said is gone. */
+internal val OpenLine.clear: Float get() = ((o - 0.28f) / 0.5f).coerceIn(0f, 1f)
 /** The open line's own parts, as clear as it is open. */
-internal fun Modifier.bodyOf(line: OpenLine?): Modifier = if (line == null) this else this.graphicsLayer { alpha = ((line.o - 0.1f) / 0.55f).coerceIn(0f, 1f) }
+internal fun Modifier.bodyOf(line: OpenLine?): Modifier = if (line == null) this else this.graphicsLayer { alpha = line.clear }
 
 /** The parts that are made a frame each after the text: until they are there, the card knows from the line before how high they are. */
 internal fun Modifier.restOf(line: OpenLine?, made: () -> Boolean): Modifier = if (line == null) this else this.layout { m, c ->
     val p = m.measure(c)
-    if (made()) { line.rest = p.height; line.missing = 0 } else line.missing = (line.rest - p.height).coerceAtLeast(0)
+    if (made()) { line.rest = p.height; line.missing = 0; line.ready = true } else line.missing = (line.rest - p.height).coerceAtLeast(0)
     layout(p.width, p.height) { p.place(0, 0) }
 }

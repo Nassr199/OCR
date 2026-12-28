@@ -211,6 +211,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf<String?>(null)
     /** 3.0.26: the subtitle editor (its own tab). */
     val editor = SubtitleEditor(app, viewModelScope, s)
+    /** 3.0.59: the fonts a script can be drawn in, and what is done to the look of its lines. */
+    val fonts = com.abdulrahman.hardsubocr.data.FontShelf(app)
+    /** Styles kept from one file to the next, and small pictures of what a style looks like. */
+    val styleShelf by lazy { com.abdulrahman.hardsubocr.data.StyleShelf(app, s) }
+    internal val samples = AssPictures(fonts)
+    /** Counts the changes of what a style is previewed on (kept in the settings). */
+    var stylePreview by androidx.compose.runtime.mutableIntStateOf(0)
+    internal val hands = LineHands(editor)
+    internal val tags = TagPanel(hands)
+    internal val stylePicker = StylePicker()
+    /** What a subtitle is worked on as: with styles and tags, or without. */
+    var editorAss by mutableStateOf(s.editorAss)
+        private set
+    fun chooseEditorAss(on: Boolean) { editorAss = on; s.editorAss = on }
+    fun addFont(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val names = withContext(Dispatchers.IO) { fonts.add(uri) }
+            message = if (names == null) "هذا الملف ليس خطًا يمكن استخدامه" else "أُضيف الخط ${names.joinToString("، ") { Words.apart(it) }}"
+        }
+    }
+    /** The colours used last in the styles and the tags, the newest first; as a script has them. */
+    var usedColors by mutableStateOf(s.assColors.split(' ').mapNotNull { it.toIntOrNull(16) ?: it.toLongOrNull(16)?.toInt() })
+        private set
+    fun colorUsed(c: Int) {
+        if (usedColors.firstOrNull() == c) return
+        usedColors = (listOf(c) + usedColors.filter { it != c }).take(16)
+        s.assColors = usedColors.joinToString(" ") { "%08X".format(java.util.Locale.ROOT, it) }
+    }
     /** 3.0.54: the automatic synchronization of the subtitle in the editor. */
     val autoSync = AutoSyncModel(app, viewModelScope, editor) { message = it }
     /** The next subtitle opened goes to that page at once (the card on the editor's start page). */
@@ -566,11 +594,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadVideoInfo(uri: Uri, after: Long = 250) {
         videoInfo = null
         viewModelScope.launch {
-            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() }
+            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.onFailure { DiagLog.w("Video", "تعذر فتح الفيديو: ${it.message ?: it.javaClass.simpleName}") }.getOrNull() }
             // another one was chosen meanwhile
             if (video?.uri != uri) return@launch
             videoInfo = info
-            if (info == null) message = "تعذر قراءة معلومات الفيديو"
+            if (info == null) message = "تعذر فتح الفيديو: الملف تالف أو صيغته غير مدعومة"
             else {
                 if (previewTimeUs == 0L) previewTimeUs = (info.durationUs / 3).coerceAtLeast(0)
                 getReady(uri, after)
@@ -612,7 +640,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * the screen, once the player's picture is there.
      */
     fun regionShown(here: Boolean) { onRegion = here; if (here) stopFetching() }
-    override fun onCleared() { stopFetching(); super.onCleared() }
+    override fun onCleared() { stopFetching(); samples.close(); super.onCleared() }
 
     // ================================================================== ROI screen
     /** Tests only: the frames around a moment, where there is no decoder to give them. */
@@ -929,8 +957,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun editorSaved(uri: Uri, entries: List<SubEntry>) {
         val i = editor.jobIndex
         val o = i?.let { outputs().getOrNull(it) }
-        if (i != null && o != null) JobManager.replaceOutput(i, o.copy(uri = uri, entries = entries, partial = false))
-        message = "✓ تم حفظ ${editor.name}.srt"
+        // (a result is a SubRip file: written in another format from here, it is another file)
+        if (i != null && o != null && editor.format == com.abdulrahman.hardsubocr.core.SubFormat.SUBRIP) JobManager.replaceOutput(i, o.copy(uri = uri, entries = entries, partial = false))
+        message = "✓ تم حفظ ${Words.file(editor.fileName)}"
     }
 
     /** Saves the editor's file; false when a «save as» is needed. */

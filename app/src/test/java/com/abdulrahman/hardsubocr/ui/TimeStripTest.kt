@@ -267,6 +267,83 @@ class TimeStripTest {
         assertEquals(stood, hand.shown)
     }
 
+    // ---------------------------------------------------------------- 3.0.59: deeper than the frames
+
+    private fun up(dp: Float, steps: Int = 8) = repeat(steps) { strip.performTouchInput { moveBy(Offset(0f, -(dp / steps).dp.toPx())) }; frames(1) }
+    private fun goesDeep() = rule.runOnUiThread { hand.deepens = true }
+
+    @Test fun a_finger_that_rises_goes_deeper_and_comes_back() {
+        show(); goesDeep()
+        down(1 / 3f); frames(48)
+        assertTrue(hand.fine); assertEquals(0, hand.depth)
+        val t = hand.now; val x = hand.x(); val long = hand.span
+        // a little up means nothing
+        up(18f); assertEquals(0, hand.depth)
+        up(16f); assertEquals("a hundredth", 1, hand.depth)
+        frames(40)
+        assertEquals("380 dp, a hundredth for each 5", 760_000.0, hand.span.toDouble(), 10_000.0)
+        up(46f); assertEquals("a thousandth", 2, hand.depth)
+        // the playhead stays where it is on the strip all the way, and so does the time
+        for (k in 1..40) { frames(1); assertEquals(x, hand.x(), 3f); assertEquals(t, hand.now) }
+        assertEquals(76_000.0, hand.span.toDouble(), 1_000.0)
+        // a step is a thousandth: 60 dp are twelve of them
+        for (k in 1..30) { by(2f); frames(1) }
+        assertEquals(12_000.0, (hand.shown - t).toDouble(), 1_001.0)
+        assertEquals("told to the thousandth", 0L, hand.shown % 1_000)
+        // the picture is the frame that is seen then
+        assertTrue(hand.covering)
+        // and down again, to the frames
+        up(-20f); assertEquals(1, hand.depth)
+        up(-60f); assertEquals(0, hand.depth)
+        frames(40)
+        assertEquals(long.toDouble(), hand.span.toDouble(), 2_000.0)
+        assertEquals("on a frame again", film.us(film.number(hand.shown)), hand.shown)
+    }
+
+    @Test fun let_go_between_two_frames_it_stays_there() {
+        show(); goesDeep()
+        down(1 / 3f); frames(48)
+        up(80f, 16); frames(50)
+        for (k in 1..25) { by(2f); frames(1) }
+        frames(20)
+        val at = hand.shown
+        assertTrue("between two frames", film.us(film.number(at)) != at)
+        up(); frames(4)
+        assertEquals(at, hand.shown)
+        val seen = film.us(film.number(at) - 1)
+        assertEquals("the player is shown the frame that is seen then", seen, asked.last())
+        hand.landed(); frames(200)
+        assertFalse(hand.fine); assertEquals("and it is there still", at, hand.shown); assertEquals(0, hand.depth)
+        // touched and let go without a move, too
+        down((at.toDouble() / hand.length).toFloat()); frames(48); assertTrue(hand.fine); up(); frames(4); assertEquals(at, hand.shown)
+        frames(200)
+        // a step goes to the next frame
+        rule.runOnUiThread { hand.step(true) }; frames(2)
+        assertEquals(film.us(film.number(at)), hand.shown)
+        rule.runOnUiThread { hand.landed() }; assertFalse(hand.busy)
+    }
+
+    @Test fun at_hundredths_the_edge_of_a_line_is_a_step_too() {
+        show(); goesDeep()
+        val edge = 2_400_123_000L
+        rule.runOnUiThread { hand.edge = { us, by -> edge.takeIf { abs(us - it) <= by } } }
+        down(1 / 3f); frames(48)
+        up(40f); frames(40)
+        val seen = ArrayList<Long>()
+        for (k in 1..90) { by(1f); frames(1); if (seen.lastOrNull() != hand.shown) seen += hand.shown }
+        assertTrue("$seen", edge in seen)
+        assertTrue("$seen", seen.all { it == edge || it % 10_000 == 0L })
+        up()
+    }
+
+    @Test fun where_nothing_is_deeper_a_finger_may_rise() {
+        show()
+        down(1 / 3f); frames(48)
+        up(120f); assertEquals(0, hand.depth)
+        by(20f); frames(2); assertEquals(film.us(film.number(hand.shown)), hand.shown)
+        up()
+    }
+
     @Test fun at_its_end_the_open_strip_goes_on() {
         show()
         down(1 / 3f); frames(40)

@@ -76,9 +76,10 @@ class SubFormatsTest {
     // ------------------------------------------------------------------ Assa/AssaTimeCodes
 
     @Test
-    fun assa_writing_with_correct_rounding() {
+    fun assa_times_are_cut_to_the_hundredth() {
+        // (Subtitle Edit's own expects 0:03:44.04,0:03:46.00: a line that begins on a frame came one late in the players)
         val res = Assa.toText(null, null, listOf(SubEntry(3 * 60_000 + 44_037L, 3 * 60_000 + 45_997L, "Text 1")), "")
-        assertTrue(res, res.contains("0,0:03:44.04,0:03:46.00"))
+        assertTrue(res, res.contains("0,0:03:44.03,0:03:45.99"))
     }
 
     // ------------------------------------------------------------------ Assa/AssaLineBreakToSrtTest

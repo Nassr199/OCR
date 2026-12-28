@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.abdulrahman.hardsubocr.core.DiagLog
+import com.abdulrahman.hardsubocr.core.Film
 import com.abdulrahman.hardsubocr.core.Reel
 import com.abdulrahman.hardsubocr.ui.NearFrames
 import java.io.IOException
@@ -62,7 +63,7 @@ class FrameReel(
     @Volatile var decoded = 0; private set
     @Volatile var busy = 0L; private set
 
-    private val source = Decoder()
+    private val source = Source()
     private val reel = Reel(source, most) { version++ }
     val size: Int get() { version; return reel.shots.size }
 
@@ -164,8 +165,84 @@ class FrameReel(
         }
     }
 
-    /** The phone's decoder on the file, drawing into [ReelGlass]. Opened when it is first asked for something. */
-    private inner class Decoder : Reel.Source<ImageBitmap> {
+    /** What gives the frames; opened when it is first asked for something. */
+    private interface Frames : Reel.Source<ImageBitmap> {
+        /** The key frame shown at [us], or before it, [high] pixels high. */
+        fun keyFrame(us: Long, high: Int): Bitmap
+        fun letGo()
+    }
+
+    /** The phone's decoder; for a film the phone does not read, FFmpeg's ([FilmReader]). */
+    private inner class Source : Frames {
+        private val of: Frames by lazy { if (FilmReader.reads(ctx, uri)) FilmFrames() else Decoder() }
+        private var asked = false
+        private fun frames(): Frames { asked = true; return of }
+        override fun jump(us: Long) = frames().jump(us)
+        override fun next(go: () -> Boolean) = frames().next(go)
+        override fun take() = frames().take()
+        override fun pass() = frames().pass()
+        override fun keyFrame(us: Long, high: Int) = frames().keyFrame(us, high)
+        override fun letGo() { if (asked) of.letGo() }
+    }
+
+    /** How wide a frame [w] by [h] is kept: at most [wide], and no larger than [area] says. */
+    private fun across(w: Int, h: Int) = if (area > 0) Math.sqrt(area.toDouble() * w / h.coerceAtLeast(1)).toInt().coerceIn(288, wide) else wide
+
+    /**
+     * 3.0.58: the frames of a film the phone does not read (AVI, WMV…), decoded by FFmpeg on the processor and made small there.
+     * Films of that age are small: one of their frames is a few milliseconds' work.
+     */
+    private inner class FilmFrames : Frames {
+        private var film: Film? = null
+        private var w = 0
+        private var h = 0
+        private var bytes: ByteBuffer = ByteBuffer.allocateDirect(0)
+
+        private fun open(): Film = film ?: FilmReader.open(ctx, uri).also {
+            film = it
+            // (the strip of the region screen and the reel are at work beside the player: half of the processor is enough)
+            if (!it.video((FilmReader.threads + 1) / 2)) throw IOException("no decoder for it")
+            w = minOf(across(it.width, it.height), it.width).coerceAtLeast(16) and -2
+            h = (w.toLong() * it.height / it.width).toInt().coerceAtLeast(16) and -2
+        }
+
+        override fun letGo() { film?.close(); film = null; reel.stopped() }
+
+        override fun jump(us: Long): Boolean = open().go(us.coerceAtLeast(0)) ?: throw IOException("it cannot be gone to a place in it")
+
+        override fun next(go: () -> Boolean): Long {
+            val f = open()
+            while (true) {
+                if (!go()) return Reel.STOP
+                val us = f.next()
+                if (us == Film.END) return Reel.OVER
+                if (us == Film.WAIT || us < -1_000) continue
+                decoded++
+                return us.coerceAtLeast(0)
+            }
+        }
+
+        private fun picture(dw: Int, dh: Int): Bitmap {
+            val need = dw * dh * 2
+            if (bytes.capacity() < need) bytes = ByteBuffer.allocateDirect(need).order(ByteOrder.nativeOrder())
+            if (!open().small(bytes, dw, dh)) throw IOException("no picture from the decoder")
+            bytes.clear().limit(need)
+            return Bitmap.createBitmap(dw, dh, Bitmap.Config.RGB_565).apply { copyPixelsFromBuffer(bytes) }
+        }
+        override fun take(): ImageBitmap = picture(w, h).asImageBitmap()
+        override fun pass() = Unit
+
+        override fun keyFrame(us: Long, high: Int): Bitmap {
+            reel.stopped()
+            jump(us)
+            if (next { !closed } < 0) throw IOException("no frame there")
+            val dh = minOf(high, h) and -2
+            return picture((dh.toLong() * w / h).toInt().coerceAtLeast(2) and -2, dh)
+        }
+    }
+
+    /** The phone's decoder on the file, drawing into [ReelGlass]. */
+    private inner class Decoder : Frames {
         private var ex: MediaExtractor? = null
         private var codec: MediaCodec? = null
         private var glass: ReelGlass? = null
@@ -197,8 +274,7 @@ class FrameReel(
             var w = f.getInteger(MediaFormat.KEY_WIDTH)
             var h = f.getInteger(MediaFormat.KEY_HEIGHT)
             if (turned % 180 != 0) { val t = w; w = h; h = t }
-            val across = if (area > 0) Math.sqrt(area.toDouble() * w / h.coerceAtLeast(1)).toInt().coerceIn(288, wide) else wide
-            val g = ReelGlass(w, h, across, if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0).also { glass = it }
+            val g = ReelGlass(w, h, across(w, h), if (f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) f.getInteger(MediaFormat.KEY_COLOR_TRANSFER) else 0).also { glass = it }
             // colours the file says nothing of are read as the player reads them, by the picture's size (Android takes any film of
             // 3840 lines across for one of wide colours: the frame under the finger was redder than the player's)
             if (!f.containsKey(MediaFormat.KEY_COLOR_STANDARD) && !f.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
@@ -214,7 +290,7 @@ class FrameReel(
             begun = false; warm = false; fed = false; over = false
         }
 
-        fun letGo() {
+        override fun letGo() {
             codec?.let { runCatching { it.stop() }; runCatching { it.release() } }
             codec = null
             runCatching { glass?.release() }
@@ -291,7 +367,7 @@ class FrameReel(
         private var keyAt = Long.MIN_VALUE
         private var keyHigh = 0
 
-        fun keyFrame(us: Long, high: Int): Bitmap {
+        override fun keyFrame(us: Long, high: Int): Bitmap {
             // the decoder is taken elsewhere: the reel does not go on from where it stood
             reel.stopped()
             jump(us)

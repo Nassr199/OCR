@@ -33,6 +33,7 @@ jobs:
         run: |
           bash native/rust/build_android.sh
           bash native/film/build_android.sh
+          bash native/ass/build_android.sh
       - name: The app as it is released
         run: ./gradlew --no-daemon -PreleaseFor=x86_64 :app:assembleRelease
       - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)

@@ -1,19 +1,12 @@
 package com.abdulrahman.hardsubocr.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -43,11 +35,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -55,12 +53,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -72,9 +75,12 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -92,8 +98,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.abdulrahman.hardsubocr.core.AssLine
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SyncTools
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.TextEnc
 import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.LabelSet
@@ -115,7 +123,7 @@ import kotlin.math.sqrt
 enum class ToolOpens { NOTHING, PANEL, PAGE }
 
 /** The small tools of the panel. */
-enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE }
+enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE, TAGS }
 
 /**
  * One tool: its icon and its whole name; [value] what it is set to now (shown at its end); [primary] the step that comes next here
@@ -130,7 +138,7 @@ class EditorTool(
     val named: Boolean = false,
     val primary: Boolean = false,
     val opens: ToolOpens = ToolOpens.NOTHING,
-    val panel: PanelTool? = null,
+    val panel: Any? = null,
     val undoName: String? = null,
     val undo: (() -> Unit)? = null,
     val action: () -> Unit = {}
@@ -239,7 +247,10 @@ internal fun EditorToolsButton(
     LaunchedEffect(open) { if (!open) { kotlinx.coroutines.delay(420); page = PanelTool.MENU } }
 }
 
-/** The panel, out of [anchor]: the menu and the small tools, one in the place of another. [root] is where it began: back from there closes it. */
+/**
+ * The panel, out of [anchor]: the menu and the small tools. [root] is where it began: back from there closes it. A tool that needs a
+ * page of its own opens it over the panel, which is there as it was when that page has gone; only what is done at a touch shuts it.
+ */
 @Composable
 private fun ToolsPopup(
     vm: MainViewModel, anchor: PopupAnchor, open: Boolean, onOpen: (Boolean) -> Unit, page: PanelTool, onPage: (PanelTool) -> Unit, root: PanelTool, menu: EditorMenu,
@@ -247,53 +258,54 @@ private fun ToolsPopup(
 ) {
     val chrome = LocalChrome.current
     val wide = chrome.wide && chrome.short
-    fun across(p: PanelTool): Dp = when (p) { PanelTool.MENU -> if (wide) 560.dp else 306.dp; else -> 326.dp }
+    // (the menu as wide as its tools: only the height changes from one to the other. On a phone on its side it is in two columns)
+    fun across(p: PanelTool): Dp = if (p == PanelTool.MENU && wide) 560.dp else 322.dp
     val back = { if (page == root) onOpen(false) else onPage(if (page == PanelTool.ENCODINGS) PanelTool.ENCODING else PanelTool.MENU) }
+    val path = remember(page, root) {
+        when {
+            page == root -> listOf(root)
+            page == PanelTool.ENCODINGS && root != PanelTool.ENCODING -> listOf(root, PanelTool.ENCODING, page)
+            else -> listOf(root, page)
+        }
+    }
+    val trail = remember(anchor) { PanelTrail(anchor) }
     GlassPopup(
-        visible = open, anchor = anchor, onDismiss = { onOpen(false) },
+        visible = open, anchor = anchor, onDismiss = { onOpen(false) }, stays = true,
         look = remember(page, wide) { PopupLook(title = "أدوات التحرير") { room -> across(page).coerceAtMost(room.width) } }
     ) {
-        BackHandler(enabled = open && page != root) { back() }
-        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val room = LocalPopupRoom.current
-        AnimatedContent(
-            page,
-            transitionSpec = {
-                // on into a tool from the end's side, back from the start's; the glass has the new one's size from the first frame
-                // to go to, whichever is the larger, so that it and what is on it go over together
-                val on = (if (targetState.ordinal > initialState.ordinal) 1 else -1) * (if (rtl) -1 else 1)
-                (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { on * it / 4 } + fadeIn(tween(200, delayMillis = 40)))
-                    .togetherWith(slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -on * it / 6 } + fadeOut(tween(140)))
-                    .using(SizeTransform(clip = false) { _, _ -> snap() })
-            },
-            contentAlignment = Alignment.TopStart, label = "panelTool"
-        ) { p ->
-            Box(Modifier.requiredWidth(across(p).coerceAtMost(room))) {
-                when (p) {
-                    PanelTool.MENU -> ToolsMenu(menu, wide, { t -> if (t.panel != null) onPage(t.panel) else { onOpen(false); t.action() } }) { onOpen(false); it() }
-                    PanelTool.SHIFT -> {
-                        val more = { onOpen(false); onMoreTiming() }
-                        // (a phone on its side has no height for a row of it: it stands beside the title)
-                        ToolPage("إزاحة التوقيت", back, end = if (wide) { { TextButton(more, Modifier.height(36.dp)) { Label("السرعة والمدة", fontSize = 13.sp) } } } else null) { ShiftTool(vm, if (wide) null else more) }
+        BackHandler(enabled = open && page != root && LocalUnderPage.current.let { it == null || !it.covered || it.leaves }) { back() }
+        val scroll = rememberScrollState()
+        PanelPages(trail, path, { across(it as PanelTool) }) { p ->
+            when (p as PanelTool) {
+                PanelTool.MENU -> ToolsMenu(menu, wide, scroll, { t ->
+                    when {
+                        t.panel is PanelTool -> { trail.leave(PanelTool.MENU, t.panel); onPage(t.panel) }
+                        t.opens == ToolOpens.PAGE -> t.action()
+                        else -> { onOpen(false); t.action() }
                     }
-                    PanelTool.DIRECTION -> ToolPage("اتجاه النص", back) { DirectionTool(vm) { onOpen(false) } }
-                    PanelTool.ENCODING -> ToolPage("ترميز الحفظ", back) { EncodingTool(vm, onAll = { onPage(PanelTool.ENCODINGS) }, onReadIn = { onOpen(false); onReadIn() }) }
-                    PanelTool.ENCODINGS -> ToolPage("كل الترميزات", back, scrolls = false) { EncodingList(vm.editor.saveEnc, includeUtf8 = false, high = if (wide) 150.dp else 300.dp) { vm.editor.saveIn(it); onPage(PanelTool.ENCODING) } }
-                    PanelTool.SAVE -> ToolPage("حفظ باسم", back) { SaveTool(vm) { onOpen(false); onSaveIn(it) } }
-                }
+                }) { onOpen(false); it() }
+                // (a phone on its side has no height for a row of it: it stands beside the title)
+                PanelTool.SHIFT -> ToolPage("إزاحة التوقيت", back, end = if (wide) { { TextButton(onMoreTiming, Modifier.height(36.dp)) { Label("السرعة والمدة", fontSize = 13.sp) } } } else null) { ShiftTool(vm, if (wide) null else onMoreTiming) }
+                PanelTool.DIRECTION -> ToolPage("اتجاه النص", back) { DirectionTool(vm) { onOpen(false) } }
+                PanelTool.ENCODING -> ToolPage("ترميز الحفظ", back) { EncodingTool(vm, onAll = { trail.leave(PanelTool.ENCODING, PanelTool.ENCODINGS); onPage(PanelTool.ENCODINGS) }, onReadIn = onReadIn) }
+                PanelTool.ENCODINGS -> ToolPage("كل الترميزات", back, scrolls = false) { EncodingList(vm.editor.saveEnc, includeUtf8 = false, high = if (wide) 150.dp else 300.dp) { vm.editor.saveIn(it); onPage(PanelTool.ENCODING) } }
+                PanelTool.SAVE -> ToolPage("حفظ باسم", back) { SaveTool(vm) { onOpen(false); onSaveIn(it) } }
+                PanelTool.TAGS -> ToolPage("الوسوم", back) { FileTags(vm) }
             }
         }
+        // shut, it is as new: the menu from its top, and its tools made again when they are asked for
+        LaunchedEffect(open, path) { if (!open) { kotlinx.coroutines.delay(460); scroll.scrollTo(0); trail.only(path) } }
     }
 }
 
 // ---------------------------------------------------------------------------- the menu
 
 @Composable
-private fun ToolsMenu(menu: EditorMenu, wide: Boolean, onRun: (EditorTool) -> Unit, onUndo: (() -> Unit) -> Unit) {
+private fun ToolsMenu(menu: EditorMenu, wide: Boolean, scroll: ScrollState, onRun: (EditorTool) -> Unit, onUndo: (() -> Unit) -> Unit) {
     val high = if (wide) 40.dp else 44.dp
     // the rows the button's dots run to
     val first = menu.groups.firstOrNull()?.tools.orEmpty().take(PopupRows.COUNT)
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) {
+    Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(8.dp)) {
         val names = rememberLabels(menu.quick.map { it.title }, 12.sp, FontWeight.Medium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (t in menu.quick) QuickTool(t, names, wide, Modifier.weight(1f)) { onRun(t) }
@@ -310,142 +322,6 @@ private fun ToolsMenu(menu: EditorMenu, wide: Boolean, onRun: (EditorTool) -> Un
             if (i > 0) PanelLine()
             for (t in g.tools) PanelRow(t, high, onUndo, first.indexOf(t)) { onRun(t) }
         }
-    }
-}
-
-/** A press on something of the panel: a plate of light under it. */
-@Composable
-private fun Modifier.panelPress(src: MutableInteractionSource, corner: Dp, rest: Float = 0f): Modifier {
-    val pressed by src.collectIsPressedAsState()
-    val ink = androidx.compose.material3.LocalContentColor.current
-    val lit by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f, tween(if (pressed) 60 else 260), label = "panelPress")
-    return this.drawBehind { drawRoundRect(ink.copy(alpha = rest + 0.10f * lit), cornerRadius = CornerRadius(corner.toPx())) }
-}
-
-/** A tool of the file, beside its neighbours: its icon over its name. */
-@Composable
-private fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifier: Modifier, row: Int = -1, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    Column(
-        modifier
-            .pressScale(src)
-            .clip(RoundedCornerShape(18.dp))
-            .panelPress(src, 18.dp, rest = 0.055f)
-            .clickable(interactionSource = src, indication = null, enabled = t.enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (t.enabled) 1f else 0.38f)
-            .heightIn(min = if (compact) 54.dp else 64.dp)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-    ) {
-        val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
-        Icon(t.icon, null, Modifier.rowIcon(row).size(22.dp), tint = ink)
-        Spacer(Modifier.height(5.dp))
-        Label(t.title, Modifier.rowWords(row), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
-    }
-}
-
-/** A tool on a row of its own. */
-@Composable
-internal fun PanelRow(t: EditorTool, high: Dp = 44.dp, onUndo: (() -> Unit) -> Unit = { it() }, /** Its place among the first rows of the menu. */ row: Int = -1, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val ink = if (t.primary) scheme.primary else androidx.compose.material3.LocalContentColor.current
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .panelPress(src, 15.dp)
-            .clickable(interactionSource = src, indication = null, enabled = t.enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (t.enabled) 1f else 0.38f)
-            .heightIn(min = high)
-            .padding(start = 11.dp, end = if (t.undo != null) 2.dp else 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(t.icon, null, Modifier.rowIcon(row).size(20.dp), tint = ink)
-        Spacer(Modifier.width(12.dp))
-        Label(t.title, (if (t.value == null) Modifier.weight(1f) else Modifier).rowWords(row), color = ink, fontSize = 15.sp, fontWeight = if (t.primary) FontWeight.SemiBold else FontWeight.Medium)
-        if (t.value != null) {
-            Spacer(Modifier.width(8.dp))
-            PanelValue(t.value, t.named, Modifier.weight(1f))
-        }
-        if (t.undo != null) IconButton(onClick = { onUndo(t.undo) }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Close, t.undoName, Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
-        else if (t.opens != ToolOpens.NOTHING) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(start = 2.dp).size(18.dp), tint = scheme.onSurfaceVariant.copy(alpha = 0.7f))
-    }
-}
-
-/** What a tool is set to, at the end of its row: all of it, or, where there is no room for it, nothing; only a [name] of a file ends in dots. */
-@Composable
-private fun PanelValue(text: String, name: Boolean, modifier: Modifier) {
-    val measurer = rememberTextMeasurer(3)
-    val style = androidx.compose.material3.LocalTextStyle.current.merge(TextStyle(fontSize = 12.5.sp, color = Color.Unspecified))
-    val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(
-        modifier.height(24.dp).semantics { this.text = AnnotatedString(text) }.drawWithCache {
-            val all = measurer.measure(text, style, softWrap = false, maxLines = 1)
-            val fits = size.width / all.size.width.coerceAtLeast(1)
-            val s = fits.coerceAtMost(1f)
-            val said = when {
-                fits >= 0.86f -> all
-                name && size.width >= 56.dp.toPx() -> measurer.measure(text, style, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = size.width.toInt()))
-                else -> null
-            }
-            val rtl = layoutDirection == LayoutDirection.Rtl
-            onDrawBehind {
-                if (said == null) return@onDrawBehind
-                val k = if (said === all) s else 1f
-                val at = Offset(if (rtl) 0f else size.width - said.size.width * k, (size.height - said.size.height * k) / 2f)
-                withTransform({ translate(at.x, at.y); if (k < 1f) scale(k, k, Offset.Zero) }) { drawText(said, ink) }
-            }
-        }
-    )
-}
-
-@Composable
-private fun PanelLine() {
-    val ink = androidx.compose.material3.LocalContentColor.current
-    Box(Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 5.dp).height(0.7.dp).background(ink.copy(alpha = 0.13f)))
-}
-
-// ---------------------------------------------------------------------------- a small tool
-
-@Composable
-private fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, end: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", Modifier.rowIcon(PopupRows.HEAD).size(20.dp)) }
-            Spacer(Modifier.width(2.dp))
-            Label(title, Modifier.weight(1f).rowWords(PopupRows.HEAD), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            end?.invoke()
-        }
-        Column((if (scrolls) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier).fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
-}
-
-/** A choice of a small tool: its name, a word on it, and a mark on the one in use. */
-@Composable
-private fun PanelChoice(title: String, note: String?, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val haptic = LocalHapticFeedback.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (on) scheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-            .panelPress(src, 16.dp, rest = if (on) 0f else 0.055f)
-            .clickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
-            .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 13.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Label(title, fontSize = 15.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) scheme.primary else Color.Unspecified)
-            if (note != null) Text(note, fontSize = 12.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant)
-        }
-        if (on) { Spacer(Modifier.width(8.dp)); Icon(AppIcons.Done, null, Modifier.size(19.dp), tint = scheme.primary) }
     }
 }
 
@@ -488,17 +364,6 @@ private fun ShiftTool(vm: MainViewModel, onMore: (() -> Unit)?) {
     if (onMore != null) PanelRow(EditorTool(AppIcons.Clock, "السرعة والمدة", opens = ToolOpens.PAGE)) { onMore() }
 }
 
-@Composable
-private fun StepRound(sign: String, onClick: () -> Unit) {
-    val src = remember { MutableInteractionSource() }
-    val ink = androidx.compose.material3.LocalContentColor.current
-    Box(
-        Modifier.size(40.dp).pressScale(src).clip(RoundedCornerShape(50)).panelPress(src, 20.dp, rest = 0.075f)
-            .clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) { Text(sign, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = ink) }
-}
-
 /** How the text is shown, and what sets its direction right for good. */
 @Composable
 private fun DirectionTool(vm: MainViewModel, onDone: () -> Unit) {
@@ -533,7 +398,7 @@ private fun EncodingTool(vm: MainViewModel, onAll: () -> Unit, onReadIn: () -> U
         color = MaterialTheme.colorScheme.error, fontSize = 12.5.sp, lineHeight = 18.sp
     )
     Column(Modifier.fillMaxWidth()) {
-        PanelRow(EditorTool(AppIcons.Encoding, "ترميز آخر", opens = ToolOpens.PANEL)) { onAll() }
+        PanelRow(EditorTool(AppIcons.Encoding, "ترميز آخر", opens = ToolOpens.PANEL, panel = PanelTool.ENCODINGS)) { onAll() }
         PanelRow(EditorTool(AppIcons.Eye, "إعادة فتح الملف بترميز آخر", opens = ToolOpens.PAGE)) { onReadIn() }
     }
 }
@@ -544,6 +409,28 @@ private fun SaveTool(vm: MainViewModel, onPick: (SubFormat) -> Unit) {
     val now = vm.editor.format
     for (f in SubFormat.entries) PanelChoice(Words.ltr(f.title), Words.ltr(f.ext) + if (f == now) " • الصيغة الحالية" else "", f == now) { onPick(f) }
     Text("عند تغيير الصيغة تُحوَّل الوسوم تلقائيًا، ويمكن التراجع.", Modifier.padding(horizontal = 6.dp), fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The tags of all the file's lines, or of those picked. */
+@Composable
+private fun FileTags(vm: MainViewModel) {
+    val ed = vm.editor
+    val picked = ed.marking && ed.marked.isNotEmpty()
+    val those = if (picked) ed.selection().toList() else ed.cues.indices.toList()
+    val lines = remember(ed.cues.toList(), ed.head, those) { those.map { it to TagLine.parse(ed.cues[it].e.text) }.filter { it.second.hasTags } }
+    // (read by the players piece by piece, from the left)
+    val apart = remember(lines, ed.head) { lines.filter { (k, l) -> l.inner && l.fromRight && !AssLine.auto(l, ed.styleOf(ed.cues[k].e)) }.map { it.first } }
+    SwitchRow("إظهار الوسوم كما تُكتب", "في القائمة وفي حقل السطر، بدل عرضها رموزًا", ed.rawTags) { ed.showRawTags(it) }
+    PanelChoice(
+        "إزالة كل الوسوم", if (lines.isEmpty()) (if (picked) "لا وسوم في الأسطر المحددة" else "لا وسوم في الملف") else "من ${Words.ofLines(lines.size)}، وتبقى الأنماط والتوقيت كما هي", on = false, enabled = lines.isNotEmpty()
+    ) {
+        ed.retag(lines.map { it.first }) { _, l, _ -> l.bare() }
+        vm.message = "أُزيلت الوسوم من ${Words.ofLines(lines.size)} (يمكن التراجع)"
+    }
+    if (apart.isNotEmpty()) PanelChoice("ترتيب الكلمات حول الوسوم", "تعرض المشغلات أجزاء السطر العربي الذي تتخلله وسوم بترتيب معكوس. يُضاف وسم الاتجاه التلقائي ${Words.ltr("\\fe-1")} إلى ${Words.ofLines(apart.size)}.", on = false) {
+        ed.retag(apart) { _, l, _ -> l.whole(com.abdulrahman.hardsubocr.core.AssTag("fe", "-1")) }
+        vm.message = "ضُبط ترتيب الكلمات في ${Words.ofLines(apart.size)} (يمكن التراجع)"
+    }
 }
 
 // ---------------------------------------------------------------------------- the same tools on a tablet's page
@@ -572,7 +459,7 @@ internal fun EditorToolsCard(vm: MainViewModel, menu: EditorMenu, onSaveIn: (Sub
                     }
                     Box(modifier.onPlaced { lies.on(it) }.onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }) {
                         CompositionLocalProvider(LocalPopupRows provides lies) {
-                            tool { if (t.panel != null) { anchor.at = spot[0]; anchor.face = face; root = t.panel; page = t.panel; open = true } else t.action() }
+                            tool { if (t.panel is PanelTool) { anchor.at = spot[0]; anchor.face = face; root = t.panel; page = t.panel; open = true } else t.action() }
                         }
                     }
                 }

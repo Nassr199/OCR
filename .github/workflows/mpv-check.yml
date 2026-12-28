@@ -45,6 +45,7 @@ jobs:
         run: |
           bash native/rust/build_android.sh
           bash native/film/build_android.sh
+          bash native/ass/build_android.sh
 
       # 3.0.46: the local models' runtime for the emulator (x86_64), and Nuqta-Arabic-OCR 0.8B (Apache-2.0) at the
       # app's preset revision, checked against the preset's SHA-256 — for LocalOnDeviceTest; never committed

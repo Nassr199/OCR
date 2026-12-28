@@ -30,6 +30,7 @@ licence is GPL-3.0-or-later.
 | llama.cpp / ggml (The ggml authors; commit 60b2c97), the local models' runtime (`native/llm`, built in CI) | MIT |
 | KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
 | Silero VAD 6.3 (Silero Team), the network that finds speech in a sound (`app/src/main/assets/nets/speech.bin`) | MIT |
+| Aegisub (Rodrigo Braz Monteiro and the Aegisub Project), the ways of its styles and tags, see below | BSD-3-Clause |
 | FFmpeg 8.1 public headers (`native/film/ffmpeg`), to call the player's own libraries | LGPL-2.1-or-later |
 
 The liquid glass of the app — the bar, the rail, the main button, the lens of every choice and the knob
@@ -72,6 +73,29 @@ limitation the rights to use, copy, modify, merge, publish, distribute, sublicen
 to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright
 notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
 PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+3.0.59: the styles and the override tags of Advanced Sub Station Alpha follow Aegisub (github.com/TypesettingTools/Aegisub):
+what its style editor and manager, its toolbar, its visual tools, its karaoke and its transforms do and how they write a line
+was learnt from its source and its manual, and the Arabic names are those of its own Arabic translation wherever it has one.
+The code here is the app's own, written in Kotlin for a phone (`core/AssStyle.kt`, `core/AssTags.kt`, `core/AssKaraoke.kt`,
+`core/AssCut.kt`, `ui/TagPanel.kt`, `ui/StylesPage.kt`). Its licence:
+
+> Copyright (c) 2004-2012, Aegisub Project. All rights reserved.
+> Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following
+> conditions are met: Redistributions of source code must retain the above copyright notice, this list of conditions and the
+> following disclaimer. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and
+> the following disclaimer in the documentation and/or other materials provided with the distribution. Neither the name of the
+> Aegisub Group nor the names of its contributors may be used to endorse or promote products derived from this software without
+> specific prior written permission.
+> THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING,
+> BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+> SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+> DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+> INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+> NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+What a script looks like is drawn by libass (ISC licence, © the libass contributors), the very library the player carries,
+called by the app's own bridge (`native/ass/ass.c`).
 
 3.0.46: the «محلي» engine runs local models with llama.cpp (github.com/ggml-org/llama.cpp; MIT License,
 © 2023-2026 The ggml authors), built from source at a pinned commit by `native/llm/build_android.sh`; the

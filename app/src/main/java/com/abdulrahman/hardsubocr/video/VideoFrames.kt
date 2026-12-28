@@ -3,7 +3,6 @@ package com.abdulrahman.hardsubocr.video
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
-import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
@@ -12,6 +11,8 @@ import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.abdulrahman.hardsubocr.core.DiagLog
+import com.abdulrahman.hardsubocr.core.Film
+import com.abdulrahman.hardsubocr.core.FilmKind
 import com.abdulrahman.hardsubocr.core.FrameRate
 import com.abdulrahman.hardsubocr.core.LumaGrid
 import com.abdulrahman.hardsubocr.core.Mp4Clock
@@ -32,7 +33,9 @@ class VideoInfo(
     val size: Long = 0,
     /** Ten bits to a colour; and the wide range of light it is made for, if it is («HDR10», «HLG», «Dolby Vision»). */
     val deep: Boolean = false,
-    val light: String? = null
+    val light: String? = null,
+    /** 3.0.58: what its codec is called, where the phone has no name for it: one read through FFmpeg ([FilmReader]). */
+    private val called: String? = null
 ) {
     val frameUs: Long get() = if (frameRate > 1f) (1_000_000f / frameRate).toLong() else 41_708L
 
@@ -47,11 +50,11 @@ class VideoInfo(
     }
 
     /** How it is written, by the name people know it by. */
-    val codec: String get() = when (mime) {
+    val codec: String get() = (called ?: when (mime) {
         "video/avc" -> "H.264"; "video/hevc" -> "H.265"; "video/av01" -> "AV1"; "video/x-vnd.on2.vp9" -> "VP9"; "video/x-vnd.on2.vp8" -> "VP8"
         "video/mp4v-es" -> "MPEG-4"; "video/mpeg2" -> "MPEG-2"; "video/3gpp" -> "H.263"; "video/dolby-vision" -> "Dolby Vision"; "video/wvc1", "video/x-ms-wmv" -> "VC-1"
         else -> mime.substringAfter('/').removePrefix("x-").uppercase(java.util.Locale.ROOT)
-    } + if (deep) " 10-bit" else ""
+    }) + if (deep) " 10-bit" else ""
 
     val label: String
         get() = listOf(shape, fps, if (durationUs > 0) com.abdulrahman.hardsubocr.core.Timestamps.srt(durationUs / 1000).substringBefore(',') else "").filter { it.isNotEmpty() }.joinToString(" • ")
@@ -83,7 +86,7 @@ object VideoProbe {
     fun probe(context: Context, uri: Uri): VideoInfo {
         val ex = MediaExtractor()
         try {
-            ex.setDataSource(context, uri, null)
+            if (FilmReader.reads(context, uri, ex)) return byFilm(context, uri)
             val idx = findVideoTrack(ex) ?: throw IOException("لا يوجد مسار فيديو في هذا الملف")
             val f = ex.getTrackFormat(idx)
             var dur = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else 0L
@@ -101,6 +104,21 @@ object VideoProbe {
         } finally {
             ex.release()
         }
+    }
+
+    /**
+     * 3.0.58: the same of a film the phone does not read. What its frames show goes before what its file says: many round it. A film
+     * whose still frames were left out has the rate it was made at: that is how its frames are given ([VideoDecoder]).
+     */
+    private fun byFilm(context: Context, uri: Uri): VideoInfo = FilmReader.open(context, uri).use { film ->
+        val f = film.facts ?: throw IOException("لا يوجد مسار فيديو في هذا الملف")
+        val dur = film.lengthMs * 1000
+        val shown = FilmReader.rate(context, uri, film)
+        val by = if (shown != null && shown.steady) shown.fps else FrameRate.countBy(f.fps, shown)
+        VideoInfo(
+            dur, f.width, f.height, f.rotation, by.toFloat(), "ffmpeg/${f.codec}", shown, com.abdulrahman.hardsubocr.data.Saf.size(context, uri).coerceAtLeast(0),
+            f.bits > 8, when (f.transfer) { 16 -> "HDR10"; 18 -> "HLG"; else -> null }, FilmKind.name(f.codec, f.letters)
+        )
     }
 
     /**
@@ -162,10 +180,10 @@ object VideoProbe {
 object Yuv {
     private const val FORMAT_P010 = 0x36 // ImageFormat.YCBCR_P010 (API 33)
 
-    private fun hiByte(image: Image): Int = if (image.format == FORMAT_P010) 1 else 0
+    private fun hiByte(image: Picture): Int = if (image.format == FORMAT_P010) 1 else 0
 
     /** ROI in pixel coordinates inside the visible (crop) area of the decoded frame. */
-    fun roiPixels(image: Image, roi: RoiRect): Rect {
+    fun roiPixels(image: Picture, roi: RoiRect): Rect {
         val c = image.cropRect
         val cw = c.width()
         val ch = c.height()
@@ -185,7 +203,7 @@ object Yuv {
     fun gridStep(roiWidth: Int, target: Int = 640): Int = maxOf(1, roiWidth / target)
 
     /** Nearest-neighbour luma grid of the ROI (exactly what the segmenter tests were run on). */
-    fun lumaGrid(image: Image, r: Rect, reuse: ByteArray?): LumaGrid {
+    fun lumaGrid(image: Picture, r: Rect, reuse: ByteArray?): LumaGrid {
         val step = gridStep(r.width())
         val gw = maxOf(1, r.width() / step)
         val gh = maxOf(1, r.height() / step)
@@ -206,14 +224,14 @@ object Yuv {
     }
 
     /** Colour crop of [r] (BT.601) every [step] pixels. */
-    fun toBitmap(image: Image, r: Rect, step: Int = 1): Bitmap {
+    fun toBitmap(image: Picture, r: Rect, step: Int = 1): Bitmap {
         val w = maxOf(1, r.width() / step)
         val h = maxOf(1, r.height() / step)
         return Bitmap.createBitmap(toArgb(image, r, step), w, h, Bitmap.Config.ARGB_8888)
     }
 
     /** Same as [toBitmap] but as an ARGB array (kept in memory for multi-frame composites). */
-    fun toArgb(image: Image, r: Rect, step: Int = 1): IntArray {
+    fun toArgb(image: Picture, r: Rect, step: Int = 1): IntArray {
         val w = maxOf(1, r.width() / step)
         val h = maxOf(1, r.height() / step)
         val px = IntArray(w * h)
@@ -256,7 +274,7 @@ object Yuv {
         return px
     }
 
-    fun previewBitmap(image: Image, maxWidth: Int = 1280): Bitmap {
+    fun previewBitmap(image: Picture, maxWidth: Int = 1280): Bitmap {
         val c = image.cropRect
         val step = maxOf(1, (c.width() + maxWidth - 1) / maxWidth)
         val r = Rect(c.left - (c.left % 2), c.top - (c.top % 2), c.right, c.bottom)
@@ -273,6 +291,8 @@ object VideoClock {
 
     /** Where a video begins whose first picture comes only at [pictureUs]: with its sound, when that is earlier. */
     fun beginsUs(context: Context, uri: Uri, pictureUs: Long): Long {
+        // (a film read through FFmpeg has the player's own times already)
+        if (FilmReader.reads(context, uri)) return 0
         var first = pictureUs
         val ex = MediaExtractor()
         try {
@@ -313,6 +333,9 @@ object VideoClock {
 /**
  * Sequential hardware decoding with MediaCodec. Unlike MediaMetadataRetriever (one seek per
  * frame) every frame is decoded exactly once, so a full episode is analysed frame by frame.
+ *
+ * 3.0.58: a film the phone has no reader or no decoder for ([FilmReader]) is read through FFmpeg, on the processor; what comes
+ * out is the same: a frame's picture and the time it is shown at.
  */
 class VideoDecoder(private val context: Context, private val uri: Uri) {
 
@@ -341,12 +364,16 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
         startUs: Long = 0,
         isActive: () -> Boolean,
         want: (Long) -> Boolean,
-        onFrame: (Long, Image) -> Boolean
+        onFrame: (Long, Picture) -> Boolean
     ): Long {
+        if (FilmReader.reads(context, uri)) return decodeFilm(startUs, NONE, isActive, want, onFrame)
         var lastErr: Exception? = null
+        // the last frame given: a decoder that takes over from one that stopped goes on after it, and gives none twice
+        var given = NONE
+        val give = { pts: Long, image: Picture -> given = pts + 1_000; onFrame(pts, image) }
         for (software in listOf(false, true)) {
             try {
-                return decodeOnce(startUs, software, isActive, want, onFrame)
+                return decodeOnce(startUs, given, software, isActive, want, give)
             } catch (e: MediaCodec.CodecException) {
                 lastErr = e
             } catch (e: IllegalStateException) {
@@ -355,15 +382,83 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
                 lastErr = e
             }
         }
+        // neither of the phone's decoders gets through it
+        if (Film.usable && isActive()) try {
+            DiagLog.w("Video", "يُكمل بـ FFmpeg بعد توقف مفكك الجهاز: ${lastErr?.message}")
+            return decodeFilm(startUs, given, isActive, want, give)
+        } catch (e: IOException) {
+            DiagLog.w("Video", "FFmpeg: ${e.message}")
+        }
         throw IOException("تعذر فك ترميز الفيديو: ${lastErr?.message}", lastErr)
+    }
+
+    /**
+     * The film's frames through FFmpeg, those shown after [after]. A picture that stays longer than one of the film's steps is given
+     * again at each of them, as it is seen and as another file of the same film has it: an encoder that leaves out the frames that are
+     * as good as the one before (WMV, RealVideo, «the same again» of an AVI) leaves a line that stands on a still picture two or three
+     * frames to be found by.
+     */
+    private fun decodeFilm(startUs: Long, after: Long, isActive: () -> Boolean, want: (Long) -> Boolean, onFrame: (Long, Picture) -> Boolean): Long =
+        FilmReader.open(context, uri).use { film ->
+            val facts = film.facts ?: throw IOException("لا يوجد مسار فيديو")
+            val name = FilmKind.name(facts.codec, facts.letters)
+            if (!film.video(FilmReader.threads)) throw IOException("تعذر فك ترميز الفيديو: $name")
+            runCatching { onCodec?.invoke("FFmpeg ($name)", true) }
+            val from = maxOf(startUs, after)
+            if (from > 0 && film.go(from) == null) throw IOException("تعذر الانتقال داخل الفيديو")
+            val picture = FilmPicture(film.width, film.height)
+            val step = FilmReader.rate(context, uri)?.us ?: 0.0
+            var lastPts = -1L
+            // the time of the last frame that came, and of the one whose picture is in [picture]
+            var came = NONE
+            var held = NONE
+            /** One frame given at [pts]; false: no more is wanted. */
+            fun give(pts: Long, before: Boolean): Boolean {
+                var more = true
+                if (pts > after && pts >= -1_000 && want(pts)) {
+                    val of = if (before) came else pts
+                    if (held != of && !film.take(picture.whole, picture.width, picture.height, before)) throw IOException("تعذر فك ترميز الفيديو: $name")
+                    held = of
+                    more = onFrame(pts, picture)
+                }
+                if (pts > lastPts) lastPts = pts
+                return more
+            }
+            var goes = true
+            while (goes && isActive()) {
+                val pts = film.next()
+                if (pts == Film.WAIT) continue
+                val over = pts == Film.END
+                if (step > 0 && came != NONE) {
+                    // (after the last one, to where the picture ends, if the file says so: a frame or three more there are only the way its encoder ends)
+                    val until = minOf(came + STANDS, if (!over) pts else if (facts.ends > came + 4.5 * step) facts.ends else came)
+                    var k = 1
+                    while (goes && isActive()) {
+                        val at = came + Math.round(k++ * step)
+                        if (at >= until - step / 2) break
+                        goes = give(at, before = true)
+                    }
+                }
+                if (over || !goes) break
+                goes = give(pts, before = false)
+                came = pts
+            }
+            lastPts
+        }
+
+    private companion object {
+        const val NONE = Long.MIN_VALUE
+        /** So long is a picture that stays given again, at the most. */
+        const val STANDS = 120_000_000L
     }
 
     private fun decodeOnce(
         startUs: Long,
+        after: Long,
         software: Boolean,
         isActive: () -> Boolean,
         want: (Long) -> Boolean,
-        onFrame: (Long, Image) -> Boolean
+        onFrame: (Long, Picture) -> Boolean
     ): Long {
         val ex = MediaExtractor()
         var codec: MediaCodec? = null
@@ -420,11 +515,11 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
                     val pts = info.presentationTimeUs - late
                     if (info.size > 0 || !eos) {
                         // a picture before the video's beginning is decoded for those after it, and never shown
-                        if (pts >= -1_000 && want(pts)) {
+                        if (pts >= -1_000 && pts > after && want(pts)) {
                             val image = c.getOutputImage(outIdx)
                             if (image != null) {
                                 try {
-                                    if (!onFrame(pts, image)) stop = true
+                                    if (!onFrame(pts, Picture.of(image))) stop = true
                                 } finally {
                                     image.close()
                                 }

@@ -2,6 +2,7 @@ package com.abdulrahman.hardsubocr.ui
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -17,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.Reel
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -133,6 +137,19 @@ class TimeHand(
     var span by mutableLongStateOf(1L); private set
     /** 0: the whole video; 1: the few seconds. */
     val open = Animatable(0f)
+
+    // 3.0.59: deeper than the frames. As the finger rises the strip grows out of the playhead, and the same way of the finger is a
+    // tenth of what it was: a step is a frame, then a hundredth of a second, then a thousandth; as it comes down again, back
+    /** Whether a finger may go deeper than the frames: over a film with its subtitle's lines. */
+    var deepens = false
+    /** What a step of the finger is: 0 a frame, 1 a hundredth of a second, 2 a thousandth. */
+    var depth by mutableIntStateOf(0); private set
+    /** The time is meant to the thousandth: it stands between two frames as well as on one, and stays there. */
+    private var sharp by mutableStateOf(false)
+    /** The nearest beginning or end of a line to a time, if there is one so near (µs). */
+    var edge: ((Long, Long) -> Long?)? = null
+    private var anchorY = 0f
+    private var zooms: Job? = null
     /** How far (px) the playhead still is from its place, on its way there. */
     private val lag = Animatable(0f)
 
@@ -172,7 +189,11 @@ class TimeHand(
     private fun shot(us: Long) = frames?.at(us + 1_000)
 
     /** The time of the frame shown: what a clock shows of [now]. */
-    val shown: Long get() = now.let { t -> if (put >= 0) shot(t)?.us ?: t else t }
+    val shown: Long get() = now.let { t -> if (put < 0) t else if (sharp) exactly(t) else shot(t)?.us ?: t }
+    /** The step that [t] is on: at hundredths, the edge of a line that lies between two of them is one too. */
+    private fun exactly(t: Long): Long = if (depth == 1) edge?.invoke(t, 5_000) ?: ((t + 5_000) / 10_000 * 10_000) else (t + 500) / 1_000 * 1_000
+    /** The frame that is seen at [t]. */
+    private fun frameAt(t: Long): Long = shot(t)?.us ?: (t / frame * frame)
 
     // ------------------------------------------------------------------ the picture
 
@@ -205,6 +226,9 @@ class TimeHand(
         return ((if (z <= 0f) a else a + (onFine(t).coerceIn(fewAt, fewAt + fewWide) - a) * z) + lag.value).coerceIn(minOf(left, right), maxOf(left, right))
     }
 
+    /** The middle of the few seconds' place (px). */
+    val middle: Float get() = fewAt + fewWide / 2f
+
     /** The strip is one place, open or not: from its left edge, [widthPx] wide. */
     fun laidOut(widthPx: Float, density: Float) = laidOut(0f, widthPx, 0f, widthPx, density)
 
@@ -215,17 +239,25 @@ class TimeHand(
         this.fewAt = fewAt
         if (fewWide == this.fewWide) return
         this.fewWide = fewWide.coerceAtLeast(1f)
-        if (fine) { span = fineSpan(); from = (now - span / 2).coerceIn(0, (length - span).coerceAtLeast(0)) }
+        if (fine) { zooms?.cancel(); span = spanOf(depth); from = (now - span / 2).coerceIn(0, (length - span).coerceAtLeast(0)) }
     }
 
     /** A frame every 5 dp, about three seconds on a phone; a wider strip shows no more of them than there is room for with some on either side. */
     private fun fineSpan(): Long = (minOf(fewWide / (5f * density), (frames?.most ?: 260) / 1.35f) * frame).toLong().coerceIn(400_000L, maxOf(400_000L, length / 2))
+    /** The strip at a depth: a step of the finger is as wide on it, whatever it is a step of. */
+    private fun spanOf(d: Int): Long = if (d == 0) fineSpan() else (fewWide / (STEP * density) * (if (d == 1) 10_000 else 1_000)).toLong().coerceIn(10_000L, fineSpan())
+    /** How far it has grown from the frames to the hundredths: 0 a mark for each frame, 1 the frames themselves lie side by side. */
+    fun deep(): Float {
+        val a = spanOf(0).toDouble(); val b = spanOf(1).toDouble()
+        return if (a < b * 1.05) (if (depth > 0) 1f else 0f) else (ln(a / span) / ln(a / b)).toFloat().coerceIn(0f, 1f)
+    }
     private fun perPx() = if (fine) span.toDouble() / fewWide else length.toDouble() / wholeWide
 
     // ------------------------------------------------------------------ the finger
 
-    fun down(x: Float, atMs: Long) {
+    fun down(x: Float, atMs: Long, y: Float = 0f) {
         if (length <= 0) return
+        anchorY = y + (if (depth > 0) RISES[depth] + 10f else 0f) * density
         ms = atMs
         // open still from the last time, the strip stays open under the finger
         closing?.cancel()
@@ -247,6 +279,7 @@ class TimeHand(
         } else {
             anchorUs = (if (fine) from + (x - fewAt) * perPx() else (x - wholeAt) * perPx()).coerceIn(0.0, length.toDouble())
             moved = true
+            if (depth == 0) sharp = false
             place(anchorUs)
             slideFrom(px)
         }
@@ -275,6 +308,7 @@ class TimeHand(
         if (x > enteredX + 8f * density) toRight = true
         fingerX = x
         moved = true
+        if (depth == 0) sharp = false
         val t = anchorUs + (x - anchorX) * perPx()
         val c = t.coerceIn(0.0, length.toDouble())
         // past an end the finger pulls nothing: turned back, it moves at once
@@ -285,6 +319,7 @@ class TimeHand(
 
     private fun place(us: Double) {
         val t = us.roundToLong()
+        val before = on
         val changed = keep(t)
         put = t
         val p = player
@@ -292,18 +327,22 @@ class TimeHand(
             asked = -1
             if (p != null) { if (p.loaded) p.seek(t / 1_000_000.0, exact = false) } else still(t)
         } else if (changed) {
-            if (ms - feltAt > 28) { feltAt = ms; felt(false) }
+            // (a line begins or ends here: that is felt as more than a step)
+            val passed = depth > 0 && before >= 0 && edge?.invoke((before + on) / 2, abs(on - before) / 2 + 500) != null
+            if (passed && ms - edgeAt > 90) { edgeAt = ms; feltAt = ms; felt(true) }
+            else if (ms - feltAt > 28) { feltAt = ms; felt(false) }
             near()
             // this phone has no second decoder to give: the player itself goes along, one frame after another, as fast as it can
-            if (alone) { if (p != null) { if (p.loaded) p.seek(on / 1_000_000.0) } else still(on) }
+            if (alone) frameAt(on).let { f -> if (f != asked) { asked = f; if (p != null) { if (p.loaded) p.seek(f / 1_000_000.0) } else still(f) } }
         }
     }
     private var feltAt = 0L
+    private var edgeAt = 0L
     private val alone: Boolean get() = frames == null || frames.failed != null
 
-    /** Notes which frame is under the playhead; true when it is another than before. */
+    /** Notes which frame, or which step, is under the playhead; true when it is another than before. */
     private fun keep(t: Long): Boolean {
-        val f = shot(t)?.us ?: (t / frame * frame)
+        val f = if (depth > 0) exactly(t) else frameAt(t)
         if (f == on) return false
         was = on; wasSince = onSince
         on = f; onSince = ms
@@ -312,7 +351,7 @@ class TimeHand(
 
     /** The frames of the strip as it stands, and some on either side. */
     private fun near() {
-        val m = span / 6
+        val m = maxOf(span / 6, frame * 9)
         frames?.want(now, from - m, from + span + m)
     }
 
@@ -320,9 +359,10 @@ class TimeHand(
     fun rests() { if (held && !fine && length > 0) { val s = fineSpan(); frames?.want(now, now - s / 3, now + s / 2) } }
 
     /** It stayed, at [x]: the strip opens up around the playhead. */
-    fun opens(x: Float) {
+    fun opens(x: Float, y: Float = 0f) {
         if (!held || fine || length <= 0) return
         val t = now
+        depth = 0; anchorY = y
         span = fineSpan()
         // around the playhead where it is, with some room on both sides of it
         val px = ((onWhole(t) - fewAt) / fewWide).coerceIn(0.15f, 0.85f)
@@ -344,17 +384,47 @@ class TimeHand(
      * It stayed on the picture, at [x]: the few seconds open up around where the video is, and the finger goes over them from
      * there, as far for a frame as on the strip.
      */
-    fun holds(x: Float, atMs: Long) {
+    fun holds(x: Float, atMs: Long, y: Float = 0f) {
         if (length <= 0) return
         ms = atMs
         closing?.cancel()
         val p = player
         resume = p != null && p.loaded && !p.paused
         if (resume) p?.pause()
-        put = shot(now)?.us ?: now
+        put = if (sharp) now else shot(now)?.us ?: now
         keep(put)
         held = true; moved = false; goes = true
-        if (fine) { fingerX = x; anchorX = x; enteredX = x; anchorUs = put.toDouble(); toLeft = false; toRight = false; near(); felt(true) } else opens(x)
+        // (as deep as it was, wherever the finger comes down)
+        if (fine) { anchorY = y + (if (depth > 0) RISES[depth] + 10f else 0f) * density; fingerX = x; anchorX = x; enteredX = x; anchorUs = put.toDouble(); toLeft = false; toRight = false; near(); felt(true) } else opens(x, y)
+    }
+
+    /** The finger is at the height [y]: above where it came down the strip is finer, a step for every so much. */
+    fun rises(y: Float) {
+        if (!held || !fine || !deepens) return
+        val up = (anchorY - y) / density
+        var d = depth
+        while (d < 2 && up >= RISES[d + 1]) d++
+        while (d > 0 && up < RISES[d] - 14f) d--
+        if (d != depth) deeper(d)
+    }
+
+    private fun deeper(d: Int) {
+        // (at the frames again it stands on one of them, as it did before)
+        depth = d; sharp = d > 0
+        on = -1; keep(now)
+        felt(true)
+        val a = ln(span.toDouble()); val b = ln(spanOf(d).toDouble())
+        zooms?.cancel()
+        zooms = scope.launch(start = CoroutineStart.UNDISPATCHED) { animate(0f, 1f, 0f, spring(1f, 460f, 0.001f)) { v, _ -> zoomed(exp(a + (b - a) * v).toLong()) } }
+        near()
+    }
+    /** The strip is so long now, the playhead where it was on it, and the finger goes on from there. */
+    private fun zoomed(long: Long) {
+        val t = now
+        val px = ((onFine(t) - fewAt) / fewWide).coerceIn(0f, 1f)
+        span = long.coerceAtLeast(1)
+        from = (t - (px * span).toLong()).coerceIn(0, (length - span).coerceAtLeast(0))
+        if (held) { anchorUs = t.toDouble(); anchorX = fingerX }
     }
 
     /** The finger rests on its way over the whole video: the picture is that very frame, no longer the key frame near it. */
@@ -390,13 +460,15 @@ class TimeHand(
         held = false
         if (fine) {
             // a finger that lifts pushes a little: the frame it stood on a moment ago is the one meant
-            val slipped = was >= 0 && atMs - onSince < 60 && onSince - wasSince > 110 && abs(on - was) <= frame * 5 / 2
+            val unit = if (depth == 0) frame else if (depth == 1) 10_000L else 1_000L
+            val slipped = was >= 0 && atMs - onSince < 60 && onSince - wasSince > 110 && abs(on - was) <= unit * 5 / 2
             val px = x()
-            val t = (if (slipped) was else now).let { shot(it)?.us ?: it }
+            // (deeper than the frames it stands where it was put; one that was only looked at stays as it is)
+            val t = (if (slipped) was else now).let { if (sharp) exactly(it) else shot(it)?.us ?: it }
             keep(t); put = t
-            ask(t)
+            ask(if (sharp) frameAt(t) else t)
             slideFrom(px)
-            closes(1_500)
+            closes(if (sharp) 2_400 else 1_500)
         } else {
             // (looked at already as the finger rested, it is there, or on its way)
             if (moved) { if (asked != now) ask(now) } else put = -1
@@ -410,8 +482,9 @@ class TimeHand(
         closing = scope.launch {
             delay(after)
             fine = false
+            zooms?.cancel()
             // on its own from here: a finger that comes meanwhile is on the whole video already
-            scope.launch { open.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f)) }
+            scope.launch { open.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f)); if (!fine) depth = 0 }
         }
     }
 
@@ -429,6 +502,8 @@ class TimeHand(
         val p = player
         if (p != null && !p.paused) p.pause()
         val t = now
+        // (from between two frames: to the one that is seen there is a step back)
+        sharp = false
         val s = frames?.beside(t + 1_000, forward)
         when {
             s != null -> goTo(s.us)
@@ -445,6 +520,7 @@ class TimeHand(
 
     fun goTo(us: Long) {
         if (length <= 0) return
+        sharp = false
         val px = x()
         val t = us.coerceIn(0, (length - frame).coerceAtLeast(0)).let { w ->
             // the player goes to the first frame that is not before it (by more than 5 ms): the one out of memory is to be the same
@@ -462,24 +538,32 @@ class TimeHand(
         slideFrom(px)
     }
 
+    /** To the first frame a line that begins at [ms] is on: one that begins a little after a frame is not on it (a time is told to the millisecond, a frame's is not). */
+    fun goToLine(ms: Long) = goTo(ms * 1000 + 4_400)
+
     /** The player has opened the video: what the hand asked for meanwhile is asked for now. */
     fun opened() { if (put >= 0 && !held) ask(put) }
 
     /** The player has it: the playhead is the video's again. */
-    fun landed() { if (!held && put >= 0 && (player == null || player?.settled == true)) put = -1 }
+    fun landed() { if (!held && put >= 0 && !sharp && (player == null || player?.settled == true)) put = -1 }
 
     /** The page has gone (it is kept for the next time): it opens as new. */
     fun leaves() {
         closing?.cancel()
-        held = false; fine = false; resume = false
+        held = false; fine = false; resume = false; depth = 0; sharp = false
         put = -1; asked = -1; lastCover = null
         scope.launch { open.snapTo(0f); lag.snapTo(0f) }
         frames?.pause()
     }
 
     /** The video plays: the hand is off it. */
-    fun plays() { if (!held) { closing?.cancel(); if (fine) closes(0); put = -1; frames?.rest() } }
+    fun plays() { if (!held) { closing?.cancel(); if (fine) closes(0); put = -1; sharp = false; frames?.rest() } }
 }
+
+/** How wide a step of the finger is on the strip, dp: a frame's, a hundredth's or a thousandth's. */
+private const val STEP = 5f
+/** How high over where it came down a finger is for each depth, dp. */
+private val RISES = floatArrayOf(0f, 30f, 76f)
 
 /** How long a finger stays before the frames there are fetched, for it may stay longer (ms). */
 private const val RESTS = 110L
@@ -502,14 +586,15 @@ internal suspend fun androidx.compose.ui.input.pointer.PointerInputScope.fingerO
     val down = awaitFirstDown()
     if (!takes(down.position)) return@awaitEachGesture
     down.consume()
-    hand.down(down.position.x, down.uptimeMillis)
+    hand.down(down.position.x, down.uptimeMillis, down.position.y)
     var now = down.uptimeMillis
     try {
         var x = down.position.x
+        var y = down.position.y
         if (!hand.fine) {
-            when (meant(down, rests = { hand.rests() }) { now = it.uptimeMillis; x = it.position.x }) {
+            when (meant(down, rests = { hand.rests() }) { now = it.uptimeMillis; x = it.position.x; y = it.position.y }) {
                 Means.LIFTS -> return@awaitEachGesture
-                Means.STAYS -> hand.opens(x)
+                Means.STAYS -> hand.opens(x, y)
                 // (a second finger beside it means nothing here)
                 Means.GOES, Means.MORE -> hand.move(x, now)
             }
@@ -564,6 +649,7 @@ internal suspend fun AwaitPointerEventScope.follow(hand: TimeHand, id: PointerId
         told(now)
         if (!c.pressed) return
         if (abs(c.position.x - at) > still) { at = c.position.x; stood = now; looked = false }
+        if (hand.fine && c.position.y != c.previousPosition.y) { c.consume(); hand.rises(c.position.y) }
         if (c.position.x != c.previousPosition.x) { c.consume(); hand.move(c.position.x, now) }
     }
 }
@@ -651,7 +737,7 @@ internal fun FlowsOn(hand: TimeHand) {
 private val HEAD = 7.dp
 
 /** A picture in [to], as large as covers it, its middle kept: the subtitles are there. */
-private fun DrawScope.fitted(p: ImageBitmap, to: Rect, alpha: Float) {
+internal fun DrawScope.fitted(p: ImageBitmap, to: Rect, alpha: Float) {
     if (to.width < 1f || alpha <= 0f) return
     val k = maxOf(to.width / p.width, to.height / p.height)
     val w = (to.width / k).roundToInt().coerceIn(1, p.width)

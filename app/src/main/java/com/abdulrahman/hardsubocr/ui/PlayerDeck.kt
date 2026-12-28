@@ -152,11 +152,11 @@ internal fun PlayerDeck(
         }
         val transport: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.gap)) {
-                if (lines) DeckButton(AppIcons.LineBack, "السطر السابق", m, ink, player.loaded, repeats = true, every = 170) { ed.neighbourCue(false)?.let { hand.goTo(ed.cues[it].e.startMs * 1000) } }
+                if (lines) DeckButton(AppIcons.LineBack, "السطر السابق", m, ink, player.loaded, repeats = true, every = 170) { ed.neighbourCue(false)?.let { hand.goToLine(ed.cues[it].e.startMs) } }
                 DeckButton(AppIcons.FrameBack, "إطار للخلف", m, ink, player.loaded, repeats = true) { hand.step(false) }
                 PlayButton(player, hand, m, light)
                 DeckButton(AppIcons.FrameNext, "إطار للأمام", m, ink, player.loaded, repeats = true) { hand.step(true) }
-                if (lines) DeckButton(AppIcons.LineNext, "السطر التالي", m, ink, player.loaded, repeats = true, every = 170) { ed.neighbourCue(true)?.let { hand.goTo(ed.cues[it].e.startMs * 1000) } }
+                if (lines) DeckButton(AppIcons.LineNext, "السطر التالي", m, ink, player.loaded, repeats = true, every = 170) { ed.neighbourCue(true)?.let { hand.goToLine(ed.cues[it].e.startMs) } }
             }
         }
         val speed: @Composable () -> Unit = { SpeedButton(player, speeds, m, light, across = if (one) 0.dp else wide, enabled = !hand.fine) { ui.speedOpen = it } }

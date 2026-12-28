@@ -34,9 +34,10 @@ if [ "${REGION:-0}" = 1 ]; then
   for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     # at a phone's full size
-    case $c in GridOnDeviceTest|PanelOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
+    case $c in GridOnDeviceTest|PanelOnDeviceTest|ScriptOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
     of=$c; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
-    for t in $of; do timeout 900 "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
+    lasts=900; case $c in PanelOnDeviceTest|ScriptOnDeviceTest) lasts=1500;; esac
+    for t in $of; do timeout $lasts "$ADB" shell am instrument -w -e region 1 -e player 1 -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
     adb logcat -d -s HSTOUCH:I TaplEvents:D | grep -E "HSTOUCH|ACTION_(DOWN|UP)" | tail -c 300000 > frames/touches_$c.txt
     adb logcat -d > frames/logcat_$c.txt; tail -c 400000 frames/logcat_$c.txt > t && mv t frames/logcat_$c.txt

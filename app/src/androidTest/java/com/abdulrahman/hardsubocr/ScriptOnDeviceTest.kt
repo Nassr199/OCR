@@ -1,0 +1,268 @@
+package com.abdulrahman.hardsubocr
+
+import android.app.UiAutomation
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import android.os.SystemClock
+import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.abdulrahman.hardsubocr.core.AssColor
+import com.abdulrahman.hardsubocr.core.AssDraw
+import com.abdulrahman.hardsubocr.core.AssHead
+import com.abdulrahman.hardsubocr.core.AssStyle
+import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.core.SubFormat
+import com.abdulrahman.hardsubocr.data.FontShelf
+import com.abdulrahman.hardsubocr.ui.EditorPlayerUi
+import com.abdulrahman.hardsubocr.ui.MainActivity
+import com.abdulrahman.hardsubocr.ui.MainViewModel
+import com.abdulrahman.hardsubocr.ui.theme.Appearance
+import com.abdulrahman.hardsubocr.ui.theme.ThemeMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.nio.ByteBuffer
+
+/**
+ * 3.0.59: a script's lines drawn by the libass that lies in the app's own player, on a real Android (.github/workflows/frames.yml,
+ * "[ass]"): that they are drawn there as this project's own tests have them drawn, in their colours and the words in their order, and
+ * what it takes; then the editor with a script over a film, for a person to look at.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScriptOnDeviceTest {
+    private val inst get() = InstrumentationRegistry.getInstrumentation()
+    private val auto: UiAutomation by lazy { inst.getUiAutomation(UiAutomation.FLAG_DONT_USE_ACCESSIBILITY) }
+    private val act: ComponentActivity get() {
+        var a: ComponentActivity? = null
+        repeat(30) {
+            inst.runOnMainSync { a = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull() as? ComponentActivity }
+            if (a != null) return a!!
+            Thread.sleep(500)
+        }
+        throw AssertionError("no activity")
+    }
+
+    private fun say(s: String) { Log.i("HSPLAYER", s) }
+    private fun root(v: View): RootForTest? = v as? RootForTest ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { root(g.getChildAt(it)) } }
+    private fun <T> node(of: (SemanticsNode) -> Boolean, take: (SemanticsNode) -> T): T? {
+        val a = act
+        var r: T? = null
+        inst.runOnMainSync { r = root(a.window.decorView)?.semanticsOwner?.getAllSemanticsNodes(true)?.lastOrNull(of)?.let(take) }
+        return r
+    }
+    private fun says(n: SemanticsNode, t: String) = n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == t } == true || n.config.getOrNull(SemanticsProperties.ContentDescription)?.any { it.startsWith(t) } == true
+    private fun place(t: String): Rect? = node({ says(it, t) }) { it.boundsInWindow }
+    private fun press(t: String): Boolean {
+        val a = node({ says(it, t) && it.config.getOrNull(SemanticsActions.OnClick) != null }) { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+        if (a == null) { say("not there: $t"); return false }
+        inst.runOnMainSync { a() }
+        return true
+    }
+    private fun send(action: Int, down: Long, x: Float, y: Float) {
+        val e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0).apply { source = InputDevice.SOURCE_TOUCHSCREEN }
+        auto.injectInputEvent(e, false); e.recycle()
+    }
+    /** A finger's touch on what says [t]. */
+    private fun tap(t: String, held: Long = 60): Boolean {
+        val c = place(t)?.center ?: return false.also { say("not on the screen: $t") }
+        val at = SystemClock.uptimeMillis()
+        send(MotionEvent.ACTION_DOWN, at, c.x, c.y); Thread.sleep(held); send(MotionEvent.ACTION_UP, at, c.x, c.y)
+        Log.i("HSTOUCH", "$t at ${c.x.toInt()},${c.y.toInt()} for ${SystemClock.uptimeMillis() - at} ms")
+        return true
+    }
+    private fun file(name: String) = File(inst.targetContext.filesDir, "player_panel_$name")
+    private fun shot(name: String) { auto.takeScreenshot()?.let { b -> file("$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+    private fun speed(of: Int) { auto.executeShellCommand("settings put global animator_duration_scale $of").close(); Thread.sleep(1_200) }
+
+    /** [run] slowed [slow] times, photographed as fast as the emulator lets it: [frames] pictures, side by side at [part] of their size. */
+    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, every: Int = 0, run: () -> Unit) {
+        speed(slow)
+        val shots = ArrayList<Pair<Long, Bitmap>>()
+        val t0 = SystemClock.uptimeMillis()
+        run()
+        while (shots.size < frames) {
+            val t = SystemClock.uptimeMillis() - t0
+            val b = auto.takeScreenshot() ?: break
+            shots += t to Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), (b.width * part).toInt(), (b.height * part).toInt(), true)
+            b.recycle()
+            // ([every]: ms from one to the next, of the movement as it is at its own speed)
+            val rest = maxOf(90, every * slow) - (SystemClock.uptimeMillis() - t0 - t)
+            if (rest > 0) Thread.sleep(rest)
+        }
+        speed(1)
+        Thread.sleep(1_500)
+        if (shots.isEmpty()) return
+        val w = shots[0].second.width; val h = shots[0].second.height
+        val rows = (shots.size + columns - 1) / columns
+        val out = Bitmap.createBitmap(columns * (w + 8), rows * (h + 40), Bitmap.Config.ARGB_8888)
+        val c = Canvas(out); c.drawColor(Color.WHITE)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 26f; color = Color.BLACK }
+        shots.forEachIndexed { k, (t, b) -> val x = (k % columns) * (w + 8f); val y = (k / columns) * (h + 40f); c.drawText("${t / slow} ms", x + 6, y + 28, p); c.drawBitmap(b, x, y + 36, null) }
+        file("$name.jpg").outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 88, it) }
+        say("strip $name: ${shots.size} pictures of ${shots.last().first / slow} ms")
+    }
+
+    private lateinit var vm: MainViewModel
+    private fun main(run: () -> Unit) = inst.runOnMainSync(run)
+    private fun wait(ms: Long, until: () -> Boolean): Boolean { val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { if (until()) return true; Thread.sleep(60) }; return false }
+    private fun asked() = Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+
+    // ---------------------------------------------------------------- libass itself
+
+    private fun script(vararg lines: String, style: AssStyle = AssStyle(font = "Roboto", size = 90.0, outlineWidth = 0.0, shadowDepth = 0.0)) =
+        AssHead.fresh("x", 1920, 1080, style).toString() + "\n" + lines.joinToString("\n") { "Dialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,$it" } + "\n"
+    private fun AssDraw.shown(ms: Long): Bitmap { frame(0); frame(ms); val b = ByteBuffer.allocateDirect(room); assertTrue(take(b)); b.position(0); b.limit(room); return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { copyPixelsFromBuffer(b) } }
+    private fun Bitmap.count(of: (Int) -> Boolean): Int { val p = IntArray(width * height); getPixels(p, 0, width, 0, 0, width, height); return p.count(of) }
+
+    @Test fun drawn_as_players_draw_it() {
+        asked()
+        assertTrue("the player's library has libass", AssDraw.usable)
+        val t0 = SystemClock.elapsedRealtimeNanos()
+        AssDraw.open(FontShelf.INSTEAD)!!.use { d ->
+            say("libass opened in ${(SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000} ms")
+            d.size(1920, 1080, 1920, 1080)
+            // red is red, and blue is blue
+            d.script(script("{\\c&H0000FF&}Red"))
+            val red = d.shown(2_000)
+            assertTrue(red.count { Color.alpha(it) > 200 && Color.red(it) > 200 && Color.blue(it) < 40 } > 200); assertEquals(0, red.count { Color.alpha(it) > 200 && Color.blue(it) > 200 })
+            say("fonts taken: ${d.fonts().joinToString { it.first + " → " + it.second }}")
+            // an Arabic line with a coloured word in the middle: read by its own letters, the last word is on the left
+            for (auto in listOf(true, false)) {
+                d.script(script("${if (auto) "{\\fe-1}" else ""}قال {\\c&H0000FF&}أحمد{\\c&HFF0000&} نعم"))
+                val b = d.shown(2_000)
+                fun middle(of: (Int) -> Boolean): Double { var n = 0; var s = 0.0; for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) if (of(b.getPixel(x, y))) { n++; s += x }; return if (n == 0) -1.0 else s / n }
+                val first = middle { Color.alpha(it) > 200 && Color.red(it) > 200 && Color.blue(it) > 200 }; val word = middle { Color.alpha(it) > 200 && Color.red(it) > 200 && Color.blue(it) < 60 }; val last = middle { Color.alpha(it) > 200 && Color.blue(it) > 200 && Color.red(it) < 60 }
+                say("the words of an Arabic line${if (auto) ", read by its letters" else ""}: first at ${first.toInt()}, then ${word.toInt()}, last at ${last.toInt()} of ${b.width}")
+                if (auto) assertTrue(last < word && word < first)
+                file("words_$auto.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            // what a frame takes: a line that moves and turns, a blurred one, a line that is there already
+            for ((name, line) in listOf("still" to "سطر من الترجمة كما هو", "moves" to "{\\move(200,900,1700,200)\\t(\\frz360)}سطر يتحرك ويدور", "blurred" to "{\\blur6\\bord8\\t(\\fs160)}سطر مموّه", "sung" to "{\\fe-1\\kf80}سطر {\\kf80}يُغنّى {\\kf80}كلمة {\\kf80}كلمة")) {
+                d.script(script(line, style = AssStyle(font = "Roboto", size = 90.0, outlineWidth = 4.0, shadowDepth = 3.0)))
+                val took = ArrayList<Double>()
+                for (k in 0 until 90) { val a = SystemClock.elapsedRealtimeNanos(); if (d.frame(1_000L + k * 42) == AssDraw.OTHER) { val b = ByteBuffer.allocateDirect(d.room); d.take(b) }; took += (SystemClock.elapsedRealtimeNanos() - a) / 1e6 }
+                took.sort(); say("%-8s a frame at 1080p: half %5.1f ms, nine of ten %5.1f, longest %6.1f".format(java.util.Locale.US, name, took[45], took[81], took[89]))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the editor
+
+    private val words = listOf("لم أنظر إلى أحد غيرك قط", "أعرف ذلك", "كنا نظن أن الشتاء لن ينتهي\nلكن الربيع جاء في موعده", "هل رأيت إلى أين ذهب؟", "سأعود قبل أن تغيب الشمس", "شكرًا لك… لن أنسى هذا أبدًا", "انتبه! الحافة قريبة جدًا")
+    private val talk = List(200) { k -> val at = 600L + k * 2_620L; SubEntry(at, at + 1_900, words[k % words.size]) }
+    private fun line(k: Int, text: String) { main { vm.editor.setText(k, text) }; Thread.sleep(1_200) }
+    private fun page(k: Int, page: String, name: String, close: Boolean = true, then: () -> Unit = {}) {
+        main { vm.editor.selected = k }; Thread.sleep(2_500)
+        if (!tap("الوسوم")) press("الوسوم")
+        wait(15_000) { place("إزالة الوسوم") != null }; Thread.sleep(1_800)
+        if (page.isEmpty()) shot("script_$name") else { tap(page); Thread.sleep(3_000); shot("script_$name"); then() }
+        if (close) { main { vm.tags.shut() }; Thread.sleep(2_000) }
+    }
+
+    @Test fun looks() {
+        asked()
+        val film = File(inst.targetContext.filesDir, "talk.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(4_000)
+            val a = act
+            main {
+                vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.closeSetup(); vm.setBackgroundCardForTest(true)
+                Appearance.mode = ThemeMode.DARK
+                vm.editor.previewForTest("الحلقة 12", talk, emptyList(), null)
+                vm.editor.convertTo(SubFormat.ASSA)
+                val own = vm.editor.styles.first()
+                vm.editor.restyle(listOf(own, own.copy(name = "أغنية", italic = true, primary = AssColor.of(0xC9, 0xF0, 0xFF), outline = AssColor.of(0x16, 0x4A, 0x7A), outlineWidth = 4.0), own.copy(name = "لافتة", size = own.size * 0.8, primary = AssColor.of(0x23, 0x2A, 0x33), outline = AssColor.of(0xF4, 0xF1, 0xE6), outlineWidth = 5.0)))
+                vm.editor.assign(talk.indices.filter { it % 9 == 4 }, "أغنية")
+                vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4")
+            }
+            wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
+            assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
+            Thread.sleep(5_000); shot("script_list")
+            // the fonts of the phone
+            val f0 = SystemClock.elapsedRealtime(); vm.fonts.ready(); say("the phone's fonts: ${vm.fonts.phone.size} families, ${vm.fonts.phone.count { it.arabic }} with Arabic letters, looked through in ${SystemClock.elapsedRealtime() - f0} ms")
+            line(3, "{\\fad(200,300)\\fe-1}هل رأيت {\\i1\\c&H4DC9FF&}إلى أين{\\i0\\c} ذهب؟")
+            page(3, "", "tags"); page(3, "الألوان", "colors")
+            page(3, "الموضع", "place", close = false) {
+                // the line taken by a finger, and by two
+                val r = EditorPlayerUi.placeForTest ?: return@page
+                val at = SystemClock.uptimeMillis(); val x = r.center.x; val y = r.bottom - r.height * 0.09f
+                send(MotionEvent.ACTION_DOWN, at, x, y); for (k in 1..24) { Thread.sleep(30); send(MotionEvent.ACTION_MOVE, at, x + k * 2f, y - k * r.height * 0.02f) }
+                Thread.sleep(700); shot("script_place_held"); send(MotionEvent.ACTION_UP, at, x + 48f, y - 24 * r.height * 0.02f); Thread.sleep(1_500)
+                say("moved by a finger: ${vm.editor.cues[3].e.text}")
+            }
+            main { vm.tags.shut() }; Thread.sleep(1_500)
+            line(3, "{\\t(200,1500,\\fs130\\c&H4DC9FF&)}هل رأيت إلى أين ذهب؟"); page(3, "التحوّل", "change")
+            line(3, "{\\fe-1\\k40}هل {\\k50}رأيت {\\k30}إلى {\\k30}أين {\\k40}ذهب؟")
+            page(3, "كاريوكي", "karaoke") { press("معاينة السطر"); Thread.sleep(900); shot("script_karaoke_plays"); Thread.sleep(2_500) }
+            main { Appearance.mode = ThemeMode.LIGHT }; Thread.sleep(2_500)
+            line(3, "{\\pos(960,400)\\frz-18}هل رأيت إلى أين ذهب؟"); page(3, "الدوران", "turn")
+            // the styles
+            main { vm.editor.selected = null }; Thread.sleep(1_500)
+            tap("الأدوات"); wait(15_000) { place("فتح ترجمة") != null }; Thread.sleep(1_500); tap("الأنماط"); Thread.sleep(4_000); shot("script_styles")
+            tap("\u2068أغنية\u2069"); Thread.sleep(3_500); shot("script_style"); tap("الألوان"); Thread.sleep(2_500); shot("script_style_colors")
+            say("✓ looked at")
+        }
+    }
+
+    /** A line opened, whose last letter has points under it, slowed; and a finger on the film that goes down to the thousandths. */
+    @Test fun a_line_opens_and_a_finger_goes_deep() {
+        asked()
+        val film = File(inst.targetContext.filesDir, "talk.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(4_000)
+            val a = act
+            main {
+                vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.closeSetup(); vm.setBackgroundCardForTest(true)
+                Appearance.mode = ThemeMode.LIGHT
+                vm.editor.previewForTest("الحلقة 12", talk.mapIndexed { k, e -> if (k == 2) e.copy(text = "..أنا ساسكي، أناشدك") else e }, emptyList(), null)
+            }
+            wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
+            Thread.sleep(4_000)
+            strip("line_opens", 20, 0.34f, 10) { main { vm.editor.selected = 2 } }; Thread.sleep(1_500); shot("line_open")
+            strip("line_shuts", 20, 0.34f, 10) { main { vm.editor.selected = null } }
+            main { Appearance.mode = ThemeMode.DARK; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4"); vm.editor.selected = 3 }
+            assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
+            Thread.sleep(6_000)
+            val r = EditorPlayerUi.placeForTest!!
+            val at = SystemClock.uptimeMillis(); val x = r.center.x - r.width * 0.2f; var y = r.center.y
+            val dp = a.resources.displayMetrics.density
+            send(MotionEvent.ACTION_DOWN, at, x, y); Thread.sleep(3_000); shot("held_frames")
+            for (goal in listOf(40f, 95f)) {
+                val from = y; for (k in 1..12) { Thread.sleep(30); y = from + (r.center.y - goal * dp - from) * k / 12; send(MotionEvent.ACTION_MOVE, at, x, y) }
+                for (k in 1..15) { Thread.sleep(30); send(MotionEvent.ACTION_MOVE, at, x - k * dp, y) }
+                Thread.sleep(1_800); shot(if (goal < 50) "held_hundredths" else "held_thousandths"); say("the finger ${goal.toInt()} dp up: ${vm.editor.playheadMs} ms, ${vm.editor.beside(vm.editor.playheadMs ?: 0)}")
+            }
+            send(MotionEvent.ACTION_UP, at, x - 15 * dp, y)
+            val stood = vm.editor.playheadMs; Thread.sleep(6_000)
+            say("let go at $stood ms, and there after six seconds: ${vm.editor.playheadMs} ms"); assertEquals(stood, vm.editor.playheadMs)
+            shot("held_let_go")
+        }
+    }
+}

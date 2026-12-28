@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,6 +47,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.OneOf
@@ -98,15 +101,18 @@ internal fun LinesInPlace(
     }
     val places = gate.places
     val focus = LocalFocusManager.current
-    SideEffect { gate.pins(); if (gate.letGo) { gate.letGo = false; focus.clearFocus() } }
+    SideEffect { gate.pins(); gate.settled(); if (gate.letGo) { gate.letGo = false; focus.clearFocus() } }
     LaunchedEffect(gate.count) { gate.run() }
     // made anew (the phone turned, back from the whole screen), the open line is somewhere in view
     LaunchedEffect(Unit) {
-        val open = gate.places.open ?: return@LaunchedEffect
+        if (gate.places.open == null) return@LaunchedEffect
         androidx.compose.runtime.withFrameNanos { }
+        // (a frame later it may have been shut: 3.0.58)
+        val now = gate.places
+        val open = now.open?.takeIf { now.at >= 0 } ?: return@LaunchedEffect
         val info = list.layoutInfo
         val here = info.visibleItemsInfo.firstOrNull { it.key == open.key }
-        if (here == null || here.offset < 0 || here.offset + here.size > info.viewportEndOffset - info.afterContentPadding) list.scrollToItem(gate.places.index(gate.places.at))
+        if (here == null || here.offset < 0 || here.offset + here.size > info.viewportEndOffset - info.afterContentPadding) list.scrollToItem(now.index(now.at))
     }
     LazyColumn(modifier, state = list, contentPadding = padding) {
         items(
@@ -118,6 +124,7 @@ internal fun LinesInPlace(
             val i = shown.getOrNull(pos)
             val cue = i?.let { cues.getOrNull(it) }
             if (i != null && cue != null) {
+                gate.seen(cue.id, k)
                 val line = if (places.isCard(k)) null else places.line(cue.id)
                 // (what is said of a line is asked here: a card is made anew only when its own line has changed, not at every letter written)
                 if (line != null) OpenCard(vm, i, line, steps, shown.getOrNull(pos - 1), shown.getOrNull(pos + 1), remember(around) { Modifier.padding(around) })
@@ -184,21 +191,21 @@ private fun OpenCard(vm: MainViewModel, i: Int, line: OpenLine, steps: LineSteps
             vm, i, beside = false,
             stepMs = steps.stepMs, onStepMs = steps.onStepMs, keepDuration = steps.keepDuration, onKeepDuration = steps.onKeepDuration,
             before = before, after = after, onDone = { ed.selected = null }, opens = line,
-            face = if (line.faced) { { ed.cues.getOrNull(i)?.let { LineWords(vm, i, it, ed.flags(i)) } } } else null
+            face = if (line.faced) { { ed.cues.getOrNull(i)?.let { LineWords(vm, i, it, ed.flags(i), line) } } } else null
         )
     }
 }
 
-/** What a card says of its line: its number, its times, what to look at in it, and its text. */
+/** What a card says of its line: its number, its times, what to look at in it, and its text. [opens]: it is on its way into the open line, or out of it. */
 @Composable
-private fun LineWords(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag>) {
+private fun LineWords(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag>, opens: OpenLine? = null) {
     val ed = vm.editor
     val marked by remember(i, cue.id) { derivedStateOf { if (ed.marking) ed.isMarked(i) else null } }
     val now by remember(i) { derivedStateOf { ed.playing == i } }
     Column(Modifier.fillMaxWidth()) {
-        LineMeta(i, cue.e, flags, mark = marked, now = now)
+        LineMeta(i, cue.e, flags, mark = marked, now = now) { AssMarks(ed, cue.e) }
         Spacer(Modifier.height(4.dp))
-        LineText(cue.e.text, rtl = ed.rtlMode)
+        ScriptText(ed, cue.e, opens = opens)
     }
 }
 
@@ -263,8 +270,8 @@ private fun LineRow(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            LineMeta(i, cue.e, flags, mark = marked, now = now, short = short)
-            LineText(cue.e.text, maxLines = 2, rtl = ed.rtlMode)
+            LineMeta(i, cue.e, flags, mark = marked, now = now, short = short) { AssMarks(ed, cue.e) }
+            ScriptText(ed, cue.e, maxLines = 2)
         }
         ed.picFor(cue.e)?.let { pic ->
             Spacer(Modifier.width(10.dp))
@@ -346,7 +353,7 @@ private class LinePlate {
 // ============================================================================ what is said of a line
 
 @Composable
-private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null, now: Boolean = false, short: Boolean = false) {
+private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null, now: Boolean = false, short: Boolean = false, more: (@Composable () -> List<LineMark>)? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (mark != null) {
@@ -382,13 +389,48 @@ private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolea
         }
         Text(Words.seconds(e.endMs - e.startMs), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
     }
-    if (!short) LineFlags(flags)
+    if (!short) LineFlags(flags, more?.invoke() ?: emptyList())
 }
 
-/** What to look at in a line. */
+/** 3.0.59: what a script says of a line beside its words: a style that is not the one most lines have ([style]), tags, that it is a note. */
+private class LineMark(val icon: androidx.compose.ui.graphics.vector.ImageVector?, val text: String, val style: com.abdulrahman.hardsubocr.core.AssStyle? = null)
+
 @Composable
-private fun LineFlags(flags: Set<SubEdit.Flag>, modifier: Modifier = Modifier) {
-    if (flags.isEmpty()) return
+private fun AssMarks(ed: SubtitleEditor, e: SubEntry): List<LineMark> {
+    if (ed.head == null) return emptyList()
+    val name = ed.styleName(e)
+    val style = if (name == ed.mainStyle) null else ed.styleOf(e)
+    val tags = !ed.rawTags && remember(e.text) { '{' in e.text && TagLine.parse(e.text).hasTags }
+    val note = e.info?.isComment == true
+    return remember(style, name, tags, note) {
+        listOfNotNull(
+            if (note) LineMark(AppIcons.EditNote, "تعليق") else null,
+            style?.let { LineMark(null, name, it) },
+            if (tags) LineMark(AppIcons.Tags, "وسوم") else null
+        )
+    }
+}
+
+/** A line's words: of a script without its tags, unless they are asked for; read by its own letters where its script says so. */
+@Composable
+private fun ScriptText(ed: SubtitleEditor, e: SubEntry, maxLines: Int = Int.MAX_VALUE, opens: OpenLine? = null) {
+    val tagged = ed.head != null && '{' in e.text
+    LineText(if (tagged && !ed.rawTags) remember(e.text) { TagLine.plain(e.text) } else e.text, maxLines = maxLines, rtl = readsByItself(ed, e), opens = opens)
+}
+/** The line is laid out by its own letters: asked for everywhere, or its script says so. */
+@Composable
+internal fun readsByItself(ed: SubtitleEditor, e: SubEntry): Boolean {
+    if (ed.rtlMode) return true
+    if (ed.head == null) return false
+    val style = ed.styleOf(e)
+    return style.encoding == com.abdulrahman.hardsubocr.core.AssStyle.AUTO_DIRECTION || '{' in e.text && remember(e.text, ed.head) { com.abdulrahman.hardsubocr.core.AssLine.auto(TagLine.parse(e.text), style) }
+}
+
+/** What to look at in a line, and what its script says of it. */
+@Composable
+private fun LineFlags(flags: Set<SubEdit.Flag>, marks: List<LineMark>, modifier: Modifier = Modifier) {
+    if (flags.isEmpty() && marks.isEmpty()) return
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         flags.take(2).forEach { f ->
             Row(
@@ -399,6 +441,15 @@ private fun LineFlags(flags: Set<SubEdit.Flag>, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(4.dp))
                 Text(f.label, color = Amber.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
+        }
+        for (m in marks) Row(
+            Modifier.background(quiet.copy(alpha = 0.1f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp).then(if (m.style != null) Modifier.weight(1f, fill = false) else Modifier),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (m.style != null) Box(Modifier.size(11.dp).drawBehind { styleDot(m.style, center, size.width / 2f, quiet) })
+            else if (m.icon != null) Icon(m.icon, null, Modifier.size(12.dp), tint = quiet)
+            Spacer(Modifier.width(4.dp))
+            Text(if (m.style != null) Words.apart(m.text) else m.text, color = quiet, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -412,15 +463,20 @@ private fun LineFlags(flags: Set<SubEdit.Flag>, modifier: Modifier = Modifier) {
  * being edited and on the video.
  */
 @Composable
-private fun LineText(text: String, maxLines: Int = Int.MAX_VALUE, rtl: Boolean = false) {
+private fun LineText(text: String, maxLines: Int = Int.MAX_VALUE, rtl: Boolean = false, opens: OpenLine? = null) {
     Text(
         text.ifBlank { "—" },
-        style = MaterialTheme.typography.bodyLarge.copy(
-            textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr,
-            textAlign = if (rtl) TextAlign.Start else TextAlign.Right
-        ),
+        color = MaterialTheme.colorScheme.onSurface,
+        style = lineStyle(rtl),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
+        onTextLayout = if (opens == null) null else { t -> opens.card = t },
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp).then(
+            // (while the same words go to their place in the field they are drawn there alone)
+            if (opens == null) Modifier else Modifier.onPlaced { opens.cardAt = it }.drawWithContent { if (!opens.glides()) drawContent() }
+        )
     )
 }
+/** How a line's text is set, in its card as in its field. */
+@Composable
+internal fun lineStyle(rtl: Boolean) = MaterialTheme.typography.bodyLarge.copy(textDirection = if (rtl) TextDirection.Content else TextDirection.Ltr, textAlign = if (rtl) TextAlign.Start else TextAlign.Right)

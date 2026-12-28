@@ -157,6 +157,7 @@ fun VideoBox(
     modifier: Modifier = Modifier,
     fallbackAspect: Float = 16f / 9f,
     shape: Shape = RoundedCornerShape(18.dp),
+    onView: ((TextureView?) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     val player = slot?.player
@@ -174,9 +175,11 @@ fun VideoBox(
                     // stops: the window is laid out anew for it, and the film's first pictures are not to wait for that
                     var lit by remember(player) { mutableStateOf(false) }
                     LaunchedEffect(player, player.paused) { delay(if (player.paused) 15_000 else 1_200); lit = !player.paused }
+                    DisposableEffect(player) { onDispose { onView?.invoke(null) } }
                     AndroidView(
                         factory = { c ->
                             TextureView(c).apply {
+                                onView?.invoke(this)
                                 isOpaque = false
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     var surface: Surface? = null
@@ -267,7 +270,9 @@ class SubtitleLook(private val s: Settings) {
 @Composable
 fun BoxScope.SubtitleLayer(
     text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false, top: String? = null,
-    hand: TimeHand? = null, sides: ((Int) -> Unit)? = null, covered: (Float) -> Float = { 0f }
+    hand: TimeHand? = null, sides: ((Int) -> Unit)? = null, covered: (Float) -> Float = { 0f },
+    /** 3.0.59: the lines here are the app's own to place and size; not those of a script, which says that itself. */
+    own: Boolean = true
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
@@ -281,19 +286,19 @@ fun BoxScope.SubtitleLayer(
     LaunchedEffect(touching) {
         if (!touching && look.adjusting) { delay(1600); look.adjusting = false }
     }
-    val shown = text?.takeIf { it.isNotBlank() } ?: if (look.adjusting) ghost else null
+    val shown = text?.takeIf { it.isNotBlank() } ?: if (own && look.adjusting) ghost else null
 
     BoxWithConstraints(
         Modifier
             .matchParentSize()
-            .pointerInput(editable, hand) {
+            .pointerInput(editable, own, hand) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
                     val reach = 22.dp.toPx()
                     val b = placed.rect
-                    val onSub = editable && b != Rect.Zero && b.inflate(reach).contains(down.position)
+                    val onSub = editable && own && b != Rect.Zero && b.inflate(reach).contains(down.position)
                     var gone = false
                     if (hand != null && editable && !onSub && !down.isConsumed) {
                         // on the picture itself: a finger that stays takes the film's time
@@ -302,7 +307,7 @@ fun BoxScope.SubtitleLayer(
                         when (meant(down, after = 190, rests = { hand.mayHold() }) { at = it; if (it.isConsumed) other = true }) {
                             Means.STAYS -> if (!other) {
                                 var now = at.uptimeMillis
-                                hand.holds(at.position.x, now)
+                                hand.holds(at.position.x, now, at.position.y)
                                 try { follow(hand, down.id, at.position.x, now) { now = it } } finally { hand.up(now) }
                                 return@awaitEachGesture
                             }
@@ -324,7 +329,7 @@ fun BoxScope.SubtitleLayer(
                         // a button over the video (the size label's «الأصل») took this touch
                         if (!started && ev.changes.any { it.isConsumed }) taken = true
                         if (pressed.isEmpty()) break
-                        if (pressed.size >= 2 && editable) {
+                        if (pressed.size >= 2 && editable && own) {
                             two = true; moved = true
                             start()
                             val zoom = ev.calculateZoom()
@@ -350,7 +355,7 @@ fun BoxScope.SubtitleLayer(
     ) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
-        if (look.adjusting) {
+        if (own && look.adjusting) {
             // the middle line and the safe area, faint
             Canvas(Modifier.matchParentSize()) {
                 val c = Color.White.copy(alpha = 0.35f)
@@ -417,7 +422,7 @@ fun BoxScope.SubtitleLayer(
         } else placed.rect = Rect.Zero
 
         // the size, and a way back to where it started, while it is being adjusted
-        AnimatedVisibility(look.adjusting, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(own && look.adjusting, Modifier.align(Alignment.TopCenter).padding(top = 8.dp), enter = fadeIn(), exit = fadeOut()) {
             Row(
                 Modifier
                     .clip(RoundedCornerShape(50))

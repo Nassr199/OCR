@@ -32,7 +32,7 @@ internal fun sampleFrame(w: Int, h: Int, shade: Int = 0, second: Boolean = false
 }
 
 /** A frame of the few seconds around a moment: the same scene, its two circles moving on. */
-private fun sceneAt(us: Long, w: Int = 480, h: Int = 270): Bitmap {
+internal fun sceneAt(us: Long, w: Int = 480, h: Int = 270): Bitmap {
     val t = us / 1e6f
     val b = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
     val c = android.graphics.Canvas(b)

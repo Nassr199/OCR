@@ -98,6 +98,7 @@ uniform float  uFrost;
 uniform float  uFrostBlur;
 uniform float  uFrostMix;
 uniform float  uFrostRim;
+uniform float  uFrostEven;
 uniform float3 uFrostCenter;
 uniform float3 uFrostEdge;
 uniform float3 uSurface;
@@ -256,7 +257,12 @@ half4 main(float2 coord) {
     float top = (1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * uTopRefl * 0.6 + uTopBase;
     glass *= dim3(float3(1.0) - float3(1.0, 1.0, 0.72) * top);
     // Frost: a still lens is its flat highlight colour.
-    if (uTextured > 0.5) { glass = mix(glass, mix(uFrostCenter, uFrostEdge, pow(depth, 1.6)), uFrost); }
+    if (uTextured > 0.5) {
+        float3 cover = mix(uFrostCenter, uFrostEdge, pow(depth, 1.6));
+        // what is far from the glass's own light is covered more: words on it are read over a black film as over the page
+        float off = abs(dot(glass - cover, float3(0.2126, 0.7152, 0.0722)));
+        glass = mix(glass, cover, uFrost + (1.0 - uFrost) * uFrostEven * smoothstep(0.25, 1.0, off));
+    }
 
     // Inner shading: just inside the rim, a wide band on the left, a deep ring.
     float up = clamp(-dir.y, 0.0, 1.0);
@@ -723,6 +729,8 @@ data class GlassOptics(
     val frostMix: Float = 1f,
     /** 3.0.54: how clear the rim of a frosted glass stays (0: frosted all over): soft in the middle, bending and clear at its edges. */
     val frostRim: Float = 0f,
+    /** 3.0.58: how much more of the frost lies over what is far from its own light, a black film under white glass (0: the same everywhere). */
+    val frostEven: Float = 0f,
     val frostCenter: Color = Color.White,
     val frostEdge: Color = frostCenter,
     val edgeClear: Float = 0.2f,
@@ -1044,6 +1052,7 @@ fun DrawScope.drawKitGlass(
     s.set("uFrostBlur", if (frosted) 1f else 0f)
     s.set("uFrostMix", optics.frostMix.coerceIn(0f, 1f))
     s.set("uFrostRim", optics.frostRim.coerceIn(0f, 1f))
+    s.set("uFrostEven", optics.frostEven.coerceIn(0f, 1f))
     s.set("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
     s.set("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
     s.set("uSurface", surface.red, surface.green, surface.blue)
@@ -1377,6 +1386,7 @@ fun popupGlass(dark: Boolean, pane: Color, radiusUnits: Float, frostBlurUnits: F
     frost = tint,
     frostBlur = frostBlurUnits,
     frostMix = 1f,
+    frostEven = 0.72f,
     frostCenter = pane,
     frostEdge = pane,
     rim = 0f,

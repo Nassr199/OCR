@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -950,7 +951,8 @@ private fun AdjustDurationCard(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = fieldStyle()
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -975,7 +977,8 @@ private fun AdjustDurationCard(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = fieldStyle()
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -998,7 +1001,8 @@ private fun AdjustDurationCard(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = fieldStyle()
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -1021,7 +1025,8 @@ private fun AdjustDurationCard(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        textStyle = fieldStyle()
                     )
                     OutlinedTextField(
                         maxCpsText,
@@ -1030,7 +1035,8 @@ private fun AdjustDurationCard(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        textStyle = fieldStyle()
                     )
                 }
                 Spacer(Modifier.height(6.dp))

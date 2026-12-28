@@ -132,6 +132,18 @@ class LineTurnTest {
         }
     }
 
+    /** 3.0.58, as the emulator had it back from the whole screen: a line shut in the frame the list is made in. The list was sent to line -1, and the app with it. */
+    @Test fun a_line_shut_as_the_list_is_made_is_nothing_to_go_to() {
+        rule.mainClock.autoAdvance = false
+        show(10)
+        rule.runOnUiThread { ed.selected = null }
+        repeat(4) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        rule.mainClock.autoAdvance = true
+        rest()
+        rule.onNode(hasText("ثلاثة")).assertExists()
+        assertEquals(null, ed.selected)
+    }
+
     @Test fun in_the_list_each_line_has_its_own_picture() {
         show(2)
         pictureIs(2)
