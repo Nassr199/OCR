@@ -96,7 +96,7 @@ internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modif
     LaunchedEffect(screen, follows) {
         if (!follows) { screen.follow(null); return@LaunchedEffect }
         snapshotFlow { Triple(hands.first, ed.head, hands.style) }.collect { (e, head, style) ->
-            if (e == null) screen.follow(null) else screen.follow {
+            if (e == null || !drawable(e, style, ed.playRes.second, hands::named)) screen.follow(null) else screen.follow {
                 // (where it lies before it is turned: the frame is turned with it)
                 val l = TagLine.parse(e.text).free(*TURNS).let { if (style.angle != 0.0) it.whole(AssTag("frz", "0")) else it }
                 SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, listOf(e.copy(text = l.toString()))), "")

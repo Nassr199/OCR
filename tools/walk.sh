@@ -102,7 +102,9 @@ if tap "Advanced Sub Station Alpha" 6; then
   back() { adb shell input keyevent 4; sleep "${1:-3}"; }
   tap "هل رأيت" 9; shot 14b_line
   tap "=الوسوم" 6; shot 14c_tags; tap "=الألوان" 6; shot 14d_colors; back; back 4
-  tap "الأدوات" 5; tap "=الأنماط" 9; shot 14e_styles; tap "Default" 8; shot 14f_style; back; back 5
+  tap "الأدوات" 5; tap "=الأنماط" 9; shot 14e_styles; tap "Arial" 9; shot 14f_style
+  # (out of the style, out of the styles, and the menu they were opened from)
+  back 5; back 6; back 6
   tap "=حفظ" 8; shot 14g_saved
   a=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'ass$'); say "the script: ${a:-none}"
   [ -n "$a" ] && { adb shell cat "/sdcard/Movies/$a" > walk/clip_subs.ass.txt; head -24 walk/clip_subs.ass.txt; }

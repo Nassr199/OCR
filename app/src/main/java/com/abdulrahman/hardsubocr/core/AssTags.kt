@@ -699,6 +699,18 @@ object AssLine {
         return AssTag("t", "($times$accel${c.tags.joinToString("")})")
     }
 
+    /** How high its largest letters are or come to be, in the script's own measure. */
+    fun tallest(l: TagLine, style: AssStyle, styles: (String) -> AssStyle? = { null }): Double {
+        fun high(x: Look) = x.size * maxOf(x[AssProp.SCALE_X], x[AssProp.SCALE_Y]) / 100
+        var most = high(l.look(0, style, styles))
+        for (k in l.places) {
+            val x = l.look(k, style, styles)
+            most = maxOf(most, high(x))
+            for (t in x.way(listOf(AssProp.SIZE, AssProp.SCALE_X, AssProp.SCALE_Y))) { change(t)?.tags?.forEach(x::take); most = maxOf(most, high(x)) }
+        }
+        return most
+    }
+
     /** Where a line lies that is not told where: by its alignment and its margins, its own or its style's (VisualToolBase::GetLinePosition). */
     fun usual(l: TagLine, style: AssStyle, info: CueInfo?, res: Pair<Int, Int>): AssPoint {
         fun margin(own: String?, of: Int) = own?.trim()?.toIntOrNull()?.takeIf { it != 0 } ?: of

@@ -278,7 +278,7 @@ private fun LineStage(vm: MainViewModel, panel: TagPanel, shown: Boolean, modifi
     val rest = if (panel.ends) stillSeen(hands, long, hands.change.t2) else (fade.first + minOf(300, long / 2)).coerceIn(0, maxOf(0, long - 1))
     if (screen != null) LaunchedEffect(screen, e, ed.head) {
         val head = ed.head
-        screen.script(ed.after) { com.abdulrahman.hardsubocr.core.SubFormats.toText(com.abdulrahman.hardsubocr.core.SubDoc(com.abdulrahman.hardsubocr.core.SubFormat.ASSA, head?.toString(), null, listOfNotNull(e)), "") }
+        screen.script(ed.after) { com.abdulrahman.hardsubocr.core.SubFormats.toText(com.abdulrahman.hardsubocr.core.SubDoc(com.abdulrahman.hardsubocr.core.SubFormat.ASSA, head?.toString(), null, listOfNotNull(e?.takeIf { drawable(it, hands.style, ry, hands::named) })), "") }
     }
     LaunchedEffect(plays, shown) {
         if (!shown) plays = false

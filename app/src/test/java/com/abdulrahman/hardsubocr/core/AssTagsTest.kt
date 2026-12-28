@@ -220,6 +220,12 @@ class AssTagsTest {
         assertEquals("{\\t(\\fs96)}نص يتغير", change("{\\t(\\fs50)}نص يتغير", 0, 0, 2, to("\\fs96")))
     }
 
+    @Test fun `how high the largest letters come to be`() {
+        assertEquals(48.0, AssLine.tallest(line("نص"), s), 0.0); assertEquals(96.0, AssLine.tallest(line("نص{\\fscy200}آخر"), s), 0.0)
+        assertEquals(480.0, AssLine.tallest(line("{\\fs96\\t(\\fscx500)}نص"), s), 0.0); assertEquals(60.0, AssLine.tallest(line("{\\fs1\\fscx6000\\fscy6000}نص"), s), 0.0)
+        assertEquals(400.0, AssLine.tallest(line("نص{\\t(0,500,\\fs400)}آخر{\\fs10}"), s), 0.0)
+    }
+
     @Test fun `what a line begins with is set before what it is on its way to`() {
         fun size(raw: String, from: Int, to: Int, v: Double) = line(raw).set(from, to, listOf(AssProp.SIZE), listOf(TagLine.tag("fs", v)), s).toString()
         assertEquals("{\\fs60\\t(0,500,\\fs96)}نص", size("{\\t(0,500,\\fs96)}نص", 0, 2, 60.0))

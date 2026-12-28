@@ -294,7 +294,7 @@ private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bit
     if (screen != null) {
         SideEffect { ed.film?.let { screen.film(it.first, it.second) } }
         LaunchedEffect(screen, head, s, words, ed.after) {
-            screen.script(ed.after) { SubFormats.toText(SubDoc(SubFormat.ASSA, head.withStyles(listOf(s)).toString(), null, listOf(SubEntry(0, 10_000, words, CueInfo(extra = s.name)))), "") }
+            if (s.size * maxOf(s.scaleX, s.scaleY) / 100 <= 3.2 * ry) screen.script(ed.after) { SubFormats.toText(SubDoc(SubFormat.ASSA, head.withStyles(listOf(s)).toString(), null, listOf(SubEntry(0, 10_000, words, CueInfo(extra = s.name)))), "") }
         }
     }
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
@@ -321,7 +321,7 @@ private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bit
                                 began = true; pan = 0f; zoom = 1f; held(); view.feel(false)
                             }
                             e.changes.forEach { it.consume() }
-                            val to = (size0 * zoom).let { if (it >= 20) Math.round(it).toDouble() else Math.round(it * 2) / 2.0 }.coerceIn(1.0, 10_000.0)
+                            val to = (size0 * zoom).let { if (it >= 20) Math.round(it).toDouble() else Math.round(it * 2) / 2.0 }.coerceIn(1.0, 2_000.0)
                             val by = (pan / size.height * ry).roundToInt()
                             val margin = if (middle) margin0 else (margin0 + if (up) -by else by).coerceIn(0, ry)
                             if (to != last || margin != now.marginV) { last = to; act { copy(size = to, marginV = margin) } }

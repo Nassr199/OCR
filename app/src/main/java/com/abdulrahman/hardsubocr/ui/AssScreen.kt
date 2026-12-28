@@ -28,9 +28,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.abdulrahman.hardsubocr.core.AssDraw
+import com.abdulrahman.hardsubocr.core.AssLine
+import com.abdulrahman.hardsubocr.core.AssStyle
 import com.abdulrahman.hardsubocr.core.SubDoc
+import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SubFormats
+import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.data.FontShelf
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
@@ -200,6 +204,17 @@ internal fun AssDraw.picture(b: ByteBuffer): Bitmap? {
 /** Android keeps a point as red, green, blue, alpha; the desktop's, which draws the tests' pictures, has the first and the third the other way round. */
 private val TURNED: Boolean by lazy { val p = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).apply { setPixel(0, 0, 0xFFFF0000.toInt()) }; ByteBuffer.allocate(4).let { p.copyPixelsToBuffer(it); it.get(0).toInt() == 0 } }
 
+/**
+ * Whether [e] can be drawn: letters some times as high as the picture are not read on it, and each of them would take tens of megabytes (libass draws
+ * a letter whole, whatever of it is on the picture): a slip of a finger on a size would end the app.
+ */
+internal fun drawable(e: SubEntry, style: AssStyle, high: Int, styles: (String) -> AssStyle?): Boolean {
+    if ("\\fs" !in e.text && "\\r" !in e.text) return style.size * maxOf(style.scaleX, style.scaleY) / 100 <= MOST_HIGH * high
+    val l = TagLine.parse(e.text)
+    return l.draws || AssLine.tallest(l, style, styles) <= MOST_HIGH * high
+}
+private const val MOST_HIGH = 3.2
+
 /** Null where libass is not to be had. */
 @Composable
 internal fun rememberAssScreen(fonts: FontShelf): AssScreen? {
@@ -218,7 +233,11 @@ internal fun rememberAssScreen(fonts: FontShelf): AssScreen? {
 internal fun WholeScript(ed: SubtitleEditor, screen: AssScreen) {
     LaunchedEffect(screen) {
         snapshotFlow { Triple(ed.cues.toList(), ed.head, ed.after) }.collect { (cues, head, after) ->
-            screen.script(after) { part -> SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.mapNotNull { c -> c.e.takeIf { it.startMs <= part.last && it.endMs >= part.first } }), "") }
+            val styles = head?.styles.orEmpty().associateBy { it.name }
+            val high = head?.playRes?.second ?: 288
+            screen.script(after) { part ->
+                SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.mapNotNull { c -> c.e.takeIf { it.startMs <= part.last && it.endMs >= part.first && drawable(it, styles[it.info?.extra] ?: styles["Default"] ?: AssStyle(), high, styles::get) } }), "")
+            }
         }
     }
 }

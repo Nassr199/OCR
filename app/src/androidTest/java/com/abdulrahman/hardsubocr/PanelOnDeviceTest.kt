@@ -109,7 +109,7 @@ class PanelOnDeviceTest {
     /** What there is now, for the reader of a run: whether lines are being picked, and which of the panel's pages is there. */
     private fun now(step: String) {
         val m = vm.editor.marking
-        if (step.contains("opening") && place("فتح ترجمة") == null) { say("  the tools are not there after $step"); shot("lost_${step.filter { it.isLetterOrDigit() }}") }
+        if (step.contains("opening") && place("فتح ترجمة") == null) { say("  the tools are not there after $step; the app has the window: ${act.hasWindowFocus()}"); shot("lost_${step.filter { it.isLetterOrDigit() }}") }
         if (m || step.startsWith("!")) say("  after $step: picking ${m}, ${vm.editor.marked.size} picked, open line ${vm.editor.selected}, menu ${place("فتح ترجمة")}, shift ${place("تقديم")}, back ${place("رجوع")}, dots ${place("الأدوات")}")
     }
     /** (With the time it is: a key without one is ten seconds late for Android, which lets it fall without a word.) */
