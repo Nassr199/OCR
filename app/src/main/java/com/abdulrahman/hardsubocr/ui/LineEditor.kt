@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -83,9 +84,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.AssLine
 import com.abdulrahman.hardsubocr.core.SubEdit
@@ -417,11 +420,13 @@ private fun LineField(
                 Box(Modifier.fillMaxWidth().drawBehind { gone.draw(this, strip, ink) }.stripHeight(strip, gone::high), propagateMinConstraints = true) {
                     Box(
                         Modifier
+                            .outset(INK)
                             .graphicsLayer {
                                 val off = strip.off(frame)
                                 if (off != 0f) { translationY = off * TURN.toPx(); alpha = comes(off) }
                                 else if (opens != null && opens.o < 1f && !opens.glides()) alpha = opens.clear
                             }
+                            .padding(INK)
                             .then(if (opens == null) Modifier else Modifier.onPlaced { opens.ownAt = it }.drawWithContent { opens.way().let { w -> if (opens.o < 1f && opens.glides()) translate(w.x, w.y) { this@drawWithContent.drawContent() } else drawContent() } }),
                         propagateMinConstraints = true
                     ) { Box((if (signs == null) Modifier else Modifier.drawBehind { signs(gone.laid) }).wholeInk(ink) { gone.laid }, propagateMinConstraints = true) { text() } }
@@ -434,13 +439,25 @@ private fun LineField(
 /**
  * A field shows of its letters what is inside its lines, and no more: the points under a last ي, which reach below the line in the
  * app's own letters, were cut off as soon as a line was opened. What of the letters lies beyond the field's edge is drawn beside it.
+ * The layer it is drawn in has to be larger than the letters' lines ([outset]): Compose draws no text where nothing of the layer is
+ * left to draw on, and a layer that ends where the lines end has nothing beyond them.
  */
 internal fun Modifier.wholeInk(ink: Color, laid: () -> TextLayoutResult?): Modifier = this.drawWithContent {
     drawContent()
     val t = laid() ?: return@drawWithContent
     // (written longer than it is high, it is moved inside itself, and is cut where it is)
     if (t.size.height > size.height + 1f) return@drawWithContent
-    clipRect(-size.width, -size.height, size.width * 2f, size.height * 2f) { clipRect(0f, 0f, size.width, size.height, ClipOp.Difference) { drawText(t, ink) } }
+    clipRect(0f, 0f, size.width, size.height, ClipOp.Difference) { drawText(t, ink) }
+}
+
+/** How far a letter may reach beyond its line. */
+internal val INK = 14.dp
+
+/** Laid out with [room] round it that nothing beside it knows of: the layer that follows takes in what is drawn beyond its edges. */
+internal fun Modifier.outset(room: Dp): Modifier = this.layout { m, c ->
+    val r = room.roundToPx()
+    val p = m.measure(c.offset(2 * r, 2 * r))
+    layout(p.width - 2 * r, p.height - 2 * r) { p.place(-r, -r) }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

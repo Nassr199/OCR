@@ -364,9 +364,10 @@ internal fun Modifier.headOf(line: OpenLine?): Modifier = if (line == null) this
 internal fun Modifier.faceOf(line: OpenLine): Modifier = this.layout { m, c ->
     val p = m.measure(c)
     val lead = if (line.picture > 0) 8.dp.roundToPx() else 0
-    line.words = p.height + lead
+    // (its layer goes on under its last line: the points of a last ي are there)
+    line.words = p.height - INK.roundToPx() + lead
     layout(p.width, 0) { p.placeWithLayer(0, lead) { alpha = (1f - line.o * 3.4f).coerceIn(0f, 1f) } }
-}
+}.padding(bottom = INK)
 
 /** How clear the open line's own parts are: they come together, as what its card said is gone. */
 internal val OpenLine.clear: Float get() = ((o - 0.28f) / 0.5f).coerceIn(0f, 1f)

@@ -98,7 +98,7 @@ class ScriptOnDeviceTest {
     private fun speed(of: Int) { auto.executeShellCommand("settings put global animator_duration_scale $of").close(); Thread.sleep(1_200) }
 
     /** [run] slowed [slow] times, photographed as fast as the emulator lets it: [frames] pictures, side by side at [part] of their size. */
-    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, every: Int = 0, run: () -> Unit) {
+    private fun strip(name: String, frames: Int, part: Float, columns: Int, slow: Int = 10, every: Int = 0, only: ((Bitmap) -> android.graphics.Rect)? = null, run: () -> Unit) {
         speed(slow)
         val shots = ArrayList<Pair<Long, Bitmap>>()
         val t0 = SystemClock.uptimeMillis()
@@ -106,7 +106,8 @@ class ScriptOnDeviceTest {
         while (shots.size < frames) {
             val t = SystemClock.uptimeMillis() - t0
             val b = auto.takeScreenshot() ?: break
-            shots += t to Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), (b.width * part).toInt(), (b.height * part).toInt(), true)
+            val r = only?.invoke(b) ?: android.graphics.Rect(0, 0, b.width, b.height)
+            shots += t to Bitmap.createScaledBitmap(Bitmap.createBitmap(b.copy(Bitmap.Config.ARGB_8888, false), r.left, r.top, r.width(), r.height()), (r.width() * part).toInt(), (r.height() * part).toInt(), true)
             b.recycle()
             // ([every]: ms from one to the next, of the movement as it is at its own speed)
             val rest = maxOf(90, every * slow) - (SystemClock.uptimeMillis() - t0 - t)
@@ -174,12 +175,19 @@ class ScriptOnDeviceTest {
     private val words = listOf("لم أنظر إلى أحد غيرك قط", "أعرف ذلك", "كنا نظن أن الشتاء لن ينتهي\nلكن الربيع جاء في موعده", "هل رأيت إلى أين ذهب؟", "سأعود قبل أن تغيب الشمس", "شكرًا لك… لن أنسى هذا أبدًا", "انتبه! الحافة قريبة جدًا")
     private val talk = List(200) { k -> val at = 600L + k * 2_620L; SubEntry(at, at + 1_900, words[k % words.size]) }
     private fun line(k: Int, text: String) { main { vm.editor.setText(k, text) }; Thread.sleep(1_200) }
-    private fun page(k: Int, page: String, name: String, close: Boolean = true, then: () -> Unit = {}) {
-        main { vm.editor.selected = k }; Thread.sleep(2_500)
-        if (!tap("الوسوم")) press("الوسوم")
-        wait(15_000) { place("إزالة الوسوم") != null }; Thread.sleep(1_800)
-        if (page.isEmpty()) shot("script_$name") else { tap(page); Thread.sleep(3_000); shot("script_$name"); then() }
-        if (close) { main { vm.tags.shut() }; Thread.sleep(2_000) }
+    /** What says [t] is there and stands still: the emulator draws a few frames a second, and a hand of its own would be ahead of them. */
+    private fun still(t: String, within: Long = 25_000): Boolean {
+        var last: Rect? = null; var since = 0L
+        val there = wait(within) { val now = place(t); val at = SystemClock.uptimeMillis(); if (now == null || now != last) { last = now; since = at }; Thread.sleep(120); now != null && at - since > 1_100 }
+        if (!there) say("not standing still: $t")
+        return there
+    }
+    private fun page(k: Int, page: String, name: String, inside: String = "رجوع", close: Boolean = true, then: () -> Unit = {}) {
+        main { vm.editor.selected = k }; still("الوسوم")
+        tap("الوسوم"); still("إزالة الوسوم")
+        if (page.isNotEmpty()) { still(page); tap(page); still(inside) }
+        Thread.sleep(1_200); shot("script_$name"); then()
+        if (close) { main { vm.tags.shut() }; Thread.sleep(3_500) }
     }
 
     @Test fun looks() {
@@ -219,12 +227,12 @@ class ScriptOnDeviceTest {
             line(3, "{\\t(200,1500,\\fs130\\c&H4DC9FF&)}هل رأيت إلى أين ذهب؟"); page(3, "التحوّل", "change")
             line(3, "{\\fe-1\\k40}هل {\\k50}رأيت {\\k30}إلى {\\k30}أين {\\k40}ذهب؟")
             page(3, "كاريوكي", "karaoke") { press("معاينة السطر"); Thread.sleep(900); shot("script_karaoke_plays"); Thread.sleep(2_500) }
-            main { Appearance.mode = ThemeMode.LIGHT }; Thread.sleep(2_500)
+            main { Appearance.mode = ThemeMode.LIGHT }; Thread.sleep(3_500)
             line(3, "{\\pos(960,400)\\frz-18}هل رأيت إلى أين ذهب؟"); page(3, "الدوران", "turn")
             // the styles
             main { vm.editor.selected = null }; Thread.sleep(1_500)
-            tap("الأدوات"); wait(15_000) { place("فتح ترجمة") != null }; Thread.sleep(1_500); tap("الأنماط"); Thread.sleep(4_000); shot("script_styles")
-            tap("\u2068أغنية\u2069"); Thread.sleep(3_500); shot("script_style"); tap("الألوان"); Thread.sleep(2_500); shot("script_style_colors")
+            tap("الأدوات"); still("الأنماط"); shot("script_menu"); tap("الأنماط"); still("أغنية"); Thread.sleep(2_500); shot("script_styles")
+            tap("أغنية"); still("الألوان"); Thread.sleep(2_000); shot("script_style"); tap("الألوان"); Thread.sleep(3_500); shot("script_style_colors")
             say("✓ looked at")
         }
     }
@@ -245,11 +253,14 @@ class ScriptOnDeviceTest {
             }
             wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
             Thread.sleep(4_000)
-            strip("line_opens", 20, 0.34f, 10) { main { vm.editor.selected = 2 } }; Thread.sleep(1_500); shot("line_open")
-            strip("line_shuts", 20, 0.34f, 10) { main { vm.editor.selected = null } }
+            strip("line_opens", 20, 0.34f, 10) { main { vm.editor.selected = 2 } }; Thread.sleep(2_500); shot("line_open")
+            strip("line_shuts", 20, 0.34f, 10) { main { vm.editor.selected = null } }; Thread.sleep(2_000)
+            // its words alone, as large as they are
+            strip("words_open", 24, 0.7f, 4, only = { b -> android.graphics.Rect(0, (b.height * 0.2f).toInt(), b.width, (b.height * 0.42f).toInt()) }) { main { vm.editor.selected = 2 } }; Thread.sleep(2_000)
+            strip("words_shut", 24, 0.7f, 4, only = { b -> android.graphics.Rect(0, (b.height * 0.2f).toInt(), b.width, (b.height * 0.42f).toInt()) }) { main { vm.editor.selected = null } }; Thread.sleep(2_000)
             main { Appearance.mode = ThemeMode.DARK; vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4"); vm.editor.selected = 3 }
             assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
-            Thread.sleep(6_000)
+            still("البداية هنا"); Thread.sleep(9_000)
             val r = EditorPlayerUi.placeForTest!!
             val at = SystemClock.uptimeMillis(); val x = r.center.x - r.width * 0.2f; var y = r.center.y
             val dp = a.resources.displayMetrics.density

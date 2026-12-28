@@ -114,7 +114,7 @@ class AssDrawTest {
         val whole = picture("{\\fe-1}يا ساسكي"); val cut = picture("{\\fe-1\\k10}يا {\\k10}سا{\\k10}سكي")
         assertEquals(whole.first, cut.first); assertEquals(1.0, cut.second.toDouble() / whole.second, 0.002)
         // and what is sung is of the first colour, what is not yet of the second
-        fun red(at: Long): Int { script(of("{\\fe-1\\2c&H0000FF&\\bord0\\shad0\\k100}ساسكي {\\k50}هنا")); frame(500); frame(at); val b = ByteBuffer.allocateDirect(room); take(b); return (0 until room step 4).count { (b.get(it).toInt() and 0xFF) > 200 && (b.get(it + 1).toInt() and 0xFF) < 60 } }
+        fun red(at: Long): Int { script(of("{\\fe-1\\2c&H0000FF&\\bord0\\shad0\\k100}ساسكي {\\k50}هنا", style = AssStyle(size = 150.0, bold = true))); frame(500); frame(at); val b = ByteBuffer.allocateDirect(room); take(b); return (0 until room step 4).count { (b.get(it).toInt() and 0xFF) > 200 && (b.get(it + 1).toInt() and 0xFF) < 60 } }
         assertTrue(red(1_500) > 60); assertEquals(0, red(2_600))
     }
 }

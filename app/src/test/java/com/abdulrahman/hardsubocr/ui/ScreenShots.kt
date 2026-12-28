@@ -1242,6 +1242,9 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_181_format() = shot("phone_181_format", Tab.EDITOR, setup = { openEditor(it, null) }) { rule.onNodeWithContentDescription("صيغة الترجمة: SRT").performClick(); waits(1_200) }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_182_ass_list() = assShot("phone_182_ass_list", select = null) { openMenu() }
 
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_68_script_tools() = assShot("land_68_script_tools", text = tagged) { openMenu() }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_75_script_tools() = assShot("tablet_75_script_tools", text = tagged)
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-xhdpi") fun tablet_76_script_tools_upright() = assShot("tablet_76_script_tools_upright", text = tagged) { openMenu() }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_60_tags() = assShot("land_60_tags", text = tagged) { tagsOpen() }
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_61_tags_place() = assShot("land_61_tags_place", text = "{\\pos(960,300)}" + tagged) { tagsOpen(TagPage.PLACE) }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_70_tags() = assShot("tablet_70_tags", text = tagged) { tagsOpen() }
