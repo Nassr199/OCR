@@ -559,6 +559,11 @@ class ScreenShots {
         filmstrip("phone_190_strip_c_two", 12, 32) { rule.onNodeWithText("أريد أن أعود إلى قريتي\nوأرى أمي وأخي").performClick() }
         rule.mainClock.advanceTimeBy(900)
     }
+    /** A file shut: its page goes as it was, and the start page comes. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_195_file_shut() = assShot("phone_195_file_shut", text = tagged) { vm ->
+        filmstrip("phone_195_strip_shut", 12, 16) { rule.onNodeWithContentDescription("إغلاق الملف").performClick(); if (vm.editor.dirty) { rule.mainClock.advanceTimeBy(600); rule.onNodeWithText("إغلاق دون حفظ").performClick() } }
+        rule.mainClock.advanceTimeBy(900); check(!vm.editor.open && vm.editor.cues.isEmpty() && vm.editor.video == null && vm.editor.head == null && !vm.editor.canUndo)
+    }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun ways_of_a_line() = shot("ways_of_a_line", Tab.EDITOR, setup = { openEditor(it, null) }) {
         rule.onRoot().performTouchInput { swipe(Offset(centerX, centerY + 300f), Offset(centerX, centerY), 400) }
         rule.mainClock.advanceTimeBy(1_500)

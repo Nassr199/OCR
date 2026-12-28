@@ -351,13 +351,19 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         return pics.getOrNull(i)
     }
 
+    /** The file is shut. Its page goes as it is, lines and film, and what it held goes after it ([gone]): it is never seen emptied. */
     fun close() {
         picsJob?.cancel(); picsJob = null; picsLoading = false
+        open = false; dirty = false; fullscreen = false
+    }
+    /** The page of the file that was shut is not there any more. */
+    fun gone() {
+        if (open) return
         marked.clear(); marking = false; findHit = null
-        video = null; videoName = null; playheadMs = null; fullscreen = false; film = null
+        video = null; videoName = null; playheadMs = null; film = null
         formatIs(SubFormat.SUBRIP, null, null)
-        open = false; cues.clear(); pics = emptyList(); spans = emptyList(); imagesFolder = null
-        undo.clear(); redo.clear(); canUndo = false; canRedo = false; dirty = false; selected = null
+        cues.clear(); pics = emptyList(); spans = emptyList(); imagesFolder = null
+        undo.clear(); redo.clear(); canUndo = false; canRedo = false; selected = null
     }
 
     // ------------------------------------------------------------------ editing

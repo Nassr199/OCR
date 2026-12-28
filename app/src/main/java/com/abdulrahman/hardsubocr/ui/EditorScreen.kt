@@ -100,8 +100,11 @@ fun EditorTab(vm: MainViewModel) {
         if (uri != null) ed.openVideoOnly(uri)
     }
     AnimatedContent(ed.open, transitionSpec = { Motion.fadeThrough() }, label = "editorOpen") { isOpen ->
-        if (isOpen) EditorWorkspace(vm)
-        else EditorStart(
+        if (isOpen) {
+            // (left last of all that is on the page: what is there still reads the file as it goes)
+            androidx.compose.runtime.DisposableEffect(ed) { onDispose { ed.gone() } }
+            EditorWorkspace(vm)
+        } else EditorStart(
             vm, onOpenFile = { vm.syncOnOpen = false; openSrt.launch(SUBTITLE_TYPES) }, onOpenVideo = { openVideo.launch(VIDEO_TYPES) },
             onSync = { vm.syncOnOpen = true; openSrt.launch(SUBTITLE_TYPES) }
         )

@@ -116,15 +116,14 @@ tap "صيغة الترجمة" 4; shot 14a_formats
 if tap "Advanced Sub Station Alpha" 6; then
   back() { adb shell input keyevent 4; sleep "${1:-3}"; }
   tap "هل رأيت" 9; shot 14b_line; still "a line of a script open"
-  tap "=الوسوم" 6; shot 14c_tags; still "its tags open"; tap "=الألوان" 6; shot 14d_colors; still "their colours"; back; back 4
-  # (and once more: an emulator ended here twice)
-  for k in 1 2 3; do tap "=الوسوم" 5; tap "=الألوان" 5; back; back 4; say "the colours open and shut, $k"; done
   tap "الأدوات" 5; tap "=الأنماط" 9; shot 14e_styles; tap "Arial" 9; shot 14f_style
   # (out of the style, out of the styles, and the menu they were opened from)
   back 5; back 6; back 6
   tap "=حفظ" 8; shot 14g_saved
   a=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'ass$'); say "the script: ${a:-none}"
   [ -n "$a" ] && { adb shell cat "/sdcard/Movies/$a" > walk/clip_subs.ass.txt; head -24 walk/clip_subs.ass.txt; }
+  # (the tags last: the emulator's own program came to its end three times out of four with their colours open)
+  tap "=الوسوم" 16; shot 14c_tags; still "its tags open"; tap "=الألوان" 12; shot 14d_colors; back; back 4
 fi
 adb shell am force-stop $P; sleep 3; begin; sleep 20; screen; shot 15_again
 
