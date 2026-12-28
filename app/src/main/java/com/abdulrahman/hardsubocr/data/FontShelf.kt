@@ -43,6 +43,7 @@ class FontShelf(private val ctx: Context) {
         read = true
         // where fontconfig keeps what it has found of the phone's fonts: read once, not at every start
         runCatching { Os.setenv("XDG_CACHE_HOME", ctx.cacheDir.path, false) }
+        folder.listFiles().orEmpty().forEach { if (it.extension == "tmp") it.delete() }
         added = files(folder.listFiles().orEmpty().toList(), From.ADDED)
         phone = files(phones.flatMap { File(it).listFiles().orEmpty().toList() }, From.PHONE)
     }
@@ -61,6 +62,8 @@ class FontShelf(private val ctx: Context) {
         insideOf = footer
         val was = inside
         inside = AssFonts.read(footer).mapNotNull { i -> FontNames.of(i.data).takeIf { it.isNotEmpty() }?.let { Font(it.first().family, From.SCRIPT, null, it, i.data) } }
+        // (another script may have another font of the same name)
+        faces.keys.removeAll { it.startsWith(From.SCRIPT.name) }
         if (was.isNotEmpty() || inside.isNotEmpty()) version++
     }
 
@@ -75,14 +78,17 @@ class FontShelf(private val ctx: Context) {
     fun files(name: String): List<File> = folder.listFiles().orEmpty().filter { f -> f.extension.lowercase() in KINDS && FontNames.of(f.path).any { it.called(name) } }.sortedBy { it.name }
 
     /** A font's file brought to the app: the names in it. Null: it is not a font. */
-    fun add(uri: Uri): List<String>? {
-        val data = runCatching { Saf.readBytes(ctx, uri) }.getOrNull() ?: return null
+    fun add(uri: Uri): List<String>? = runCatching { Saf.readBytes(ctx, uri) }.getOrNull()?.let(::add)
+    internal fun add(data: ByteArray): List<String>? {
         val faces = FontNames.of(data)
-        if (faces.isEmpty() || runCatching { Typeface.Builder(tmp(data)).build() }.getOrNull() == null) return null
+        if (faces.isEmpty()) return null
+        ready()
         val kind = when (String(data, 0, 4, Charsets.ISO_8859_1)) { "ttcf" -> "ttc"; "OTTO" -> "otf"; else -> "ttf" }
         folder.mkdirs()
         val name = (faces.first().postscript ?: faces.first().family).replace(Regex("[^A-Za-z0-9._-]"), "_").ifEmpty { "font" }
-        File(folder, "$name.$kind").writeBytes(data)
+        // written beside its place and then put there: a face made of the one that was there goes on reading that one
+        val t = written(data, folder)
+        if (runCatching { Typeface.Builder(t).build() }.getOrNull() == null || !t.renameTo(File(folder, "$name.$kind"))) { t.delete(); return null }
         again()
         return faces.map { it.family }.distinct()
     }
@@ -93,14 +99,21 @@ class FontShelf(private val ctx: Context) {
     }
 
     private fun again() { added = files(folder.listFiles().orEmpty().toList(), From.ADDED); faces.clear(); version++ }
-    private fun tmp(data: ByteArray): File = File(ctx.cacheDir, "font.tmp").apply { writeBytes(data) }
+    /** A file of its own for these bytes. (A face reads its file as long as it is drawn with: what is written over under it ends the app.) */
+    private fun written(data: ByteArray, to: File): File = File.createTempFile("font", null, to).apply { writeBytes(data) }
 
     private val faces = ConcurrentHashMap<String, Typeface>()
-    /** To write a font's name in it. */
-    fun face(font: Font): Typeface? = faces[font.from.name + font.name] ?: runCatching {
-        val file = font.file ?: File(ctx.cacheDir, "inside_${font.name.hashCode()}.ttf").apply { writeBytes(font.data!!) }
-        Typeface.Builder(file).setTtcIndex(font.plain.index).build()
-    }.getOrNull()?.also { faces[font.from.name + font.name] = it }
+    /** To write a font's name in it; made once, whoever asks first. */
+    fun face(font: Font): Typeface? {
+        val key = font.from.name + font.name
+        return faces[key] ?: synchronized(faces) {
+            faces[key] ?: runCatching {
+                fun of(f: File) = Typeface.Builder(f).setTtcIndex(font.plain.index).build()
+                // (its file is not needed by its name once the face is made)
+                if (font.file != null) of(font.file) else written(font.data!!, ctx.cacheDir).let { f -> try { of(f) } finally { f.delete() } }
+            }.getOrNull()?.also { faces[key] = it }
+        }
+    }
 
     companion object {
         private val KINDS = setOf("ttf", "otf", "ttc", "otc")
