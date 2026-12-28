@@ -231,6 +231,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             message = if (names == null) "هذا الملف ليس خطًا يمكن استخدامه" else "أُضيف الخط ${names.joinToString("، ") { Words.apart(it) }}"
         }
     }
+    /** The font [name], added to the app from a file, put into the script open now, or taken out of it: other players find it there. */
+    fun attachFont(name: String, on: Boolean) {
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { if (!on) emptyList() else fonts.files(name).mapNotNull { f -> runCatching { com.abdulrahman.hardsubocr.core.AssFonts.named(f.name) to f.readBytes() }.getOrNull() } }
+            if (on && files.isEmpty()) return@launch
+            editor.attach(files) { n, data -> files.any { it.first == n } || !on && com.abdulrahman.hardsubocr.core.FontNames.of(data).any { it.called(name) } }
+        }
+    }
     /** The colours used last in the styles and the tags, the newest first; as a script has them. */
     var usedColors by mutableStateOf(s.assColors.split(' ').mapNotNull { it.toIntOrNull(16) ?: it.toLongOrNull(16)?.toInt() })
         private set

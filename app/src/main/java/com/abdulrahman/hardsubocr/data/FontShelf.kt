@@ -71,6 +71,9 @@ class FontShelf(private val ctx: Context) {
     /** What libass is given beside the phone's own: a name and the file. */
     fun own(): List<Pair<String, ByteArray>> = inside.mapNotNull { f -> f.data?.let { f.name to it } } + folder.listFiles().orEmpty().filter { it.extension.lowercase() in KINDS }.mapNotNull { f -> runCatching { f.name to f.readBytes() }.getOrNull() }
 
+    /** The files the app was given the font [name] in: its plain letters, its bold ones… */
+    fun files(name: String): List<File> = folder.listFiles().orEmpty().filter { f -> f.extension.lowercase() in KINDS && FontNames.of(f.path).any { it.called(name) } }.sortedBy { it.name }
+
     /** A font's file brought to the app: the names in it. Null: it is not a font. */
     fun add(uri: Uri): List<String>? {
         val data = runCatching { Saf.readBytes(ctx, uri) }.getOrNull() ?: return null

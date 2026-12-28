@@ -126,6 +126,36 @@ object AssFonts {
         return out.toByteArray()
     }
 
+    /**
+     * What is after the lines of a script ([footer]) with [add] among its fonts, a name and what is in the file, and without those there that [gone]
+     * says; every other part of it as it is written. Null: nothing is left.
+     */
+    fun with(footer: String?, add: List<Pair<String, ByteArray>>, gone: (String, ByteArray) -> Boolean): String? {
+        val before = StringBuilder(); val fonts = StringBuilder(); val rest = StringBuilder()
+        val one = StringBuilder()
+        var there: Boolean? = null
+        fun end() { if (one.isNotEmpty()) { if (read("[Fonts]\n$one").none { gone(it.name, it.data) }) fonts.append(one.trimEnd('\n')).append('\n'); one.setLength(0) } }
+        for (l in footer.orEmpty().lineSequence()) {
+            val t = l.trim()
+            if (t.startsWith('[') && t.endsWith(']') && t.length < 40) {
+                end()
+                if (t.equals("[Fonts]", true)) { there = true; continue }
+                if (there == true) there = false
+            }
+            when {
+                there == true -> { if (t.startsWith("fontname:", true)) end(); if (t.isNotEmpty()) one.append(l).append('\n') }
+                there == null -> before.append(l).append('\n')
+                else -> rest.append(l).append('\n')
+            }
+        }
+        end()
+        for ((n, d) in add) fonts.append(write(n, d))
+        return listOf(before.trim('\n'), if (fonts.isEmpty()) "" else "[Fonts]\n${fonts.trimEnd('\n')}", rest.trim('\n')).filter { it.isNotEmpty() }.joinToString("\n\n").ifEmpty { null }
+    }
+
+    /** The name a font's file has in a script: Aegisub's way («_0» before «.ttf»: what SSA says of its letters). */
+    fun named(file: String): String = file.replace(' ', '_').let { if (it.endsWith(".ttf", true)) it.dropLast(4) + "_0.ttf" else it }
+
     /** As it is written in a script: its name, then lines of eighty letters. */
     fun write(name: String, data: ByteArray): String {
         val sb = StringBuilder(data.size * 4 / 3 + data.size / 60 + name.length + 16)

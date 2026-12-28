@@ -253,7 +253,10 @@ class ScriptOnDeviceTest {
             main { vm.tags.shut() }; Thread.sleep(1_500)
             line(3, "{\\t(200,1500,\\fs130\\c&H4DC9FF&)}هل رأيت إلى أين ذهب؟"); page(3, "التحوّل", "change")
             line(3, "{\\fe-1\\k40}هل {\\k50}رأيت {\\k30}إلى {\\k30}أين {\\k40}ذهب؟")
-            page(3, "كاريوكي", "karaoke") { press("معاينة السطر"); Thread.sleep(900); shot("script_karaoke_plays"); Thread.sleep(2_500) }
+            page(3, "كاريوكي", "karaoke") {
+                press("معاينة السطر")
+                val came = wait(20_000) { (vm.editor.playheadMs ?: 0) in 9_300..10_300 }; shot("script_karaoke_plays"); say("the line plays: $came, at ${vm.editor.playheadMs} ms"); Thread.sleep(6_000)
+            }
             main { Appearance.mode = ThemeMode.LIGHT }; Thread.sleep(3_500)
             line(3, "{\\pos(960,400)\\frz-18}هل رأيت إلى أين ذهب؟"); page(3, "الدوران", "turn")
             // the styles

@@ -68,7 +68,7 @@ internal fun rememberFace(name: String?, fonts: FontShelf): Typeface? {
 
 /** The font in use, written in itself, and the way to the others. [name] null: not one and the same everywhere. */
 @Composable
-internal fun FontRow(name: String?, fonts: FontShelf, to: Any?, onOpen: () -> Unit) {
+internal fun FontRow(name: String?, fonts: FontShelf, to: Any?, /** The font is put into the script, or taken out of it. */ onAttach: ((String, Boolean) -> Unit)? = null, onOpen: () -> Unit) {
     val ink = LocalContentColor.current
     val scheme = MaterialTheme.colorScheme
     LaunchedEffect(fonts) { withContext(Dispatchers.Default) { fonts.ready() } }
@@ -91,6 +91,13 @@ internal fun FontRow(name: String?, fonts: FontShelf, to: Any?, onOpen: () -> Un
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = scheme.onSurfaceVariant.copy(alpha = 0.7f))
         }
         if (!there) { Spacer(Modifier.height(6.dp)); ToolNote("هذا الخط غير موجود على الهاتف، فيُعرض النص هنا بخط بديل قد يختلف حجمه. أضف ملفه لتراه كما هو.", warns = true) }
+        // a font this app was given is this app's alone, unless the script takes it along
+        if (name != null && onAttach != null && remember(name, fonts.version) { fonts.added.any { f -> f.faces.any { it.called(name) } } }) {
+            val on = remember(name, fonts.version) { fonts.inside.any { f -> f.faces.any { it.called(name) } } }
+            val size by produceState(0L, name, fonts.version) { value = withContext(Dispatchers.IO) { fonts.files(name).sumOf { it.length() } * 4 / 3 } }
+            Spacer(Modifier.height(4.dp))
+            SwitchRow("إرفاق الخط بالملف", "ليظهر في المشغلات التي تدعم الخطوط المرفقة، مثل \u2066mpv\u2069 و\u2066VLC\u2069." + if (size > 0) " يزيد حجم الملف ${Words.size(size)}." else "", on) { onAttach(name, it) }
+        }
     }
 }
 

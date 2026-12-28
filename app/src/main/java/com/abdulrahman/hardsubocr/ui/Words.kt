@@ -8,6 +8,9 @@ import kotlin.math.abs
  * every page: numbers with their Arabic plural, a name or a time in its own direction whatever stands around it.
  */
 internal object Words {
+    /** So many bytes: «412 KB»، «3.2 MB». */
+    fun size(b: Long): String = ltr(if (b < 1024 * 1024) "${(b + 1023) / 1024} KB" else "%.1f MB".format(java.util.Locale.US, b / 1048576.0))
+
     /** [n] of something: «سطر واحد»، «سطران»، «5 أسطر»، «23 سطرًا»، «100 سطر». */
     fun count(n: Int, one: String, two: String, few: String, many: String, hundred: String): String {
         val r = abs(n) % 100

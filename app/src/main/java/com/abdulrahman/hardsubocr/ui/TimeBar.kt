@@ -472,7 +472,7 @@ internal fun BoxScope.DepthOnPicture(hand: TimeHand) {
 @Composable
 internal fun BesideOnPicture(hand: TimeHand, near: () -> String?, hint: Boolean) {
     val told by rememberUpdatedState(near)
-    val said by remember(hand, hint) { derivedStateOf { if (!hand.deepens || !hand.fine) null else if (hand.depth > 0) told() else if (hint && hand.held) "حرّك إصبعك لأعلى لدقة أعلى" else null } }
+    val said by remember(hand, hint) { derivedStateOf { if (!hand.deepens || !hand.fine) null else if (hand.depth > 0) told() else if (hint && hand.held) "اسحب إصبعك إلى أعلى لزيادة الدقة" else null } }
     val now = said ?: return
     Text(
         now, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = TextStyle(textDirection = TextDirection.Rtl, fontFeatureSettings = "tnum", fontFamily = MaterialTheme.typography.labelLarge.fontFamily),

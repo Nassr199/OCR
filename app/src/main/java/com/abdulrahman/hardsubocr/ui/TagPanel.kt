@@ -235,7 +235,7 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
                 TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, hands.font, ed.styles.map { it.font }, onAddFont) { hands.font(it); back() } }
                 else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else null) {
                     when (page) {
-                        TagPage.FONT -> FontTags(with, if (ends) null else vm.fonts) { go(TagPage.FONTS) }
+                        TagPage.FONT -> FontTags(with, if (ends) null else vm.fonts, vm::attachFont) { go(TagPage.FONTS) }
                         TagPage.COLORS -> ColorTags(vm, panel, with, film != null)
                         TagPage.EDGES -> EdgeTags(with)
                         TagPage.PLACE -> PlaceTags(hands, film)
@@ -399,8 +399,8 @@ private fun PropRow(hands: LineHands, p: AssProp, name: String, names: LabelSet?
     RulerRow(name, names, hands.over(p), step, range, hands::holds, { hands.number(p, it, held = true) }, rest = hands.rest(p), unit = unit, places = places, each = each, major = major, wide = wide) { hands.asStyle(listOf(p)) }
 
 @Composable
-private fun FontTags(hands: LineHands, fonts: com.abdulrahman.hardsubocr.data.FontShelf?, onFonts: () -> Unit) {
-    if (fonts != null) FontRow(hands.font, fonts, TagPage.FONTS, onFonts)
+private fun FontTags(hands: LineHands, fonts: com.abdulrahman.hardsubocr.data.FontShelf?, onAttach: (String, Boolean) -> Unit, onFonts: () -> Unit) {
+    if (fonts != null) FontRow(hands.font, fonts, TagPage.FONTS, onAttach, onFonts)
     val names = rememberLabels(remember { listOf("الحجم", "التباعد", "التحجيم الأفقي", "التحجيم الرأسي") }, 13.sp, FontWeight.Medium)
     Column(Modifier.fillMaxWidth()) {
         PropRow(hands, AssProp.SIZE, "الحجم", names, 1.0, 1.0..2000.0, wide = 104.dp)

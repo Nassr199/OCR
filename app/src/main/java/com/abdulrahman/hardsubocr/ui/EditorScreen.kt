@@ -377,6 +377,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // 3.0.59: the lines of an ASS script over the film, drawn as players draw them
     val ass = if (slot != null && ed.format == SubFormat.ASSA) rememberAssScreen(vm.fonts) else null
     if (ass != null) WholeScript(ed, ass)
+    // (the fonts inside it, whether there is a film to draw it on or not)
+    if (ed.format == SubFormat.ASSA) LaunchedEffect(ed.after) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.fonts.script(ed.after) } }
     val full = page == 0 && slot != null && ed.fullscreen
     val density = LocalDensity.current
     val listState = rememberLazyListState()

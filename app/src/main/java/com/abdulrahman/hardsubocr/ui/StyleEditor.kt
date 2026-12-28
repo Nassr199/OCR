@@ -156,7 +156,7 @@ internal fun StyleEditor(
                     StylePart.FONT -> {
                         val at = remember { arrayOfNulls<Rect>(1) }
                         val painter: Painter = rememberVectorPainter(AppIcons.Font)
-                        Box(Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) { FontRow(s.font, vm.fonts, null) { fonts.at = at[0]; fonts.face = IconFace(painter, 20.dp); fontsOpen = true } }
+                        Box(Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) { FontRow(s.font, vm.fonts, null, vm::attachFont) { fonts.at = at[0]; fonts.face = IconFace(painter, 20.dp); fontsOpen = true } }
                         val names = rememberLabels(remember { listOf("عريض", "مائل", "تسطير", "يتوسطه خط") }, 12.sp, FontWeight.Medium)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TagTool(AppIcons.Bold, "عريض", names, s.bold) { once { copy(bold = !bold) } }

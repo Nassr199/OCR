@@ -84,7 +84,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     /** 3.0.36: the subtitle's format, and what the format keeps beyond its lines (a WebVTT file's STYLE; an ASS script's fonts and pictures). */
     var format by mutableStateOf(SubFormat.SUBRIP); private set
     private var header: String? = null
-    private var footer: String? = null
+    private var footer by mutableStateOf<String?>(null)
     /** 3.0.59: what an ASS script has before its lines: its information and its styles. Null in the other formats, which have none. */
     var head by mutableStateOf<AssHead?>(null); private set
     /** The film's own size, points across and down, as it is shown; null: no film, or it is not known yet. */
@@ -791,6 +791,15 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         if (next.isEmpty()) return
         step(key)
         for ((k, i) in next) cues[k] = cues[k].let { it.copy(e = it.e.copy(info = i)) }
+    }
+
+    /** 3.0.59: these fonts, a name and what is in the file, put into the script; those of the same names there go. */
+    fun attach(fonts: List<Pair<String, ByteArray>>, gone: (String, ByteArray) -> Boolean) {
+        if (head == null) return
+        val to = com.abdulrahman.hardsubocr.core.AssFonts.with(footer, fonts, gone)
+        if (to == footer) return
+        step(null)
+        footer = to
     }
 
     /** The script's information and its measures changed together. */
