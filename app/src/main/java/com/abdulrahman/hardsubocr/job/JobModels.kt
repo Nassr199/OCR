@@ -69,6 +69,8 @@ data class JobRequest(
     val reading: com.abdulrahman.hardsubocr.core.ReadingWay = com.abdulrahman.hardsubocr.core.ReadingWay.PICTURE,
     val mediaHigh: Boolean,
     val stabilize: Boolean,
+    /** 3.0.61: a picture Google Lens or Google Vision read nothing in keeps its time in the file, with a dash ([com.abdulrahman.hardsubocr.core.Unread]). */
+    val markUnread: Boolean = false,
     /** Gemini/OpenRouter: the cross-check (two readings, a third when they differ). */
     val aiCrossCheck: Boolean = false,
     /** 3.0.46: the local model chosen, where it runs and, on a server, where the server is (its key is never logged). */
@@ -124,6 +126,8 @@ data class JobOutput(
     val folderForSave: FolderRef?,
     val failures: List<Pair<String, String>> = emptyList(),
     val withoutTimestamp: Int = 0,
+    /** 3.0.61: the lines written with a dash, for the pictures nothing was read in. */
+    val unread: Int = 0,
     val partial: Boolean = false,
     val error: String? = null,
     /** Single image without a VideoSubFinder time code: the plain OCR text. */

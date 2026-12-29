@@ -74,6 +74,26 @@ class AreaSizeTest {
         assertTrue(all(0, 280, fw, fh, film = with).none { it.away })
     }
 
+    /**
+     * A film's first lines, before anything is known of how they are drawn, with a site's name beside them from the first frame on and
+     * shapes that come and go in the picture over them all the time: neither is a part of a line, nor cuts one.
+     */
+    @Test fun the_first_lines_are_whole_whatever_goes_on_over_them() {
+        // (as large as a film's pictures are: twice each way; made as they are looked at)
+        val w = 2 * fw; val h = 2 * fh; val last = script[7].to
+        for (y0 in listOf(2 * 280, 0)) {
+            val high = h - y0; val t = LetterTrack(w, high, 440_000L, f, h); val out = ArrayList<LetterTrack.Line>()
+            for (n in 0 until last + 8) { val px = if (n < last) busy(n) else scene(n); val a = IntArray(w * high) { i -> px[((y0 + i / w) / 2) * fw + i % w / 2] }; out += t.push(n * f, a, ClassicViews.engineLetters(a, w, high, h)) }
+            out += t.finish((last + 8) * f)
+            assertEquals("from row $y0", real.take(8), out.filter { l -> l.inks.any { it[7] + y0 > 680 && it[6] > 400 } }.map(::frames).sortedBy { it.first })
+        }
+    }
+    private fun busy(n: Int): IntArray = film[n].copyOf().also { p ->
+        for (k in 0 until 6) { box(p, 28 + k * 12, 354, 35 + k * 12, 374, 0xFF101010.toInt()); box(p, 30 + k * 12, 356 + (k % 3) * 4, 33 + k * 12, 372, 0xFFF0F0F0.toInt()) }
+        for (o in 0 until 3) { val t = n + o * 3; val x = 120 + (t / 9 * 97 + o * 210) % 420; val y = 20 + (t / 9 * 53 + o * 60) % 170
+            for (k in 0 until 5) { val high = 8 + (t / 9 + k * 7) % 19; box(p, x + k * 13 - 2, y - 2, x + k * 13 + 5 + k % 2 * 3, y + high + 2, 0xFF181818.toInt()); box(p, x + k * 13, y, x + k * 13 + 3 + k % 2 * 3, y + high, 0xFFC0B8A0.toInt() + k * 0x090909) } }
+    }
+
     /** Without it, as until 3.0.60, lines are lost where the area is not the usual one: the test above is no empty one. */
     @Test fun an_area_that_does_not_know_the_picture_loses_some() {
         assertNotEquals(real, lines(0, 200, fw, fh, known = false)); assertNotEquals(real, lines(200, 270, 520, fh, known = false))

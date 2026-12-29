@@ -847,7 +847,7 @@ private fun WantedCard(vm: MainViewModel) {
             vm.darkLines
         ) { vm.chooseDarkLines(it) }
         if (vm.subLang == com.abdulrahman.hardsubocr.core.SubLang.ARABIC) Hint(
-            "المنطقة لأسطر الحوار وحدها. عنوان الحلقة وترجمة اللوحات تُستخرج من الصورة كلها، فلا توسّع المنطقة لها: اختر «نصوص الشاشة» في صفحة الاستخراج.",
+            "المناطق لأسطر الحوار وحدها: السفلى، والعليا إذا أضفت لها منطقة. عنوان الحلقة وترجمة اللوحات من الصورة كلها، فلا توسّع المنطقة لها: اختر «نصوص الشاشة» في صفحة الاستخراج.",
             Modifier.padding(top = 4.dp)
         )
     }

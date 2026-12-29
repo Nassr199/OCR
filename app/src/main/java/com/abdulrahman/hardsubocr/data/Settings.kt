@@ -501,6 +501,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean("roi_top_at_top", true)
         set(v) = putBool("roi_top_at_top", v)
 
+    /** 3.0.61: Google Lens and Google Vision: a picture they read nothing in keeps its time in the file, with a dash ([com.abdulrahman.hardsubocr.core.Unread]). */
+    var markUnread: Boolean
+        get() = sp.getBoolean("ocr_mark_unread", false)
+        set(v) = putBool("ocr_mark_unread", v)
+
     /** 3.0.61: the texts of the picture itself are written to show in the middle of it, by a mark of their own. */
     var textsInMiddle: Boolean
         get() = sp.getBoolean("v_texts_middle", true)

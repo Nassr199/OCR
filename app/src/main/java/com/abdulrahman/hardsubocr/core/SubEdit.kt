@@ -266,7 +266,7 @@ object SubEdit {
         // (in the order they are written in, always)
         val f = java.util.EnumSet.noneOf(Flag::class.java)
         val text = e.text.trim()
-        if (text.isEmpty()) f.add(Flag.EMPTY)
+        if (text.isEmpty() || Unread.isMark(text)) f.add(Flag.EMPTY)
         else if (arabic && text.count { Rtl.isRtlLetter(it) } < 2) f.add(Flag.NOT_ARABIC)
         if (e.endMs - e.startMs < 334) f.add(Flag.SHORT)
         // with the line before it at the same place (3.0.51: one at the top of the picture and one at its bottom show together)

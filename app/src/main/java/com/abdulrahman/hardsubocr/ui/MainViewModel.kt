@@ -167,6 +167,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val roi: RoiRect get() = regions[regionAt.coerceIn(regions.indices)]
     var textsInMiddle by mutableStateOf(s.textsInMiddle)
         private set
+    var markUnread by mutableStateOf(s.markUnread)
+        private set
     var topAtTop by mutableStateOf(s.topAtTop)
         private set
 
@@ -768,6 +770,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseTextsInMiddle(on: Boolean) { textsInMiddle = on; s.textsInMiddle = on }
+    fun chooseMarkUnread(on: Boolean) { markUnread = on; s.markUnread = on }
 
     fun chooseLang(l: SubLang) {
         subLang = l; s.subLang = l; lookAgain()
@@ -920,6 +923,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             videoMode = s.videoMode,
             topAtTop = topAtTop,
             textsInMiddle = textsInMiddle,
+            markUnread = markUnread && e.isClassicOcr,
             processing = s.processing,
             darkLines = s.darkLines,
             wanted = wanted,

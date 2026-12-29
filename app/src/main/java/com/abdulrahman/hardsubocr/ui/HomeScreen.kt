@@ -785,15 +785,15 @@ private fun SourceCard(
                     Segmented(listOf(Wanted.DIALOGUE to "الحوار", Wanted.TEXTS to "نصوص الشاشة", Wanted.BOTH to "كلاهما"), vm.wanted, enabled) { vm.chooseWanted(it) }
                     Hint(
                         when (vm.wanted) {
-                            Wanted.DIALOGUE -> "أسطر الترجمة داخل المنطقة، كل سطر من أول إطار ظهر فيه إلى آخر إطار. أسماء الشارة الأجنبية والشعارات لا تُحفظ معها."
-                            Wanted.TEXTS -> "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها، من الصورة كلها أينما ظهرت. أسطر الحوار لا تدخل فيها."
-                            Wanted.BOTH -> "الحوار من المنطقة، ونصوص الشاشة من الصورة كلها. كل منهما مستقل بأسطره وتوقيته ومجلد صوره."
+                            Wanted.DIALOGUE -> "أسطر المنطقة الأساسية، ومعها الأسطر العليا إذا أضفت منطقة في أعلى الصورة. كل سطر من أول إطار ظهر فيه إلى آخر إطار، بلا أسماء الشارة الأجنبية ولا الشعارات."
+                            Wanted.TEXTS -> "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها فقط، من الصورة كلها أينما ظهرت. أسطر الحوار، السفلى والعليا، لا تدخل فيها."
+                            Wanted.BOTH -> "الحوار بأسطره السفلى والعليا من مناطقه، والعناوين واللوحات من الصورة كلها. كل منهما مستقل بتوقيته ومجلد صوره."
                         },
                         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
                     )
                     if (vm.wanted.texts && vm.videoMode != VideoMode.FRAMES_ONLY) SwitchRow(
                         "إظهار نصوص الشاشة في وسط الشاشة",
-                        "يُكتب معها الرمز \u2066{\\an5}\u2069، وهو غير رمز الأسطر العليا \u2066{\\an8}\u2069، فلا تختلط بها ولا بالحوار. أوقفه إن كان مشغلك يعرضه نصًا.",
+                        "يُكتب معها الرمز \u2066{\\an5}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.",
                         vm.textsInMiddle, enabled = enabled
                     ) { vm.chooseTextsInMiddle(it) }
                 }
@@ -945,6 +945,7 @@ internal fun ResultCard(
                     else if (o.plainText == null && o.entries.isNotEmpty()) add(if (o.partial) "جزئي — غير محفوظ" else "غير محفوظ")
                     else if (o.imagesSaved == 0 && o.entries.isEmpty() && o.plainText == null && o.error == null) add("لم تُكتشف أي ترجمة")
                     if (o.failures.isNotEmpty()) add("لم تُقرأ: ${Words.pictures(o.failures.size)}")
+                    if (o.unread > 0) add("صور لم يُقرأ نصها: ${o.unread}، كُتب مكانها «-» بالتوقيت نفسه")
                     if (o.withoutTimestamp > 0) add("${Words.pictures(o.withoutTimestamp)} بلا توقيت")
                     o.error?.let { add(it) }
                 }
@@ -958,7 +959,7 @@ internal fun ResultCard(
                     for ((name, err) in o.failures.take(3)) Hint("${Words.apart(name)}: $err")
                 }
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
-                    ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
+                    ImagesChip(o.imageCount, maxOf(o.failures.size, o.unread), deleting = i in deleting) { onDeleteImages(i) }
                 }
                 // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
                 if (o.savedImages != null && o.imagesSaved > 0) {
