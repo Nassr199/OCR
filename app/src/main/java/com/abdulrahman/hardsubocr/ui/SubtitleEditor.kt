@@ -98,7 +98,16 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         film = size
         if (made != null && head === made && cues.none { '{' in it.e.text }) toScript()
     }
-    private fun toScript() { made = AssHead.fresh(name, film?.first ?: 0, film?.second ?: 0, asShown()); head = made }
+    private fun toScript() {
+        made = AssHead.fresh(name, film?.first ?: 0, film?.second ?: 0, asShown()); head = made
+        // a line a tag of its own puts on another row ({\an8}: the upper lines of an extraction) stands the usual distance from that edge
+        for (k in cues.indices) {
+            val e = cues[k].e; if ("\\a" !in e.text) continue
+            val s = styleOf(e); val own = e.info?.marginV?.trim()?.toIntOrNull() ?: 0
+            val to = s.marginAt(com.abdulrahman.hardsubocr.core.AssLine.align(TagLine.parse(e.text), s), own, playRes.second)
+            if (to != own) cues[k] = cues[k].copy(e = e.copy(info = (e.info ?: CueInfo()).copy(marginV = "$to")))
+        }
+    }
     /** What was just opened, or begun, is worked on as the start page has it: a SubRip subtitle as a script, where styles and tags are wanted. */
     private fun workAs() {
         if (!settings.editorAss || format != SubFormat.SUBRIP) return
@@ -869,10 +878,10 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         dirty = true
     }
 
-    /** The style of the lines as the app's own player shows those of a subtitle that has no styles: as large, and with the same border. */
+    /** The style of the lines as the app's own player shows those of a subtitle that has no styles: as large, as high, and with the same border. */
     private fun asShown(): AssStyle {
         val h = film?.second?.takeIf { it > 0 } ?: 1080
-        return AssStyle.usual(settings.playerSubSize.toDouble() * h, h)
+        return AssStyle.usual(settings.playerSubSize.toDouble() * h, h, Math.round((1 - settings.playerSubY) * h).coerceAtLeast(0))
     }
 
     /** Writes the file it came from. False when there is none to write, or it is in another format (a «save as» is needed). */

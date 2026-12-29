@@ -205,7 +205,7 @@ internal fun StyleEditor(
                     }
                     StylePart.PLACE -> {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            AlignGrid(s.alignment) { n -> once { at(n, high) } }
+                            AlignGrid(s.alignment) { n -> once { at(n, high, was) } }
                             Column(Modifier.weight(1f)) {
                                 Label(AssWords.ALIGN[s.alignment - 1], fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Hint("موضع السطر على الصورة، وتُقاس منه الهوامش")

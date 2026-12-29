@@ -1,15 +1,14 @@
 package com.abdulrahman.hardsubocr.core
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 3.0.60: where a style's lines stand, and those of the styles older versions of the app made. */
 class AssStyleTest {
     private val high = 1080
     private fun fresh() = AssStyle.usual(0.055 * high, high)
-    /** As a script made by 3.0.59 has it, its player's lines set a quarter of the picture up. */
-    private fun old() = fresh().copy(marginV = 270)
+    /** The player's lines were set a quarter of the picture up, over the film's own. */
+    private fun old() = AssStyle.usual(0.055 * high, high, 270)
 
     @Test fun a_script_s_first_style_stands_the_usual_margin_from_every_edge() {
         val s = fresh()
@@ -21,7 +20,7 @@ class AssStyleTest {
         assertEquals(8, s.at(8, high).alignment)
     }
 
-    @Test fun a_style_an_older_version_raised_stands_at_the_top_when_put_there() {
+    @Test fun lines_the_player_has_high_up_stand_at_the_top_when_put_there() {
         val s = old().at(8, high)
         assertEquals(8, s.alignment)
         assertEquals(65, s.marginV)
@@ -51,9 +50,16 @@ class AssStyleTest {
         assertEquals(0, fresh().marginAt(8, 0, high)); assertEquals(65, fresh().marginAt(2, 65, high))
     }
 
-    @Test fun the_middle_row_counts_no_margin_and_brings_back_the_usual_one() {
-        val s = old().at(5, high).at(2, high)
-        assertEquals(2, s.alignment)
-        assertTrue(s.marginV in 60..70)
+    @Test fun back_on_its_row_a_style_stands_where_it_did() {
+        val was = old()
+        for (way in listOf(listOf(8), listOf(5), listOf(5, 8), listOf(8, 7, 4))) {
+            var s = was; for (n in way) s = s.at(n, high, was)
+            assertEquals(65, s.marginV)
+            assertEquals(was, s.at(2, high, was))
+        }
+        // but not where a margin was set by hand meanwhile
+        assertEquals(90, was.at(8, high, was).copy(marginV = 90).at(2, high, was).marginV)
+        // and what it was before is not known when its page is opened anew
+        assertEquals(65, old().at(8, high).at(2, high).marginV)
     }
 }
