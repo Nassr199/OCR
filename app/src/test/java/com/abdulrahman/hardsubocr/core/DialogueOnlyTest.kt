@@ -70,8 +70,19 @@ class DialogueOnlyTest {
         asked[0]!!.complete(arabic("لا")); asked[1]!!.complete(latin(20)); asked[2]!!.complete(arabic("نعم")); asked[3]!!.complete(arabic("أمسكت بك"))
         assertEquals(listOf(4, 3), push(4, true)); assertEquals(listOf(1000L), d.left.map { it[0] })
         // a sign that the picture's texts have is theirs
-        val e = DialogueOnly<Int>({ k, _ -> k == 1 }) { _, _ -> java.util.concurrent.CompletableFuture.completedFuture(arabic("يتبع")) }
+        val e = DialogueOnly<Int>(elsewhere = { k, _ -> k == 1 }) { _, _ -> java.util.concurrent.CompletableFuture.completedFuture(arabic("يتبع")) }
         assertEquals(listOf(0, 2), (0..2).flatMap { k -> e.push(k, line(k, k == 0)).map { it.of } } + e.finish().map { it.of })
+    }
+
+    /** Those that wait for the film's language do so in little room, as they were; and not without end: a film whose first words are far in, after many names. */
+    @Test fun those_that_wait_come_back_as_they_were() {
+        val r = java.util.Random(5); val px = List(40) { IntArray(64 * 20) { (0xFF shl 24) or r.nextInt(1 shl 24) } }; val laid = IntArray(64 * 20) { -it.and(255) or (0xFF shl 24) }
+        val d = DialogueOnly<Int>(wide = { 64 }) { k, _ -> java.util.concurrent.CompletableFuture.completedFuture(if (k < 38) latin(9) else nothing) }
+        fun of(k: Int, own: Boolean) = LetterTrack.Line(k * 1000L, k * 1000L + 900, px[k], 7, intArrayOf(1, 2, 3, 4), blend = if (k % 2 == 0) laid else null, own = own)
+        val out = (0 until 40).flatMap { k -> d.push(k, of(k, false)) }
+        assertEquals((0 until 16).toList(), out.map { it.of })
+        val all = out + d.finish(); assertEquals((0 until 40).toList(), all.map { it.of })
+        for (g in all) { assertTrue(g.line.argb.contentEquals(px[g.of])); assertTrue(if (g.of % 2 == 0) g.line.blend!!.contentEquals(laid) else g.line.blend == null); assertEquals(g.of * 1000L, g.line.startUs); assertEquals(7, g.line.ink) }
     }
 
     @Test fun only_a_few_pictures_are_read() {

@@ -112,8 +112,9 @@ class VideoScanner(
         val stage = FrameStage(processing, workers, onLog)
         val pool = Executors.newFixedThreadPool(workers) { r -> Thread(r, "letters").apply { isDaemon = true } }
         val tracker = Executors.newSingleThreadExecutor { r -> Thread(r, "tracker").apply { isDaemon = true } }
-        // so many frames are on their way at once
-        val slots = Semaphore(workers + 2)
+        // so many frames are on their way at once; 3.0.61: fewer of large areas, whose frames take room (some eleven bytes a pixel, with their letters)
+        val pixels = rois.sumOf { r -> val q = r.normalized(); val w = (q.right - q.left).toDouble() * info.width; val by = stepOf(w.toInt()); w / by * (q.bottom - q.top) * info.height / by } * (if (dark) 2 else 1)
+        val slots = Semaphore((IN_FLIGHT / (11 * pixels).coerceAtLeast(1.0)).toInt().coerceIn(3, workers + 2))
         val failed = AtomicReference<Throwable?>(null)
         var areas: List<Area> = emptyList(); var watch: ScreenWatch? = null
         var frameW = 0; var frameH = 0
@@ -127,7 +128,7 @@ class VideoScanner(
         // 3.0.61: what comes on the areas and is no line of the dialogue is left out
         val readNs = java.util.concurrent.atomic.AtomicLong()
         fun boxes(a: Area, l: LetterTrack.Line) = l.letters.filter { it.isNotEmpty() }.map { c -> intArrayOf(0, 0, 0, 0, c.minOf { p -> p.minOf { it % a.w } }, c.minOf { p -> p.minOf { it / a.w } }, c.maxOf { p -> p.maxOf { it % a.w } }, c.maxOf { p -> p.maxOf { it / a.w } }) }
-        val only = reader?.takeIf { dialogue }?.let { r -> DialogueOnly<Pair<Area, Boolean>>({ (a, _), l -> watch?.let { it.has(it.rowsOf(boxes(a, l), a.rect, a.step), l.startUs, l.endUs) } == true }) { (a, _), l ->
+        val only = reader?.takeIf { dialogue }?.let { r -> DialogueOnly<Pair<Area, Boolean>>({ (a, _) -> a.w }, { (a, _), l -> watch?.let { it.has(it.rowsOf(boxes(a, l), a.rect, a.step), l.startUs, l.endUs) } == true }) { (a, _), l ->
             pool.submit<ScreenCheck.Said?> { val t = System.nanoTime(); try { r.said(l.argb, a.w, a.h, l.letters) } finally { readNs.addAndGet(System.nanoTime() - t) } } } }
 
         /**
@@ -281,6 +282,9 @@ class VideoScanner(
     }
 
     private companion object {
+        /** How much room the frames on their way may take, in bytes. */
+        const val IN_FLIGHT = 100_000_000.0
+
         /** An area [w] pixels wide is read every so many pixels: pictures up to 1920 wide. */
         fun stepOf(w: Int): Int = maxOf(1, (w + 1919) / 1920)
     }

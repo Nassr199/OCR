@@ -16,6 +16,8 @@ import java.util.concurrent.Future
  * The reader takes its time, on threads of its own; the lines of the dialogue wait for nothing.
  */
 class DialogueOnly<T>(
+    /** How wide the pictures are, so that those that wait take little room ([Packed]); 0: they are kept as they are. */
+    private val wide: (T) -> Int = { 0 },
     /** Whether an Arabic text that is no line of the subtitles' own is one of the picture's texts, found and given by themselves ([ScreenTexts]). */
     private val elsewhere: (T, LetterTrack.Line) -> Boolean = { _, _ -> false },
     /** Has the app's reader look at a line's picture ([ScreenCheck.said]). */
@@ -24,8 +26,17 @@ class DialogueOnly<T>(
     class Given<T>(val of: T, val line: LetterTrack.Line)
     private inner class Asked(val of: T, val line: LetterTrack.Line, val said: Future<ScreenCheck.Said?>)
 
+    /** One that waits for the film's language to be known, its pictures put away. */
+    private inner class Kept(val of: T, line: LetterTrack.Line) {
+        private val w = wide(of)
+        private val argb = if (w > 0) Packed.of(line.argb, w) else null; private val blend = if (argb != null) line.blend?.let { Packed.of(it, w) } else null
+        private val line = if (argb == null) line else line.with(IntArray(0), if (blend == null) line.blend else null)
+        val startUs = line.startUs; val endUs = line.endUs
+        fun given() = Given(of, if (argb == null) line else line.with(argb.open(), blend?.open() ?: line.blend))
+    }
+
     private var arabic = 0; private var tried = 0
-    private val asked = ArrayDeque<Asked>(); private val wait = ArrayList<Given<T>>()
+    private val asked = ArrayDeque<Asked>(); private val wait = ArrayDeque<Kept>()
     /** What was left out: from when to when. */
     val left = ArrayList<LongArray>()
     /** How many pictures were read. */
@@ -38,7 +49,8 @@ class DialogueOnly<T>(
         if (tells) tried++
         if (!sure || tells) { reads++; asked.addLast(Asked(of, l, ask(of, l))) }
         if (sure) out.add(Given(of, l))
-        while (asked.isNotEmpty() && (asked.size > MOST || asked.first().said.isDone)) told(asked.removeFirst(), out)
+        // (large pictures wait two at a time: they take room)
+        while (asked.isNotEmpty() && (asked.size > (if (l.argb.size > LARGE) 2 else MOST) || asked.first().said.isDone)) told(asked.removeFirst(), out)
         return out
     }
 
@@ -46,7 +58,7 @@ class DialogueOnly<T>(
     fun finish(): List<Given<T>> {
         val out = ArrayList<Given<T>>()
         while (asked.isNotEmpty()) told(asked.removeFirst(), out)
-        out += wait; wait.clear()
+        while (wait.isNotEmpty()) out += wait.removeFirst().given()
         return out
     }
 
@@ -54,16 +66,18 @@ class DialogueOnly<T>(
         val s = runCatching { a.said.get() }.getOrNull()
         if (s?.arabic == true) arabic++
         if (!a.line.own || a.line.aside) when {
-            s != null && (s.strangers || !a.line.own && (if (a.line.placed) s.empty else s.none)) -> wait.add(Given(a.of, a.line))
+            s != null && (s.strangers || !a.line.own && (if (a.line.placed) s.empty else s.none)) -> { wait.add(Kept(a.of, a.line)); if (wait.size > WAIT) out.add(wait.removeFirst().given()) }
             s?.arabic == true && !a.line.own && elsewhere(a.of, a.line) -> {}
             else -> out.add(Given(a.of, a.line))
         }
-        if (arabic >= SEEN) { wait.forEach { left.add(longArrayOf(it.line.startUs, it.line.endUs)) }; wait.clear() }
+        if (arabic >= SEEN) { wait.forEach { left.add(longArrayOf(it.startUs, it.endUs)) }; wait.clear() }
     }
 
     private companion object {
         const val SEEN = 2      // so many pictures read as Arabic: the film's dialogue is
         const val TRIES = 12    // so many of its own lines are read for that
         const val MOST = 6      // so many pictures wait for the reader at a time
+        const val LARGE = 600_000 // ...fewer of more pixels than this
+        const val WAIT = 24     // so many wait for the language, at most: the first of them is given after all when another comes
     }
 }

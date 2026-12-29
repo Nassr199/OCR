@@ -1544,18 +1544,20 @@ class ScreenShots {
         }
     }
     /** 3.0.61: what is taken from the film: its dialogue, the texts of the picture itself, or both; and those texts' own mark. */
-    private fun wantedShot(name: String, wanted: com.abdulrahman.hardsubocr.data.Wanted, to: String = "المطلوب استخراجه", light: Boolean = false) = shot(
+    private fun wantedShot(name: String, wanted: com.abdulrahman.hardsubocr.data.Wanted, to: String = "المطلوب استخراجه", light: Boolean = false, top: Boolean = false) = shot(
         name, Tab.EXTRACT, look = (if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK) to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE,
         setup = { vm ->
             vm.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.VIDEO); vm.chooseVideoMode(com.abdulrahman.hardsubocr.data.VideoMode.FRAMES_AND_TEXT)
             vm.showFilmForTest("الحلقة 9.avi", com.abdulrahman.hardsubocr.video.VideoInfo(1_437_000_000L, 704, 528, 0, 29.97f, "ffmpeg/mpeg4"))
             while (vm.regions.size > 1) vm.removeRegion(1); vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true); vm.chooseWanted(wanted); vm.chooseTextsInMiddle(true)
+            if (top) vm.addRegion()
         }
     ) {
         if (rule.onAllNodesWithText(to).fetchSemanticsNodes().isEmpty()) { rule.onNodeWithText("المصدر").performClick(); rule.mainClock.advanceTimeBy(1_500) }
         rule.onNodeWithText("بعد تحليل الفيديو").performScrollTo(); rule.mainClock.advanceTimeBy(1_500)
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12b_wanted_dialogue() = wantedShot("phone_12b_wanted_dialogue", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12e_wanted_dialogue_and_top() = wantedShot("phone_12e_wanted_dialogue_and_top", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE, top = true)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12c_wanted_texts() = wantedShot("phone_12c_wanted_texts", com.abdulrahman.hardsubocr.data.Wanted.TEXTS)
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_12d_wanted_both() = wantedShot("phone_12d_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH, light = true)
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_12c_wanted_both() = wantedShot("land_12c_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH)

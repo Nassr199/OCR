@@ -455,7 +455,8 @@ class JobRunner(
                         throw e
                     } catch (e: Throwable) {
                         val name = unitName(unit)
-                        val why = if (e is IllegalStateException || e is java.io.IOException) (e.message ?: describeError(e)) else describeError(e)
+                        val why = if (generateSequence(e) { it.cause }.any { it is OutOfMemoryError }) "ذاكرة التطبيق على هذا الجوال لا تكفي لمنطقة بهذا الحجم. صغّر منطقة الترجمة إلى أسطر الحوار ثم أعد المحاولة"
+                            else if (e is IllegalStateException || e is java.io.IOException) (e.message ?: describeError(e)) else describeError(e)
                         addLog("✖ $name — $why")
                         DiagLog.e("Job", "فشل «$name»", e)
                         val out = partialOutput(name, outputFolderFor(unit), why)

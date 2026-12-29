@@ -70,7 +70,11 @@ class LetterTrack(
          * are usual, where they are; for text away from them, its own and those right over and under it. Other text on the picture is not of it. Null: all.
          */
         val rows: IntArray? = null
-    )
+    ) {
+        /** The same line with its pictures as they are given: while it waits they may be put away ([DialogueOnly]). */
+        internal fun with(argb: IntArray, blend: IntArray?) =
+            Line(startUs, endUs, argb, ink, box, shotUs, beforeUs, lastUs, blend, inks, marks, own, aside, placed, away, letters, rows)
+    }
 
     /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
     var blendOn = false
@@ -147,7 +151,7 @@ class LetterTrack(
         }
     }
     /** 3.0.61: whether the area is so large that its pictures are put away while they wait ([Packed]). */
-    private val large = w.toLong() * h * WAIT_MAX > WAIT_PIXELS
+    private val large = isLarge(w, h)
 
     /** The picture of a stretch: a frame, as it came. */
     private inner class Shot(private var raw: IntArray?) {
@@ -159,10 +163,42 @@ class LetterTrack(
     private var sinceBlend = 0
 
     /** One frame: its pixels and its letter pixels (any letter, for identity). */
-    private class Frame(val us: Long, val argb: IntArray, val mask: IntArray)
+    private class Frame(val us: Long, val argb: IntArray, mask: IntArray, made: LongArray? = null) {
+        /** Only while it is the frame looked at ([over]). */
+        var mask = mask; private set
+        /** 3.0.61: where it has letters, a bit a pixel: what a line keeps of the frame it began in ([Group.keepLetters]). */
+        val bits: LongArray by lazy(LazyThreadSafetyMode.NONE) { made ?: bitsOf(this.mask) }
+        /** Another frame is looked at now: of its letters nothing but [bits] is asked any more. */
+        fun over() { bits; mask = NONE }
+        /** Its time alone. */
+        fun bare() = Frame(us, NONE, NONE)
+    }
 
     /** The letters of one place on the screen (a subtitle of one or more lines, or a sign) as a frame showed them. */
-    private inner class Group(val f: Frame, val patches: List<IntArray>) {
+    private inner class Group(f: Frame, val patches: List<IntArray>) {
+        var f = f; private set
+        // 3.0.61: once a line is followed by them: its letters' colours, patch by patch, and where that frame had letters
+        private var own: List<IntArray>? = null
+        private var bits: LongArray? = null
+
+        /**
+         * 3.0.61: the frame these letters were seen in is let go, and what is asked of it later kept: a line may be on screen for long,
+         * and the many shapes of a large area begin in as many frames, each of the area's size.
+         */
+        fun keepLetters(): Group {
+            if (own == null && patches.isNotEmpty()) { own = patches.map { p -> IntArray(p.size) { f.argb[p[it]] } }; bits = f.bits; f = f.bare() }
+            return this
+        }
+        /** Its letters' colours in their places: its frame's, or once that is let go, [paint] with them put in: until another's are. */
+        fun argb(): IntArray {
+            val c = own ?: return f.argb
+            for ((k, p) in patches.withIndex()) { val q = c[k]; for (j in p.indices) paint[p[j]] = q[j] }
+            return paint
+        }
+        /** The colours of its patch [k], pixel by pixel. */
+        fun colours(k: Int): IntArray = own?.get(k) ?: patches[k].let { p -> IntArray(p.size) { f.argb[p[it]] } }
+        /** Whether patch [p], in the colours [col], lies on letters of its frame ([on]), seen now in the colours [now]. */
+        fun explains(p: IntArray, col: IntArray, now: IntArray): Boolean = bits?.let { on(p, col, it, now) } ?: on(p, col, f, now)
         val ink = patches.sumOf { it.size }
         val box: IntArray = boxOf(patches)
         val bands: List<IntArray> // y0, y1, ink, patches: its lines of text
@@ -181,7 +217,7 @@ class LetterTrack(
             bands = b
         }
         /** Ink of its letters that [o] still shows in place and in the colour [ref] showed them, per band, then in all. */
-        fun keptIn(o: Frame, ref: Frame = f): IntArray {
+        fun keptIn(o: Frame, ref: Frame): IntArray {
             val per = IntArray(bands.size + 1)
             for (p in patches) {
                 if (!on(p, ref.argb, o)) continue
@@ -192,9 +228,14 @@ class LetterTrack(
             }
             return per
         }
-        fun kept(o: Frame, ref: Frame = f): List<IntArray> = patches.filter { on(it, ref.argb, o) }
-        fun keptInk(o: Frame, ref: Frame = f): Int = patches.sumOf { if (on(it, ref.argb, o)) it.size else 0 }
-        fun only(ps: List<IntArray>) = Group(f, ps)
+        fun kept(o: Frame, ref: Frame): List<IntArray> = patches.filter { on(it, ref.argb, o) }
+        /** Some of its patches. */
+        fun only(ps: List<IntArray>): Group {
+            val g = Group(f, ps); val c = own ?: return g
+            val at = java.util.IdentityHashMap<IntArray, IntArray>(patches.size * 2); for ((k, p) in patches.withIndex()) at[p] = c[k]
+            g.own = ps.map { at[it]!! }; g.bits = bits
+            return g
+        }
     }
 
     private inner class Track(var anchor: Group, val startUs: Long, var last: Frame) {
@@ -626,7 +667,7 @@ class LetterTrack(
      * beforehand by the very same code ([prepare]) on the scanner's workers, all at once, instead of here, in
      * order, on one thread. The lines come out the same either way.
      */
-    class Prep(val lum: ByteArray, val comps: List<IntArray>?, val traits: List<IntArray>? = null)
+    class Prep(val lum: ByteArray, val comps: List<IntArray>?, val traits: List<IntArray>? = null, internal val bits: LongArray? = null)
 
     /**
      * One frame: [mask] from [ClassicViews.letters] (null when it found none); [prep]: [prepare] of the same
@@ -647,7 +688,7 @@ class LetterTrack(
         }
         lumUs.addLast(us); lumRing.addLast(lum)
         var score = 0; var scoreAll = 0
-        val f = if (mask != null) Frame(us, argb, mask) else null
+        val f = if (mask != null) Frame(us, argb, mask, prep?.bits) else null
         traitsNow.clear()
         val places = if (mask != null) {
             val all = prep?.comps ?: components(mask)
@@ -675,17 +716,17 @@ class LetterTrack(
             var stays = f != null && keptAll * 10 >= a.ink * KEEP10 && !lineGone
             // the letters of this frame in its place, and those of them it does not explain
             val mine = placesUnder(a, places)
-            val extra = if (f != null) mine.sumOf { k -> places[k].sumOf { p -> if (on(p, f.argb, a.f, t.last.argb)) 0 else p.size } } else 0
+            val extra = if (f != null) mine.sumOf { k -> places[k].sumOf { p -> if (a.explains(p, f.argb, t.last.argb)) 0 else p.size } } else 0
             // new letters where its letters are, in any place: a line in place of it, not the scene leaving it
             val fresh = if (f == null || stays) 0 else places.indices.sumOf { k ->
                 val b = placeBox[k]
                 if (b[2] < a.box[0] || b[0] > a.box[2] || b[3] < a.box[1] || b[1] > a.box[3]) 0
-                else places[k].sumOf { p -> if (on(p, f.argb, a.f, t.last.argb)) 0 else p.size }
+                else places[k].sumOf { p -> if (a.explains(p, f.argb, t.last.argb)) 0 else p.size }
             }
             // what stays must still be a line of letters, and a good part of it: a desk's leg left alone when
             // «اعتقد أنها تعطينا نظرة الموت» went was taken for the line for three more seconds
             if (!stays && !lineGone && f != null && keptAll >= maxOf(minInk, a.ink / 4) && maxOf(extra, fresh) * 4 <= keptAll &&
-                groupsOf(a.kept(f, t.last), a.f.argb).sumOf { g -> g.patches.sumOf { it.size } } * 2 >= keptAll) {
+                groupsOf(a.kept(f, t.last), a.argb()).sumOf { g -> g.patches.sumOf { it.size } } * 2 >= keptAll) {
                 // part of what it took for letters left with the scene and nothing new came: the letters that
                 // stayed are the line
                 t.anchor = a.only(a.kept(f, t.last)); stays = true
@@ -713,7 +754,7 @@ class LetterTrack(
             } else {
                 if (t.lost == 0) t.lostAt = us
                 t.lost++
-                if (t.lost >= endN) { tracks.remove(t); t.endUs = t.lostAt; held.add(t); learn(t); debug?.invoke("$us end ${t.startUs} at ${t.lostAt} kept $keptAll of ${a.ink} lineGone $lineGone extra $extra") }
+                if (t.lost >= endN) { tracks.remove(t); t.endUs = t.lostAt; held.add(t); learn(t); t.last = t.last.bare(); debug?.invoke("$us end ${t.startUs} at ${t.lostAt} kept $keptAll of ${a.ink} lineGone $lineGone extra $extra") }
             }
         }
         // 2) letters no open line holds: lines that may begin. A waiting line goes on while most of the letters
@@ -758,6 +799,7 @@ class LetterTrack(
             cands = next
         } else cands = ArrayList()
         if (looksOn && pushes % standing.every == 0L) findStanding(places, us)
+        if (large) f?.over()
         pending.addLast(Rec(us, argb, score, scoreAll))
         while (pending.size > lagN) settle(pending.removeFirst(), false)
         held.removeAll { us - it.endUs > bridgeUs }
@@ -789,6 +831,7 @@ class LetterTrack(
     private fun cleared(us: Long) {
         for (t in ArrayList(tracks)) if (standing.covers(t.letters) >= COVERED) {
             tracks.remove(t); if (t.lost > 0) t.endUs = t.lostAt
+            t.last = t.last.bare()
             t.state = STANDS; t.shown = false
             debug?.invoke("$us stands as ${t.startUs} box ${bx(t.box)}")
         }
@@ -980,7 +1023,8 @@ class LetterTrack(
             val before = waiting.lastOrNull()
             share(before, c)
             if (before != null && before.blend !== c.blend) before.blend?.seal()
-            if (large && before != null && before.shot !== c.shot) before.shot.putAway()
+            // (all that wait but this one: two in a row may have had one picture till now)
+            if (large) for (s in waiting) { if (s.shot !== c.shot) s.shot.putAway(); if (s.blend !== c.blend) s.blend?.seal() }
             waiting.addLast(c); cur = null
         }
         if (r == null) { judgeWaiting(true); flushOut(true); return }
@@ -1254,6 +1298,7 @@ class LetterTrack(
                 // one that began less than a line's confirmation before it was the same letters read another way
                 // (the place they were in changed while both waited): no line of its own
                 if (start - t.startUs >= confirmN * frameUs - frameUs / 2) { t.endUs = start; held.add(t); learn(t) }
+                t.last = t.last.bare()
                 debug?.invoke("${now.us} closed ${t.startUs} by new ${start} under $under of ${t.anchor.ink}")
             }
         }
@@ -1266,7 +1311,7 @@ class LetterTrack(
         if (looksOn) {
             val mate = tracks.firstOrNull { o -> o.born != 0L && start - o.startUs in 0..JOIN_US && o.kind != 1 && oneLine(o, anchor, now) }
             if (mate != null) {
-                mate.anchor = Group(now, mate.anchor.kept(now, mate.last) + anchor.patches); mate.last = now; mate.endUs = now.us; mate.lost = 0
+                mate.anchor = Group(now, mate.anchor.kept(now, mate.last) + anchor.patches).keepLetters(); mate.last = now; mate.endUs = now.us; mate.lost = 0
                 mate.box = mate.anchor.box; mate.ink = mate.anchor.ink; mate.tall = tallOf(mate.anchor); mate.rowBox = rowOf(mate.anchor)
                 mate.traits = mate.anchor.patches.map { traitsOf(it, now.argb, w) }; mate.lookAt = -1; ownLook(mate)
                 if (!mate.faded) { mate.off = offAxis(mate.box, mate.tall) && offAxis(mate.rowBox, mate.tall); mate.fade = mate.inner || mate.off; mate.shown = !mate.off || textSized(mate.tall) || mate.own }
@@ -1290,7 +1335,7 @@ class LetterTrack(
         if (kind == 1) {
             val again = held.lastOrNull { o -> subtitleLike(o) && start - o.endUs <= bridgeUs && samePlace(o.anchor, anchor) && stayed(o) }
             if (again != null) {
-                held.remove(again); again.anchor = anchor; again.box = anchor.box; again.ink = anchor.ink; again.lost = 0; again.endUs = now.us; again.last = now; again.born = pushes
+                held.remove(again); again.anchor = anchor.keepLetters(); again.box = anchor.box; again.ink = anchor.ink; again.lost = 0; again.endUs = now.us; again.last = now; again.born = pushes
                 tracks.add(again)
                 debug?.invoke("${now.us} again ${again.startUs} as $start ink ${anchor.ink} box ${bx(anchor.box)}")
                 return
@@ -1318,6 +1363,7 @@ class LetterTrack(
         if (!t.fade && t.shown) t.row = lineOf(t)
         debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} off ${t.off}${if (t.shown) "" else "H"} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
         tracks.add(t); known.add(t)
+        anchor.keepLetters()
     }
 
     /** Whether [a], just begun, and line [o] are one place of text of one colour (and one look, once looks are known). */
@@ -1388,7 +1434,8 @@ class LetterTrack(
             intArrayOf(t.box[0], t.box[1], t.box[2], t.box[3], t.th, t.r, t.g, t.b) }).also { nowBoxes = it }
         val tall = tallOf(g)
         var cr = 0L; var cg = 0L; var cb = 0L; var cn = 0
-        for (p in g.patches) for (i in p) { val c = g.f.argb[i]; cr += (c shr 16) and 255; cg += (c shr 8) and 255; cb += c and 255; cn++ }
+        val px = g.argb()
+        for (p in g.patches) for (i in p) { val c = px[i]; cr += (c shr 16) and 255; cg += (c shr 8) and 255; cb += c and 255; cn++ }
         cn = maxOf(1, cn)
         for (o in boxes) {
             val rows = minOf(b[3], o[3]) - maxOf(b[1], o[1]) + 1
@@ -1460,7 +1507,8 @@ class LetterTrack(
 
     private fun colourOf(g: Group): IntArray {
         var r = 0L; var gg = 0L; var b = 0L; var n = 0
-        for (p in g.patches) for (i in p) { val c = g.f.argb[i]; r += (c shr 16) and 255; gg += (c shr 8) and 255; b += c and 255; n++ }
+        val px = g.argb()
+        for (p in g.patches) for (i in p) { val c = px[i]; r += (c shr 16) and 255; gg += (c shr 8) and 255; b += c and 255; n++ }
         n = maxOf(1, n)
         return intArrayOf((r / n).toInt(), (gg / n).toInt(), (b / n).toInt())
     }
@@ -1655,6 +1703,24 @@ class LetterTrack(
         return best * 10 >= p.size * 8
     }
 
+    /** ...of a frame of which where its letters were is kept ([bits], [Frame.bits]), in the colours [now]. */
+    private fun on(p: IntArray, col: IntArray, bits: LongArray, now: IntArray): Boolean {
+        var best = 0
+        for (dy in -1..1) for (dx in -1..1) {
+            var hit = 0
+            for (i in p) {
+                val x = i % w + dx; val y = i / w + dy
+                if (x < 0 || x >= w || y < 0 || y >= h) continue
+                val j = y * w + x
+                if ((bits[j shr 6] ushr (j and 63)) and 1L != 0L && same(col[i], now[j])) hit++
+            }
+            if (hit > best) best = hit
+        }
+        return best * 10 >= p.size * 8
+    }
+    /** Room for the colours of a line's letters, put in their places ([Group.argb]). */
+    private val paint by lazy { IntArray(w * h) }
+
     /** Whether half of [p]'s pixels or more lie on (±1 px) the pixels marked in [scratch]. */
     private fun covered(p: IntArray): Boolean {
         var on = 0
@@ -1726,17 +1792,20 @@ class LetterTrack(
 
     /** Ink of [a]'s letters that lie on [b]'s own letters (±1 px) in [b]'s colour — not on other letters of its frame. */
     private fun onGroup(a: Group, b: Group): Int {
+        // (far from one another: nothing of the one lies on the other)
+        if (a.patches.isEmpty() || b.patches.isEmpty() || a.box[0] > b.box[2] + 1 || b.box[0] > a.box[2] + 1 || a.box[1] > b.box[3] + 1 || b.box[1] > a.box[3] + 1) return 0
+        val theirs = b.argb()
         for (p in b.patches) for (i in p) scratch[i] = true
         var ink = 0
-        for (p in a.patches) {
-            var best = 0
+        for ((k, p) in a.patches.withIndex()) {
+            var best = 0; val mine = a.colours(k)
             for (dy in -1..1) for (dx in -1..1) {
                 var hit = 0
-                for (i in p) {
-                    val x = i % w + dx; val y = i / w + dy
+                for (q in p.indices) {
+                    val i = p[q]; val x = i % w + dx; val y = i / w + dy
                     if (x < 0 || x >= w || y < 0 || y >= h) continue
                     val j = y * w + x
-                    if (scratch[j] && same(a.f.argb[i], b.f.argb[j])) hit++
+                    if (scratch[j] && same(mine[q], theirs[j])) hit++
                 }
                 if (hit > best) best = hit
             }
@@ -1868,7 +1937,12 @@ class LetterTrack(
     companion object {
         /** 3.0.34: [push]'s own work on one frame alone, for the workers (see [Prep]). */
         fun prepare(argb: IntArray, mask: IntArray?, w: Int, h: Int): Prep =
-            mask?.let { components(it, w, h) }.let { c -> Prep(lumOf(argb, w, h, ByteArray(w * h)), c, c?.map { traitsOf(it, argb, w) }) }
+            mask?.let { components(it, w, h) }.let { c -> Prep(lumOf(argb, w, h, ByteArray(w * h)), c, c?.map { traitsOf(it, argb, w) }, if (mask != null && isLarge(w, h)) bitsOf(mask) else null) }
+
+        /** 3.0.61: where a frame has letters, a bit a pixel. */
+        private fun bitsOf(m: IntArray): LongArray { val b = LongArray((m.size + 63) shr 6); for (i in m.indices) if (m[i] != -1) b[i shr 6] = b[i shr 6] or (1L shl (i and 63)); return b }
+        /** An area so large that its pictures are put away while they wait ([Packed]), and its frames let go early. */
+        private fun isLarge(w: Int, h: Int) = w.toLong() * h * WAIT_MAX > WAIT_PIXELS
 
         // what [traitsOf] tells of a patch
         private const val T_STD = 3; private const val T_PEN = 4; private const val T_INK = 5

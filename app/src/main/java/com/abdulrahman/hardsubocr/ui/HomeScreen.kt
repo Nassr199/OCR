@@ -83,6 +83,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.clickable
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
 import com.abdulrahman.hardsubocr.data.Wanted
@@ -785,7 +786,9 @@ private fun SourceCard(
                     Segmented(listOf(Wanted.DIALOGUE to "الحوار", Wanted.TEXTS to "نصوص الشاشة", Wanted.BOTH to "كلاهما"), vm.wanted, enabled) { vm.chooseWanted(it) }
                     Hint(
                         when (vm.wanted) {
-                            Wanted.DIALOGUE -> "أسطر المنطقة الأساسية، ومعها الأسطر العليا إذا أضفت منطقة في أعلى الصورة. كل سطر من أول إطار ظهر فيه إلى آخر إطار، بلا أسماء الشارة الأجنبية ولا الشعارات."
+                            // (the lines of the top are dialogue too: there once a region is set for them)
+                            Wanted.DIALOGUE -> (if (rs.map { it.span() }.let { q -> q.indices.any { n -> n > 0 && Regions.atTop(q, n) } }) "أسطر المنطقة الأساسية، ومعها الأسطر العليا من المنطقة التي أضفتها في أعلى الصورة."
+                                else "أسطر المنطقة الأساسية، ومعها الأسطر العليا إذا أضفت منطقة في أعلى الصورة.") + " كل سطر من أول إطار ظهر فيه إلى آخر إطار، بلا أسماء الشارة الأجنبية ولا الشعارات."
                             Wanted.TEXTS -> "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها فقط، من الصورة كلها أينما ظهرت. أسطر الحوار، السفلى والعليا، لا تدخل فيها."
                             Wanted.BOTH -> "الحوار بأسطره السفلى والعليا من مناطقه، والعناوين واللوحات من الصورة كلها. كل منهما مستقل بتوقيته ومجلد صوره."
                         },
