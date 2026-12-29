@@ -1354,6 +1354,7 @@ class ScreenShots {
                         // (the settings of the test before it stay: its regions go)
                         while (vm.regions.size > 1) vm.removeRegion(1)
                         vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
+                        vm.chooseDarkLines(false); vm.chooseScreenTexts(false)
                         act(vm)
                     }
                     RoiScreen(vm, onBack = {})
@@ -1391,6 +1392,9 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11_region() = roiShot("phone_11_region")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
+    // 3.0.60: what is looked for beside the light lines
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11h_region_wanted() = roiShot("phone_11h_region_wanted", scrollTo = "ما يراه المحرك") { it.chooseDarkLines(true); it.chooseScreenTexts(true) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6d_region_wanted() = roiShot("land_6d_region_wanted", scrollTo = "ما يُستخرج أيضًا") { it.chooseScreenTexts(true) }
 
     /** 3.0.55: the time strip held open: a few seconds, a mark for every frame, the frame under the playhead over the picture. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11f_region_time_open() = roiShot("phone_11f_region_time_open", held = 0.2f)

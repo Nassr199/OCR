@@ -841,10 +841,10 @@ private fun AtTopRow(vm: MainViewModel, title: String) = SwitchRow(
 @Composable
 private fun WantedCard(vm: MainViewModel) {
     val arabic = vm.subLang == com.abdulrahman.hardsubocr.core.SubLang.ARABIC
-    SectionCard("ما يُستخرج أيضًا", "", icon = AppIcons.Tune) {
+    SectionCard("ما يُستخرج أيضًا", "", subtitle = "مع الترجمة الفاتحة، ويزيد كل خيار وقت التحليل", icon = AppIcons.Tune) {
         SwitchRow(
             "نص داكن على خلفية فاتحة",
-            "للترجمة السوداء أو الداكنة. يتابعها المحرك نفسه بالدقة نفسها، مع الأسطر الفاتحة وفي كل المناطق، ويطول التحليل قليلًا.",
+            "للترجمة السوداء أو الداكنة. يتابعها المحرك نفسه بالدقة نفسها، مع الأسطر الفاتحة وفي كل المناطق.",
             vm.darkLines
         ) { vm.chooseDarkLines(it) }
         SwitchRow(
