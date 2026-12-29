@@ -274,25 +274,27 @@ internal fun Modifier.rowGoes(to: Any?): Modifier {
     }
 }
 
-/** And its words, [sp] large; [wide]: how much of their place they take, in the middle of it (0: they begin where it does). */
+/** And its words, [sp] large; [wide]: how much of their place they take, in the middle of it (0: they begin where it does); [scale]: how much of that size they were given. */
 @Composable
-internal fun Modifier.rowSays(to: Any?, sp: Float, wide: Float = 0f): Modifier {
+internal fun Modifier.rowSays(to: Any?, sp: Float, wide: Float = 0f, scale: () -> Float = ONE): Modifier {
     val pg = LocalPanelPage.current
     if (pg == null || to == null) return this
-    return onPlaced { pg.wordsAt(to, it, sp, wide) }.graphicsLayer {
+    return onPlaced { pg.wordsAt(to, it, sp * scale(), wide * scale()) }.graphicsLayer {
         val u = pg.under
         val next = pg.next
         if (u <= 0f || next?.tool != to) return@graphicsLayer
         val row = next.from ?: return@graphicsLayer
         val d = next.head().words - row.words
         translationX = d.x * u; translationY = (d.y - pg.lift(row)) * u
-        val k = lerpF(1f, 16f / sp, u)
+        val k = lerpF(1f, 16f / (sp * scale()), u)
         // (from where the words begin)
-        val begins = if (wide <= 0f) (if (pg.rtl) 1f else 0f) else 0.5f + (if (pg.rtl) wide else -wide) / 2f / size.width.coerceAtLeast(1f)
+        val begins = if (wide <= 0f) (if (pg.rtl) 1f else 0f) else 0.5f + (if (pg.rtl) wide else -wide) * scale() / 2f / size.width.coerceAtLeast(1f)
         transformOrigin = TransformOrigin(begins, 0.5f)
         scaleX = k; scaleY = k
     }
 }
+
+private val ONE = { 1f }
 
 /** What a tool's heading is made of, out of the row it was: its [icon], or its words. */
 @Composable
@@ -370,7 +372,7 @@ internal fun QuickTool(t: EditorTool, names: LabelSet, compact: Boolean, modifie
         Icon(t.icon, null, Modifier.rowIcon(row).rowGoes(t.panel).size(22.dp), tint = ink)
         Spacer(Modifier.height(5.dp))
         val wide = if (t.panel == null) 0f else remember(names, t.title) { names.wide(t.title) }
-        Label(t.title, Modifier.rowWords(row).rowSays(t.panel, 12f, wide), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
+        Label(t.title, Modifier.rowWords(row).rowSays(t.panel, 12f, wide) { names.scale }, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, among = names)
     }
 }
 

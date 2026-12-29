@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -345,7 +348,7 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
         val names = rememberLabels(TOOLS.flatMap { r -> r.map { it.second } }, 12.sp, FontWeight.Medium)
         for ((k, row) in TOOLS.withIndex()) {
             if (k > 0) Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((icon, name, what) in row) when (what) {
                     is AssProp -> TagTool(icon, name, names, on = hands.over(what).let { it != null && it != 0.0 }, high = each) { hands.flag(what) }
                     is TagPage -> TagTool(icon, name, names, on = null, marked = what in panel.marks, to = what, high = each) { onGo(what) }
@@ -386,7 +389,8 @@ internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, 
             .then(if (on == null) Modifier else Modifier.semantics { toggleableState = if (on) ToggleableState.On else ToggleableState.Off })
             .alpha(if (enabled) 1f else 0.38f)
             .heightIn(min = high)
-            .padding(horizontal = 4.dp, vertical = air),
+            .fillMaxHeight()
+            .padding(horizontal = 3.dp, vertical = air),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -395,7 +399,8 @@ internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, 
         }
         Spacer(Modifier.height(if (high < 54.dp) 2.dp else 5.dp))
         val wide = if (to == null) 0f else remember(names, name) { names.wide(name) }
-        Label(name, Modifier.rowSays(to, 12f, wide), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, lines = 2, among = names)
+        // (one line each, all of one size; two only where the phone's text is set large)
+        Label(name, Modifier.rowSays(to, 12f, wide) { names.scale }, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, lines = if (LocalDensity.current.fontScale > 1.16f) 2 else 1, among = names)
     }
 }
 
