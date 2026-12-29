@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -1255,6 +1256,37 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_175_style_more() = assShot("phone_175_style_more", select = null) { stylesOpen("لافتة", "متنوع") }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_176_style_preview() = assShot("phone_176_style_preview", select = null) { stylesOpen("Default", "المعاينة") }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_177_style_menu() = assShot("phone_177_style_menu", select = null) { stylesOpen(); rule.onNodeWithContentDescription("خيارات النمط لافتة").performClick(); waits(1_200) }
+    /**
+     * 3.0.60: the film is played and stopped on a frame whose lines were drawn ahead of it, and something is done to one of them: it is
+     * seen as it is done. (Until 3.0.59 only once the film went on: what was drawn ahead was shown without a look at what came after it.)
+     */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xhdpi") fun a_change_is_seen_on_a_film_that_stands() {
+        org.junit.Assume.assumeTrue(com.abdulrahman.hardsubocr.core.AssDraw.usable)
+        val fonts = com.abdulrahman.hardsubocr.data.FontShelf(rule.activity)
+        val time = androidx.compose.runtime.mutableLongStateOf(1_000L); var drawn = 0; var s: AssScreen? = null
+        rule.setContent {
+            val screen = rememberAssScreen(fonts)
+            if (screen != null) { s = screen; androidx.compose.foundation.layout.Box(Modifier.size(320.dp, 180.dp)) { AssLines(screen, Modifier.matchParentSize()) { drawn++; time.longValue } } }
+        }
+        fun rest() = repeat(24) { Thread.sleep(15); org.robolectric.shadows.ShadowLooper.idleMainLooper(); rule.waitForIdle() }
+        fun script(text: String) = rule.runOnUiThread {
+            val head = com.abdulrahman.hardsubocr.core.AssHead.fresh("x", 640, 360, com.abdulrahman.hardsubocr.core.AssStyle(size = 70.0)).toString()
+            s!!.script(null) { "$head\nDialogue: 0,0:00:00.00,0:00:05.00,Default,,0,0,0,,$text\n" }
+        }
+        rest(); val view = rule.activity.window.decorView
+        rule.runOnUiThread { s!!.film(640, 360); s!!.goesOn(true, 42) }
+        script("سطر من الترجمة"); rest(); hardwareShot(view); rest()
+        // as it plays: each frame's lines are there before it is
+        for (t in listOf(1_042L, 1_084L, 1_126L)) { rule.runOnUiThread { time.longValue = t }; rule.waitForIdle(); hardwareShot(view); rest() }
+        rule.runOnUiThread { s!!.goesOn(false, 42) }
+        val stood = hardwareShot(view); rest(); hardwareShot(view); val n = drawn
+        hardwareShot(view); org.junit.Assert.assertEquals("nothing is drawn anew by itself", n, drawn)
+        script("{\\i1\\b0}سطر من الترجمة"); rest()
+        val now = hardwareShot(view)
+        org.junit.Assert.assertTrue("drawn anew", drawn > n)
+        org.junit.Assert.assertFalse("and other than it stood", stood.sameAs(now))
+    }
+
     // 3.0.60: a line put to the top; the fonts beside the picture they are seen on; the tags over a film with lines marked
     private fun cell(n: Int) = rule.onNodeWithContentDescription(AssWords.ALIGN[n - 1]).performClick()
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_202_style_top() = assShot("phone_202_style_top", select = null) { stylesOpen("أغنية", "المحاذاة"); cell(8); waits(500) }
