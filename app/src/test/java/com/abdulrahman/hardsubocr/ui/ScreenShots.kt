@@ -1388,7 +1388,7 @@ class ScreenShots {
                         // (the settings of the test before it stay: its regions go)
                         while (vm.regions.size > 1) vm.removeRegion(1)
                         vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
-                        vm.chooseDarkLines(false); vm.chooseScreenTexts(false)
+                        vm.chooseDarkLines(false); vm.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
                         act(vm)
                     }
                     RoiScreen(vm, onBack = {})
@@ -1429,8 +1429,8 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
     // 3.0.60: what is looked for beside the light lines
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11h_region_wanted() = roiShot("phone_11h_region_wanted", scrollTo = "ما يراه المحرك") { it.chooseDarkLines(true); it.chooseScreenTexts(true) }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6d_region_wanted() = roiShot("land_6d_region_wanted", scrollTo = "ما يُستخرج أيضًا") { it.chooseScreenTexts(true) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11h_region_wanted() = roiShot("phone_11h_region_wanted", scrollTo = "ما يراه المحرك") { it.chooseDarkLines(true); it.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.BOTH) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6d_region_wanted() = roiShot("land_6d_region_wanted", scrollTo = "أسطر الحوار") { it.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.BOTH) }
 
     /** 3.0.55: the time strip held open: a few seconds, a mark for every frame, the frame under the playhead over the picture. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11f_region_time_open() = roiShot("phone_11f_region_time_open", held = 0.2f)
@@ -1456,14 +1456,14 @@ class ScreenShots {
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6b_regions() =
         roiShot("land_6b_regions", second = true) { it.addRegion() }
 
-    /** 3.0.51: two lines of one moment on the editor's video, each at its place. */
+    /** 3.0.51: two lines of one moment on the editor's video, each at its place; 3.0.61: and a text of the picture itself in the middle. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11e_two_lines_on_video() {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color(0xFF37474F))) {
-                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟")
+                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟", middle = "{\\an5}الحلقة التاسعة")
                     }
                 }
             }
@@ -1507,6 +1507,25 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(1_000)
         }
     }
+    /** 3.0.61: what is taken from the film: its dialogue, the texts of the picture itself, or both; and those texts' own mark. */
+    private fun wantedShot(name: String, wanted: com.abdulrahman.hardsubocr.data.Wanted, to: String = "المطلوب استخراجه", light: Boolean = false) = shot(
+        name, Tab.EXTRACT, look = (if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK) to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE,
+        setup = { vm ->
+            vm.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.VIDEO); vm.chooseVideoMode(com.abdulrahman.hardsubocr.data.VideoMode.FRAMES_AND_TEXT)
+            vm.showFilmForTest("الحلقة 9.avi", com.abdulrahman.hardsubocr.video.VideoInfo(1_437_000_000L, 704, 528, 0, 29.97f, "ffmpeg/mpeg4"))
+            while (vm.regions.size > 1) vm.removeRegion(1); vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true); vm.chooseWanted(wanted); vm.chooseTextsInMiddle(true)
+        }
+    ) {
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(to)); rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText(to).performScrollTo(); rule.mainClock.advanceTimeBy(1_000)
+        rule.onAllNodes(hasScrollToNodeAction()).onFirst().performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 900f) }; rule.mainClock.advanceTimeBy(1_000)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12b_wanted_dialogue() = wantedShot("phone_12b_wanted_dialogue", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12c_wanted_texts() = wantedShot("phone_12c_wanted_texts", com.abdulrahman.hardsubocr.data.Wanted.TEXTS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_12d_wanted_both() = wantedShot("phone_12d_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH, light = true)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_12c_wanted_both() = wantedShot("land_12c_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12c_wanted_both() = wantedShot("tablet_12c_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH)
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_2_running() = shot("phone_2_running", Tab.PROCESS, running)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_3_done() = shot("phone_3_done", Tab.PROCESS, done)
     // ------------------------------------------------------------------ 3.0.56: the log in a panel of its own

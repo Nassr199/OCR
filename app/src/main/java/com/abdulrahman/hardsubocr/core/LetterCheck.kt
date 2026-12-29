@@ -73,6 +73,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
         /** How many foreign letters the reader sees on the line's rows, those rows aside that have nothing else. */
         val foreign: Int by lazy { heard.firstOrNull()?.let { t -> lettersOf(t).count { it == latin } } ?: 0 }
 
+        /** 3.0.61: how many foreign letters it sees on the rows that are nothing but foreign ones: a credit's, a site's name. */
+        val strange: Int get() = looks[0].strange
+
         /** The same without the word of the rows that have foreign letters on them: any letters of the text may stand there. */
         fun butForeign(): Speech { val o = looks[0].foreign(); return Speech(looks.map { it.but(o) }, learned.map { it.but(o) }) }
 
@@ -164,6 +167,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
 
         /** A row of foreign letters — the credits a subtitle lies over — is no part of the subtitle: three or more, and twice as many as all others. */
         private fun foreign(shown: String): Boolean { val y = lettersOf(shown); val n = y.count { it == latin }; return n >= 3 && n >= 2 * (y.size - n) }
+
+        /** The foreign letters of the rows left out for them ([foreign]). */
+        val strange: Int by lazy { var from = 0; rows.sumOf { n -> greedy(from, n).let { t -> from += n; if (foreign(t)) lettersOf(t).count { it == latin } else 0 } } }
 
         /** Whether every row is the subtitle's own: such a line can teach. */
         val pure: Boolean by lazy { var from = 0; rows.all { n -> greedy(from, n).let { from += n; ArabicText.hasArabic(it) && !foreign(it) } } }

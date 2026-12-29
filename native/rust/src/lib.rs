@@ -37,12 +37,14 @@ impl Engine {
     }
 
     /// The picture into `argb` (ow × oh) and true when it has letters (then [Engine::mask_into] gives them).
-    pub fn run(&mut self, y: &[u8], u: &[u8], v: &[u8], w: usize, h: usize, step: usize, argb: &mut [i32]) -> bool {
+    /// `side`: the shorter side of the picture the area is of, in pixels of `argb`; 0: not known.
+    #[allow(clippy::too_many_arguments)]
+    pub fn run(&mut self, y: &[u8], u: &[u8], v: &[u8], w: usize, h: usize, step: usize, side: usize, argb: &mut [i32]) -> bool {
         let (ow, oh) = yuv::out_size(w, h, step);
         // fully written by argb_lum below before anything reads it
         self.lum.resize(ow * oh, 0);
         yuv::argb_lum(y, u, v, w, h, step, argb, &mut self.lum);
-        self.letters.find(&self.lum, ow, oh)
+        self.letters.find(&self.lum, ow, oh, side)
     }
 
     pub fn mask_into(&mut self, out: &mut [i32]) -> bool {

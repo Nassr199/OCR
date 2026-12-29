@@ -270,8 +270,8 @@ object SubEdit {
         else if (arabic && text.count { Rtl.isRtlLetter(it) } < 2) f.add(Flag.NOT_ARABIC)
         if (e.endMs - e.startMs < 334) f.add(Flag.SHORT)
         // with the line before it at the same place (3.0.51: one at the top of the picture and one at its bottom show together)
-        val top = Regions.isTop(e.text)
-        val before = (i - 1 downTo maxOf(0, i - 4)).firstOrNull { Regions.isTop(list[it].text) == top }
+        val place = Regions.placeOf(e.text)
+        val before = (i - 1 downTo maxOf(0, i - 4)).firstOrNull { Regions.placeOf(list[it].text) == place }
         if (before != null && e.startMs < list[before].endMs) f.add(Flag.OVERLAP)
         if (text.lines().count { it.isNotBlank() } > 2) f.add(Flag.LONG)
         return f

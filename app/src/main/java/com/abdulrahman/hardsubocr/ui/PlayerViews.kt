@@ -270,6 +270,8 @@ class SubtitleLook(private val s: Settings) {
 @Composable
 fun BoxScope.SubtitleLayer(
     text: String?, look: SubtitleLook, editable: Boolean, ghost: String?, onTap: () -> Unit, rtl: Boolean = false, top: String? = null,
+    /** 3.0.61: the lines written for the middle of the picture ({\an5}): the texts of the picture itself. */
+    middle: String? = null,
     hand: TimeHand? = null, sides: ((Int) -> Unit)? = null, covered: (Float) -> Float = { 0f },
     /** 3.0.59: the lines here are the app's own to place and size; not those of a script, which says that itself. */
     own: Boolean = true
@@ -391,6 +393,10 @@ fun BoxScope.SubtitleLayer(
                 val py = ((1f - look.y).coerceIn(0.02f, 0.12f) * hPx).coerceAtMost((hPx - p.height).coerceAtLeast(0f))
                 p.place(px.roundToInt(), py.roundToInt())
             }
+        }
+        if (!middle.isNullOrBlank()) Layout(content = { Box { letters(middle) } }, modifier = Modifier.matchParentSize()) { measurables, cons ->
+            val p = measurables.first().measure(Constraints(maxWidth = (wPx * 0.94f).roundToInt().coerceAtLeast(1)))
+            layout(cons.maxWidth, cons.maxHeight) { p.place(((wPx - p.width) / 2f).roundToInt(), ((hPx - p.height) / 2f).coerceAtLeast(0f).roundToInt()) }
         }
         if (shown != null) {
             val ghostly = text.isNullOrBlank()

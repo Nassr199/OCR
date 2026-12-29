@@ -32,11 +32,11 @@ object Extractions {
 
     /** How a film is known ([Extraction.film]): asks its provider for its size. */
     fun film(context: Context, uri: android.net.Uri, name: String, durationUs: Long) = Extraction.film(name, Saf.size(context, uri), durationUs / 1000)
-    fun recipe(regions: List<RoiRect>, dark: Boolean, texts: Boolean, lang: com.abdulrahman.hardsubocr.core.SubLang) = Extraction.recipe(regions.map { r -> r.normalized().let { floatArrayOf(it.left, it.top, it.right, it.bottom) } }, dark, texts, lang)
+    fun recipe(regions: List<RoiRect>, dark: Boolean, wanted: Wanted, lang: com.abdulrahman.hardsubocr.core.SubLang) = Extraction.recipe(regions.map { r -> r.normalized().let { floatArrayOf(it.left, it.top, it.right, it.bottom) } }, dark, wanted.dialogue, wanted.texts, lang)
 
     /** The newest extraction of [film] by [recipe] whose pictures are still there. Asks the folders: not on the main thread. */
     fun ready(context: Context, film: String, recipe: String): Extraction? =
-        all(context).firstOrNull { e -> e.film == film && e.recipe == recipe && e.lines > 0 && FolderRef.parse(e.pictures)?.let { Saf.exists(context, it) } == true }
+        all(context).firstOrNull { e -> e.film == film && e.recipe == recipe && e.lines + e.textCount > 0 && FolderRef.parse(e.pictures ?: e.texts)?.let { Saf.exists(context, it) } == true }
 
     /** The pictures there are to read in a folder: its [lines]', the [texts] of the picture beside them, and the extraction's own folder ([home]), whose files are called [name]. */
     class Inside(val lines: FolderRef?, val texts: FolderRef?, val home: FolderRef?, val name: String?, val known: Extraction?)

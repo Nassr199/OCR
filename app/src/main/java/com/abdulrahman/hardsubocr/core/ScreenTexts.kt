@@ -23,7 +23,10 @@ class ScreenTexts(
     class Text(val cells: List<IntArray>, val box: IntArray, val colour: IntArray, val tall: Int, val dark: Boolean) { val ink = cells.sumOf { it.size } }
 
     /** An area whose lines have an engine of their own (x0, y0, x1, y1), and how they are drawn once it knows ([LetterTrack.drawn]: r, g, b as on the picture, the tallest's height, 1 when dark), or null: a text in it that is drawn so is one of them. */
-    class Area(val box: IntArray, val drawn: () -> List<IntArray>?)
+    class Area(val box: IntArray,
+        /** 3.0.61: the rows its lines end on, the first and the last, where it is higher than they need ([LetterTrack.rows]); null: any. */
+        val rows: () -> IntArray? = { null },
+        val drawn: () -> List<IntArray>?)
 
     /** What a look at a picture found. */
     class Look(val texts: List<Text>)
@@ -38,7 +41,32 @@ class ScreenTexts(
     ) {
         val dark get() = texts[0].dark
         /** Its parts each by itself: a word may stand close to a title of the film's own, in the same colour. */
-        fun apart(): List<Found> = if (texts.size < 2) emptyList() else texts.map { Found(startUs, endUs, beforeUs, lastUs, listOf(it), it.box, shot, shotUs) }
+        fun apart(): List<Found> = if (texts.size < 2) emptyList() else texts.map { of(it) }
+        private fun of(t: Text) = Found(startUs, endUs, beforeUs, lastUs, listOf(t), t.box, shot, shotUs)
+
+        /**
+         * 3.0.61: the lines of a text each by itself: a word may stand right over, or under, another writing's, in the same colour and
+         * among its strokes («يتبع» on the つづく it translates). Its large letters are of one line where they stand on the same rows, two
+         * fifths of the lower one's height at least; a small one, or a dot, is of the line of what is nearest to it. [w]: the look's columns.
+         */
+        fun lines(w: Int): List<Found> {
+            val t = texts.singleOrNull() ?: return emptyList()
+            val b = t.cells.map { p -> intArrayOf(p.minOf { it % w }, p.minOf { it / w }, p.maxOf { it % w }, p.maxOf { it / w }) }
+            fun high(k: Int) = b[k][3] - b[k][1] + 1
+            val big = b.indices.filter { high(it) * 10 >= t.tall * 4 || maxOf(high(it), b[it][2] - b[it][0] + 1) * 10 >= t.tall * 6 }
+            val line = IntArray(b.size) { it }
+            fun root(k: Int): Int { var r = k; while (line[r] != r) r = line[r]; return r }
+            for (i in big) for (j in big) if (i < j && (minOf(b[i][3], b[j][3]) - maxOf(b[i][1], b[j][1]) + 1) * 5 >= minOf(high(i), high(j)) * 2) line[root(i)] = root(j)
+            if (big.map { root(it) }.distinct().size < 2) return emptyList()
+            fun far(i: Int, j: Int): Int { val x = maxOf(b[i][0], b[j][0]) - minOf(b[i][2], b[j][2]); val y = maxOf(b[i][1], b[j][1]) - minOf(b[i][3], b[j][3]); return maxOf(0, x) * maxOf(0, x) + maxOf(0, y) * maxOf(0, y) }
+            // the small ones, the nearest to what has a line already first
+            val on = big.toMutableList(); val rest = b.indices.filter { it !in big }.toMutableList()
+            while (rest.isNotEmpty()) {
+                val (k, to) = rest.map { r -> r to on.minByOrNull { far(r, it) }!! }.minByOrNull { (r, o) -> far(r, o) }!!
+                line[k] = root(to); on.add(k); rest.remove(k)
+            }
+            return b.indices.groupBy { root(it) }.values.map { ks -> of(Text(ks.map { t.cells[it] }, intArrayOf(ks.minOf { b[it][0] }, ks.minOf { b[it][1] }, ks.maxOf { b[it][2] }, ks.maxOf { b[it][3] }), t.colour, ks.maxOf { high(it) }, t.dark)) }
+        }
     }
 
     /** The frames between two looks. */
@@ -52,6 +80,8 @@ class ScreenTexts(
         var fromUs = seenUs; var beforeUs = seenUs
         var lastUs = seenUs; var goneUs = 0L; var lost = 0
         var looks = 1; var shot: Any? = null; var shotUs = 0L; var shotSpread = 0.0
+        /** 3.0.61: the frames before the one it was first seen plainly in, the nearest first: the light of the pixels about it ([about]: x0, y0, x1, y1 among those kept), and their times. */
+        var past: List<ByteArray> = emptyList(); var pastUs = LongArray(0); var about = IntArray(4)
         /** How far each of [at] is from its letters (0: on one), and how far from what is around them their light is. */
         var off = ByteArray(0); var apart = 0.0
         fun mark(l: ByteArray) {
@@ -94,7 +124,67 @@ class ScreenTexts(
         return ready(Long.MAX_VALUE)
     }
 
-    private fun close(t: T) { open.remove(t); if (t.looks >= LOOKS && t.lastUs - t.fromUs >= LEAST_US && t.apart >= APART) done.add(t); debug?.invoke("closed ${t.fromUs} ${t.goneUs} looks ${t.looks} apart ${t.apart.toInt()} box ${t.text.box.joinToString(",")}") }
+    /**
+     * 3.0.61: a text that fades in, or out, is there from the first frame that shows a trace of it to the last: until 3.0.60 it
+     * was from where a sixth of it could be seen, three frames late on the card of an episode's title.
+     */
+    private fun faded(t: T) {
+        if (t.past.size > 4) {
+            val a = t.about; val aw = a[2] - a[0] + 1
+            val on = t.at.indices.filter { k -> val x = t.at[k] % tw; val y = t.at[k] / tw; x in a[0]..a[2] && y in a[1]..a[3] }
+            val e = trace(t.past.map { l -> IntArray(on.size) { k -> val i = t.at[on[k]]; l[(i / tw - a[1]) * aw + i % tw - a[0]].toInt() and 255 } }, IntArray(on.size) { t.ref[on[it]] })
+            if (e > 0) { t.fromUs = t.pastUs[e]; t.beforeUs = if (e + 1 < t.pastUs.size) t.pastUs[e + 1] else t.fromUs }
+        }
+        t.past = emptyList()
+        if (t.lost > 0) {
+            // from the last frame that showed it plainly on
+            val from = ringUs.indexOfFirst { it >= t.lastUs }
+            if (from >= 0 && ringUs.elementAt(from) == t.lastUs) {
+                val e = trace((from until ring.size).map { r -> val l = ring.elementAt(r); IntArray(t.at.size) { l[t.at[it]].toInt() and 255 } }, t.ref)
+                if (e > 0) { t.lastUs = ringUs.elementAt(from + e); t.goneUs = ringUs.elementAt(from + e + 1) }
+            }
+        }
+    }
+
+    /**
+     * How many frames further than the first of [v], which shows the text plainly, a trace of it is seen: each frame's light at the
+     * text's pixels, one after another away from it. Against the last of them, which have nothing of it, what each has more must
+     * be so much of the text's own pattern ([ref]) and nothing else: where the scene moves, or was another, it is not told. None
+     * where the first shows most of the text already: it came at once.
+     */
+    private fun trace(v: List<IntArray>, ref: IntArray): Int {
+        val n = ref.size; if (n < 60) return 0
+        fun flat(d: DoubleArray): DoubleArray { val m = d.average(); for (k in d.indices) d[k] -= m; return d }
+        for (last in v.size downTo 6) {
+            val ground = DoubleArray(n) { k -> (v[last - 1][k] + v[last - 2][k] + v[last - 3][k]) / 3.0 }
+            val r = flat(DoubleArray(n) { ref[it] - ground[it] }); val rr = r.sumOf { it * it }; if (rr < 100.0 * n) continue
+            val share = DoubleArray(last - 3); val like = DoubleArray(last - 3); var still = true
+            for (j in share.indices) {
+                val d = flat(DoubleArray(n) { v[j][it] - ground[it] }); var c = 0.0; var dd = 0.0; for (k in 0 until n) { c += d[k] * r[k]; dd += d[k] * d[k] }
+                share[j] = c / rr; like[j] = if (dd > 0) c / Math.sqrt(dd * rr) else 0.0
+                if (dd - c * c / rr > STILL * STILL * n) { still = false; break }
+            }
+            if (!still) continue
+            if (share[0] > MOST_OF_IT) return 0
+            var e = 0; while (e + 1 < share.size && share[e + 1] >= TRACE && like[e + 1] >= 0.65) e++
+            return e
+        }
+        return 0
+    }
+
+    /** 3.0.61: whether a text is followed that stands where [box] does, or did, at some time from [fromUs] to [toUs]. */
+    fun has(box: IntArray, fromUs: Long, toUs: Long): Boolean {
+        fun on(b: IntArray, a: Long, z: Long) = a < toUs && z > fromUs && within(b, box) || a < toUs && z > fromUs && within(box, b)
+        return open.any { it.looks >= LOOKS && on(it.text.box, it.fromUs, Long.MAX_VALUE) } || gone.any { on(it.second, it.first[0], it.first[1]) }
+    }
+    /** When and where the texts were that are over. */
+    private val gone = ArrayDeque<Pair<LongArray, IntArray>>()
+
+    private fun close(t: T) {
+        open.remove(t); faded(t)
+        if (t.looks >= LOOKS && t.lastUs - t.fromUs >= LEAST_US && t.apart >= APART) { done.add(t); gone.addLast(longArrayOf(t.fromUs, t.goneUs) to t.text.box); while (gone.size > 60) gone.removeFirst() }
+        debug?.invoke("closed ${t.fromUs} ${t.goneUs} looks ${t.looks} apart ${t.apart.toInt()} box ${t.text.box.joinToString(",")}")
+    }
 
     /** Whether the pattern of [t]'s letters and the pixels around them is in the picture [l]. */
     private fun there(t: T, l: ByteArray): Boolean {
@@ -141,7 +231,14 @@ class ScreenTexts(
         var j = ring.size - 2; var first = ring.size - 1
         while (j >= 0 && there(t, ring.elementAt(j))) { first = j; j-- }
         t.fromUs = ringUs.elementAt(first); t.beforeUs = if (first > 0) ringUs.elementAt(first - 1) else t.fromUs
-        if (of != null) { t.looks = of.looks; if (first == 0 && of.fromUs < t.fromUs) { t.fromUs = of.fromUs; t.beforeUs = of.beforeUs } }
+        // what may show a trace of it before that: it may be fading in
+        val m = maxOf(2, x.tall / 2); val a = intArrayOf(maxOf(0, (x.box[0] - m) / thin), maxOf(0, (x.box[1] - m) / thin), minOf(tw - 1, (x.box[2] + m) / thin), minOf(th - 1, (x.box[3] + m) / thin))
+        if (first > 0 && (a[2] - a[0] + 1) * (a[3] - a[1] + 1) <= PAST_AT && open.count { it.past.isNotEmpty() } < PAST_MOST) {
+            val n = minOf(first + 1, PAST); val aw = a[2] - a[0] + 1
+            t.about = a; t.pastUs = LongArray(n) { ringUs.elementAt(first - it) }
+            t.past = List(n) { k -> val l = ring.elementAt(first - k); ByteArray(aw * (a[3] - a[1] + 1)) { l[(a[1] + it / aw) * tw + a[0] + it % aw] } }
+        }
+        if (of != null) { t.looks = of.looks; if (first == 0 && of.fromUs < t.fromUs) { t.fromUs = of.fromUs; t.beforeUs = of.beforeUs; t.past = of.past; t.pastUs = of.pastUs; t.about = of.about } }
         open.add(t)
     }
 
@@ -212,7 +309,7 @@ class ScreenTexts(
 
     /** Whether [t] is one of the dialogue's own lines, or a part of one: in its area, and drawn as its lines are. */
     private fun spoken(t: Text): Boolean = areas.any { a ->
-        within(t.box, a.box) && a.drawn()?.any { d ->
+        within(t.box, a.box) && a.rows().let { r -> r == null || t.box[3] in r[0]..r[1] } && a.drawn()?.any { d ->
             (d[4] == 1) == t.dark && (0..2).all { Math.abs(d[it] - t.colour[it]) <= 36 } && t.tall * 10 in d[3] * 5..d[3] * 15
         } == true
     }
@@ -249,6 +346,12 @@ class ScreenTexts(
         const val WAIT_US = 900_000L       // ...and is sure there so long after
         const val SAME = 0.8               // how like its own its pattern is, where it is there
         const val MOST_AT = 3000           // so many of its pixels are looked at, at most
+        const val PAST = 26                // so many frames before a text are kept, the pixels about it alone...
+        const val PAST_AT = 60_000         // ...so many of them at most...
+        const val PAST_MOST = 40           // ...and for so many texts at a time
+        const val STILL = 5.0              // what a frame has beside so much of a text's pattern is no more than this on the whole, where the scene stands
+        const val TRACE = 0.03             // so much of a text is a trace of it
+        const val MOST_OF_IT = 0.6         // ...and one whose first plain frame has more than this came at once
         const val APART = 60.0             // the light of its letters is this far from that of what is around them
         const val DARK = 90                // what is no lighter is outside of any letter...
         const val RIM = 56                 // ...and so may be what is this much darker than what is beside it

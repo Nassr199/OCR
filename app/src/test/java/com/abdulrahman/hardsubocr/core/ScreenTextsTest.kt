@@ -104,6 +104,38 @@ class ScreenTextsTest {
         assertEquals(tall.size, got[0].texts.sumOf { it.cells.size })
     }
 
+    /** 3.0.61: a card that fades in over a still picture, and out, is there from the first frame with a trace of it (a twentieth of it) to the last; one that comes at once, on its frame. */
+    @Test
+    fun a_card_that_fades_is_there_from_its_first_trace() {
+        for (thin in 1..2) {
+            val got = run(150, thin = thin) { n ->
+                val was = scene(0); val px = was.copyOf().also { write(it, 180, 140, tall, white, black) }
+                // 20 frames in, 12 out: 4 % of it at frame 30
+                val a = when { n < 30 -> 0.0; n < 50 -> 0.04 + 0.96 * (n - 30) / 20; n < 100 -> 1.0; n < 112 -> 1.0 - (n - 99) / 13.0; else -> 0.0 }
+                fun mixed(x: Int, y: Int, s: Int): Int = Math.round(((x shr s) and 255) * (1 - a) + ((y shr s) and 255) * a).toInt() shl s
+                IntArray(px.size) { i -> (0xFF shl 24) or mixed(was[i], px[i], 16) or mixed(was[i], px[i], 8) or mixed(was[i], px[i], 0) }
+            }
+            val t = light(got).single(); assertEquals("every $thin", 30L to 112L, t.startUs / f to t.endUs / f); assertEquals(29 * f, t.beforeUs); assertEquals(111 * f, t.lastUs)
+        }
+    }
+
+    /** 3.0.61: a word right over the strokes of another writing, taken with them for one text, is read by itself: its line is told from the other's, its dots with it. */
+    @Test
+    fun a_word_on_another_writing_is_a_line_of_its_own() {
+        fun cell(x0: Int, y0: Int, x1: Int, y1: Int) = IntArray((x1 - x0 + 1) * (y1 - y0 + 1)) { k -> (y0 + k / (x1 - x0 + 1)) * w + x0 + k % (x1 - x0 + 1) }
+        // «يتبع»: a body and its dots, over and under it; つづく: three strokes and two dots, one stroke reaching up to the word's foot
+        val word = listOf(cell(200, 60, 270, 104), cell(232, 50, 246, 56), cell(220, 108, 226, 114), cell(252, 108, 266, 114))
+        val other = listOf(cell(150, 122, 216, 170), cell(222, 140, 250, 166), cell(228, 126, 234, 132), cell(238, 126, 244, 132), cell(276, 100, 318, 190))
+        fun found(c: List<IntArray>): ScreenTexts.Found { val b = intArrayOf(c.minOf { p -> p.minOf { it % w } }, c.minOf { p -> p.minOf { it / w } }, c.maxOf { p -> p.maxOf { it % w } }, c.maxOf { p -> p.maxOf { it / w } })
+            return ScreenTexts.Found(5, 9, 4, 8, listOf(ScreenTexts.Text(c, b, intArrayOf(0, 0, 0), c.maxOf { p -> p.maxOf { it / w } - p.minOf { it / w } + 1 }, true)), b, null, 6) }
+        val lines = found(word + other).lines(w).sortedBy { it.box[1] }
+        assertEquals(listOf(listOf(200, 50, 270, 114), listOf(150, 100, 318, 190)), lines.map { it.box.toList() })
+        assertEquals(listOf(4, 5), lines.map { it.texts.single().cells.size }); assertEquals(45, lines[0].texts[0].tall)
+        assertTrue(lines.all { it.dark && it.startUs == 5L && it.endUs == 9L && it.beforeUs == 4L && it.lastUs == 8L })
+        // a text of one line has none, nor has one of several parts: they are told apart as they are
+        assertTrue(found(word).lines(w).isEmpty()); assertTrue(found(listOf(cell(10, 10, 20, 40), cell(26, 24, 40, 40), cell(46, 12, 50, 40))).lines(w).isEmpty())
+    }
+
     /** In an area whose lines have an engine of their own, a text drawn as they are is one of them; a title drawn otherwise is not. */
     @Test
     fun the_dialogues_own_lines_are_left_to_its_engine() {

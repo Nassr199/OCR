@@ -80,8 +80,8 @@ class FrameStage(private val choice: Processing, private val workers: Int, priva
         val ref = timed(kotlin) { kotlin(fr, step) }
         if (rustThere && !rustOut) { val r = timed(rust) { by(Processing.RUST, fr, step) }; if (r == null || !same(ref, r)) { rustOut = true; onLog("🦀 نتيجة Rust على هذا الجهاز مختلفة، فلا تُستعمل") } }
         gpu?.let { g -> if (step == 1) {
-            val r = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()
-            val mask = r?.let { q -> timed(after) { ClassicViews.lettersFromRoots(q.roots, fr.w, fr.h) } }
+            val r = runCatching { g.letters(fr.y, fr.u, fr.v, fr.w, fr.h, fr.side) }.getOrNull()
+            val mask = r?.let { q -> timed(after) { ClassicViews.lettersFromRoots(q.roots, fr.w, fr.h, fr.side) } }
             if (r != null && k >= WARM) card.add(r.nanos)
             if (r == null || !same(ref, Letters(r.argb, mask))) synchronized(lock) { if (gpu != null) { gpu = null; g.close(); onLog("🖥 نتيجة المعالج الرسومي على هذا الجهاز مختلفة، فلا يُستعمل") } }
         } }
@@ -112,14 +112,14 @@ class FrameStage(private val choice: Processing, private val workers: Int, priva
     }
 
     private fun by(w: Processing, fr: RoiFrame, step: Int): Letters? = when (w) {
-        Processing.GPU -> if (step > 1) null else runCatching { gpu?.letters(fr.y, fr.u, fr.v, fr.w, fr.h) }.getOrNull()?.let { Letters(it.argb, ClassicViews.lettersFromRoots(it.roots, fr.w, fr.h)) }
-        Processing.RUST -> RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, step)?.let { Letters(it.argb, it.letters) }
+        Processing.GPU -> if (step > 1) null else runCatching { gpu?.letters(fr.y, fr.u, fr.v, fr.w, fr.h, fr.side) }.getOrNull()?.let { Letters(it.argb, ClassicViews.lettersFromRoots(it.roots, fr.w, fr.h, fr.side)) }
+        Processing.RUST -> RustLetters.letters(fr.y, fr.u, fr.v, fr.w, fr.h, step, fr.side / step)?.let { Letters(it.argb, it.letters) }
         else -> kotlin(fr, step)
     }
 
     private fun kotlin(fr: RoiFrame, step: Int): Letters {
         val a = YuvArgb.argb(fr.y, fr.u, fr.v, fr.w, fr.h, step)
-        return Letters(a, ClassicViews.engineLetters(a, maxOf(1, fr.w / step), maxOf(1, fr.h / step)))
+        return Letters(a, ClassicViews.engineLetters(a, maxOf(1, fr.w / step), maxOf(1, fr.h / step), fr.side / step))
     }
 
     private fun same(a: Letters, b: Letters) = a.argb.contentEquals(b.argb) && (a.mask === b.mask || a.mask != null && b.mask != null && a.mask.contentEquals(b.mask))

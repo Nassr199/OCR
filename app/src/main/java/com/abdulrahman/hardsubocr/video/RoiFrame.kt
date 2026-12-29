@@ -9,7 +9,11 @@ import com.abdulrahman.hardsubocr.core.YuvArgb
  * hardware decoder's buffer can be released at once and the frame analysed on another core.
  * Handles 8-bit YUV_420_888 (planar or semi-planar) and 10-bit P010 (high byte), any strides.
  */
-class RoiFrame(val w: Int, val h: Int) {
+class RoiFrame(
+    val w: Int, val h: Int,
+    /** 3.0.61: the shorter side of the whole picture, by which its letters are measured ([com.abdulrahman.hardsubocr.core.ClassicViews.sizeIn]); 0: not known. */
+    val side: Int = 0
+) {
     val y = ByteArray(w * h)
     private val cw = maxOf(1, w / 2)
     private val ch = maxOf(1, h / 2)

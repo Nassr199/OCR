@@ -28,6 +28,9 @@ enum class Choice { AUTO, PRO, STRICT_OR_PRECISE, NONE }
 /** Video: only save the subtitle images (VideoSubFinder-style), or save them and read them too. */
 enum class VideoMode { FRAMES_ONLY, FRAMES_AND_TEXT }
 
+/** 3.0.61: what a film is gone through for: its dialogue, in the regions; the texts of the picture itself, wherever they are; or both, each by itself. */
+enum class Wanted(val dialogue: Boolean, val texts: Boolean) { DIALOGUE(true, false), TEXTS(false, true), BOTH(true, true) }
+
 /** Image enhancement before sending (v2.6 prepare_image_for_ocr): the switch in the AI engine panel. */
 enum class EnhanceChoice { AUTO, ON, OFF }
 
@@ -498,6 +501,11 @@ class Settings(context: Context) {
         get() = sp.getBoolean("roi_top_at_top", true)
         set(v) = putBool("roi_top_at_top", v)
 
+    /** 3.0.61: the texts of the picture itself are written to show in the middle of it, by a mark of their own. */
+    var textsInMiddle: Boolean
+        get() = sp.getBoolean("v_texts_middle", true)
+        set(v) = putBool("v_texts_middle", v)
+
     var subLang: SubLang
         get() = enumOf("sub_lang", SubLang.ARABIC)
         set(v) = put("sub_lang", v.name)
@@ -507,10 +515,10 @@ class Settings(context: Context) {
         get() = sp.getBoolean("v_dark", false)
         set(v) = putBool("v_dark", v)
 
-    /** 3.0.60: the texts of the picture itself are looked for as well: a title's card, a sign's translation, «يتبع». */
-    var screenTexts: Boolean
-        get() = sp.getBoolean("v_screen", false)
-        set(v) = putBool("v_screen", v)
+    /** 3.0.61: the dialogue, the texts of the picture itself (a title's card, a sign's translation, «يتبع»), or both (3.0.60: a switch that added them to the dialogue). */
+    var wanted: Wanted
+        get() = enumOf("v_wanted", if (sp.getBoolean("v_screen", false)) Wanted.BOTH else Wanted.DIALOGUE)
+        set(v) = put("v_wanted", v.name)
 
     var videoMode: VideoMode
         get() = enumOf("v_mode", VideoMode.FRAMES_AND_TEXT)

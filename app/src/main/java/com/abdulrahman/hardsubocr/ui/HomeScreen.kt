@@ -85,6 +85,7 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.clickable
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
+import com.abdulrahman.hardsubocr.data.Wanted
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.SourceMode
@@ -140,7 +141,7 @@ fun ExtractTab(
     var keyEntry by remember { mutableStateOf(false) }
     LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
     // 3.0.60: what there is of this film from before, as its regions and what is looked for in it are set now
-    LaunchedEffect(vm.sourceMode, vm.videoInfo, vm.output, vm.regions, vm.darkLines, vm.screenTexts, vm.subLang, running) { if (!running) vm.lookBefore() }
+    LaunchedEffect(vm.sourceMode, vm.videoInfo, vm.output, vm.regions, vm.darkLines, vm.wanted, vm.subLang, running) { if (!running) vm.lookBefore() }
     val acts = StepActs(
         openCard = { if (it == 1) sourceOpen = true; if (it != 1 || !chrome.twoPane) deckOpen = it },
         enterKey = { keyEntry = true },
@@ -777,6 +778,25 @@ private fun SourceCard(
                     },
                     Modifier.padding(top = 4.dp)
                 )
+                // 3.0.61: the dialogue and the texts of the picture are two tasks, each with a folder and a file of its own
+                if (vm.subLang == SubLang.ARABIC) {
+                    Spacer(Modifier.height(10.dp))
+                    SectionLabel("المطلوب استخراجه")
+                    Segmented(listOf(Wanted.DIALOGUE to "الحوار", Wanted.TEXTS to "نصوص الشاشة", Wanted.BOTH to "كلاهما"), vm.wanted, enabled) { vm.chooseWanted(it) }
+                    Hint(
+                        when (vm.wanted) {
+                            Wanted.DIALOGUE -> "أسطر الترجمة داخل المنطقة، كل سطر من أول إطار ظهر فيه إلى آخر إطار. أسماء الشارة الأجنبية والشعارات لا تُحفظ معها."
+                            Wanted.TEXTS -> "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها، من الصورة كلها أينما ظهرت. أسطر الحوار لا تدخل فيها."
+                            Wanted.BOTH -> "الحوار من المنطقة، ونصوص الشاشة من الصورة كلها. كل منهما مستقل بأسطره وتوقيته ومجلد صوره."
+                        },
+                        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+                    )
+                    if (vm.wanted.texts && vm.videoMode != VideoMode.FRAMES_ONLY) SwitchRow(
+                        "إظهار نصوص الشاشة في وسط الشاشة",
+                        "يُكتب معها الرمز \u2066{\\an5}\u2069، وهو غير رمز الأسطر العليا \u2066{\\an8}\u2069، فلا تختلط بها ولا بالحوار. أوقفه إن كان مشغلك يعرضه نصًا.",
+                        vm.textsInMiddle, enabled = enabled
+                    ) { vm.chooseTextsInMiddle(it) }
+                }
                 Spacer(Modifier.height(10.dp))
                 SectionLabel("بعد تحليل الفيديو")
                 Segmented(

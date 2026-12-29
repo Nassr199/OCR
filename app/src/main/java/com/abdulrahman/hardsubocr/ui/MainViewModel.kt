@@ -15,6 +15,7 @@ import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
+import com.abdulrahman.hardsubocr.data.Wanted
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
@@ -164,6 +165,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var regionAt by mutableStateOf(0)
         private set
     val roi: RoiRect get() = regions[regionAt.coerceIn(regions.indices)]
+    var textsInMiddle by mutableStateOf(s.textsInMiddle)
+        private set
     var topAtTop by mutableStateOf(s.topAtTop)
         private set
 
@@ -184,11 +187,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     internal var sight by mutableStateOf<FrameSight?>(null)
         private set
     var showSight by mutableStateOf(true)
-    /** 3.0.60: dark lines are looked for too; the texts of the picture itself are. */
+    /** 3.0.60: dark lines are looked for too. */
     var darkLines by mutableStateOf(s.darkLines)
         private set
-    var screenTexts by mutableStateOf(s.screenTexts)
-        private set
+    /** 3.0.61: the dialogue, the texts of the picture itself, or both; those texts are for Arabic only. */
+    private var wantedNow by mutableStateOf(s.wanted)
+    val wanted: Wanted get() = if (subLang == SubLang.ARABIC) wantedNow else Wanted.DIALOGUE
     var subLang by mutableStateOf(s.subLang)
         private set
     var videoMode by mutableStateOf(s.videoMode)
@@ -763,6 +767,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         topAtTop = on; s.topAtTop = on
     }
 
+    fun chooseTextsInMiddle(on: Boolean) { textsInMiddle = on; s.textsInMiddle = on }
+
     fun chooseLang(l: SubLang) {
         subLang = l; s.subLang = l; lookAgain()
     }
@@ -798,12 +804,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseDarkLines(on: Boolean) { darkLines = on; s.darkLines = on; lookAgain() }
-    fun chooseScreenTexts(on: Boolean) { screenTexts = on; s.screenTexts = on; lookAgain() }
+    fun chooseWanted(w: Wanted) { wantedNow = w; s.wanted = w; lookAgain() }
 
     /** 3.0.60: the frame shown as the engine sees it ([FrameSight]); the texts of the picture a moment later: the app's reader tells which are Arabic. */
     private fun lookAgain() {
         val bmp = preview ?: return
-        val r = roi.normalized(); val dark = darkLines; val texts = screenTexts
+        val r = roi.normalized(); val dark = darkLines; val texts = wanted.texts
         sightJob?.cancel()
         sightJob = viewModelScope.launch {
             val seen = withContext(Dispatchers.Default) { runCatching { FrameSight.of(bmp, r, dark) }.getOrNull() } ?: return@launch
@@ -854,7 +860,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (beforeForTest) return
         val v = video; val info = videoInfo; val out = output
         if (sourceMode != SourceMode.VIDEO || v == null || info == null) { before = null; return }
-        val recipe = com.abdulrahman.hardsubocr.data.Extractions.recipe(regions, darkLines, screenTexts && subLang == SubLang.ARABIC, subLang)
+        val recipe = com.abdulrahman.hardsubocr.data.Extractions.recipe(regions, darkLines, wanted, subLang)
         beforeJob = viewModelScope.launch {
             before = withContext(Dispatchers.IO) {
                 val name = com.abdulrahman.hardsubocr.core.Numbered.fit(v.name.substringBeforeLast('.'))
@@ -867,7 +873,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The pictures of that extraction, read by the engine chosen: its subtitle is put beside them. */
-    fun readBefore() { FolderRef.parse(before?.saved?.pictures)?.let { start(Source.Folder(it)) } }
+    fun readBefore() { FolderRef.parse(before?.saved?.let { it.pictures ?: it.texts })?.let { start(Source.Folder(it)) } }
 
     /** [from]: what is read, where it is another thing than the source chosen. */
     fun start(from: Source? = null) {
@@ -913,9 +919,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             bridgeMs = s.bridgeMs,
             videoMode = s.videoMode,
             topAtTop = topAtTop,
+            textsInMiddle = textsInMiddle,
             processing = s.processing,
             darkLines = s.darkLines,
-            screenTexts = s.screenTexts,
+            wanted = wanted,
             deleteImagesAfter = s.imagesAfter == com.abdulrahman.hardsubocr.data.ImagesAfter.DELETE,
             lang = s.subLang,
             profile = s.profileFor(e),

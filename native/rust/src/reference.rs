@@ -79,7 +79,7 @@ pub fn outline_of(lum: &[u8], w: usize, h: usize, outline: i32, valley: i32, cap
     dark
 }
 
-pub fn bands_of(shapes: &[[i32; 4]]) -> Vec<[i32; 2]> {
+pub fn bands_of(shapes: &[[i32; 4]], h: i32, band: i32) -> Vec<[i32; 2]> {
     if shapes.is_empty() {
         return vec![];
     }
@@ -89,6 +89,21 @@ pub fn bands_of(shapes: &[[i32; 4]]) -> Vec<[i32; 2]> {
     for s in shapes {
         if ht(s) * 10 >= tallest_letter * 4 {
             spans.push([s[0], s[1]]);
+        }
+    }
+    if band > 0 && band < h {
+        for s in shapes {
+            if ht(s) * 10 >= tallest_letter * 4 || ht(s) < 6.max(band / 15) {
+                continue;
+            }
+            // every usual area it lies in wholly, away from its edges
+            for a in 0..=h - band {
+                let inside = |o: &[i32; 4]| o[0] > a && o[1] < a + band - 1;
+                if inside(s) && shapes.iter().filter(|o| inside(o)).map(ht).max().unwrap() * 4 <= ht(s) * 10 {
+                    spans.push([s[0], s[1]]);
+                    break;
+                }
+            }
         }
     }
     let local: Vec<usize> = (0..shapes.len())
@@ -132,8 +147,8 @@ struct Patch {
     right: i32,
 }
 
-/// ClassicViews.engineLetters(argb, w, h): the mask, or None.
-pub fn engine_letters(argb: &[i32], w: usize, h: usize) -> Option<Vec<i32>> {
+/// ClassicViews.engineLetters(argb, w, h, side): the mask, or None.
+pub fn engine_letters(argb: &[i32], w: usize, h: usize, side: usize) -> Option<Vec<i32>> {
     let (outline, speck, valley, cap, fill, min_ink) = (90i32, 8usize, 60i32, 170i32, 110i64, 60usize);
     let n = w * h;
     if w < 16 || h < 16 || argb.len() < n {
@@ -147,7 +162,8 @@ pub fn engine_letters(argb: &[i32], w: usize, h: usize) -> Option<Vec<i32>> {
     let l = |i: usize| lum[i] as i64;
     let dark = outline_of(&lum, w, h, outline, valley, cap);
     let (wi, hi) = (w as i32, h as i32);
-    let tallest = if wi >= 3 * hi { hi * 45 / 100 } else { hi / 8 };
+    let band = if side == 0 { hi } else { hi.min(side as i32 * 31 / 100) };
+    let tallest = if side > 0 { band * 45 / 100 } else if wi >= 3 * hi { hi * 45 / 100 } else { hi / 8 };
     let largest = (tallest * tallest * 4) as usize;
     let mut seen = vec![false; n];
     let mut queue: Vec<usize> = Vec::with_capacity(4096);
@@ -203,7 +219,7 @@ pub fn engine_letters(argb: &[i32], w: usize, h: usize) -> Option<Vec<i32>> {
     if patches.iter().map(|p| p.size).sum::<usize>() < min_ink {
         return None;
     }
-    let bands = bands_of(&patches.iter().map(|p| [p.top, p.bottom, p.left, p.right]).collect::<Vec<_>>());
+    let bands = bands_of(&patches.iter().map(|p| [p.top, p.bottom, p.left, p.right]).collect::<Vec<_>>(), hi, band);
     let in_band = |p: &Patch, grow: f32| {
         bands.iter().any(|b| {
             let g = ((b[1] - b[0] + 1) as f32 * grow) as i32;

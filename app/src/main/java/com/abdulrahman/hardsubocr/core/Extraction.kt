@@ -44,7 +44,7 @@ data class Extraction(
 
     companion object {
         /** Grows when the engine finds other lines, or other times, than the version before it: pictures of an older one are not offered in place of a scan. */
-        const val ENGINE = 60
+        const val ENGINE = 61
         /** So many are remembered. */
         const val MOST = 200
         /** The folders of its pictures, in its own: its lines', and those of the picture's own texts: the film's name and this after it. */
@@ -52,8 +52,8 @@ data class Extraction(
 
         fun film(name: String, size: Long, lengthMs: Long) = "$name|$size|$lengthMs"
         /** [regions]: each one's left, top, right and bottom, in shares of the picture. */
-        fun recipe(regions: List<FloatArray>, dark: Boolean, texts: Boolean, lang: SubLang) =
-            "e$ENGINE|" + regions.joinToString("+") { r -> r.joinToString(",") { "%.4f".format(java.util.Locale.ROOT, it) } } + "|${if (dark) "dark" else ""}|${if (texts) "texts" else ""}|${lang.code}"
+        fun recipe(regions: List<FloatArray>, dark: Boolean, dialogue: Boolean, texts: Boolean, lang: SubLang) =
+            "e$ENGINE|" + regions.joinToString("+") { r -> r.joinToString(",") { "%.4f".format(java.util.Locale.ROOT, it) } } + "|${if (dark) "dark" else ""}|${if (!texts) "" else if (dialogue) "texts" else "texts alone"}|${lang.code}"
 
         fun of(o: JsonObject): Extraction? = runCatching {
             fun s(k: String): String? = o[k]?.jsonPrimitive?.contentOrNull

@@ -322,7 +322,7 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand, 
                         )
                     }
                     // 3.0.60: the texts of the picture itself, each in a frame of its own
-                    if (vm.showSight && vm.screenTexts && sight != null && grip == null && still) for (q in sight.texts) {
+                    if (vm.showSight && vm.wanted.texts && sight != null && grip == null && still) for (q in sight.texts) {
                         val m = 4.dp.toPx(); val a = Offset(q[0] * size.width - m, q[1] * size.height - m); val z = Size((q[2] - q[0]) * size.width + 2 * m, (q[3] - q[1]) * size.height + 2 * m)
                         drawRoundRect(Color.Black.copy(alpha = 0.45f), a, z, CornerRadius(8.dp.toPx()), style = Stroke(4.dp.toPx()))
                         drawRoundRect(Good, a, z, CornerRadius(8.dp.toPx()), style = Stroke(2.dp.toPx()))
@@ -837,24 +837,19 @@ private fun AtTopRow(vm: MainViewModel, title: String) = SwitchRow(
     title, "يُكتب معها الرمز \u2066{\\an8}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.", vm.topAtTop
 ) { vm.chooseTopAtTop(it) }
 
-/** 3.0.60: beside the light lines of the regions, which are always looked for. */
+/** 3.0.60: beside the light lines of the regions, which are always looked for; 3.0.61: and what the regions are not for. */
 @Composable
 private fun WantedCard(vm: MainViewModel) {
-    val arabic = vm.subLang == com.abdulrahman.hardsubocr.core.SubLang.ARABIC
-    SectionCard("ما يُستخرج أيضًا", "", subtitle = "مع الترجمة الفاتحة، ويزيد كل خيار وقت التحليل", icon = AppIcons.Tune) {
+    SectionCard("أسطر الحوار", "", icon = AppIcons.Tune) {
         SwitchRow(
             "نص داكن على خلفية فاتحة",
-            "للترجمة السوداء أو الداكنة. يتابعها المحرك نفسه بالدقة نفسها، مع الأسطر الفاتحة وفي كل المناطق.",
+            "للترجمة السوداء أو الداكنة. يتابعها المحرك نفسه بالدقة نفسها، مع الأسطر الفاتحة وفي كل المناطق، ويزيد وقت التحليل.",
             vm.darkLines
         ) { vm.chooseDarkLines(it) }
-        SwitchRow(
-            "نصوص الشاشة",
-            if (arabic) "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها، أينما ظهرت في الصورة. تُستخرج مستقلة عن الحوار، فلا تغيّر أسطره ولا توقيتها."
-            else "للترجمة العربية فقط.",
-            vm.screenTexts && arabic, enabled = arabic
-        ) { vm.chooseScreenTexts(it) }
-        val spans = vm.regions.map { it.normalized().span() }
-        if (vm.screenTexts && arabic && spans.indices.none { Regions.atTop(spans, it) }) AtTopRow(vm, "إظهار نصوص الشاشة في أعلى الشاشة")
+        if (vm.subLang == com.abdulrahman.hardsubocr.core.SubLang.ARABIC) Hint(
+            "المنطقة لأسطر الحوار وحدها. عنوان الحلقة وترجمة اللوحات تُستخرج من الصورة كلها، فلا توسّع المنطقة لها: اختر «نصوص الشاشة» في صفحة الاستخراج.",
+            Modifier.padding(top = 4.dp)
+        )
     }
 }
 
@@ -866,11 +861,11 @@ private fun SightCard(vm: MainViewModel) {
         val ok = seen?.letters != null
         Text(
             (if (ok) "رُصد نص في المنطقة في هذا الإطار" else "لا نص في المنطقة في هذا الإطار") +
-                (if (vm.screenTexts && seen != null && seen.texts.isNotEmpty()) "، و${Words.count(seen.texts.size, "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة" else ""),
+                (if (vm.wanted.texts && seen != null && seen.texts.isNotEmpty()) "، و${Words.count(seen.texts.size, "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة" else ""),
             color = if (ok) Good.ink else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.SemiBold
         )
-        SwitchRow("تلوين ما يراه على الصورة", "الأحمر: حروف الأسطر في المنطقة" + (if (vm.screenTexts) ". والإطار الأخضر: نصوص الشاشة" else ""), vm.showSight) { vm.showSight = it }
+        SwitchRow("تلوين ما يراه على الصورة", "الأحمر: حروف الأسطر في المنطقة" + (if (vm.wanted.texts) ". والإطار الأخضر: نصوص الشاشة" else ""), vm.showSight) { vm.showSight = it }
         Hint("انقل الوقت إلى لحظة فيها ترجمة: يجب أن تُلوَّن حروفها. وإن لُوِّن معها شكل من المشهد فلا بأس، فالمحرك يستبعده أثناء الاستخراج بمتابعته إطارًا بإطار.")
     }
 }

@@ -77,15 +77,15 @@ impl Letters {
     }
 
     /// The letters of a w × h luminance picture; true when it has some (then [Letters::mask_into] gives them).
-    pub fn find(&mut self, lum: &[u8], w: usize, h: usize) -> bool {
+    /// `side`: the shorter side of the picture it is a part of, in its pixels, or 0 ([size_in]).
+    pub fn find(&mut self, lum: &[u8], w: usize, h: usize, side: usize) -> bool {
         self.has_mask = false;
         self.mask_n = w * h;
         self.ink_runs.clear();
         if w < 16 || h < 16 || lum.len() < w * h {
             return false;
         }
-        let (wi, hi) = (w as i64, h as i64);
-        let tallest = if wi >= 3 * hi { hi * 45 / 100 } else { hi / 8 };
+        let (tallest, band) = size_in(w as i64, h as i64, side as i64);
         let largest = tallest * tallest * 4;
 
         self.runs(lum, w, h);
@@ -119,7 +119,7 @@ impl Letters {
             let st = &self.stat[s.root as usize];
             self.boxes.push([s.top, s.bottom, st.left as i32, st.right as i32]);
         }
-        self.bands.compute(&self.boxes, h);
+        self.bands.compute(&self.boxes, h, band as usize);
         self.in_line.clear();
         self.in_line.resize(self.runs.len(), false);
         let mut ink = 0u64;
@@ -264,6 +264,16 @@ fn find(parent: &mut [u32], mut i: u32) -> u32 {
     i
 }
 
+/// 3.0.61, ClassicViews.sizeIn: how tall a letter of a w × h area is at the most, and how high a subtitle's usual area is.
+/// `side`: the shorter side of the picture the area is of, in the area's pixels; 0: not known, the area is all there is to go by.
+pub fn size_in(w: i64, h: i64, side: i64) -> (i64, i64) {
+    if side <= 0 {
+        return (if w >= 3 * h { h * 45 / 100 } else { h / 8 }, h);
+    }
+    let band = h.min(side * 31 / 100);
+    (band * 45 / 100, band)
+}
+
 /// ClassicViews.bandsOf: the rows of the subtitle's lines among letter shapes (top, bottom, left, right).
 #[derive(Default)]
 pub struct Bands {
@@ -271,10 +281,11 @@ pub struct Bands {
     spans: Vec<[i32; 2]>,
     local: Vec<usize>,
     row_max: Vec<i32>,
+    band_max: Vec<i32>,
 }
 
 impl Bands {
-    pub fn compute(&mut self, shapes: &[[i32; 4]], h: usize) {
+    pub fn compute(&mut self, shapes: &[[i32; 4]], h: usize, band: usize) {
         self.bands.clear();
         self.spans.clear();
         self.local.clear();
@@ -286,6 +297,34 @@ impl Bands {
         for s in shapes {
             if ht(s) * 10 >= tallest * 4 {
                 self.spans.push([s[0], s[1]]);
+            }
+        }
+        // 3.0.61: an area higher than a subtitle's usual one: a shape is measured by the tallest of the usual area around it, the
+        // one of those it lies in wholly whose tallest is the least; what stands further off says nothing of it
+        if band > 0 && band < h {
+            let (hi, b) = (h as i32, band as i32);
+            let least = (b / 15).max(6);
+            self.band_max.clear();
+            self.band_max.resize((hi - b + 1) as usize, 0);
+            for o in shapes {
+                let t = ht(o);
+                let (from, to) = ((o[1] - b + 2).max(0), (hi - b).min(o[0] - 1));
+                for a in from..=to {
+                    let m = &mut self.band_max[a as usize];
+                    if *m < t {
+                        *m = t;
+                    }
+                }
+            }
+            for s in shapes {
+                let t = ht(s);
+                if t * 10 >= tallest * 4 || t < least {
+                    continue;
+                }
+                let (from, to) = ((s[1] - b + 2).max(0), (hi - b).min(s[0] - 1));
+                if from <= to && self.band_max[from as usize..=to as usize].iter().any(|&m| t * 10 >= m * 4) {
+                    self.spans.push([s[0], s[1]]);
+                }
             }
         }
         // the tallest shape on each row: the tallest of the shapes a row span meets is the largest of these

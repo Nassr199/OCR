@@ -37,7 +37,7 @@ class ExtractionTest {
     }
 
     private val low = listOf(floatArrayOf(0.02f, 0.7f, 0.98f, 0.98f)); private val high = floatArrayOf(0.02f, 0.02f, 0.98f, 0.28f)
-    private val one = Extraction("f.mkv|700|90000", "f", Extraction.recipe(low, dark = false, texts = true, lang = SubLang.ARABIC), "tree|doc", "tree|pic", null, 294, 0, listOf("Google Lens", "OCRmyPDF"), 1_767_000_000_000)
+    private val one = Extraction("f.mkv|700|90000", "f", Extraction.recipe(low, dark = false, dialogue = true, texts = true, lang = SubLang.ARABIC), "tree|doc", "tree|pic", null, 294, 0, listOf("Google Lens", "OCRmyPDF"), 1_767_000_000_000)
 
     @Test
     fun what_is_remembered_comes_back_as_it_was() {
@@ -51,11 +51,11 @@ class ExtractionTest {
     /** Pictures are offered in place of a scan only where a scan would give the very same ones. */
     @Test
     fun the_recipe_holds_whatever_changes_the_pictures() {
-        val r = Extraction.recipe(low, dark = false, texts = false, lang = SubLang.ARABIC)
-        for (o in listOf(Extraction.recipe(low + high, false, false, SubLang.ARABIC), Extraction.recipe(low, true, false, SubLang.ARABIC), Extraction.recipe(low, false, true, SubLang.ARABIC), Extraction.recipe(low, false, false, SubLang.ENGLISH))) assertNotEquals(r, o)
+        val r = Extraction.recipe(low, dark = false, dialogue = true, texts = false, lang = SubLang.ARABIC)
+        for (o in listOf(Extraction.recipe(low + high, false, true, false, SubLang.ARABIC), Extraction.recipe(low, true, true, false, SubLang.ARABIC), Extraction.recipe(low, false, true, true, SubLang.ARABIC), Extraction.recipe(low, false, false, true, SubLang.ARABIC), Extraction.recipe(low, false, true, false, SubLang.ENGLISH))) assertNotEquals(r, o)
         assertEquals("e${Extraction.ENGINE}|0.0200,0.7000,0.9800,0.9800|||ar", r)
         // a region put back where it was, by a finger or from the settings, is the same region
-        assertEquals(r, Extraction.recipe(listOf(floatArrayOf(0.02f, 0.70000005f, 0.98f, 0.98f)), dark = false, texts = false, lang = SubLang.ARABIC))
+        assertEquals(r, Extraction.recipe(listOf(floatArrayOf(0.02f, 0.70000005f, 0.98f, 0.98f)), dark = false, dialogue = true, texts = false, lang = SubLang.ARABIC))
     }
 
     /** The one choice of where the letters are computed: what the two switches before it chose is kept. */

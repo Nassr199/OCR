@@ -25,7 +25,13 @@ package com.abdulrahman.hardsubocr.core
  * Each line comes out once, from the frame that shows its letters best and least of anything else, with
  * everything outside its place and every other line blacked out: what is read is that line only.
  */
-class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: Long = 440_000L, private val frameUs: Long = 41_708L) {
+class LetterTrack(
+    private val w: Int, private val h: Int, private val bridgeUs: Long = 440_000L, private val frameUs: Long = 41_708L,
+    /** 3.0.61: the shorter side of the film's picture, in the area's pixels ([ClassicViews.sizeIn]); 0: not known. */
+    side: Int = 0
+) {
+    /** How high the area is by which a letter's strokes are judged ([stroke]). */
+    private val usual = ClassicViews.sizeIn(w, h, side).band
 
     /** Frames of the same letters that begin a line: [CONFIRM_US] of them, [CONFIRM] at least. */
     private val confirmN = maxOf(CONFIRM, Math.round(CONFIRM_US.toDouble() / frameUs.coerceAtLeast(1)).toInt())
@@ -48,7 +54,13 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         /** 3.0.51: how each of its lines is drawn: its letters' colour (r, g, b), the height of its tallest and its box. */
         val inks: List<IntArray> = emptyList(),
         /** 3.0.60: the boxes of what stands on the picture beside its lines ([Standing]): a logo, to be left out of what is read. */
-        val marks: List<IntArray> = emptyList()
+        val marks: List<IntArray> = emptyList(),
+        /** 3.0.61: whether a line of the subtitles' own look is on it, on their rows. If not, it is other text — a credit, a site's name, a sign —, a shape taken for text, or that look is not known. */
+        val own: Boolean = true,
+        /** 3.0.61: a line of that look away from the subtitles' rows, in an area higher than their usual one: a second speaker's, a song's. It comes by itself, and its time may be another line's too. */
+        val away: Boolean = false,
+        /** 3.0.61: the letters of each text on its picture (pixels of the area), for who can read them. */
+        val letters: List<List<IntArray>> = emptyList()
     )
 
     /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
@@ -211,12 +223,19 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private inner class Seg(var startUs: Long, var endUs: Long, var set: List<Track>, var argb: IntArray, var score: Int, var shotUs: Long = startUs) {
         /** 3.0.51: its frames laid over one another. */
         var blend: Blend? = null
+        /** 3.0.61: where no line of the subtitles' own is on it ([judge]): all the text there. */
+        var text: List<Track> = emptyList()
+        /** 3.0.61: of the lines away from the subtitles' rows ([Lane]). */
+        var away = false
+        /** The same time and picture with some of its lines; its frames laid over one another stay with those on the subtitles' rows. */
+        fun of(some: List<Track>, off: Boolean) = Seg(startUs, endUs, some, argb, score, shotUs).also { it.blend = if (off) null else blend; it.text = text; it.away = off }
 
         /** The better picture of the two is this stretch's, and the frames of both are laid over one another. */
         fun join(o: Seg) {
             if (o.score > score) { argb = o.argb; score = o.score; shotUs = o.shotUs }
             val a = blend; val b = o.blend
             if (a == null) blend = b else if (b != null) a.take(b)
+            text = text + o.text.filter { x -> text.none { it === x } }
         }
     }
 
@@ -397,6 +416,10 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         fun beside(b: IntArray) = known && Math.abs(axisOf(mode, b[0], b[2]) - at) > maxOf(2 * tol, (b[2] - b[0] + 1) / (if (mode == 1) 2 else 4)) && !across(b)
         /** 3.0.60: whether [b] lies under the rows of its lines: none of them ends there. */
         fun under(b: IntArray) = known && b[3] > foot1 + tall / 2 && b[1] > foot0 - tall / 2
+        /** 3.0.61: the rows on which its lines end, the third of a subtitle of three among them, in an area usually [high] rows high: the first and the last. */
+        fun rows(high: Int) = intArrayOf(foot1 + tall / 2 - high * 3 / 4, foot1 + tall)
+        /** Whether [b] ends on one of them: by where it ends, for it may have taken something over it from the scene. */
+        fun near(b: IntArray, high: Int) = rows(high).let { b[3] in it[0]..it[1] }
         /** ...exactly, as nearly all its lines are. */
         fun exact(b: IntArray) = Math.abs(axisOf(mode, b[0], b[2]) - at) <= tol
         override fun toString() = "$r,$g,$b tall $tall high $high flat $flatBig/$flatMid pen $pen axis $mode at $at tol $tol of ${seen.size}/$total${if (known) " known" else ""}"
@@ -553,7 +576,6 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     private val lagN = confirmN + endN + 2
     private val known = ArrayList<Track>()     // every line that began, until no frame waiting can be in it
     private var cur: Seg? = null                 // the stretch being built
-    private val outbox = ArrayList<Seg>()
 
     /** Stands for "only lines that faded in" in a stretch's set. */
     private val fadedMark by lazy { Track(Group(Frame(0, IntArray(0), IntArray(0)), emptyList()), 0, Frame(0, IntArray(0), IntArray(0))) }
@@ -685,8 +707,16 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             for (c in cands) {
                 // the letters it kept that this frame still shows, free: what left with the scene leaves it
                 // (3.0.51: in the colour the last frame showed them in, or brighter: they may still be fading in)
-                val still = c.kept.only(c.kept.patches.filter { on(it, c.last.argb, f, rising = looksOn) })
-                if (still.ink < minInk || onMarked(still, freeAt, f, c.last) * 10 < still.ink * SAME10) continue
+                var still = c.kept.only(c.kept.patches.filter { on(it, c.last.argb, f, rising = looksOn) })
+                if (still.ink < minInk) continue
+                if (onMarked(still, freeAt, f, c.last) * 10 < still.ink * SAME10) {
+                    // 3.0.61: what it took of the scene in the subtitles' colour (a white sleeve over «أنا مذيعتكم») is there still, and
+                    // no letter any more: the letters go on without it, and the line begins where they did
+                    val own = if (!anyLook) null else still.only(still.patches.filter { p -> lookOf(traitsOf(p, still.f.argb, w)) != null && onMarked(still.only(listOf(p)), freeAt, f, c.last) > 0 })
+                    if (own == null || own.ink < minInk || own.ink * 2 < still.ink || own.patches.size < 4) continue
+                    debug?.invoke("$us goes on ${c.first.f.us} ${still.ink}->${own.ink} box ${bx(own.box)}")
+                    still = own
+                }
                 c.count++
                 c.kept = still; c.last = f
                 for (q in still.patches) for (i in q) scratch[i] = true
@@ -956,7 +986,18 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
 
     /** Stretches whose lines are not judged yet: those of the first lines of a video, until the subtitles' look is known. */
     private val waiting = ArrayDeque<Seg>()
-    private var joined: Seg? = null
+
+    /**
+     * 3.0.61: the way out of the stretches: joined with those that go on with them, then kept a little ([ship]). In an area
+     * higher than a subtitle's usual one there are two: the lines on the subtitles' rows, and those away from them (a song's
+     * words at the top of the picture), each with stretches of their own: what comes and goes up there cuts no line below.
+     */
+    private inner class Lane { var joined: Seg? = null; val outbox = ArrayList<Seg>() }
+    private val lanes = if (usual < h) listOf(Lane(), Lane()) else listOf(Lane())
+    /** The look most of the subtitles' lines are of. */
+    private fun main(): Look? = looks.filter { it.known && it.fades == fading }.maxByOrNull { it.total }
+    /** The rows on which the subtitles' lines end (the first and the last), in an area higher than their usual one, once they are known; null: any. */
+    fun rows(): IntArray? = if (usual < h) main()?.takeIf { it.sure }?.rows(usual) else null
 
     /** Two stretches in a row with the same text on screen (shapes of the scene alone changed) keep one picture, the better. */
     private fun share(a: Seg?, b: Seg) {
@@ -978,16 +1019,25 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         while (waiting.isNotEmpty() && (all || held() > waitMax || waiting.size > WAIT_ALL || (if (dark) sure || other?.sure == true else anyLook || other?.sure == true) && !unsure(waiting.first()))) {
             val s = waiting.removeFirst()
             s.set = judge(s, all)
-            val j = joined
-            if (j != null && j.endUs == s.startUs && sameSet(j.set, s.set)) {
-                j.endUs = s.endUs
-                j.join(s)
-                continue
-            }
-            if (j != null) ship(j)
-            joined = if (s.set.isEmpty()) null else s
+            if (lanes.size == 1) { goOn(lanes[0], s); continue }
+            val m = main()
+            val off = if (m == null) emptyList() else s.set.filter { it.state == LINE && !m.near(it.box, usual) }
+            goOn(lanes[0], if (off.isEmpty()) s else s.of(s.set.filter { t -> off.none { it === t } }, false))
+            goOn(lanes[1], s.of(off, true))
         }
-        if (all) { joined?.let { ship(it) }; joined = null }
+        if (all) for (l in lanes) { l.joined?.let { ship(l, it) }; l.joined = null }
+    }
+
+    /** The stretch [s] after the last of its [lane]: the same lines go on, or another set of them. */
+    private fun goOn(lane: Lane, s: Seg) {
+        val j = lane.joined
+        if (j != null && j.endUs == s.startUs && sameSet(j.set, s.set)) {
+            j.endUs = s.endUs
+            j.join(s)
+            return
+        }
+        if (j != null) ship(lane, j)
+        lane.joined = if (s.set.isEmpty()) null else s
     }
 
     /**
@@ -1003,8 +1053,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
         if (set.isEmpty()) return set
         val doubt = other != null && !sure && (dark || theirs() != null)
         debug?.invoke("judge ${s.startUs}-${s.endUs} doubt $doubt " + s.set.joinToString(" ") { t -> "[${t.startUs} ${bx(t.box)} state ${t.state} edge ${t.edge} look ${ownLook(t)?.let { "${it.r},${it.g},${it.b}${if (it.sure) " sure" else if (it.known) " known" else ""}" }}]" })
-        if (!anyLook && doubt) return few(set, emptyList(), last)
-        if (!anyLook) return if (fewLines) alone(set.filter { textItself(it) }) else set.filter { !it.fade }.ifEmpty { listOf(fadedMark) }
+        if (!anyLook && doubt) return few(set, emptyList(), last).also { s.text = it }
+        if (!anyLook) {
+            s.text = if (fewLines) set.filter { textItself(it) } else set
+            return if (fewLines) alone(s.text) else set.filter { !it.fade }.ifEmpty { listOf(fadedMark) }
+        }
         val lines = ArrayList<Track>()
         // those that come as the subtitles do first: a credit that faded in never stands in the way of one that came at once
         fun aside(t: Track) = (ownLook(t)?.fades ?: t.faded) != fading
@@ -1013,10 +1066,11 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             if (t.state == NEW) t.state = stateOf(t, lines)
             if (t.state == LINE) lines.add(t)
         }
-        if (doubt) return few(set, lines.filter { aside(it) == aside(lines[0]) }, last)
+        if (doubt) return few(set, lines.filter { aside(it) == aside(lines[0]) }, last).also { s.text = it }
         if (lines.isNotEmpty()) return lines.filter { aside(it) == aside(lines[0]) }
         if (dark) return emptyList()
-        return alone(set.filter { textAlone(it) })
+        s.text = set.filter { textAlone(it) }
+        return alone(s.text)
     }
 
     /** What a stretch with [text] in it, and no line of the subtitles' own, is: the text that came at once, or a time with other text. */
@@ -1086,7 +1140,8 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      * make one stretch with the one before; a stretch of a frame or two whose lines are all in the one before or
      * after (the second line of a subtitle a frame late) joins it.
      */
-    private fun ship(s: Seg) {
+    private fun ship(lane: Lane, s: Seg) {
+        val outbox = lane.outbox
         // 3.0.25: a moment with only lines that did not come at once (a shape of the scene there already, left
         // when a subtitle went) is no picture: 2 to 10 frames of the scene between two subtitles of Lucky Star
         // (3.0.51: nor any moment of other text or shapes alone)
@@ -1111,7 +1166,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
     }
 
     /** Stretches that can no longer join the next come out. */
-    private fun flushOut(all: Boolean) {
+    private fun flushOut(all: Boolean) = lanes.forEach { flushOut(it.outbox, all) }
+
+    private fun flushOut(outbox: ArrayList<Seg>, all: Boolean) {
         val keep = if (all) 0 else 1
         while (outbox.size > keep) {
             val s = outbox.removeAt(0)
@@ -1124,7 +1181,9 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
             out.add(Line(s.startUs, end, s.argb, s.score, box, s.shotUs, before(s.startUs), maxOf(before(end), s.startUs),
                 s.blend?.takeIf { it.n >= BLEND_MIN }?.picture(),
                 real.filter { it.traits.isNotEmpty() }.map { t -> colourOf(t.traits) + intArrayOf(t.tall) + t.box },
-                if (real.isEmpty()) emptyList() else standing.here().map { it.box }))
+                if (real.isEmpty()) emptyList() else standing.here().map { it.box },
+                s.set.any { it.state == LINE } && !s.away, s.away,
+                (if (s.set.any { it.state == LINE }) real else s.text.filter { t -> t.startUs <= s.shotUs && (t in tracks || s.shotUs < t.endUs) }).map { it.letters }))
         }
     }
 
@@ -1663,7 +1722,7 @@ class LetterTrack(private val w: Int, private val h: Int, private val bridgeUs: 
      * shape: thick, and about as long as it is thick.
      */
     private fun stroke(p: IntArray, d: Int = penOf(p, w)): Boolean {
-        return d <= maxOf(5, h / 36) || (d <= maxOf(8, h / 21) && p.size >= 9 * d * d)
+        return d <= maxOf(5, usual / 36) || (d <= maxOf(8, usual / 21) && p.size >= 9 * d * d)
     }
 
     private fun components(mask: IntArray): List<IntArray> = components(mask, w, h)

@@ -60,14 +60,15 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustLetters_n
 
 /// The picture of a w × h area (planes y, u, v as RoiFrame keeps them) every `step` pixels into `argb`
 /// (ow × oh), and its letters, kept for [nativeMask] on the same thread. 1: letters, 0: none, < 0: error.
+/// `side`: the shorter side of the film's picture, in pixels of `argb`; 0: not known.
 #[no_mangle]
 pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustLetters_nativeLetters(
-    env: JEnv, _cls: JObj, y: JObj, u: JObj, v: JObj, w: i32, h: i32, step: i32, argb: JObj,
+    env: JEnv, _cls: JObj, y: JObj, u: JObj, v: JObj, w: i32, h: i32, step: i32, side: i32, argb: JObj,
 ) -> i32 {
-    if y.is_null() || u.is_null() || v.is_null() || argb.is_null() || w < 1 || h < 1 || step < 1 {
+    if y.is_null() || u.is_null() || v.is_null() || argb.is_null() || w < 1 || h < 1 || step < 1 || !(0..=1 << 16).contains(&side) {
         return BAD_ARGS;
     }
-    let (w, h, step) = (w as usize, h as usize, step as usize);
+    let (w, h, step, side) = (w as usize, h as usize, step as usize, side as usize);
     let n = match w.checked_mul(h) {
         Some(n) if n <= 1 << 28 => n,
         _ => return BAD_ARGS,
@@ -89,7 +90,7 @@ pub unsafe extern "system" fn Java_com_abdulrahman_hardsubocr_core_RustLetters_n
         let us = core::slice::from_raw_parts(pu as *const u8, lu as usize);
         let vs = core::slice::from_raw_parts(pv as *const u8, lv as usize);
         let out = core::slice::from_raw_parts_mut(pa as *mut i32, la as usize);
-        catch_unwind(AssertUnwindSafe(|| ENGINE.with(|e| e.borrow_mut().run(ys, us, vs, w, h, step, out))))
+        catch_unwind(AssertUnwindSafe(|| ENGINE.with(|e| e.borrow_mut().run(ys, us, vs, w, h, step, side, out))))
             .map(|found| if found { FOUND } else { NONE })
             .unwrap_or(PANIC)
     };

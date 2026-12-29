@@ -50,14 +50,16 @@ data class JobRequest(
     /** Video: the longest hole a line may have and still be itself (a flash, a few frames lost). */
     val bridgeMs: Long,
     val videoMode: VideoMode,
-    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there; 3.0.60: and the texts of the picture itself. */
+    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there. */
     val topAtTop: Boolean = true,
+    /** 3.0.61: the texts of the picture itself are written to show in the middle of it. */
+    val textsInMiddle: Boolean = true,
     /** 3.0.60: where the letters of the frames are computed. */
     val processing: com.abdulrahman.hardsubocr.core.Processing = com.abdulrahman.hardsubocr.core.Processing.AUTO,
     /** 3.0.60: dark lines on a light ground are looked for too. */
     val darkLines: Boolean = false,
-    /** 3.0.60: the texts of the picture itself — a title's card, a sign's translation — are looked for too. */
-    val screenTexts: Boolean = false,
+    /** 3.0.61: the dialogue of the regions, the texts of the picture itself — a title's card, a sign's translation —, or both. */
+    val wanted: com.abdulrahman.hardsubocr.data.Wanted = com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE,
     /** «استخراج كامل»: delete the subtitle images once the SRT is saved and every image was read (3.0.13). */
     val deleteImagesAfter: Boolean = false,
     val lang: SubLang,

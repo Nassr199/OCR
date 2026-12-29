@@ -40,7 +40,9 @@ import kotlinx.coroutines.withContext
 data class Cue(val id: Long, val e: SubEntry)
 
 /** One subtitle picture of the linked folder: its times (from its name) and where it is; [top]: of a region at the top of the video. */
-data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String, val top: Boolean = false)
+data class EditorPic(val startMs: Long, val endMs: Long, val uri: Uri, val name: String,
+    /** Where its line is written to show: a further region's at the top, a text of the picture itself in the middle. */
+    val place: com.abdulrahman.hardsubocr.core.Regions.Place = com.abdulrahman.hardsubocr.core.Regions.Place.BOTTOM)
 
 /** Right-to-left text direction tools applied on one line, selected lines, or the whole file ([Rtl]). */
 enum class RtlTool(val title: String, val note: String, val what: String) {
@@ -318,7 +320,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         picsJob = scope.launch {
             val list = withContext(Dispatchers.IO) {
                 val of = runCatching { com.abdulrahman.hardsubocr.data.Extractions.inside(ctx, folder) }.getOrNull()
-                fun texts(from: FolderRef) = runCatching { Saf.listImages(ctx, from) }.getOrDefault(emptyList()).mapNotNull { d -> Timestamps.parseVsfName(d.name)?.let { t -> EditorPic(t.first, t.second, d.uri, d.name, of?.lines != null) } }
+                fun texts(from: FolderRef) = runCatching { Saf.listImages(ctx, from) }.getOrDefault(emptyList()).mapNotNull { d -> Timestamps.parseVsfName(d.name)?.let { t -> EditorPic(t.first, t.second, d.uri, d.name, if (of?.lines != null) Regions.Place.MIDDLE else Regions.Place.BOTTOM) } }
                 runCatching {
                     val images = if (of != null && of.lines == null) emptyList() else Saf.listImages(ctx, of?.lines ?: folder)
                     // 3.0.51: pictures of several regions of the video: which are the top one's
@@ -326,13 +328,13 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
                     val tops = if (places.size in 2..Regions.MAX) places.filterIndexed { n, _ -> Regions.atTop(places, n) } else emptyList()
                     images.mapNotNull { d ->
                         val t = Timestamps.parseVsfName(d.name) ?: return@mapNotNull null
-                        EditorPic(t.first, t.second, d.uri, d.name, tops.isNotEmpty() && Timestamps.parseVsfPlace(d.name) in tops)
+                        EditorPic(t.first, t.second, d.uri, d.name, if (tops.isNotEmpty() && Timestamps.parseVsfPlace(d.name) in tops) Regions.Place.TOP else Regions.Place.BOTTOM)
                     }.plus(of?.texts?.let { texts(it) }.orEmpty()).sortedBy { it.startMs }
                 }.getOrDefault(emptyList())
             }
             pics = list
             spans = list.map { it.startMs to it.endMs }
-            twoPlaces = list.any { it.top } && list.any { !it.top }
+            twoPlaces = list.map { it.place }.distinct().size > 1
             picsLoading = false
         }
     }
@@ -354,10 +356,10 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     fun picFor(e: SubEntry): EditorPic? {
         // 3.0.51: with a region at the top, two pictures may share a line's time: its own has its times, and its place
         if (twoPlaces) {
-            val top = Regions.isTop(e.text)
+            val place = Regions.placeOf(e.text)
             pics.filter { it.startMs < e.endMs && it.endMs > e.startMs }.maxByOrNull { p ->
                 val both = minOf(p.endMs, e.endMs) - maxOf(p.startMs, e.startMs)
-                both.toFloat() / (maxOf(p.endMs, e.endMs) - minOf(p.startMs, e.startMs)) + if (p.top == top) 0.25f else 0f
+                both.toFloat() / (maxOf(p.endMs, e.endMs) - minOf(p.startMs, e.startMs)) + if (p.place == place) 0.25f else 0f
             }?.let { return it }
         }
         val i = SubEdit.bestOverlap(e.startMs, e.endMs, spans)
