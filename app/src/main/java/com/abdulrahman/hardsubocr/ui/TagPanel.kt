@@ -221,7 +221,7 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
     val trail = remember(panel) { PanelTrail(panel.anchor) }
     GlassPopup(
         visible = panel.open, anchor = panel.anchor, onDismiss = panel::shut,
-        look = remember(film != null, ui) { PopupLook(title = "الوسوم", dims = if (film == null) 0.16f else 0f, through = if (film == null) null else { { ui.kept() } }) { room -> across.coerceAtMost(room.width) } }
+        look = remember(film != null, ui, chrome.start, across) { PopupLook(title = "الوسوم", dims = if (film == null) 0.16f else 0f, through = if (film == null) null else { { ui.kept() } }, clear = chrome.start) { room -> across.coerceAtMost(room.width) } }
     ) {
         BackHandler(enabled = panel.open && (panel.page != panel.root || panel.ends)) { back() }
         val scroll = rememberScrollState()

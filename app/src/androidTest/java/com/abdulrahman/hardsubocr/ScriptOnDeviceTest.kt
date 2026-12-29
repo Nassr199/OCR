@@ -296,7 +296,7 @@ class ScriptOnDeviceTest {
             // the styles
             main { vm.editor.selected = null }; Thread.sleep(1_500)
             tap("الأدوات"); still("الأنماط"); shot("script_menu"); tap("الأنماط"); still("\u2068أغنية\u2069"); Thread.sleep(2_500); shot("script_styles")
-            tap("\u2068أغنية\u2069"); still("الألوان"); Thread.sleep(2_000); shot("script_style"); tap("الألوان"); Thread.sleep(3_500); shot("script_style_colors")
+            tap("\u2068أغنية\u2069"); still("الألوان"); Thread.sleep(2_000); shot("script_style"); press("الألوان"); Thread.sleep(4_500); shot("script_style_colors")
             say("✓ looked at")
         }
     }

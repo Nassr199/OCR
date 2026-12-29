@@ -101,13 +101,15 @@ tap "=تم" 4
 find "=حفظ الصور فقط" 3; up; above "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
 # (folded, the bar opens at the first touch and acts at the second)
 up; tap "=استخراج" 4; [ -n "$(at "=Allow")" ] || tap "=استخراج" 4; tap "=Allow" 4; shot 09_pictures
-for k in $(seq 1 14); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ "$k" -gt 3 ] && [ "$n" = "${was:-x}" ] && [ "$n" -gt 0 ] && break; was=$n; done
+# (its report is the last thing an extraction writes)
+for k in $(seq 1 24); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ -n "$(adb shell "ls /sdcard/Movies/clip_subs/clip_subs_report.txt 2>/dev/null")" ] && break; done; sleep 4
 shot 10_pictures_saved; say "$n pictures saved"
 
 # their text: Google Lens over the network, if it lets this machine
 # (3.0.60: the pictures just saved, offered on the first card: read as they are)
 srt() { adb shell "find /sdcard/Movies -name '$1*.$2'" 2>/dev/null | tr -d '\r' | head -1; }
-tap "=الاستخراج" 5; up; find "=استخراج كامل" 3; up; shot 11_offer; tap "قراءتها بـ" 6 || { say "NOT THERE: the pictures saved before"; tap "=استخراج" 6; }; shot 11_text
+tap "=الاستخراج" 5
+for k in 1 2 3 4; do up; find "=استخراج كامل" 5; up; up; sleep 2; [ -n "$(at "قراءتها بـ")" ] && break; done; shot 11_offer; tap "قراءتها بـ" 6 || { say "NOT THERE: the pictures saved before"; tap "=استخراج" 6; }; shot 11_text
 for k in $(seq 1 24); do sleep 10; f=$(srt clip_subs srt); [ -n "$f" ] && break; [ "$k" = 3 ] && shot 12_text_later; done
 sleep 4; shot 13_result; say "the subtitle: ${f:-none}"
 [ -n "$f" ] && { adb shell "cat '$f'" > walk/clip_subs.srt.txt; head -12 walk/clip_subs.srt.txt; }
