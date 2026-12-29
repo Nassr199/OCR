@@ -1555,6 +1555,8 @@ class ScreenShots {
     ) {
         if (rule.onAllNodesWithText(to).fetchSemanticsNodes().isEmpty()) { rule.onNodeWithText("المصدر").performClick(); rule.mainClock.advanceTimeBy(1_500) }
         rule.onNodeWithText("بعد تحليل الفيديو").performScrollTo(); rule.mainClock.advanceTimeBy(1_500)
+        // (and up, clear of the buttons over the page's foot)
+        rule.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.6f), Offset(width * 0.3f, height * 0.38f), 600) }; rule.mainClock.advanceTimeBy(1_500)
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12b_wanted_dialogue() = wantedShot("phone_12b_wanted_dialogue", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12e_wanted_dialogue_and_top() = wantedShot("phone_12e_wanted_dialogue_and_top", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE, top = true)
