@@ -149,7 +149,8 @@ class VideoScanner(
             val s0 = System.nanoTime()
             // it is read without what stands beside it: the logos the engine found, and those at the sides of a further region
             val keep = a.middle?.let { m -> Regions.span(l.argb, a.w, l.inks, m) }
-            val fills = Regions.fills(a.w, a.h, l.marks, l.inks)
+            // (3.0.61: nor what else is written on the picture, in an area higher than the lines' own: it is read as the usual one is)
+            val fills = Regions.fills(a.w, a.h, l.marks, l.inks) + Regions.beyond(a.w, a.h, l.rows)
             var read = Regions.filled(l.blend ?: l.argb, a.w, fills)
             a.middle?.let { m -> read = if (l.blend == null) Regions.cleared(read, a.w, keep) else Regions.cleared(read, a.w, l.inks, m) }
             onLine(from, to, SubImage(

@@ -918,7 +918,8 @@ class JobRunner(
         var scan: VideoScanner.Result? = null
         // 3.0.14: a line's picture (start, end, its letters once needed)
         class Picture(val startUs: Long, val endUs: Long, val image: SubImage) {
-            val light by lazy { image.light }
+            // (3.0.61: without the logos beside it and, in a high area, what else is written on the picture: their letters stay while lines change)
+            val light by lazy { Regions.filled(image.light, image.width, image.fills) }
             val letters by lazy {
                 val s = ClassicViews.sizeIn(image.width, image.height, minOf(image.frameW, image.frameH) * image.width / maxOf(1, image.roiW))
                 ClassicViews.letters(light, image.width, image.height, tallest = s.tallest, band = s.band)?.mask

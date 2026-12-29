@@ -218,6 +218,7 @@ class ScreenTextsTest {
         fun said(text: String, score: Double, foreign: Int = 0) = ScreenCheck.Said(text, text.count { it.isLetter() } + foreign, foreign, score).arabic
         assertTrue(said("يتبع", -0.05)); assertTrue(said("الحلقة العاشرة", -0.4))
         assertFalse(said("اااااا", -0.05)); assertFalse(said("هههه", -0.05)); assertFalse(said("لا", -0.3)); assertTrue(said("لا", -0.05))
+        assertFalse(said("هاأا ه", -0.53)); assertTrue(said("أنا اق", -0.02)); assertTrue(said("ماما", -0.2))
         assertFalse(said("الحلقة العاشرة", -0.9)); assertFalse(said("مرحبا", -0.1, foreign = 4)); assertFalse(said("07", -0.01))
     }
 }

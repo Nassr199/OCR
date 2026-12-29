@@ -1026,7 +1026,7 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Label("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Hint("${Words.pictures(count)} • لم تعد لازمة بعد حفظ الملف")
+                            Hint("${Words.pictures(count)} • " + if (failures > 0) "منها $failures لم تُقرأ" else "لم تعد لازمة بعد حفظ الملف")
                         }
                         Text("حذف", color = danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                     }

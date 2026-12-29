@@ -57,10 +57,19 @@ class LetterTrack(
         val marks: List<IntArray> = emptyList(),
         /** 3.0.61: whether a line of the subtitles' own look is on it, on their rows. If not, it is other text — a credit, a site's name, a sign —, a shape taken for text, or that look is not known. */
         val own: Boolean = true,
+        /** 3.0.61: ...and that line stands at one side of the picture, beside where all the others are aligned: a sign in white letters may be drawn just so. */
+        val aside: Boolean = false,
+        /** 3.0.61: no line of that look, or it is not known yet, but text that stands where the subtitles' lines do, aligned as they are: it may well be one, in another colour. */
+        val placed: Boolean = false,
         /** 3.0.61: a line of that look away from the subtitles' rows, in an area higher than their usual one: a second speaker's, a song's. It comes by itself, and its time may be another line's too. */
         val away: Boolean = false,
         /** 3.0.61: the letters of each text on its picture (pixels of the area), for who can read them. */
-        val letters: List<List<IntArray>> = emptyList()
+        val letters: List<List<IntArray>> = emptyList(),
+        /**
+         * 3.0.61: in an area higher than the subtitles' usual one, the rows that are this line's to be read by, the first and the last: as many as
+         * are usual, where they are; for text away from them, its own and those right over and under it. Other text on the picture is not of it. Null: all.
+         */
+        val rows: IntArray? = null
     )
 
     /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
@@ -355,6 +364,7 @@ class LetterTrack(
         val flat get() = flatBig
         var mode = 1; var at = 0; var tol = 0 // its lines' own alignment: edge or centre, as [axisOf]
         private var foot0 = 0; private var foot1 = 0   // where its lines end, lowest row: from, to
+        val foot get() = foot1
         var known = false
         private var aligned = 0       // lines on their alignment among the last ones
         val sure get() = known && aligned >= LOOK_SURE
@@ -1015,6 +1025,14 @@ class LetterTrack(
     fun rows(): IntArray? = if (usual < h) main()?.takeIf { it.sure }?.rows(usual) else null
     /** Whether what is in [b] ends on them; while they are not known: on the lowest rows of the area, as many as are usual. */
     private fun onRows(b: IntArray) = main()?.near(b, usual) ?: (b[3] >= h - usual)
+    /** The rows of a high area by which text in [b], its letters [tall] at most, is to be read ([Line.rows]). */
+    private fun rowsAround(b: IntArray, tall: Int): IntArray {
+        val m = main()
+        if (onRows(b)) { val end = minOf(h - 1, if (m == null) h - 1 else maxOf(b[3], m.foot) + tall); return intArrayOf(maxOf(0, minOf(b[1] - tall, end - usual + 1)), end) }
+        // (a line has another right over or under it at the most: two and a half letters' height; the subtitles' rows are not its)
+        val below = m?.rows(usual)?.get(0) ?: (h - usual)
+        return intArrayOf(maxOf(0, b[1] - tall * 5 / 2), minOf(h - 1, b[3] + tall * 5 / 2).let { if (b[3] < below) minOf(it, maxOf(b[3] + tall / 2, below - 1)) else it })
+    }
 
     /** Two stretches in a row with the same text on screen (shapes of the scene alone changed) keep one picture, the better. */
     private fun share(a: Seg?, b: Seg) {
@@ -1204,10 +1222,16 @@ class LetterTrack(
                 s.blend?.takeIf { it.n >= BLEND_MIN }?.picture(),
                 real.filter { it.traits.isNotEmpty() }.map { t -> colourOf(t.traits) + intArrayOf(t.tall) + t.box },
                 if (real.isEmpty()) emptyList() else standing.here().map { it.box },
-                s.set.any { it.state == LINE } && !s.away, s.away,
-                (if (s.set.any { it.state == LINE }) real else s.text.filter { t -> t.startUs <= s.shotUs && (t in tracks || s.shotUs < t.endUs) }).map { it.letters }))
+                s.set.any { it.state == LINE } && !s.away,
+                s.set.any { it.state == LINE } && s.set.none { t -> t.state == LINE && t.look?.beside(t.box) != true },
+                s.set.none { it.state == LINE } && !s.away && real.ifEmpty { s.text }.any { placed(it) }, s.away,
+                (if (s.set.any { it.state == LINE }) real else s.text.filter { t -> t.startUs <= s.shotUs && (t in tracks || s.shotUs < t.endUs) }).map { it.letters },
+                if (usual >= h || real.isEmpty()) null else rowsAround(box, real.maxOf { it.tall })))
         }
     }
+
+    /** Whether [t], whatever look it is drawn in, stands where a line of the subtitles would: by their look, or while that is not known in the middle, on the lowest rows. */
+    private fun placed(t: Track): Boolean = main()?.let { m -> (m.holds(t.box) || m.holds(t.rowBox)) && m.foots(t.box) } ?: (Math.abs(t.box[0] + t.box[2] - w) <= maxOf(2 * t.tall, w / 20) && onRows(t.box))
 
     private fun drain(): List<Line> { val r = out.sortedBy { it.startUs }; out.clear(); return r }
 

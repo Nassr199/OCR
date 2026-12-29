@@ -70,6 +70,10 @@ class AreaSizeTest {
         assertEquals(real, got.filter { it.own }.map(::frames))
         assertEquals(song.map { it.from to it.to }, got.filter { it.away }.map(::frames))
         assertTrue(got.none { it.own && it.away }); assertTrue(got.filter { it.away }.all { l -> l.inks.all { it[7] < 60 } && l.letters.isNotEmpty() })
+        // each is read by its own rows: none of the other's letters are on them
+        for (l in got) { val r = l.rows!!; assertTrue(l.inks.all { it[5] - 4 >= r[0] && it[7] + 4 <= r[1] || r[0] == 0 && it[7] + 4 <= r[1] })
+            if (l.away) assertTrue("${r[1]}", r[1] < 200) else { assertTrue("${r[0]}", r[0] in 200..300); assertTrue(r[1] - r[0] + 1 >= 124) } }
+        assertTrue(all(0, 280, fw, fh, film = with).all { it.rows == null })
         // in the area of their own rows there is nothing of them
         assertTrue(all(0, 280, fw, fh, film = with).none { it.away })
     }

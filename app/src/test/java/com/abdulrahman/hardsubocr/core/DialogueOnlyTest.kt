@@ -26,6 +26,24 @@ class DialogueOnlyTest {
         assertEquals(listOf(0L, 3000L, 4000L), d.left.map { it[0] })
     }
 
+    /** A sign of the scene drawn as the lines are, but at one side of the picture («クリスマスイヴ» of a drama): left out where it is plainly in foreign letters, and never for being hard to read. */
+    @Test fun a_foreign_sign_at_one_side_is_no_line() {
+        val said = listOf(arabic("لا بأس"), latin(9), nothing, ScreenCheck.Said("رجل بلا", 6, 0, -9.0), arabic("هيا بنا"), latin(9))
+        val d = DialogueOnly<Int> { k, _ -> java.util.concurrent.CompletableFuture.completedFuture(said[k]) }; val out = ArrayList<Int>()
+        for (k in said.indices) out += d.push(k, LetterTrack.Line(k * 1000L, k * 1000L + 900, IntArray(0), 0, IntArray(4), own = true, aside = k in 1..3)).map { it.of }
+        out += d.finish().map { it.of }
+        assertEquals(listOf(0, 2, 3, 4, 5), out.sorted()); assertEquals(listOf(1000L), d.left.map { it[0] })
+    }
+
+    /** Where a line of the subtitles would stand, a short word in another colour that is hard to make out («ريو») stays; elsewhere it is a shape, and nothing at all is one anywhere. */
+    @Test fun a_short_word_where_the_lines_stand_stays() {
+        val dim = ScreenCheck.Said("ريو", 3, 0, -3.0); val said = listOf(arabic("لا بأس"), arabic("هيا بنا"), dim, dim, nothing, latin(7), ScreenCheck.Said("ه", 1, 0, -0.1))
+        val d = DialogueOnly<Int> { k, _ -> java.util.concurrent.CompletableFuture.completedFuture(said[k]) }; val out = ArrayList<Int>()
+        for (k in said.indices) out += d.push(k, LetterTrack.Line(k * 1000L, k * 1000L + 900, IntArray(0), 0, IntArray(4), own = k < 2, placed = k >= 3)).map { it.of }
+        out += d.finish().map { it.of }
+        assertEquals(listOf(0, 1, 3), out.sorted())
+    }
+
     @Test fun arabic_in_another_hand_stays_and_so_does_what_is_not_sure() {
         val dim = ScreenCheck.Said("رجل بلا", 6, 0, -1.4); val both = ScreenCheck.Said("أبي LLL", 6, 3, -0.4, 0)
         assertTrue(!dim.none && !dim.arabic)
@@ -63,7 +81,7 @@ class DialogueOnlyTest {
 
     @Test fun what_is_no_text() {
         // as measured on films: credits, a shape, a site's name, a page of credits with some Arabic seen in it
-        for (s in listOf(latin(19), latin(5), nothing, ScreenCheck.Said("،٨LL3", 4, 2, -0.21), ScreenCheck.Said("4 م", 2, 0, -3.51), ScreenCheck.Said("LLLLL ععتل", 30, 19, -0.66), ScreenCheck.Said("اااهوو أاادوو ه ه ي", 15, 0, -2.99))) assertTrue(s.text, s.none)
-        for (s in listOf(arabic("لا"), arabic("أمسكوا بي"), ScreenCheck.Said("هه", 2, 0, -0.5), ScreenCheck.Said("١٩٤٥", 4, 0, -0.02))) assertTrue(s.text, !s.none)
+        for (s in listOf(latin(19), latin(5), nothing, ScreenCheck.Said("،٨LL3", 4, 2, -0.21), ScreenCheck.Said("4 م", 2, 0, -3.51), ScreenCheck.Said("LLLLL ععتل", 30, 19, -0.66), ScreenCheck.Said("اعاج !LLهL-مLL همسمهنا LLLLي", 23, 9, -0.71), ScreenCheck.Said("اااهوو أاادوو ه ه ي", 15, 0, -2.99))) assertTrue(s.text, s.none)
+        for (s in listOf(arabic("لا"), arabic("أمسكوا بي"), ScreenCheck.Said("الترجمة مقدمة لكم من فريق موقع LLLL2LL", 37, 6, -0.01), ScreenCheck.Said("هه", 2, 0, -0.5), ScreenCheck.Said("١٩٤٥", 4, 0, -0.02))) assertTrue(s.text, !s.none)
     }
 }

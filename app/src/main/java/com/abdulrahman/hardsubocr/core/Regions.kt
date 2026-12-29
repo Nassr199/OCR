@@ -112,6 +112,10 @@ object Regions {
         intArrayOf(x0, y0, x1, y1).takeIf { x1 >= x0 && y1 >= y0 && rows.none { r -> r[5] <= y1 && r[7] >= y0 && r[4] <= x1 && r[6] >= x0 } }
     }
 
+    /** 3.0.61: what lies beyond the [rows] a line of a high area is read by ([LetterTrack.Line.rows]): over them and under them, to be filled in. */
+    fun beyond(w: Int, h: Int, rows: IntArray?): List<IntArray> = if (rows == null) emptyList() else
+        listOf(intArrayOf(0, 0, w - 1, rows[0] - 1), intArrayOf(0, rows[1] + 1, w - 1, h - 1)).filter { it[3] >= it[1] }
+
     /** [argb] ([w] columns) with the boxes [fills] filled in from what is at their sides, row by row: boxes that overlap, as one. */
     fun filled(argb: IntArray, w: Int, fills: List<IntArray>): IntArray {
         if (fills.isEmpty()) return argb
