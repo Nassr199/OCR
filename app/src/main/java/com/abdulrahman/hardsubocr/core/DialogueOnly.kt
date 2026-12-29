@@ -4,8 +4,8 @@ import java.util.concurrent.Future
 
 /**
  * 3.0.61: of the pictures the engine gives of an area, those of the dialogue. One with a line of the subtitles' own look on it
- * ([LetterTrack.Line.own]) is, whatever a reader makes of it — but for one that stands at one side, beside all the others, in what is
- * plainly foreign letters: a sign of the scene. Other text comes on the area too, the more the higher it is: the
+ * ([LetterTrack.Line.own]) is, whatever a reader makes of it — but for one that stands at one side, beside all the others, in which
+ * it sees no Arabic word: a sign of the scene. Other text comes on the area too, the more the higher it is: the
  * names of a film's credits, a site's name, and at times a shape of the scene that passes for letters. Where the dialogue is
  * seen to be Arabic, what the app's reader sees to be in foreign letters, or to be no letters at all, is left out — where a line of
  * the subtitles would stand ([LetterTrack.Line.placed]) only when it sees none: a short word may be hard to make out. Where it sees
@@ -66,7 +66,7 @@ class DialogueOnly<T>(
         val s = runCatching { a.said.get() }.getOrNull()
         if (s?.arabic == true) arabic++
         if (!a.line.own || a.line.aside) when {
-            s != null && (s.strangers || !a.line.own && (if (a.line.placed) s.empty else s.none)) -> { wait.add(Kept(a.of, a.line)); if (wait.size > WAIT) out.add(wait.removeFirst().given()) }
+            s != null && (s.strangers || (if (a.line.own || a.line.placed) s.empty else s.none)) -> { wait.add(Kept(a.of, a.line)); if (wait.size > WAIT) out.add(wait.removeFirst().given()) }
             s?.arabic == true && !a.line.own && elsewhere(a.of, a.line) -> {}
             else -> out.add(Given(a.of, a.line))
         }

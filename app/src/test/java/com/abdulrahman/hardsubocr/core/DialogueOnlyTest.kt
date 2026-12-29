@@ -26,13 +26,13 @@ class DialogueOnlyTest {
         assertEquals(listOf(0L, 3000L, 4000L), d.left.map { it[0] })
     }
 
-    /** A sign of the scene drawn as the lines are, but at one side of the picture («クリスマスイヴ» of a drama): left out where it is plainly in foreign letters, and never for being hard to read. */
+    /** A sign of the scene drawn as the lines are, but at one side of the picture («クリスマスイヴ» of a drama): left out where no Arabic word is seen in it, and never for being hard to read. */
     @Test fun a_foreign_sign_at_one_side_is_no_line() {
         val said = listOf(arabic("لا بأس"), latin(9), nothing, ScreenCheck.Said("رجل بلا", 6, 0, -9.0), arabic("هيا بنا"), latin(9))
         val d = DialogueOnly<Int> { k, _ -> java.util.concurrent.CompletableFuture.completedFuture(said[k]) }; val out = ArrayList<Int>()
         for (k in said.indices) out += d.push(k, LetterTrack.Line(k * 1000L, k * 1000L + 900, IntArray(0), 0, IntArray(4), own = true, aside = k in 1..3)).map { it.of }
         out += d.finish().map { it.of }
-        assertEquals(listOf(0, 2, 3, 4, 5), out.sorted()); assertEquals(listOf(1000L), d.left.map { it[0] })
+        assertEquals(listOf(0, 3, 4, 5), out.sorted()); assertEquals(listOf(1000L, 2000L), d.left.map { it[0] })
     }
 
     /** Where a line of the subtitles would stand, a short word in another colour that is hard to make out («ريو») stays; elsewhere it is a shape, and nothing at all is one anywhere. */

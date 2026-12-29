@@ -112,7 +112,7 @@ class ScreenTexts(
         while (ring.size > ringN) { ringUs.removeFirst(); ring.removeFirst() }
         for (t in ArrayList(open)) {
             if (there(t, lum)) { t.lastUs = us; t.lost = 0; t.goneUs = 0L }
-            else { if (t.lost++ == 0) t.goneUs = us; if (us - t.goneUs > BRIDGE_US && t.lost >= endN) close(t) }
+            else { if (t.lost++ == 0) t.goneUs = us; if (us - t.goneUs > BRIDGE_US && t.lost >= endN && !wanes(t, us)) close(t) }
         }
         if (look != null) seen(us, lum, look, shot)
         return if (look == null) emptyList() else ready(us)
@@ -132,19 +132,28 @@ class ScreenTexts(
         if (t.past.size > 4) {
             val a = t.about; val aw = a[2] - a[0] + 1
             val on = t.at.indices.filter { k -> val x = t.at[k] % tw; val y = t.at[k] / tw; x in a[0]..a[2] && y in a[1]..a[3] }
-            val e = trace(t.past.map { l -> IntArray(on.size) { k -> val i = t.at[on[k]]; l[(i / tw - a[1]) * aw + i % tw - a[0]].toInt() and 255 } }, IntArray(on.size) { t.ref[on[it]] })
+            val v = t.past.map { l -> IntArray(on.size) { k -> val i = t.at[on[k]]; l[(i / tw - a[1]) * aw + i % tw - a[0]].toInt() and 255 } }; val ref = IntArray(on.size) { t.ref[on[it]] }
+            val e = maxOf(trace(v, ref), trail(v, ref, IntArray(on.size) { t.at[on[it]] }, t.text.tall))
             if (e > 0) { t.fromUs = t.pastUs[e]; t.beforeUs = if (e + 1 < t.pastUs.size) t.pastUs[e + 1] else t.fromUs }
         }
         t.past = emptyList()
         if (t.lost > 0) {
             // from the last frame that showed it plainly on
-            val from = ringUs.indexOfFirst { it >= t.lastUs }
-            if (from >= 0 && ringUs.elementAt(from) == t.lastUs) {
-                val e = trace((from until ring.size).map { r -> val l = ring.elementAt(r); IntArray(t.at.size) { l[t.at[it]].toInt() and 255 } }, t.ref)
-                if (e > 0) { t.lastUs = ringUs.elementAt(from + e); t.goneUs = ringUs.elementAt(from + e + 1) }
+            val v = since(t)
+            if (v.isNotEmpty()) {
+                val from = ring.size - v.size; val e = maxOf(trace(v, t.ref), trail(v, t.ref, t.at, t.text.tall))
+                if (e > 0 && from + e + 1 < ring.size) { t.lastUs = ringUs.elementAt(from + e); t.goneUs = ringUs.elementAt(from + e + 1) }
             }
         }
     }
+    /** The light at [t]'s pixels from the last frame that showed it plainly on; empty: that one is not kept any more. */
+    private fun since(t: T): List<IntArray> {
+        val from = ringUs.indexOfFirst { it >= t.lastUs }
+        if (from < 0 || ringUs.elementAt(from) != t.lastUs) return emptyList()
+        return (from until ring.size).map { r -> val l = ring.elementAt(r); IntArray(t.at.size) { l[t.at[it]].toInt() and 255 } }
+    }
+    /** Whether [t], not seen plainly any more, is still fading out: it is over when that is. */
+    private fun wanes(t: T, us: Long) = t.looks >= LOOKS && us - t.goneUs < WANE_US && since(t).let { v -> v.size >= 3 && trail(v, t.ref, t.at, t.text.tall) == ON }
 
     /**
      * How many frames further than the first of [v], which shows the text plainly, a trace of it is seen: each frame's light at the
@@ -170,6 +179,40 @@ class ScreenTexts(
             return e
         }
         return 0
+    }
+
+    /**
+     * The same where the scene moves, or is cut, behind the fading text («مؤامرة موتسو», seen for seven more frames over the next
+     * scene): letter by letter. Of each small part of the text ([at]: its pixels, as high as [tall] about), each frame says how much of
+     * its pattern is there; a text fades as one, so the middle of what they say is how much of it is left, and nearly all of them say
+     * some, while the scene agrees with a few of the parts at the most. It goes on from frame to frame as long as it wanes: what stays
+     * as it is belongs to the scene. None where the text goes, or comes, at once; [ON] where the last frames kept still have some.
+     */
+    private fun trail(v: List<IntArray>, ref: IntArray, at: IntArray, tall: Int): Int {
+        val size = maxOf(8, tall * 8 / 10 / thin)
+        val parts = at.indices.groupBy { k -> at[k] / tw / size * 100_000 + at[k] % tw / size }.values.filter { it.size >= 12 }.mapNotNull { ks ->
+            val m = ks.sumOf { ref[it] } / ks.size.toDouble(); val r = DoubleArray(ks.size) { ref[ks[it]] - m }; val rr = r.sumOf { it * it }
+            if (rr < 100.0 * ks.size) null else Triple(ks, r, rr) }
+        if (parts.size < 8 || v.size < 3) return 0
+        /** How much of the text a frame has: the middle of its parts, and the lower quarter. */
+        fun left(l: IntArray): Pair<Double, Double> {
+            val s = parts.map { (ks, r, rr) -> val m = ks.sumOf { l[it] } / ks.size.toDouble(); var c = 0.0; for (k in ks.indices) c += (l[ks[k]] - m) * r[k]; c / rr }.sorted()
+            return s[s.size / 2] to s[s.size / 4]
+        }
+        val a = left(v[0]).first; val b = left(v[1]).first
+        if (a > PLAIN_YET || b < a * 0.5) return 0
+        val seen = arrayListOf(a); var e = 0
+        while (e + 1 < v.size) {
+            val (mid, low) = left(v[e + 1])
+            if (mid < TRAIL || low < TRAIL / 3 || mid > seen.last() * 1.15 + 0.02) break
+            if (seen.size >= 3 && mid > seen[seen.size - 3] * 0.8) return maxOf(0, e - 2)
+            seen.add(mid); e++
+        }
+        if (e + 4 >= v.size) return ON
+        // and the faintest of it, where the last frames kept, which have nothing of it, say how little that may be
+        val rest = (v.size - 3 until v.size).map { left(v[it]).first }; val none = rest.average(); val least = maxOf(TRACE - 0.01, 4 * rest.maxOf { Math.abs(it - none) })
+        while (e + 4 < v.size) { val mid = left(v[e + 1]).first; if (mid - none < least || mid > seen.last()) break; seen.add(mid); e++ }
+        return e
     }
 
     /** 3.0.61: whether a text is followed that stands where [box] does, or did, at some time from [fromUs] to [toUs]. */
@@ -352,6 +395,10 @@ class ScreenTexts(
         const val STILL = 5.0              // what a frame has beside so much of a text's pattern is no more than this on the whole, where the scene stands
         const val TRACE = 0.03             // so much of a text is a trace of it
         const val MOST_OF_IT = 0.6         // ...and one whose first plain frame has more than this came at once
+        const val TRAIL = 0.06             // so much of it is one where the scene moves...
+        const val PLAIN_YET = 0.92         // ...from a frame on that has less than this
+        const val WANE_US = 700_000L       // a text that fades out is followed so long beyond the last frame that shows it plainly
+        private const val ON = -1
         const val APART = 60.0             // the light of its letters is this far from that of what is around them
         const val DARK = 90                // what is no lighter is outside of any letter...
         const val RIM = 56                 // ...and so may be what is this much darker than what is beside it

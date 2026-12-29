@@ -119,6 +119,24 @@ class ScreenTextsTest {
         }
     }
 
+    /** 3.0.61: the same over a scene that moves, cut to another while the card fades out: followed part by part to within a frame or two of its last trace; and what goes at once goes at once. */
+    @Test
+    fun a_card_that_fades_over_a_moving_scene_is_followed_through_a_cut() {
+        fun moving(n: Int): IntArray = IntArray(w * h) { i -> val x = i % w; val y = i / w
+            val g = if (n < 104) 100 + (34 * Math.sin((x + 3 * n) / 13.0) + 26 * Math.cos((y - n) / 9.0 + x / 31.0)).toInt() else 90 + (40 * Math.sin((x - 2 * n) / 7.0 + y / 17.0)).toInt(); rgb(g, g, g) }
+        for (thin in 1..2) for (fades in listOf(true, false)) {
+            val got = run(160, thin = thin) { n ->
+                val was = moving(n); val px = was.copyOf().also { write(it, 140, 120, tall + tall, rgb(176, 176, 176), rgb(24, 24, 24)); write(it, 146, 160, (tall + tall).reversed(), rgb(176, 176, 176), rgb(24, 24, 24)) }
+                val a = when { !fades -> if (n in 30 until 100) 1.0 else 0.0; n < 30 -> 0.0; n < 50 -> 0.04 + 0.96 * (n - 30) / 20; n < 98 -> 1.0; n < 114 -> 1.0 - (n - 97) / 17.0; else -> 0.0 }
+                fun mixed(x: Int, y: Int): Int = Math.round((x and 255) * (1 - a) + (y and 255) * a).toInt()
+                IntArray(px.size) { i -> val g = mixed(was[i], px[i]); rgb(g, g, g) }
+            }
+            val t = light(got).maxByOrNull { it.endUs - it.startUs }!!; val from = t.startUs / f; val to = t.endUs / f
+            if (fades) { assertTrue("every $thin: from $from", from in 30..32); assertTrue("every $thin: to $to", to in 112..114) } else assertEquals("every $thin", 30L to 100L, from to to)
+            assertEquals((from - 1) * f, t.beforeUs); assertEquals((to - 1) * f, t.lastUs)
+        }
+    }
+
     /** 3.0.61: a word right over the strokes of another writing, taken with them for one text, is read by itself: its line is told from the other's, its dots with it. */
     @Test
     fun a_word_on_another_writing_is_a_line_of_its_own() {
