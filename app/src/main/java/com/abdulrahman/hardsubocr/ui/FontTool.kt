@@ -137,7 +137,7 @@ private class FontAt(val part: String, val name: String?, val font: FontShelf.Fo
 
 /**
  * The fonts there are, each written in itself and in the list once: those the file's styles use first, whether they are on the phone
- * or not, then those added and those inside the script, then the phone's own.
+ * or not, then those added and those inside the script, then the phone's own, those with Arabic letters before the others.
  *
  * 3.0.60: one that is touched is taken at once and the list stays: it is seen on the line, beside the list, and another can be tried
  * (Aegisub's own list shuts after each). It opens where the font in use is; and what adds one from a file is always under it, whole,
@@ -156,9 +156,10 @@ internal fun ColumnScope.FontList(fonts: FontShelf, now: String?, inFile: List<S
         val there = first.mapNotNull { it.font?.name?.lowercase() }.toHashSet()
         fun rest(part: String, l: List<FontShelf.Font>) = l.filter { has(it.name) && there.add(it.name.lowercase()) }.map { FontAt(part, it.name, it) }
         val added = rest("مضافة", fonts.inside + fonts.added)
-        // (a phone has a font for every script there is: those that have neither Arabic nor Latin letters are not for a subtitle)
-        val phone = rest("خطوط الهاتف", fonts.phone.filter { it.arabic || it.latin })
-        listOf(first, added, phone).filter { it.isNotEmpty() }.flatMap { listOf(FontAt(it[0].part, null, null)) + it }
+        // (a phone has a font for every script there is: those that have neither Arabic nor Latin letters are not for a subtitle; and of a
+        // hundred others the few with Arabic letters stand first)
+        val (arabic, latin) = fonts.phone.filter { it.arabic || it.latin }.partition { it.arabic }
+        listOf(first, added, rest("خطوط الهاتف العربية", arabic), rest(if (arabic.isEmpty()) "خطوط الهاتف" else "خطوط الهاتف الأخرى", latin)).filter { it.isNotEmpty() }.flatMap { listOf(FontAt(it[0].part, null, null)) + it }
     }
     val state = rememberLazyListState()
     // where the font in use is; while one is looked for by its name, from the first

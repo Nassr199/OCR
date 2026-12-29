@@ -149,10 +149,11 @@ static void yuv_frame(unsigned char *Y, unsigned char *U, unsigned char *V, int 
 }
 
 static int test_letters(HsocrVk *vk) {
-    const int sizes[][2] = {{1280, 216}, {1230, 201}, {641, 107}, {640, 108}, {9, 7}};
+    /* (3.0.60: one serves the areas of a film in turn, whatever their size: up and down, and back) */
+    const int sizes[][2] = {{640, 108}, {1280, 216}, {1230, 201}, {641, 107}, {1919, 301}, {640, 108}, {1280, 216}, {9, 7}};
     long total = 0, diff = 0;
     double tg = 0, tc = 0;
-    for (int s = 0; s < 5; s++)
+    for (int s = 0; s < 8; s++)
         for (int k = 0; k < 4; k++) {
             int w = sizes[s][0], h = sizes[s][1], n = w * h, cw = w / 2 > 0 ? w / 2 : 1, ch = h / 2 > 0 ? h / 2 : 1;
             int tallest = w >= 3 * h ? h * 45 / 100 : h / 8;

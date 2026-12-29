@@ -1375,10 +1375,12 @@ class ScreenShots {
     @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_11_home_light() = shot("tablet_11_home_light", Tab.EXTRACT, setup = folderChosen)
 
     private fun roiShot(name: String, second: Boolean = false, scrollTo: String? = null, held: Float? = null, act: (MainViewModel) -> Unit = {}) {
+        val model = arrayOfNulls<MainViewModel>(1)
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
+                    model[0] = vm
                     if (held != null) androidx.compose.runtime.remember(vm) { SceneFrames().also { vm.framesForTest = it } }
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         val info = com.abdulrahman.hardsubocr.video.VideoInfo(2_532_000_000L, 1920, 1080, 0, 23.976f, "video/avc")
@@ -1394,6 +1396,8 @@ class ScreenShots {
             }
         }
         rule.waitForIdle()
+        // (the letters the engine sees are found away from the screen's thread)
+        for (k in 0 until 120) { if (model[0]?.sight?.letters != null) break; Thread.sleep(50); org.robolectric.shadows.ShadowLooper.idleMainLooper() }
         rule.mainClock.advanceTimeBy(2_000)
         rule.waitForIdle()
         if (scrollTo != null) {
