@@ -23,6 +23,11 @@ case "${REGION_TESTS:-}" in *OldFilms*)
   $F -stream_loop 5 -i src.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/subs.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p films/clip_subs.mp4
   rm -f src.mp4; bash tools/oldfilms.sh; exit 0;;
 esac
+case "${REGION_TESTS:-}" in *ScreenTexts*)
+  # (3.0.60, "[screen]": lines with a logo beside them and texts of the picture itself; and the same lines dark)
+  for s in screen dark; do $F -stream_loop 5 -i src.mp4 -t 75 -an -vf "scale=1280:720,subtitles=bench/rust/$s.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p films/clip_$s.mp4; cp bench/rust/$s.ass films/; done
+  rm -f src.mp4; ls -l films; exit 0;;
+esac
 # a minute with its sound, a key frame every ten seconds (the editor's player)
 $F -i src.mp4 -vf "scale=1280:-2" -map 0:v:0 -map 0:a:0? -c:v libx264 -crf 20 -g 240 -pix_fmt yuv420p -c:a copy films/talk.mp4
 # (3.0.58, "[panel]": and one that is black)

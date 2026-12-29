@@ -23,11 +23,19 @@ object Regions {
         val middle: Float get() = (top + bottom) / 2
     }
 
-    /** Whether region [n] of [all] is the top of the picture: with another one below it; or alone (3.0.52), all of it in the picture's upper half. */
+    /** 3.0.60: the place of the texts of the picture itself ([ScreenTexts]) among the regions: none of its own. */
+    val SCREEN = Span(0f, 0f)
+
+    /**
+     * Whether the lines of region [n] of [all] are written to show at the top: with another region below it; or alone (3.0.52),
+     * all of it in the picture's upper half. 3.0.60: a region that is there twice (its light lines, and its dark ones) is one
+     * place; and the picture's own texts ([SCREEN]) are at the top always, where they cover no line of the dialogue.
+     */
     fun atTop(all: List<Span>, n: Int): Boolean {
-        val mid = all[n].middle
-        if (all.size == 1) return mid < 0.4f && all[n].bottom <= 0.5f
-        return mid < 0.4f && all.indices.any { it != n && all[it].middle > mid && all[it].bottom > all[n].bottom }
+        val own = all[n]; if (own == SCREEN) return true
+        val places = all.filter { it != SCREEN }.distinct(); val mid = own.middle
+        if (places.size == 1) return mid < 0.4f && own.bottom <= 0.5f
+        return mid < 0.4f && places.any { it != own && it.middle > mid && it.bottom > own.bottom }
     }
 
     /** Which of [all] a picture cut at [place] is of: the nearest one (a name keeps whole pixels, a region has shares). */
@@ -87,6 +95,41 @@ object Regions {
 
     /** A picture ([argb], [w] columns) with grey where a logo may stand: beyond [span]. */
     fun cleared(argb: IntArray, w: Int, span: IntRange?): IntArray = if (span == null) argb else IntArray(argb.size) { if (it % w in span) argb[it] else GREY }
+
+    /**
+     * 3.0.60: what is to be filled in on a line's picture ([w]×[h]) so that no logo beside it is read: the boxes [marks]
+     * ([Standing]) with their edges, up to the line's own letters where they come near it. [rows]: its boxes
+     * ([LetterTrack.Line.inks]); a logo in the middle of them is left as it is.
+     */
+    fun fills(w: Int, h: Int, marks: List<IntArray>, rows: List<IntArray>): List<IntArray> = marks.mapNotNull { m ->
+        var x0 = maxOf(0, m[0] - EDGE); val y0 = maxOf(0, m[1] - EDGE); var x1 = minOf(w - 1, m[2] + EDGE); val y1 = minOf(h - 1, m[3] + EDGE)
+        for (r in rows) if (r[5] <= y1 && r[7] >= y0) { if (r[4] in x0 + 1..x1 && r[4] > m[2]) x1 = r[4] - 1 else if (r[6] in x0 until x1 && r[6] < m[0]) x0 = r[6] + 1 }
+        intArrayOf(x0, y0, x1, y1).takeIf { x1 >= x0 && y1 >= y0 && rows.none { r -> r[5] <= y1 && r[7] >= y0 && r[4] <= x1 && r[6] >= x0 } }
+    }
+
+    /** [argb] ([w] columns) with the boxes [fills] filled in from what is at their sides, row by row: boxes that overlap, as one. */
+    fun filled(argb: IntArray, w: Int, fills: List<IntArray>): IntArray {
+        if (fills.isEmpty()) return argb
+        val h = argb.size / w; val out = argb.copyOf(); val sorted = fills.sortedBy { it[0] }
+        for (y in maxOf(0, fills.minOf { it[1] })..minOf(h - 1, fills.maxOf { it[3] })) {
+            val row = ArrayList<IntArray>()
+            for (q in sorted) if (y in q[1]..q[3]) { val x0 = maxOf(0, q[0]); val x1 = minOf(w - 1, q[2]); val l = row.lastOrNull(); if (l != null && x0 <= l[1] + 1) l[1] = maxOf(l[1], x1) else if (x1 >= x0) row.add(intArrayOf(x0, x1)) }
+            fun side(at: IntRange): IntArray? {
+                var n = 0; val c = IntArray(3)
+                for (x in at) if (x in 0 until w && row.none { x in it[0]..it[1] }) { val p = argb[y * w + x]; for (k in 0..2) c[k] += (p shr (16 - 8 * k)) and 255; n++ }
+                if (n == 0) return null
+                for (k in 0..2) c[k] /= n
+                return c
+            }
+            for ((x0, x1) in row) {
+                val l = side(x0 - 4 until x0); val r = side(x1 + 1..x1 + 4); val a = l ?: r ?: intArrayOf(128, 128, 128); val b = r ?: a
+                for (x in x0..x1) { val t = (x - x0 + 1).toFloat() / (x1 - x0 + 2); var c = 0xFF
+                    for (k in 0..2) c = (c shl 8) or Math.round(a[k] + (b[k] - a[k]) * t); out[y * w + x] = c }
+            }
+        }
+        return out
+    }
+    private const val EDGE = 3   // a logo's edge, beyond its letters
 
     /** The picture a further region's line is read from: [span], [cleared]. */
     fun cleared(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntArray = cleared(argb, w, span(argb, w, inks, keep))

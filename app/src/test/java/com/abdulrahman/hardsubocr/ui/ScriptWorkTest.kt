@@ -80,6 +80,23 @@ class ScriptWorkTest {
         ed.undo(); assertEquals(SubFormat.ASSA, ed.format); assertNotNull(ed.head)
     }
 
+    /** 3.0.60: the player's lines set up, over the film's own: the script's stand there too, but what is put to the top stands at the top. */
+    @Test fun `lines the player has high up, and the top is the top`() {
+        s.playerSubY = 0.72f
+        val upper = "1\n00:00:01,000 --> 00:00:03,000\nهل رأيت إلى أين ذهب؟\n\n2\n00:00:02,000 --> 00:00:05,500\n{\\an8}انتظراني\n".toByteArray()
+        ed.openBytesForTest("فيلم.srt", upper); ed.filmIs(1920 to 1080); ed.convertTo(SubFormat.ASSA)
+        fun margin(i: Int) = ed.cues[i].e.info?.marginV?.toIntOrNull() ?: 0
+        assertEquals(302, ed.styles[0].marginV)
+        assertEquals(0, margin(0)); assertEquals(65, margin(1))
+        // by a tag, one step there and one back
+        ed.align(listOf(0), 8); assertEquals("{\\an8}هل رأيت إلى أين ذهب؟", text()); assertEquals(65, margin(0))
+        ed.align(listOf(0), 2); assertEquals("هل رأيت إلى أين ذهب؟", text()); assertEquals(0, margin(0))
+        ed.align(listOf(0), 9); assertEquals(65, margin(0)); ed.undo(); assertEquals("هل رأيت إلى أين ذهب؟", text()); assertEquals(0, margin(0))
+        // where the player has them low, nothing of it is needed
+        s.playerSubY = 0.95f; ed.openBytesForTest("فيلم.srt", upper); ed.filmIs(1920 to 1080); ed.convertTo(SubFormat.ASSA)
+        assertEquals(54, ed.styles[0].marginV); assertEquals(0, margin(1))
+    }
+
     @Test fun `a word made italic and back, its line's words in their order`() {
         script()
         hands.letters = 8..14

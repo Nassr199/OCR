@@ -5,8 +5,8 @@ import android.net.Uri
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.data.RoiRect
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.video.VideoInfo
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
@@ -34,8 +34,8 @@ class FilmFactsOnDeviceTest {
     private fun scan(uri: Uri, info: VideoInfo): List<Found> {
         val out = ArrayList<Found>()
         VideoScanner(
-            ctx, uri, info, RoiRect.DEFAULT, (ctx.applicationContext as App).settings.scanParams(), 1, false, VideoEngine.LETTERS, false, useRust = true, readText = true,
-            onLog = {}, onProgress = { _, _, _ -> }, onSegment = { a, b, _, _ -> synchronized(out) { out += Found(a / 1000, b / 1000) } }
+            ctx, uri, info, listOf(RoiRect.DEFAULT), (ctx.applicationContext as App).settings.bridgeMs, Processing.RUST,
+            onLog = {}, onProgress = { _, _, _ -> }, onLine = { a, b, _, _ -> synchronized(out) { out += Found(a / 1000, b / 1000) } }
         ).run { true }
         return out.sortedBy { it.from }
     }

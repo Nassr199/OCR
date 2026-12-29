@@ -525,6 +525,8 @@ internal class PopupLook(
      * the room there is on its side.
      */
     val through: (() -> Kept?)? = null,
+    /** 3.0.60: so much of the page's start has the app's own bar: it stays clear of that, where it need not be narrower for it. */
+    val clear: Dp = 0.dp,
     val width: (DpSize) -> Dp
 )
 
@@ -532,15 +534,20 @@ internal class PopupLook(
 @Immutable
 internal class Kept(val seen: Rect, val touched: Rect)
 
-/** Of [all], the part on the side of [film] that [at] is on: under it, over it, or beside it; the largest that has it. */
-internal fun beside(all: Rect, film: Rect?, at: Offset?, gap: Float): Rect {
+/**
+ * Of [all], the part on the side of [film] that [at] is on: under it, over it, or beside it; the largest that has it. 3.0.60: where that
+ * is not [least] high, the largest there is: over the film of a phone held upright there is a strip only, which held a row and a half
+ * of the tags.
+ */
+internal fun beside(all: Rect, film: Rect?, at: Offset?, gap: Float, least: Float = 0f): Rect {
     if (film == null || !film.overlaps(all)) return all
     val sides = listOf(
         Rect(all.left, film.bottom + gap, all.right, all.bottom), Rect(all.left, all.top, all.right, film.top - gap),
         Rect(film.right + gap, all.top, all.right, all.bottom), Rect(all.left, all.top, film.left - gap, all.bottom)
     ).filter { it.width > 0f && it.height > 0f }
     val area = { r: Rect -> r.width * r.height }
-    return sides.filter { at != null && it.contains(at) }.maxByOrNull(area) ?: sides.maxByOrNull(area) ?: all
+    val most = sides.maxByOrNull(area) ?: return all
+    return sides.filter { at != null && it.contains(at) && (it.height >= least || it.height >= most.height) }.maxByOrNull(area) ?: most
 }
 
 /**
@@ -832,11 +839,17 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
             val a = anchor.at?.translate(-origin)
             val kept = look.through?.invoke()
             val film = kept?.seen?.translate(-origin)
-            val now = beside(Rect(l + margin, insets.getTop(this) + margin * 0.5f, c.maxWidth - r - margin, c.maxHeight - insets.getBottom(this) - margin), film, a?.center, margin)
+            fun space(clear: Float): Rect {
+                val all = Rect((if (rtl) l.toFloat() else max(l.toFloat(), clear)) + margin, insets.getTop(this) + margin * 0.5f, c.maxWidth - (if (rtl) max(r.toFloat(), clear) else r.toFloat()) - margin, c.maxHeight - insets.getBottom(this) - margin)
+                return beside(all, film, a?.center, margin, 320.dp.toPx())
+            }
+            fun wide(of: Rect) = look.width(DpSize(of.width.toDp(), of.height.toDp())).toPx().coerceAtMost(of.width)
+            // clear of the app's own bar at the side, where it is as wide there
+            val now = space(0f).let { whole -> if (look.clear <= 0.dp) whole else space(look.clear.toPx()).takeIf { wide(it) >= wide(whole) - 0.5f } ?: whole }
             if (room != now) room = now
             val downwards = if (a == null || film != null) now.height else now.bottom - a.top.coerceAtLeast(now.top)
             val upwards = if (a == null || film != null) now.height else a.bottom.coerceAtMost(now.bottom) - now.top
-            val w = look.width(DpSize(now.width.toDp(), now.height.toDp())).toPx().coerceAtMost(now.width).roundToInt().coerceAtLeast(1)
+            val w = wide(now).roundToInt().coerceAtLeast(1)
             val most = max(downwards, upwards).coerceAtLeast(1f)
             val p = measurables.last().measure(Constraints(minWidth = w, maxWidth = w, maxHeight = most.roundToInt()))
             val about = if (measurables.size == 1) emptyList() else {

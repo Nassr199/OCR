@@ -1,0 +1,57 @@
+[Script Info]
+; Arabic subtitles for the on-device check of 3.0.60 (this project's own lines), burnt in by libass in CI: the lines at the bottom
+; and a translator's logo beside them all along; and texts of the picture itself: a card of two, a sign in dark letters, a title
+; that leans, a note at the top, «يتبع»; and a credit that is not Arabic
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Bottom,Noto Naskh Arabic,64,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3.5,0,2,60,60,50,1
+Style: Logo,Noto Naskh Arabic,44,&H00FFFFFF,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,3,0,1,60,60,60,1
+Style: Card,Noto Naskh Arabic,118,&H00C8E6F5,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,5,60,60,0,1
+Style: CardUnder,Noto Sans Arabic,70,&H00C8E6F5,&H000000FF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,0,0,5,60,60,0,1
+Style: Sign,Noto Naskh Arabic,70,&H00203040,&H000000FF,&H00203040,&H80000000,1,0,0,0,100,100,0,0,1,0,0,5,60,60,0,1
+Style: Plate,Noto Sans Arabic,20,&H00D2DCE6,&H000000FF,&H00D2DCE6,&H80000000,0,0,0,0,100,100,0,0,1,0,0,7,60,60,0,1
+Style: Lean,Noto Naskh Arabic,96,&H0050D2FF,&H000000FF,&H00101010,&H80000000,1,0,0,0,100,100,0,14,1,4,0,5,60,60,0,1
+Style: Note,Noto Sans Arabic,44,&H00F0F0F0,&H000000FF,&H00101010,&H80000000,0,0,0,0,100,100,0,0,1,2.5,0,8,60,60,40,1
+Style: Next,Noto Naskh Arabic,76,&H0080F0A0,&H000000FF,&H00101010,&H80000000,1,0,0,0,100,100,0,0,1,4,0,5,60,60,0,1
+Style: Latin,Noto Sans,60,&H00F0F0F0,&H000000FF,&H00101010,&H80000000,1,0,0,0,100,100,0,0,1,3,0,5,60,60,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:02.00,0:00:04.60,Bottom,,0,0,0,,لا تتوقف الآن، الطريق ما زال طويلًا
+Dialogue: 0,0:00:05.20,0:00:07.40,Bottom,,0,0,0,,هل رأيت إلى أين ذهب؟
+Dialogue: 0,0:00:07.72,0:00:10.72,Bottom,,0,0,0,,كنا نظن أن الشتاء لن ينتهي\Nلكن الربيع جاء في موعده
+Dialogue: 0,0:00:11.04,0:00:13.44,Bottom,,0,0,0,,سأعود قبل أن تغيب الشمس
+Dialogue: 0,0:00:13.44,0:00:14.54,Bottom,,0,0,0,,لا بأس
+Dialogue: 0,0:00:14.86,0:00:17.56,Bottom,,0,0,0,,شكرًا لك… لن أنسى هذا أبدًا
+Dialogue: 0,0:00:17.88,0:00:20.18,Bottom,,0,0,0,,«ما الذي تبحثين عنه هنا؟»
+Dialogue: 0,0:00:20.78,0:00:23.58,Bottom,,0,0,0,,إنه صغير، لكنه شجاع أكثر مما تظن
+Dialogue: 0,0:00:23.90,0:00:26.50,Bottom,,0,0,0,,اتبعيني، وابقي قريبة من الجدار\Nولا تنظري إلى الأسفل
+Dialogue: 0,0:00:26.50,0:00:28.70,Bottom,,0,0,0,,انتظر!
+Dialogue: 0,0:00:29.30,0:00:32.30,Bottom,,0,0,0,,قلت لكم منذ البداية إن الجسر القديم مغلق
+Dialogue: 0,0:00:32.62,0:00:35.02,Bottom,,0,0,0,,ولن نصل قبل المساء
+Dialogue: 0,0:00:35.34,0:00:36.44,Bottom,,0,0,0,,من هناك؟
+Dialogue: 0,0:00:37.04,0:00:39.74,Bottom,,0,0,0,,افتح النافذة قليلًا
+Dialogue: 0,0:00:39.74,0:00:42.04,Bottom,,0,0,0,,البحر هادئ هذه الليلة\Nكأنه ينتظرنا
+Dialogue: 0,0:00:42.36,0:00:45.16,Bottom,,0,0,0,,حسنًا، لنبدأ من جديد
+Dialogue: 0,0:00:45.76,0:00:48.36,Bottom,,0,0,0,,أين وضعت المفتاح؟
+Dialogue: 0,0:00:48.68,0:00:50.88,Bottom,,0,0,0,,تحت الحجر الثالث، كما اتفقنا
+Dialogue: 0,0:00:51.20,0:00:54.20,Bottom,,0,0,0,,لم يبق سوى القليل
+Dialogue: 0,0:00:54.20,0:00:56.60,Bottom,,0,0,0,,أسمع خطواتهم
+Dialogue: 0,0:00:56.92,0:00:58.02,Bottom,,0,0,0,,أطفئ الضوء
+Dialogue: 0,0:00:58.34,0:01:01.04,Bottom,,0,0,0,,لا أحد يعرف هذا الطريق غيرنا
+Dialogue: 0,0:01:01.64,0:01:03.94,Bottom,,0,0,0,,سنلتقي عند البئر القديمة
+Dialogue: 0,0:01:04.26,0:01:07.06,Bottom,,0,0,0,,وداعًا
+Dialogue: 1,0:00:00.00,0:01:14.00,Logo,,0,0,0,,{\an5\pos(170,960)}ترجمة الأفق\Nufuq.tv
+Dialogue: 2,0:00:06.50,0:00:10.75,Card,,0,0,0,,{\pos(960,400)}الفصل الأول
+Dialogue: 2,0:00:06.50,0:00:10.75,CardUnder,,0,0,0,,{\pos(960,560)}طريق الجبل
+Dialogue: 1,0:00:19.00,0:00:23.25,Plate,,0,0,0,,{\pos(1180,240)\p1}m 0 0 l 560 0 560 170 0 170{\p0}
+Dialogue: 2,0:00:19.00,0:00:23.25,Sign,,0,0,0,,{\pos(1460,325)}مغلق حتى الغد
+Dialogue: 2,0:00:29.50,0:00:34.00,Lean,,0,0,0,,{\pos(700,420)}مدينة النور
+Dialogue: 2,0:00:38.00,0:00:42.00,Latin,,0,0,0,,{\pos(960,440)}Directed by A. Example
+Dialogue: 2,0:00:45.25,0:00:50.50,Note,,0,0,0,,{\pos(960,70)}الكسكس طبق من السميد يُطهى على البخار
+Dialogue: 2,0:01:06.00,0:01:11.50,Next,,0,0,0,,{\pos(1500,560)}يتبع

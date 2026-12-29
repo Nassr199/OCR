@@ -14,7 +14,6 @@ import com.abdulrahman.hardsubocr.core.DiagLog
 import com.abdulrahman.hardsubocr.core.Film
 import com.abdulrahman.hardsubocr.core.FilmKind
 import com.abdulrahman.hardsubocr.core.FrameRate
-import com.abdulrahman.hardsubocr.core.LumaGrid
 import com.abdulrahman.hardsubocr.core.Mp4Clock
 import com.abdulrahman.hardsubocr.data.RoiRect
 import java.io.IOException
@@ -198,29 +197,6 @@ object Yuv {
         if (l % 2 == 1) l -= 1
         if (t % 2 == 1) t -= 1
         return Rect(l, t, rr, b)
-    }
-
-    fun gridStep(roiWidth: Int, target: Int = 640): Int = maxOf(1, roiWidth / target)
-
-    /** Nearest-neighbour luma grid of the ROI (exactly what the segmenter tests were run on). */
-    fun lumaGrid(image: Picture, r: Rect, reuse: ByteArray?): LumaGrid {
-        val step = gridStep(r.width())
-        val gw = maxOf(1, r.width() / step)
-        val gh = maxOf(1, r.height() / step)
-        val plane = image.planes[0]
-        val buf = plane.buffer
-        val rs = plane.rowStride
-        val ps = plane.pixelStride
-        val hi = hiByte(image)
-        val data = if (reuse != null && reuse.size >= gw * gh) reuse else ByteArray(gw * gh)
-        for (gy in 0 until gh) {
-            val row = (r.top + gy * step) * rs
-            val out = gy * gw
-            for (gx in 0 until gw) {
-                data[out + gx] = buf.get(row + (r.left + gx * step) * ps + hi)
-            }
-        }
-        return LumaGrid(gw, gh, data)
     }
 
     /** Colour crop of [r] (BT.601) every [step] pixels. */

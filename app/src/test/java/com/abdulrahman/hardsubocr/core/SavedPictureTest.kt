@@ -39,6 +39,20 @@ class SavedPictureTest {
         for ((x, y) in a.regions.zip(b.regions)) { assertEquals(x.top, y.top, 1e-4f); assertEquals(x.bottom, y.bottom, 1e-4f) }
     }
 
+    /** 3.0.60: the logos beside a line and that it is a text of the picture itself are known too; a picture of a version before has neither. */
+    @Test fun carries_the_logos_beside_it() {
+        val picture = jpeg(30_000); val fills = listOf(intArrayOf(12, 40, 210, 96), intArrayOf(0, 0, 60, 30))
+        val saved = SavedPicture.with(picture, SavedPicture.Reading(jpeg(5_000, 2), inks), origin.copy(fills = fills))
+        val got = SavedPicture.origin(saved)!!
+        assertEquals(2, got.fills.size); for (i in 0..1) assertArrayEquals(fills[i], got.fills[i])
+        assertEquals(origin.keep, got.keep); assertEquals(origin.links, got.links); assertEquals(false, got.onScreen)
+        val text = SavedPicture.origin(SavedPicture.with(picture, null, origin.copy(region = 2, regions = origin.regions + Regions.SCREEN)))!!
+        assertTrue(text.onScreen); assertTrue(text.fills.isEmpty())
+        // as 3.0.59 wrote it: what it did not write is not there, and nothing of what follows is taken for it
+        val with = SavedPicture.with(picture, SavedPicture.Reading(jpeg(5_000, 2), inks), origin)
+        assertTrue(SavedPicture.origin(with)!!.fills.isEmpty())
+    }
+
     /** What the video said of the line is there with what it is read from, or alone, and the head of the file is enough to know it. */
     @Test fun carries_what_its_video_said_of_it() {
         val picture = jpeg(30_000); val blend = jpeg(150_000, 2)

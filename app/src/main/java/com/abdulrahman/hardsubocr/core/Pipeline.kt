@@ -140,7 +140,7 @@ class OcrItem(
     val name: String,
     val startMs: Long,
     val endMs: Long,
-    /** Set for video-engine evidence: the text goes to [OcrPipeline.tagged], not to the results. */
+    /** Set for a line that is not of the first group (a further region of the video): the text goes to [OcrPipeline.tagged], not to the results. */
     val tag: String? = null,
     /** 3.0.51: how the picture's subtitle is drawn ([PreparedImage.inks]), in the pixels of what [load] gives. */
     val inks: List<IntArray> = emptyList(),
@@ -222,18 +222,13 @@ class OcrPipeline(
     val tagged = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val taggedEntries = java.util.concurrent.ConcurrentHashMap<String, SubEntry>()
 
-    /**
-     * Stopped before the tagged items were resolved: their texts (tags starting with [prefix], e.g.
-     * 2.1's subtitles "b:") become ordinary results, so what was read can still be saved.
-     */
-    fun promoteTagged(prefix: String) {
-        if (results.isNotEmpty()) return
-        for ((tag, e) in taggedEntries) if (tag.startsWith(prefix)) results.add(e)
-    }
-
     /** 3.0.51: what was read of the tagged items whose tag starts with [prefix] (a further region of the video), in time order. */
     fun entriesTagged(prefix: String): List<SubEntry> =
         taggedEntries.entries.filter { it.key.startsWith(prefix) && it.value.text.isNotEmpty() }.map { it.value }.sortedBy { it.startMs }
+
+    /** 3.0.60: the same with their tags. */
+    fun taggedBy(prefix: String): List<Pair<String, SubEntry>> =
+        taggedEntries.entries.filter { it.key.startsWith(prefix) && it.value.text.isNotEmpty() }.map { it.key to it.value }.sortedBy { it.second.startMs }
 
     /** 3.0.52: the entry each picture's reading made (its tag, where it has one), by the picture's name: for [revise]. */
     private val entryOf = java.util.concurrent.ConcurrentHashMap<String, Pair<String?, SubEntry>>()

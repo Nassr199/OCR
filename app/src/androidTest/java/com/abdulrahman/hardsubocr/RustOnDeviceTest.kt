@@ -4,12 +4,11 @@ import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.abdulrahman.hardsubocr.core.ClassicViews
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.RustLetters
-import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.YuvArgb
 import com.abdulrahman.hardsubocr.data.RoiRect
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
 import org.junit.Assert.assertEquals
@@ -89,11 +88,10 @@ class RustOnDeviceTest {
             val segs = ArrayList<Seg>()
             val log = ArrayList<String>()
             val sc = VideoScanner(
-                ctx, uri, info, RoiRect(0f, 0.70f, 1f, 1f), ScanParams.preset(SubLang.ARABIC, composite = false), 1, false,
-                VideoEngine.LETTERS, false, useRust = rust, readText = false,
+                ctx, uri, info, listOf(RoiRect(0f, 0.70f, 1f, 1f)), SubLang.ARABIC.bridgeMs, if (rust) Processing.RUST else Processing.KOTLIN,
                 onLog = { synchronized(log) { log.add(it) } },
                 onProgress = { _, _, _ -> },
-                onSegment = { s, e, img, _ -> synchronized(segs) { segs.add(Seg(s, e, img.argb)) } }
+                onLine = { s, e, img, _ -> synchronized(segs) { segs.add(Seg(s, e, img.argb)) } }
             )
             sc.run { true }
             return segs to log
@@ -108,8 +106,8 @@ class RustOnDeviceTest {
             assertTrue("subtitle $i: times differ (${a.start}–${a.end} vs ${b.start}–${b.end})", a.start == b.start && a.end == b.end)
             assertTrue("subtitle $i: pictures differ", a.argb.contentEquals(b.argb))
         }
-        assertTrue("the scan with Rust never used it", logRust.any { it.contains("مطابق لـ Kotlin") })
-        assertTrue("Rust was turned off during the scan", logRust.none { it.contains("مختلفة عن Kotlin") || it.contains("خطأ في Rust") })
+        assertTrue("the scan with Rust never used it", logRust.any { it.startsWith("✓ ${Processing.RUST.title}") })
+        assertTrue("Rust was turned off during the scan", logRust.none { it.startsWith("⚠") })
         note("✓ the same ${withKotlin.size} subtitles, times and pictures with Rust and with Kotlin")
     }
 }

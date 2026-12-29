@@ -26,6 +26,8 @@ import com.abdulrahman.hardsubocr.core.SubFormats
 import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.TextEnc
 import com.abdulrahman.hardsubocr.core.Timestamps
+import com.abdulrahman.hardsubocr.core.marginAt
+import com.abdulrahman.hardsubocr.core.usual
 import com.abdulrahman.hardsubocr.data.FolderRef
 import com.abdulrahman.hardsubocr.data.Saf
 import com.abdulrahman.hardsubocr.data.Settings
@@ -96,7 +98,16 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         film = size
         if (made != null && head === made && cues.none { '{' in it.e.text }) toScript()
     }
-    private fun toScript() { made = AssHead.fresh(name, film?.first ?: 0, film?.second ?: 0, asShown()); head = made }
+    private fun toScript() {
+        made = AssHead.fresh(name, film?.first ?: 0, film?.second ?: 0, asShown()); head = made
+        // a line a tag of its own puts on another row ({\an8}: the upper lines of an extraction) stands the usual distance from that edge
+        for (k in cues.indices) {
+            val e = cues[k].e; if ("\\a" !in e.text) continue
+            val s = styleOf(e); val own = e.info?.marginV?.trim()?.toIntOrNull() ?: 0
+            val to = s.marginAt(com.abdulrahman.hardsubocr.core.AssLine.align(TagLine.parse(e.text), s), own, playRes.second)
+            if (to != own) cues[k] = cues[k].copy(e = e.copy(info = (e.info ?: CueInfo()).copy(marginV = "$to")))
+        }
+    }
     /** What was just opened, or begun, is worked on as the start page has it: a SubRip subtitle as a script, where styles and tags are wanted. */
     private fun workAs() {
         if (!settings.editorAss || format != SubFormat.SUBRIP) return
@@ -198,8 +209,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         readEnc = defaultUtf8(); readHow = EncHow.WRITTEN
         openNote = noteOf(texts)
         workAs()
-        val folder = if (o.imagesDeleted) null else o.images.firstOrNull { it.name.endsWith("RGBImages") } ?: o.images.firstOrNull()
-        if (folder != null) linkImages(folder)
+        // (the first is that of its lines; the texts of the picture beside it come with it)
+        if (!o.imagesDeleted) o.images.firstOrNull()?.let { linkImages(it) }
     }
 
     /**
@@ -299,22 +310,24 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     private var picsJob: kotlinx.coroutines.Job? = null
 
-    /** The folder of the subtitle's pictures: each named by its times (VideoSubFinder's names). */
+    /** The folder of the subtitle's pictures: each named by its times (VideoSubFinder's names). 3.0.60: with those of the picture's own texts, of the same extraction. */
     fun linkImages(folder: FolderRef) {
         picsJob?.cancel()
         imagesFolder = folder
         picsLoading = true
         picsJob = scope.launch {
             val list = withContext(Dispatchers.IO) {
+                val of = runCatching { com.abdulrahman.hardsubocr.data.Extractions.inside(ctx, folder) }.getOrNull()
+                fun texts(from: FolderRef) = runCatching { Saf.listImages(ctx, from) }.getOrDefault(emptyList()).mapNotNull { d -> Timestamps.parseVsfName(d.name)?.let { t -> EditorPic(t.first, t.second, d.uri, d.name, of?.lines != null) } }
                 runCatching {
-                    val images = Saf.listImages(ctx, folder)
+                    val images = if (of != null && of.lines == null) emptyList() else Saf.listImages(ctx, of?.lines ?: folder)
                     // 3.0.51: pictures of several regions of the video: which are the top one's
                     val places = images.mapNotNull { Timestamps.parseVsfPlace(it.name) }.distinct()
                     val tops = if (places.size in 2..Regions.MAX) places.filterIndexed { n, _ -> Regions.atTop(places, n) } else emptyList()
                     images.mapNotNull { d ->
                         val t = Timestamps.parseVsfName(d.name) ?: return@mapNotNull null
                         EditorPic(t.first, t.second, d.uri, d.name, tops.isNotEmpty() && Timestamps.parseVsfPlace(d.name) in tops)
-                    }.sortedBy { it.startMs }
+                    }.plus(of?.texts?.let { texts(it) }.orEmpty()).sortedBy { it.startMs }
                 }.getOrDefault(emptyList())
             }
             pics = list
@@ -799,6 +812,17 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         for ((k, i) in next) cues[k] = cues[k].let { it.copy(e = it.e.copy(info = i)) }
     }
 
+    /** 3.0.60: [lines] put at [n] of the number pad (null: where their styles have them), as one step: the tag, and how far from the edge it is ([marginAt]). */
+    fun align(lines: List<Int>, n: Int?) {
+        val key = Any()
+        retag(lines, key) { _, l, e -> com.abdulrahman.hardsubocr.core.AssLine.aligned(l, n, styleOf(e)) }
+        for ((s, those) in lines.filter { it in cues.indices }.groupBy { styleOf(cues[it].e) }) reinfo(those, key) { i ->
+            val own = i.marginV?.trim()?.toIntOrNull() ?: 0
+            val to = s.marginAt(n ?: s.alignment, own, playRes.second)
+            if (to == own) i else i.copy(marginV = "$to")
+        }
+    }
+
     /** 3.0.59: these fonts, a name and what is in the file, put into the script; those of the same names there go. */
     fun attach(fonts: List<Pair<String, ByteArray>>, gone: (String, ByteArray) -> Boolean) {
         if (head == null) return
@@ -857,14 +881,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     /** The style of the lines as the app's own player shows those of a subtitle that has no styles: as large, as high, and with the same border. */
     private fun asShown(): AssStyle {
         val h = film?.second?.takeIf { it > 0 } ?: 1080
-        val em = settings.playerSubSize.toDouble() * h
-        val margin = Math.round((1 - settings.playerSubY) * h).toInt().coerceAtLeast(0)
-        return AssStyle(
-            // (a size here is a letter's whole height, from the top of the highest to the foot of the lowest: 1.117 of an em in Arial)
-            size = Math.round(em * 1.117).toDouble(), bold = true, outlineWidth = Math.round(em * 0.065 * 10) / 10.0, shadowDepth = Math.round(em * 0.055 * 10) / 10.0,
-            shadow = com.abdulrahman.hardsubocr.core.AssColor.of(0, 0, 0, 0x73), secondary = 0x0000FFFF,
-            marginL = Math.round(h * 0.055).toInt(), marginR = Math.round(h * 0.055).toInt(), marginV = margin
-        )
+        return AssStyle.usual(settings.playerSubSize.toDouble() * h, h, Math.round((1 - settings.playerSubY) * h).coerceAtLeast(0))
     }
 
     /** Writes the file it came from. False when there is none to write, or it is in another format (a «save as» is needed). */

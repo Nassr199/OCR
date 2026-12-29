@@ -36,7 +36,7 @@ if [ "${REGION:-0}" = 1 ]; then
     # at a phone's full size
     case $c in GridOnDeviceTest|PanelOnDeviceTest|ScriptOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
     of="$c${ONLY:+#$ONLY}"; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
-    lasts=900; case $c in PanelOnDeviceTest|ScriptOnDeviceTest) lasts=1500;; esac
+    lasts=900; case $c in PanelOnDeviceTest|ScriptOnDeviceTest|ScreenTextsOnDeviceTest) lasts=1500;; esac
     for t in $of; do timeout $lasts "$ADB" shell am instrument -w -e region 1 -e player 1 ${ONLY:+-e alone 1} -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1
     adb logcat -d -s HSREGION:I HSPLAYER:I | sed -E 's/.*HS(REGION|PLAYER): //' | grep -v "^---" > frames/$c.txt
     adb logcat -d -s HSTOUCH:I TaplEvents:D | grep -E "HSTOUCH|ACTION_(DOWN|UP)" | tail -c 300000 > frames/touches_$c.txt

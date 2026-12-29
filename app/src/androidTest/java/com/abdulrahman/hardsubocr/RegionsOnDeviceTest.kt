@@ -6,9 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.PageReading
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.SavedPicture
 import com.abdulrahman.hardsubocr.core.SubEntry
+import com.abdulrahman.hardsubocr.data.Extractions
 import com.abdulrahman.hardsubocr.data.FolderRef
 import com.abdulrahman.hardsubocr.data.RoiRect
 import com.abdulrahman.hardsubocr.data.Saf
@@ -19,7 +21,6 @@ import com.abdulrahman.hardsubocr.job.JobRunner
 import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.job.Source
 import com.abdulrahman.hardsubocr.video.SubImage
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
 import kotlinx.coroutines.runBlocking
@@ -83,10 +84,9 @@ class RegionsOnDeviceTest {
         val t0 = System.currentTimeMillis()
         val log = ArrayList<String>()
         VideoScanner(
-            ctx, uri, info, bottom, s.scanParams(), 1, false, VideoEngine.LETTERS, false, useRust = true, readText = true,
+            ctx, uri, info, listOf(bottom, top), s.bridgeMs, Processing.RUST,
             onLog = { synchronized(log) { log.add(it) } }, onProgress = { _, _, _ -> },
-            onSegment = { a, b, img, tag -> synchronized(segs) { segs.add(Seg(a / 1000, b / 1000, img, tag == "r:1")) } },
-            more = listOf(top), blend = true
+            onLine = { a, b, img, n -> synchronized(segs) { segs.add(Seg(a / 1000, b / 1000, img, n == 1)) } }, blend = true
         ).run { true }
         note("--- scan: ${segs.size} lines in ${System.currentTimeMillis() - t0} ms, ${real.size} expected")
         log.forEach { note("  $it") }
@@ -133,8 +133,8 @@ class RegionsOnDeviceTest {
             source = source, output = output, engine = e, geminiKey = "", openRouterKey = "", visionKey = "",
             geminiModel = "", openRouterModel = "", thinking = s.thinking, workers = s.workersFor(e), retries = s.retries,
             cleanMode = s.cleanModeFor(e), mergeMode = s.mergeModeFor(e), stripDiacritics = s.stripDiacritics, bom = s.bom, crlf = s.crlf, overwrite = s.overwrite,
-            resume = false, lensLanguage = s.lensLanguage, lensRegion = s.lensRegion, scan = s.scanParams(), analyzeEvery = 1,
-            videoMode = mode, videoEngine = VideoEngine.LETTERS, gpu = false, saveClean = false, lang = s.subLang, profile = s.profileFor(e),
+            resume = false, lensLanguage = s.lensLanguage, lensRegion = s.lensRegion, bridgeMs = s.bridgeMs,
+            videoMode = mode, processing = Processing.RUST, lang = s.subLang, profile = s.profileFor(e),
             enhance = s.enhanceFor(e), reading = s.readingFor(e), mediaHigh = true, stabilize = s.stabilizeFor(e)
         )
         var state: JobState = JobState.Idle
@@ -165,7 +165,9 @@ class RegionsOnDeviceTest {
 
         val direct = job(video, VideoMode.FRAMES_AND_TEXT, null, "read at once")?.outputs?.single() ?: return
         val saved = job(video, VideoMode.FRAMES_ONLY, out, "its pictures saved")!!.outputs.single()
-        val folder = Saf.imageFolders(ctx, out).map { it.first }.single { it.name.endsWith("_RGBImages") }
+        // (3.0.60: in the extraction's own folder)
+        val home = Extractions.foldersIn(ctx, out).map { it.first }.single { it.name == "regions" }
+        val folder = Extractions.inside(ctx, home).lines!!
         val pictures = Saf.listImages(ctx, folder)
         note("${saved.imagesSaved} pictures in ${folder.name}: ${pictures.sumOf { it.size } / 1024} KB")
         assertEquals(saved.imagesSaved, pictures.size)
@@ -214,8 +216,8 @@ class RegionsOnDeviceTest {
         val real = lines(ass, info.durationUs / 1000 - 900).filter { !it.top }
         val starts = ArrayList<LongArray>()
         VideoScanner(
-            ctx, uri, info, RoiRect.DEFAULT, (ctx.applicationContext as App).settings.scanParams(), 1, false, VideoEngine.LETTERS, false, useRust = true, readText = true,
-            onLog = { note("  $it") }, onProgress = { _, _, _ -> }, onSegment = { a, b, _, _ -> synchronized(starts) { starts.add(longArrayOf(a / 1000, b / 1000)) } }
+            ctx, uri, info, listOf(RoiRect.DEFAULT), (ctx.applicationContext as App).settings.bridgeMs, Processing.RUST,
+            onLog = { note("  $it") }, onProgress = { _, _, _ -> }, onLine = { a, b, _, _ -> synchronized(starts) { starts.add(longArrayOf(a / 1000, b / 1000)) } }
         ).run { true }
         starts.sortBy { it[0] }
         val near = info.frameUs / 2000 + 2

@@ -49,14 +49,16 @@ class AndroidImagePreparer(
 
     /**
      * 3.0.52: the picture itself, for an engine that reads it as it is: without what the app saved with it, and without the
-     * logos that may stand at the sides of a line of a further region, exactly as when it was read from its video.
+     * logos that may stand at the sides of a line of a further region, exactly as when it was read from its video; 3.0.60: nor
+     * those the engine found beside a line.
      */
     private fun shown(bytes: ByteArray): ByteArray {
         val bare = SavedPicture.bare(bytes)
-        val keep = SavedPicture.origin(bytes)?.keep ?: return bare
+        val o = SavedPicture.origin(bytes) ?: return bare
+        if (o.keep == null && o.fills.isEmpty()) return bare
         return runCatching {
             val px = AndroidResampler.pixels(PreparedImage(bare, "image/jpeg", 0, 0)) ?: return bare
-            AndroidResampler.jpeg(Pixels(Regions.cleared(px.argb, px.w, keep), px.w, px.h), 95, "").bytes
+            AndroidResampler.jpeg(Pixels(Regions.cleared(Regions.filled(px.argb, px.w, o.fills), px.w, o.keep), px.w, px.h), 95, "").bytes
         }.getOrDefault(bare)
     }
 

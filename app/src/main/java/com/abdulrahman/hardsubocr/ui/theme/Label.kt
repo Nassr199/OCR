@@ -129,8 +129,12 @@ class LabelSet internal constructor(
         return s
     }
 
+    /** How large they were written last, over the size they are designed at. */
+    internal var scale = 1f; private set
+
     /** How they are all written in places [width] px wide that have [lines] lines. */
-    internal fun of(width: Int, lines: Int): Written = made.getOrPut(width.toLong() * 8 + lines) {
+    internal fun of(width: Int, lines: Int): Written = written(width, lines).also { scale = it.scale }
+    private fun written(width: Int, lines: Int): Written = made.getOrPut(width.toLong() * 8 + lines) {
         if (width == Constraints.Infinity) return@getOrPut Written(1f, 1, true)
         for (tail in booleanArrayOf(true, false)) {
             val a = fit(width, one(tail), tail, 1)

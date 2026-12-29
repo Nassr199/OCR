@@ -311,6 +311,39 @@ class AssHead private constructor(private val lines: List<Line>) {
     }
 }
 
+/**
+ * A script's first style, in a script [high] points high: letters [em] high, drawn as the player of this app draws them, and where it
+ * has them: [foot] from the lower edge. (Whoever has set them up there, over the film's own lines, say, has them there here too.)
+ */
+fun AssStyle.Companion.usual(em: Double, high: Int, foot: Int = foot(high)) = AssStyle(
+    // (a size here is a letter's whole height, from the top of the highest to the foot of the lowest: 1.117 of an em in Arial)
+    size = Math.round(em * 1.117).toDouble(), bold = true, outlineWidth = Math.round(em * 0.065 * 10) / 10.0, shadowDepth = Math.round(em * 0.055 * 10) / 10.0,
+    shadow = AssColor.of(0, 0, 0, 0x73), secondary = 0x0000FFFF, marginL = side(high), marginR = side(high), marginV = foot
+)
+private fun side(high: Int) = Math.round(high * 0.055).toInt()
+private fun foot(high: Int) = Math.round(high * 0.06).toInt()
+
+/**
+ * 3.0.60: the style with its lines at [n] of the number pad, in a script [high] points high. Its margins are its own and stay — but for
+ * the one its lines have because the player's were set up ([usual]), which is a distance from the lower edge: until 3.0.59 a line put to
+ * the top stood as far from that, hardly over the middle. From another edge it is the usual one; back on the row the style had when its
+ * page was opened ([was]) it is that style's again.
+ */
+fun AssStyle.at(n: Int, high: Int, was: AssStyle? = null): AssStyle = when {
+    was != null && was.raised(high) && marginV == foot(high) && row(n) == row(was.alignment) -> copy(alignment = n, marginV = was.marginV)
+    raised(high) && row(n) != row(alignment) -> copy(alignment = n, marginV = foot(high))
+    else -> copy(alignment = n)
+}
+private fun AssStyle.raised(high: Int) = marginL == marginR && marginL == side(high) && marginV > high / 8
+private fun row(n: Int) = (n - 1) / 3
+
+/** The vertical margin of a line of this style that a tag of its own puts at [n], [own] what it has of its own now (0: its style's): as [at] has it, there and back. */
+fun AssStyle.marginAt(n: Int, own: Int, high: Int): Int = when {
+    !raised(high) -> own
+    row(n) != row(alignment) -> if (own == 0) foot(high) else own
+    else -> if (own == foot(high)) 0 else own
+}
+
 /** The measures of a style for a script of another resolution (resolution_resampler.cpp, resample_style); [ry]: up and down, [rx]: across. */
 fun AssStyle.scaled(rx: Double, ry: Double): AssStyle = if (rx == 1.0 && ry == 1.0) this else copy(
     size = (size * ry).let { if (it >= 20) it.roundToInt().toDouble() else Math.round(it * 10) / 10.0 },

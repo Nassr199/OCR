@@ -37,6 +37,10 @@ object Timestamps {
         return Regions.Span(y.toFloat() / full, ((y.toInt() + h.toInt()).toFloat() / full).coerceAtMost(1f))
     }
 
+    private val VSF_BOX = Regex("""_\d{2}_\d{2}_\d{3}_\d(\d{4})(\d{4})(\d{4})(\d{4})\d{8}(?!\d)""")
+    /** 3.0.60: where on the picture the part that [name] tells of was cut: its left edge, its top, its width and its height. */
+    fun parseVsfBox(name: String): IntArray? = VSF_BOX.find(name)?.destructured?.toList()?.map { it.toInt() }?.toIntArray()
+
     private fun toMs(h: String, m: String, s: String, ms: String): Long =
         h.toLong() * 3_600_000L + m.toLong() * 60_000L + s.toLong() * 1_000L + ms.toLong()
 
