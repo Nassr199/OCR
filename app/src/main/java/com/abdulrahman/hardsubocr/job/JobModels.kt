@@ -5,10 +5,8 @@ import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.CleanMode
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.MergeMode
-import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
 import com.abdulrahman.hardsubocr.data.FolderRef
@@ -49,16 +47,17 @@ data class JobRequest(
     val resume: Boolean,
     val lensLanguage: String,
     val lensRegion: String,
-    val scan: ScanParams,
-    val analyzeEvery: Int,
+    /** Video: the longest hole a line may have and still be itself (a flash, a few frames lost). */
+    val bridgeMs: Long,
     val videoMode: VideoMode,
-    val videoEngine: VideoEngine,
-    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there. */
+    /** 3.0.51: with several regions, the lines of the one at the top of the picture are written to show there; 3.0.60: and the texts of the picture itself. */
     val topAtTop: Boolean = true,
-    val gpu: Boolean,
-    /** 3.0.34: the letters engine's per-frame stage in Rust, checked against Kotlin while it scans. */
-    val rust: Boolean = true,
-    val saveClean: Boolean,
+    /** 3.0.60: where the letters of the frames are computed. */
+    val processing: com.abdulrahman.hardsubocr.core.Processing = com.abdulrahman.hardsubocr.core.Processing.AUTO,
+    /** 3.0.60: dark lines on a light ground are looked for too. */
+    val darkLines: Boolean = false,
+    /** 3.0.60: the texts of the picture itself — a title's card, a sign's translation — are looked for too. */
+    val screenTexts: Boolean = false,
     /** «استخراج كامل»: delete the subtitle images once the SRT is saved and every image was read (3.0.13). */
     val deleteImagesAfter: Boolean = false,
     val lang: SubLang,
@@ -133,7 +132,7 @@ data class JobOutput(
     val imagesSaved: Int = 0,
     /** 3.0.52: the folder those images are in, to be read next from the result. */
     val savedImages: FolderRef? = null,
-    /** 3.0.14: «استخراج كامل»: its subtitle images (RGBImages, TXTImages), offered for deleting on the result. */
+    /** 3.0.14: «استخراج كامل»: the folders of its pictures (3.0.60: its lines', and those of the picture's own texts), offered for deleting on the result. */
     val images: List<FolderRef> = emptyList(),
     val imageCount: Int = 0,
     /** The images are gone (deleted by the setting or from the result). */

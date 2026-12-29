@@ -43,7 +43,6 @@ import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.core.LetterTrack
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
-import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.ui.theme.Label
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -84,8 +83,7 @@ class SettingsUi(s: Settings) {
     var toUtf8 by mutableStateOf(s.autoConvertToUtf8)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
-    var gpu by mutableStateOf(s.gpu)
-    var rust by mutableStateOf(s.rust)
+    var processing by mutableStateOf(s.processing)
 }
 
 /**
@@ -151,7 +149,7 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
             Entry(SettingsPage.READING, onOpen, selected,
                 "${Words.ltr("Lens / Vision")}: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "من أول ظهور للحروف", Words.ltr(listOfNotNull(if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null).joinToString("\u00A0+\u00A0"))
+                "كل إطار", "من أول ظهور للحروف", if (u.processing == com.abdulrahman.hardsubocr.core.Processing.AUTO) "المعالجة تلقائية" else u.processing.title
             ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
@@ -235,12 +233,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         }
 
         SettingsPage.VIDEO -> {
-            // 3.0.20: one engine and nothing to set in it. Each knob that was here decided something the engine
-            // now decides by its letters logic, and each could only cost lines (measured on real frames): skipping
-            // frames misses short lines (every 2: none under 7 frames); a minimum above the shortest line caught
-            // (4 frames) drops short lines, one below it drops only fragments the letters join anyway; «سريع» and
-            // «حساس لكل تغيير» alone gave the results the reports showed (both still run inside it, as evidence).
-            val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
+            // 3.0.20: one engine and nothing to set in it: each knob that was here decided something the engine now decides by the
+            // letters themselves, and each could only cost lines
             SettingsCard("المحرك") {
                 // 3.0.51: what the engine does, a point at a time (it was one long paragraph)
                 Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها.", style = MaterialTheme.typography.bodyMedium)
@@ -250,48 +244,28 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
                 PointLine("تمييز الترجمة", "يستنتج المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها، ليفرّق بينها وبين أسماء الشارة والشعارات وكتابة المشهد.")
                 PointLine("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
+                PointLine("الشعارات", "ما يبقى في مكانه بينما تتغير الأسطر شعار: لا يُعدّ سطرًا، ولا يُقرأ مع السطر الذي بجانبه.")
                 PointLine("أكثر من منطقة", "إن ظهرت سطور أخرى في أعلى الفيديو فأضف لها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     // the shortest line it catches: the time the same letters must stay to begin one
                     StatTile("أقصر مدة للسطر", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StatTile("أطول انقطاع داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أطول انقطاع داخل السطر", "${s.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا يحتاج المحرك إلى إعداد. وللترجمة الداكنة على خلفية فاتحة خيار في شاشة «منطقة الترجمة»، يعمل مع المنطقة الأولى فقط.")
+                Hint("لا يحتاج المحرك إلى إعداد. وخيارا «نص داكن على خلفية فاتحة» و«نصوص الشاشة» في شاشة «منطقة الترجمة».")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(
                     listOf(
                         ChoiceItem(ImagesAfter.ASK, "السؤال بعد كل استخراج", "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
-                        ChoiceItem(ImagesAfter.KEEP, "الاحتفاظ بها", "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
+                        ChoiceItem(ImagesAfter.KEEP, "الاحتفاظ بها", "تبقى في مجلد الاستخراج للمراجعة، أو لقراءتها بمحرك آخر دون تحليل الفيديو من جديد."),
                         ChoiceItem(ImagesAfter.DELETE, "حذفها تلقائيًا", "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
                     ),
                     vm.imagesAfter
                 ) { vm.chooseImagesAfter(it) }
             }
-            SettingsCard("المعالج المركزي") {
-                SwitchRow(
-                    "التحليل بكود أصلي (Rust)",
-                    "يحلل الإطارات بكود أصلي على أنوية المعالج المركزي، وهو أسرع عادةً. يقارن التطبيق نتيجته بالطريقة الأساسية (Kotlin) أثناء التحليل، ويرجع إليها تلقائيًا إن اختلفت النتيجة أو لم يكن أسرع على جهازك.",
-                    u.rust
-                ) { u.rust = it; s.rust = it }
-                val info = remember { com.abdulrahman.hardsubocr.core.RustLetters.info }
-                Hint(info ?: "المكتبة الأصلية غير متاحة على هذا الجهاز، فتعمل الطريقة الأساسية.")
-            }
-            SettingsCard("المعالج الرسومي") {
-                SwitchRow(
-                    "التحليل على المعالج الرسومي (Vulkan)",
-                    "يحلل الإطارات على المعالج الرسومي في جهازك. يقارن التطبيق نتيجته بالمعالج المركزي، ويتوقف عن استعماله إن اختلفت.",
-                    u.gpu
-                ) { u.gpu = it; s.gpu = it }
-                Spacer(Modifier.height(6.dp))
-                LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-                    Label(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
-                }
-                val gpu = vm.gpuTest
-                ResultLine(gpu, ok = gpu != null && !gpu.contains("✖") && !gpu.contains("⚠"))
-            }
+            ProcessingPicker(vm, u.processing) { u.processing = it; s.processing = it }
         }
 
         SettingsPage.BACKGROUND -> BackgroundPage(vm)

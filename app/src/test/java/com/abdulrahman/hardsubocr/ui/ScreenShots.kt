@@ -994,6 +994,20 @@ class ScreenShots {
 
     // ------------------------------------------------------------------ 3.0.27: home, motion, the glow, the glass
 
+    /** 3.0.60: a film chosen that lines were taken from before, as they would be now: the ready card offers them. */
+    private val filmBefore: (MainViewModel) -> Unit = { vm ->
+        val out = com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:out", "ترجمات المسلسل")
+        vm.setFilmForTest(
+            PickedFile(Uri.parse("content://sample/film.mkv"), "Shura no Toki EP 10.mkv"),
+            com.abdulrahman.hardsubocr.video.VideoInfo(1_470_000_000L, 1920, 1080, 0, 23.976f, "video/avc"), out,
+            MainViewModel.Before("Shura no Toki EP 10 (2)", com.abdulrahman.hardsubocr.core.Extraction(
+                "Shura no Toki EP 10.mkv", "Shura no Toki EP 10", "", "Shura no Toki EP 10", out.serialize(), null, 298, 3, listOf("Google Lens"), 0L))
+        )
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_200_film_before() = shot("phone_200_film_before", Tab.EXTRACT, setup = filmBefore)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_201_film_before_light() = shot("phone_201_film_before_light", Tab.EXTRACT, look = graphiteLight, setup = filmBefore) { push(420) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_70_film_before() = shot("land_70_film_before", Tab.EXTRACT, setup = filmBefore)
+
     /** A folder of pictures chosen: the next-step card says all is set. */
     private val folderChosen: (MainViewModel) -> Unit = { vm ->
         vm.setFolderForTest(com.abdulrahman.hardsubocr.data.FolderRef(Uri.parse("content://sample/tree"), "doc:eps", "الحلقة 12_RGBImages"), 612)
@@ -1230,7 +1244,8 @@ class ScreenShots {
     private fun stylesOpen(edit: String? = null, part: String? = null) {
         openMenu(); rule.onAllNodesWithText("الأنماط").onLast().performClick(); waits(1_500)
         if (edit != null) { rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasText("\u2068$edit\u2069")); waits(300); rule.onAllNodesWithText("\u2068$edit\u2069").onLast().performClick(); waits(1_500) }
-        if (part != null) { rule.onAllNodesWithText(part).onLast().performClick(); waits(900) }
+        // (3.0.60: on the bar; the same name heads the part's own card)
+        if (part != null) { rule.onAllNodes(androidx.compose.ui.test.hasText(part).and(androidx.compose.ui.test.hasClickAction())).onFirst().performClick(); waits(1_400) }
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_170_styles() = assShot("phone_170_styles", select = null) { stylesOpen() }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_171_style_font() = assShot("phone_171_style_font", select = null) { stylesOpen("أغنية") }
@@ -1240,6 +1255,18 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_175_style_more() = assShot("phone_175_style_more", select = null) { stylesOpen("لافتة", "متنوع") }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_176_style_preview() = assShot("phone_176_style_preview", select = null) { stylesOpen("Default", "المعاينة") }
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_177_style_menu() = assShot("phone_177_style_menu", select = null) { stylesOpen(); rule.onNodeWithContentDescription("خيارات النمط لافتة").performClick(); waits(1_200) }
+    // 3.0.60: a line put to the top; the fonts beside the picture they are seen on; the tags over a film with lines marked
+    private fun cell(n: Int) = rule.onNodeWithContentDescription(AssWords.ALIGN[n - 1]).performClick()
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_202_style_top() = assShot("phone_202_style_top", select = null) { stylesOpen("أغنية", "المحاذاة"); cell(8); waits(500) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_203_style_corner() = assShot("phone_203_style_corner", select = null) { stylesOpen("أغنية", "المحاذاة"); cell(9); waits(2_400) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_204_style_fonts() = assShot("phone_204_style_fonts", select = null) { stylesOpen("أغنية"); rule.onNodeWithContentDescription("الخط:", substring = true).performClick(); waits(1_500) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_71_style_fonts() = assShot("land_71_style_fonts", select = null) { stylesOpen("أغنية"); rule.onNodeWithContentDescription("الخط:", substring = true).performClick(); waits(1_500) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_77_style_fonts() = assShot("tablet_77_style_fonts", select = null) { stylesOpen("أغنية"); rule.onNodeWithContentDescription("الخط:", substring = true).performClick(); waits(1_500) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_205_marked_tags() = assShot("phone_205_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_206_marked_tags_font() = assShot("phone_206_marked_tags_font", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen(TagPage.FONT) }
+    @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi") fun phone_207_marked_tags_small() = assShot("phone_207_marked_tags_small", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-notnight-xhdpi") fun tablet_78_marked_tags() = assShot("tablet_78_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
+
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_62_styles() = assShot("land_62_styles", select = null) { stylesOpen() }
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_63_style() = assShot("land_63_style", select = null) { stylesOpen("أغنية") }
     @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_72_styles() = assShot("tablet_72_styles") { stylesOpen() }
@@ -1582,7 +1609,7 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_53_settings_rust() = shot("phone_53_settings_rust", Tab.SETTINGS) {
         rule.onNodeWithText("الفيديو").performClick()
         rule.mainClock.advanceTimeBy(1_500)
-        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
+        rule.onNodeWithText("قياس السرعة", substring = true).performScrollTo()
         rule.mainClock.advanceTimeBy(1_000)
     }
 
@@ -1623,7 +1650,7 @@ class ScreenShots {
     // ------------------------------------------------------------------ 3.0.45: the guided setup, the screen's rate
 
     /**
-     * The guided setup (SetupFlow.kt) at [step], on its own as it opens over the app. Rust taken as there: the
+     * The guided setup (SetupFlow.kt) at [step], on its own as it opens over the app. (The
      * native library does not load under Robolectric, and the pictures show the phone's choices.
      */
     private fun setupShot(name: String, step: Int, light: Boolean = false, before: (() -> Unit)? = null) {
@@ -1637,7 +1664,7 @@ class ScreenShots {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
                     androidx.compose.runtime.remember(vm) { vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.LENS); true }
-                    SetupFlow(vm, onClose = {}, startStep = step, rustAvailable = true)
+                    SetupFlow(vm, onClose = {}, startStep = step)
                 }
             }
         }
@@ -1670,7 +1697,7 @@ class ScreenShots {
     }
     /** The processing step scrolled on, to its last card: the GPU's two tiles and its test. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_86_setup_processing_gpu() = setupShot("phone_86_setup_processing_gpu", 0) {
-        rule.onNodeWithText("اختبار المعالج الرسومي").performScrollTo()
+        rule.onNodeWithText("قياس السرعة", substring = true).performScrollTo()
         rule.mainClock.advanceTimeBy(800)
     }
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_30_setup_processing() = setupShot("land_30_setup_processing", 0)

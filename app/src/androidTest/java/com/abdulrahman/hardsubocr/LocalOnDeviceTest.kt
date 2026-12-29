@@ -31,7 +31,7 @@ import com.abdulrahman.hardsubocr.core.LocalModel
 import com.abdulrahman.hardsubocr.core.LocalPresets
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.PreparedImage
-import com.abdulrahman.hardsubocr.core.ScanParams
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.LocalModelStore
 import com.abdulrahman.hardsubocr.data.RoiRect
@@ -41,7 +41,6 @@ import com.abdulrahman.hardsubocr.ui.MainViewModel
 import com.abdulrahman.hardsubocr.ui.Shell
 import com.abdulrahman.hardsubocr.ui.Tab
 import com.abdulrahman.hardsubocr.ui.theme.AppTheme
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
 import kotlinx.coroutines.Dispatchers
@@ -188,10 +187,9 @@ class LocalOnDeviceTest {
                 class Seg(val start: Long, val end: Long, val png: ByteArray)
                 val segs = ArrayList<Seg>()
                 VideoScanner(
-                    ctx, uri, info, RoiRect(0f, 0.70f, 1f, 1f), ScanParams.preset(SubLang.ARABIC, composite = false), 1, false,
-                    VideoEngine.LETTERS, false, useRust = true, readText = false,
+                    ctx, uri, info, listOf(RoiRect(0f, 0.70f, 1f, 1f)), SubLang.ARABIC.bridgeMs, Processing.RUST,
                     onLog = { }, onProgress = { _, _, _ -> },
-                    onSegment = { s, e, img, _ ->
+                    onLine = { s, e, img, _ ->
                         val b = Bitmap.createBitmap(img.argb, img.width, img.height, Bitmap.Config.ARGB_8888)
                         val bytes = try { AndroidImagePreparer.toJpeg(b) } finally { b.recycle() }
                         synchronized(segs) { segs.add(Seg(s, e, bytes)) }

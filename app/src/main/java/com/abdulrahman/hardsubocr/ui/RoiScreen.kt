@@ -127,8 +127,8 @@ import kotlin.math.roundToInt
 // ============================================================================ the region screen
 //
 // Where the subtitles are in the video: the picture with the region on it, the video's time under it to
-// find a frame that has subtitles (TimeStrip.kt), and the text detector's settings. Display only: what the
-// extraction reads is the region and the two thresholds, exactly as before. 3.0.51: more than one region
+// find a frame that has subtitles (TimeStrip.kt), what else is to be looked for in the film, and the frame as the
+// engine sees it (FrameSight.kt). 3.0.51: more than one region
 // (Regions.MAX), each read with times of its own; one of them is being set at a time. 3.0.55: the picture
 // and its time stay in place, one under the other, and the settings scroll beside or below them.
 
@@ -210,13 +210,14 @@ private fun RoiSettings(vm: MainViewModel, modifier: Modifier, foot: Dp) {
         RegionTabs(vm)
         RegionReadout(vm)
         Presets(vm)
-        DetectorCard(vm)
+        WantedCard(vm)
+        SightCard(vm)
     }
 }
 
 @Composable
 private fun GuideHint() {
-    Hint("اسحب حافة المستطيل أو زاويته لضبطه، واسحب داخله لتحريكه، أو ارسم مستطيلًا جديدًا خارجه. الأحمر هو ما سيعتبره البرنامج نصًا.")
+    Hint("اسحب حافة المستطيل أو زاويته لضبطه، واسحب داخله لتحريكه، أو ارسم مستطيلًا جديدًا خارجه.")
 }
 
 // ---------------------------------------------------------------------------- the picture
@@ -236,8 +237,8 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand, 
     val haptic = LocalHapticFeedback.current
     var grip by remember { mutableStateOf<Grip?>(null) }
     val measurer = rememberTextMeasurer()
-    val overlay = vm.maskOverlay
-    val overlayImg = remember(overlay) { overlay?.asImageBitmap() }
+    val sight = vm.sight
+    val overlayImg = remember(sight?.letters) { sight?.letters?.asImageBitmap() }
     val img = remember(bmp) { bmp?.asImageBitmap() }
     val labelStyle = MaterialTheme.typography.labelMedium.copy(color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
@@ -310,7 +311,7 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand, 
                     // what no region reads is shaded
                     outside(all) { drawRect(Color.Black.copy(alpha = 0.5f)) }
                     val still = !hand.busy && (player == null || (player.paused && abs((player.position * 1_000_000).toLong() - vm.previewTimeUs) < 120_000))
-                    if (vm.showMask && overlayImg != null && grip == null && still) {
+                    if (vm.showSight && overlayImg != null && grip == null && still) {
                         drawImage(
                             overlayImg,
                             srcOffset = IntOffset.Zero,
@@ -319,6 +320,12 @@ private fun RegionPicture(vm: MainViewModel, slot: PlayerSlot?, hand: TimeHand, 
                             dstSize = IntSize(box.width.roundToInt().coerceAtLeast(1), box.height.roundToInt().coerceAtLeast(1)),
                             filterQuality = FilterQuality.None
                         )
+                    }
+                    // 3.0.60: the texts of the picture itself, each in a frame of its own
+                    if (vm.showSight && vm.screenTexts && sight != null && grip == null && still) for (q in sight.texts) {
+                        val m = 4.dp.toPx(); val a = Offset(q[0] * size.width - m, q[1] * size.height - m); val z = Size((q[2] - q[0]) * size.width + 2 * m, (q[3] - q[1]) * size.height + 2 * m)
+                        drawRoundRect(Color.Black.copy(alpha = 0.45f), a, z, CornerRadius(8.dp.toPx()), style = Stroke(4.dp.toPx()))
+                        drawRoundRect(Good, a, z, CornerRadius(8.dp.toPx()), style = Stroke(2.dp.toPx()))
                     }
                     for ((n, b) in all.withIndex()) if (n != at) drawRect(
                         Color.White.copy(alpha = 0.75f), b.topLeft, b.size,
@@ -522,19 +529,11 @@ private fun RegionTabs(vm: MainViewModel) {
             if (all.size < Regions.MAX) RegionButton(Icons.Filled.Add, "إضافة منطقة", Modifier.weight(1f)) { vm.addRegion() }
             if (several) RegionButton(Icons.Filled.Delete, "حذف المنطقة ${vm.regionAt + 1}", Modifier.weight(1f)) { vm.removeRegion(vm.regionAt) }
         }
-        if (spans.indices.any { Regions.atTop(spans, it) }) SwitchRow(
-            "إظهار سطور الأعلى في أعلى الشاشة",
-            "يُكتب معها الرمز \u2066{\\an8}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.",
-            vm.topAtTop
-        ) { vm.chooseTopAtTop(it) }
+        if (spans.indices.any { Regions.atTop(spans, it) }) AtTopRow(vm, "إظهار سطور الأعلى في أعلى الشاشة")
         val crossed = all.indices.any { a -> all.indices.any { b -> a < b && overlap(all[a], all[b]) } }
         when {
             crossed -> Text(
                 "منطقتان متداخلتان: أبعد إحداهما عن الأخرى، فالسطر الواقع فيهما معًا يُقرأ مرتين وقد يتكرر في الملف.",
-                style = MaterialTheme.typography.bodySmall, color = Amber.ink
-            )
-            several && vm.darkText -> Text(
-                "مع خيار «نص داكن على خلفية فاتحة» تُقرأ المنطقة 1 وحدها.",
                 style = MaterialTheme.typography.bodySmall, color = Amber.ink
             )
             several -> Hint("لكل منطقة توقيتها المستقل: سطر شخصية ثانوية في الأعلى لا يقطع سطر الشخصية الرئيسية في الأسفل، ويجتمعان في ملف واحد. وفي المنطقة الإضافية لا تُحسب الشعارات على جانبي الصورة سطورًا. اضغط على منطقة في الصورة لضبطها.")
@@ -830,30 +829,48 @@ private fun HandClock(hand: TimeHand) {
     )
 }
 
-// ---------------------------------------------------------------------------- the detector
+// ---------------------------------------------------------------------------- what is looked for, and what is seen
 
+/** The lines of the top, and the texts of the picture itself, are written to show at the top. */
 @Composable
-private fun DetectorCard(vm: MainViewModel) {
-    var bright by remember { mutableFloatStateOf(vm.brightThreshold.toFloat()) }
-    var contrast by remember { mutableFloatStateOf(vm.contrastDelta.toFloat()) }
-    SectionCard("كاشف النص", "", icon = AppIcons.Scan) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val ok = vm.textDetected()
-            Text(
-                if (ok) "رُصد نص في هذا الإطار" else "لا يوجد نص واضح في هذا الإطار",
-                color = if (ok) Good.ink else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)
-            )
-            Text(Words.ltr("${Words.num(vm.maskCount)} px"), style = MaterialTheme.typography.labelMedium)
-        }
-        SwitchRow("إظهار القناع الأحمر", null, vm.showMask) { vm.showMask = it }
-        SliderRow("حد سطوع النص", "${bright.roundToInt()}", bright, 90f..240f, 0,
-            onChange = { bright = it }, onDone = { vm.setMaskParams(bright = bright.roundToInt()) })
-        SliderRow("تباين الحدود", "${contrast.roundToInt()}", contrast, 20f..150f, 0,
-            onChange = { contrast = it }, onDone = { vm.setMaskParams(contrast = contrast.roundToInt()) })
-        SwitchRow("نص داكن على خلفية فاتحة", "نادر — فعّله فقط إن كانت الترجمة سوداء", vm.darkText) {
-            vm.setMaskParams(dark = it)
-        }
-        Hint("انقل الوقت إلى لحظة فيها ترجمة: يجب أن تغطي البكسلات الحمراء حروف الترجمة فقط. الافتراضي (150 / 60) مناسب للترجمة البيضاء والصفراء والرمادية ذات الحدود أو الظل. لا يلزم أن تكون كل الحروف حمراء — الأهم ألا تكون الخلفية حمراء.")
+private fun AtTopRow(vm: MainViewModel, title: String) = SwitchRow(
+    title, "يُكتب معها الرمز \u2066{\\an8}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.", vm.topAtTop
+) { vm.chooseTopAtTop(it) }
+
+/** 3.0.60: beside the light lines of the regions, which are always looked for. */
+@Composable
+private fun WantedCard(vm: MainViewModel) {
+    val arabic = vm.subLang == com.abdulrahman.hardsubocr.core.SubLang.ARABIC
+    SectionCard("ما يُستخرج أيضًا", "", icon = AppIcons.Tune) {
+        SwitchRow(
+            "نص داكن على خلفية فاتحة",
+            "للترجمة السوداء أو الداكنة. يتابعها المحرك نفسه بالدقة نفسها، مع الأسطر الفاتحة وفي كل المناطق، ويطول التحليل قليلًا.",
+            vm.darkLines
+        ) { vm.chooseDarkLines(it) }
+        SwitchRow(
+            "نصوص الشاشة",
+            if (arabic) "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها، أينما ظهرت في الصورة. تُستخرج مستقلة عن الحوار، فلا تغيّر أسطره ولا توقيتها."
+            else "للترجمة العربية فقط.",
+            vm.screenTexts && arabic, enabled = arabic
+        ) { vm.chooseScreenTexts(it) }
+        val spans = vm.regions.map { it.normalized().span() }
+        if (vm.screenTexts && arabic && spans.indices.none { Regions.atTop(spans, it) }) AtTopRow(vm, "إظهار نصوص الشاشة في أعلى الشاشة")
+    }
+}
+
+/** The frame as the engine sees it ([FrameSight]). */
+@Composable
+private fun SightCard(vm: MainViewModel) {
+    val seen = vm.sight
+    SectionCard("ما يراه المحرك", "", icon = AppIcons.Scan) {
+        val ok = seen?.letters != null
+        Text(
+            (if (ok) "رُصد نص في المنطقة في هذا الإطار" else "لا نص في المنطقة في هذا الإطار") +
+                (if (vm.screenTexts && seen != null && seen.texts.isNotEmpty()) "، و${Words.count(seen.texts.size, "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة" else ""),
+            color = if (ok) Good.ink else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold
+        )
+        SwitchRow("تلوين ما يراه على الصورة", "الأحمر: حروف الأسطر في المنطقة" + (if (vm.screenTexts) ". والإطار الأخضر: نصوص الشاشة" else ""), vm.showSight) { vm.showSight = it }
+        Hint("انقل الوقت إلى لحظة فيها ترجمة: يجب أن تُلوَّن حروفها. وإن لُوِّن معها شكل من المشهد فلا بأس، فالمحرك يستبعده أثناء الاستخراج بمتابعته إطارًا بإطار.")
     }
 }

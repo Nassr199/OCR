@@ -101,14 +101,16 @@ tap "=تم" 4
 find "=حفظ الصور فقط" 3; up; above "=اختيار مجلد" 6; tap "=Movies" 5; tap "USE THIS FOLDER" 5; tap "=ALLOW" 5; shot 08_ready
 # (folded, the bar opens at the first touch and acts at the second)
 up; tap "=استخراج" 4; [ -n "$(at "=Allow")" ] || tap "=استخراج" 4; tap "=Allow" 4; shot 09_pictures
-for k in $(seq 1 14); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ "$k" -gt 3 ] && [ "$n" = "${was:-x}" ] && [ "$n" -gt 0 ] && break; was=$n; done
+for k in $(seq 1 14); do sleep 10; n=$(adb shell ls /sdcard/Movies/clip_subs/clip_subs_RGBImages 2>/dev/null | wc -l); echo "$n pictures"; [ "$k" -gt 3 ] && [ "$n" = "${was:-x}" ] && [ "$n" -gt 0 ] && break; was=$n; done
 shot 10_pictures_saved; say "$n pictures saved"
 
 # their text: Google Lens over the network, if it lets this machine
-tap "=الاستخراج" 5; up; find "=استخراج كامل" 3; up; tap "=استخراج" 6; shot 11_text
-for k in $(seq 1 24); do sleep 10; f=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'srt$'); [ -n "$f" ] && break; [ "$k" = 3 ] && shot 12_text_later; done
+# (3.0.60: the pictures just saved, offered on the first card: read as they are)
+srt() { adb shell "find /sdcard/Movies -name '$1*.$2'" 2>/dev/null | tr -d '\r' | head -1; }
+tap "=الاستخراج" 5; up; find "=استخراج كامل" 3; up; shot 11_offer; tap "قراءتها بـ" 6 || { say "NOT THERE: the pictures saved before"; tap "=استخراج" 6; }; shot 11_text
+for k in $(seq 1 24); do sleep 10; f=$(srt clip_subs srt); [ -n "$f" ] && break; [ "$k" = 3 ] && shot 12_text_later; done
 sleep 4; shot 13_result; say "the subtitle: ${f:-none}"
-[ -n "$f" ] && { adb shell cat "/sdcard/Movies/$f" > walk/clip_subs.srt.txt; head -12 walk/clip_subs.srt.txt; }
+[ -n "$f" ] && { adb shell "cat '$f'" > walk/clip_subs.srt.txt; head -12 walk/clip_subs.srt.txt; }
 find "=عرض وتعديل" 8; shot 14_editor
 # 3.0.59: the same subtitle as a script (ASS): a line drawn over the film by the libass inside the player, its tags, the styles, and the file
 tap "صيغة الترجمة" 4; shot 14a_formats
@@ -119,8 +121,8 @@ if tap "Advanced Sub Station Alpha" 6; then
   # (out of the style, out of the styles, and the menu they were opened from)
   back 5; back 6; back 6
   tap "=حفظ" 8; shot 14g_saved
-  a=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'ass$'); say "the script: ${a:-none}"
-  [ -n "$a" ] && { adb shell cat "/sdcard/Movies/$a" > walk/clip_subs.ass.txt; head -24 walk/clip_subs.ass.txt; }
+  a=$(srt clip_subs ass); say "the script: ${a:-none}"
+  [ -n "$a" ] && { adb shell "cat '$a'" > walk/clip_subs.ass.txt; head -24 walk/clip_subs.ass.txt; }
   # (the tags last: the emulator's own program came to its end three times out of four with their colours open)
   tap "=الوسوم" 16; shot 14c_tags; still "its tags open"; tap "=الألوان" 12; shot 14d_colors; back; back 4
 fi
@@ -129,10 +131,11 @@ adb shell am force-stop $P; sleep 3; begin; sleep 20; screen; shot 15_again
 tap "=المصدر" 4; find "=اختيار فيديو" 8; tap "clip_old" 10 15; shot 16_old_film
 find "=منطقة الترجمة" 12; shot 17_old_region; tap "=تم" 5
 up; up; tap "=استخراج" 5; shot 18_old_under_way
-for k in $(seq 1 24); do sleep 10; o=$(adb shell ls /sdcard/Movies 2>/dev/null | tr -d '\r' | grep -m1 'clip_old.*srt$'); [ -n "$o" ] && break; [ "$k" = 3 ] && { tap "=استخراج" 5; shot 18b_old_again; }; done
+for k in $(seq 1 24); do sleep 10; o=$(srt clip_old srt); [ -n "$o" ] && break; [ "$k" = 3 ] && { tap "=استخراج" 5; shot 18b_old_again; }; done
 sleep 4; shot 19_old_result; say "the AVI's subtitle: ${o:-none}"
+say "what is in the folder now:"; adb shell "ls -R /sdcard/Movies" | tr -d '\r' | grep -v "jpeg$" | head -40
 if [ -n "$o" ]; then
-  adb shell cat "/sdcard/Movies/$o" > walk/clip_old.srt.txt
+  adb shell "cat '$o'" > walk/clip_old.srt.txt
   say "times that differ from the MP4's: $(diff <(grep -- '-->' walk/clip_subs.srt.txt | tr -d '\r') <(grep -- '-->' walk/clip_old.srt.txt | tr -d '\r') | grep -c '^[<>]'), lines in all $(diff <(tr -d '\r' < walk/clip_subs.srt.txt) <(tr -d '\r' < walk/clip_old.srt.txt) | grep -c '^[<>]')"
 fi
 

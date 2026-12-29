@@ -1,8 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
-import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import android.graphics.Bitmap
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
@@ -11,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -37,9 +36,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,15 +48,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,18 +80,27 @@ import com.abdulrahman.hardsubocr.core.SubDoc
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.SubFormats
+import com.abdulrahman.hardsubocr.core.at
 import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 // ============================================================================ a style and all that is in it (3.0.59)
 //
 // Aegisub's style editor (src/dialog_style_editor.cpp), its fields, their limits and their steps, in its own parts: the font; the
 // colours; the margins and the alignment; the borders; the miscellaneous; the preview. The preview stays over them all: the line as
 // libass draws it, on the film's own picture; two fingers on it make the letters larger or smaller, one takes them up or down.
+//
+// 3.0.60: the parts are one page, as they are one window there, each a card of its own: a style is seen whole, and what is set in one
+// part is there while another is. The bar over them says where one is and goes to any of them. And while the margins are being set
+// they are drawn on the picture.
 
-private enum class StylePart(val title: String) { FONT("الخط"), COLORS("الألوان"), PLACE("المحاذاة"), EDGE("الحدود"), MORE("متنوع"), PREVIEW("المعاينة") }
+private enum class StylePart(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    FONT("الخط", AppIcons.Font), COLORS("الألوان", AppIcons.Palette), PLACE("المحاذاة", AppIcons.Place), EDGE("الحدود", AppIcons.Edges), MORE("متنوع", AppIcons.Tune), PREVIEW("المعاينة", AppIcons.Image)
+}
 
 internal object StyleWords {
     /** The kinds of border, as the format counts them. */
@@ -107,7 +123,18 @@ internal fun StyleEditor(
     val chrome = LocalChrome.current
     val scheme = MaterialTheme.colorScheme
     val ed = vm.editor
-    var part by rememberSaveable { mutableStateOf(StylePart.FONT) }
+    val parts = StylePart.entries
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    // where each part begins on the page; and the one the bar was asked for, until a finger takes the page elsewhere
+    val tops = remember { IntArray(parts.size) }
+    var asked by remember { mutableStateOf<StylePart?>(null) }
+    LaunchedEffect(scroll) { scroll.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) asked = null } }
+    val near = with(LocalDensity.current) { 64.dp.roundToPx() }
+    val part by remember { derivedStateOf {
+        val y = scroll.value
+        asked ?: if (scroll.maxValue in 1 until Int.MAX_VALUE && y >= scroll.maxValue - 2) parts.last() else parts.last { it.ordinal == 0 || tops[it.ordinal] in 1..y + near }
+    } }
     var picking by remember { mutableStateOf(false) }
     var color by rememberSaveable { mutableStateOf(0) }
     val key = remember { arrayOf(Any()) }
@@ -117,10 +144,14 @@ internal fun StyleEditor(
     val codes = remember { PopupAnchor() }
     var codesOpen by remember { mutableStateOf(false) }
     val now by rememberUpdatedState(s)
+    // where the style is seen: what opens lies beside it, and what is chosen there is seen as it is chosen
+    val seenAt = remember { arrayOfNulls<Rect>(1) }
+    val beside: () -> Kept? = remember { { seenAt[0]?.let { Kept(it, it) } } }
+    val high = (ed.head?.playRes?.second ?: 288)
     val hold = { key[0] = Any() }
     fun set(f: AssStyle.() -> AssStyle) = put(now.f(), key[0])
     fun once(f: AssStyle.() -> AssStyle) { hold(); set(f) }
-    LaunchedEffect(part) { picking = false }
+    LaunchedEffect(part) { if (part != StylePart.COLORS) picking = false }
 
     val head: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(top = chrome.top + 4.dp, start = 8.dp, end = 12.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,12 +177,12 @@ internal fun StyleEditor(
         }
     }
     val stage: @Composable (Modifier) -> Unit = { mod ->
-        StyleStage(vm, s, words, still, mod, picking, onPick = { c -> hold(); set { colored(color, AssColor.withAlpha(c, AssColor.alpha(colorOf(color)))) }; vm.colorUsed(c); picking = false }, onHold = hold) { set(it) }
+        StyleStage(vm, s, words, still, mod, picking, onPick = { c -> hold(); set { colored(color, AssColor.withAlpha(c, AssColor.alpha(colorOf(color)))) }; vm.colorUsed(c); picking = false }, onHold = hold, onPlace = { seenAt[0] = it }) { set(it) }
     }
-    val tabs: @Composable () -> Unit = { Segmented(StylePart.entries.map { it to it.title }, part, small = true) { part = it } }
+    val tabs: @Composable () -> Unit = { Segmented(parts.map { it to it.title }, part, small = true) { p -> asked = p; scope.launch { scroll.animateScrollTo((tops[p.ordinal] - 1).coerceAtLeast(0), Motion.soft()) } } }
     val fields: @Composable () -> Unit = {
-        AnimatedContent(part, transitionSpec = { Motion.fadeThrough() }, label = "stylePart") { p ->
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (p in parts) PartCard(p, Modifier.onPlaced { tops[p.ordinal] = it.positionInParent().y.roundToInt() }) {
                 when (p) {
                     StylePart.FONT -> {
                         val at = remember { arrayOfNulls<Rect>(1) }
@@ -174,7 +205,7 @@ internal fun StyleEditor(
                     }
                     StylePart.PLACE -> {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                            AlignGrid(s.alignment) { n -> once { copy(alignment = n) } }
+                            AlignGrid(s.alignment) { n -> once { at(n, high) } }
                             Column(Modifier.weight(1f)) {
                                 Label(AssWords.ALIGN[s.alignment - 1], fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                 Hint("موضع السطر على الصورة، وتُقاس منه الهوامش")
@@ -222,6 +253,8 @@ internal fun StyleEditor(
         }
     }
 
+    // (another style on the page: from its beginning)
+    LaunchedEffect(s.name) { if (asked == null) scroll.scrollTo(0) }
     Column(modifier) {
         head()
         if (chrome.wide && chrome.short) Row(Modifier.weight(1f).fillMaxWidth().padding(start = 12.dp, end = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -229,7 +262,7 @@ internal fun StyleEditor(
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 tabs()
                 Spacer(Modifier.height(8.dp))
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) { fields() }
+                Column(Modifier.weight(1f).fillMaxWidth().softTop(10.dp) { scroll.value / 40f }.verticalScroll(scroll).padding(bottom = 12.dp)) { fields() }
             }
         } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             val most = maxHeight * 0.42f
@@ -237,21 +270,34 @@ internal fun StyleEditor(
                 stage(Modifier.fillMaxWidth().heightIn(max = most))
                 Spacer(Modifier.height(10.dp))
                 tabs()
-                Column(Modifier.weight(1f).fillMaxWidth().softTop(10.dp) { 1f }.verticalScroll(rememberScrollState()).padding(top = 10.dp, bottom = chrome.bottom + 12.dp)) { fields() }
+                Column(Modifier.weight(1f).fillMaxWidth().softTop(10.dp) { scroll.value / 40f }.verticalScroll(scroll).padding(top = 10.dp, bottom = chrome.bottom + 12.dp)) { fields() }
             }
         }
     }
 
     // ------------------------------------------------------------------ out of their rows
 
-    GlassPopup(fontsOpen, fonts, onDismiss = { fontsOpen = false }, look = remember { PopupLook(title = "اختيار الخط") { room -> 348.dp.coerceAtMost(room.width) } }) {
-        ToolPage("اختيار الخط", { fontsOpen = false }, scrolls = false) { FontList(vm.fonts, s.font, ed.styles.map { it.font }, onAddFont, high = 380.dp) { n -> once { copy(font = n) }; fontsOpen = false } }
+    GlassPopup(fontsOpen, fonts, onDismiss = { fontsOpen = false }, look = remember { PopupLook(title = "اختيار الخط", dims = 0f, through = beside) { room -> 372.dp.coerceAtMost(room.width) } }) {
+        ToolPage("اختيار الخط", { fontsOpen = false }, scrolls = false) { FontList(vm.fonts, s.font, ed.styles.map { it.font }, shown = fontsOpen, onAddFont) { n -> once { copy(font = n) } } }
     }
-    GlassPopup(codesOpen, codes, onDismiss = { codesOpen = false }, look = remember { PopupLook(title = "الترميز") { room -> 330.dp.coerceAtMost(room.width) } }) {
+    GlassPopup(codesOpen, codes, onDismiss = { codesOpen = false }, look = remember { PopupLook(title = "الترميز", dims = 0f, through = beside) { room -> 348.dp.coerceAtMost(room.width) } }) {
         ToolPage("الترميز", { codesOpen = false }) {
             ToolNote("مجموعة حروف الخط، ولا تفيد إلا مع خطوط قديمة لا تتبع يونيكود. و«اتجاه النص تلقائي» يعرض السطر العربي وعلاماته بترتيبها الصحيح في المشغلات المبنية على libass، مثل mpv وVLC.")
             for (n in AssStyle.ENCODINGS) PanelChoice(StyleWords.encoding(n), null, n == s.encoding, sign = "$n") { once { copy(encoding = n) }; codesOpen = false }
         }
+    }
+}
+
+/** A part of the style: what it is, and all that is in it. */
+@Composable
+private fun PartCard(p: StylePart, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().glassCard(RoundedCornerShape(22.dp), refract = false).padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(p.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(8.dp))
+            Label(p.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        content()
     }
 }
 
@@ -278,7 +324,7 @@ private fun PreviewPart(vm: MainViewModel, words: String, hasFilm: Boolean) {
 
 /** The style on the film's picture, or on a colour: drawn by libass, in the script's own measure. */
 @Composable
-private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bitmap?, modifier: Modifier, picking: Boolean, onPick: (Int) -> Unit, onHold: () -> Unit, onSet: (AssStyle.() -> AssStyle) -> Unit) {
+private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bitmap?, modifier: Modifier, picking: Boolean, onPick: (Int) -> Unit, onHold: () -> Unit, /** Where it is, in the window. */ onPlace: (Rect) -> Unit, onSet: (AssStyle.() -> AssStyle) -> Unit) {
     val ed = vm.editor
     val view = LocalView.current
     val head = ed.head ?: AssHead.fresh("", 0, 0, s)
@@ -297,11 +343,22 @@ private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bit
             if (s.size * maxOf(s.scaleX, s.scaleY) / 100 <= 3.2 * ry) screen.script(ed.after) { SubFormats.toText(SubDoc(SubFormat.ASSA, head.withStyles(listOf(s)).toString(), null, listOf(SubEntry(0, 10_000, words, CueInfo(extra = s.name)))), "") }
         }
     }
+    // the margins are seen while they, or the side they are measured from, are being set
+    var measures by remember { mutableStateOf(false) }
+    val places = listOf(s.marginL, s.marginR, s.marginV, s.alignment)
+    val first = remember { arrayOf<Any>(s.name to places) }
+    LaunchedEffect(places, s.name) {
+        val was = first[0]; first[0] = s.name to places
+        // (another style is another's margins: nothing was set)
+        if (was == first[0] || (was as Pair<*, *>).first != s.name) { measures = false; return@LaunchedEffect }
+        measures = true; kotlinx.coroutines.delay(1_300); measures = false
+    }
+    val guide by androidx.compose.animation.core.animateFloatAsState(if (measures) 1f else 0f, Motion.quick(), label = "margins")
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
         val k = shape.coerceIn(0.4f, 4f)
         val w = if (maxHeight.value.isFinite() && maxWidth / k > maxHeight) maxHeight * k else maxWidth
         Box(
-            Modifier.size(w, w / k).clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "معاينة النمط" }
+            Modifier.size(w, w / k).onGloballyPositioned { if (it.isAttached) onPlace(it.boundsInRoot()) }.clip(RoundedCornerShape(18.dp)).semantics { contentDescription = "معاينة النمط" }
                 .drawBehind {
                     if (onFilm && picture != null) drawImage(picture, dstOffset = IntOffset.Zero, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
                     else drawRect(ground)
@@ -330,7 +387,17 @@ private fun StyleStage(vm: MainViewModel, s: AssStyle, words: String, still: Bit
                 }
         ) {
             if (screen != null) AssLines(screen, Modifier.fillMaxSize()) { 1_000L }
+            Box(Modifier.fillMaxSize().drawBehind { if (guide > 0.01f) margins(now, rx, ry, guide) })
             if (picking && onFilm) PickOnPicture(Modifier.fillMaxSize(), { still }, onPick)
         }
     }
+}
+
+/** The margins of [s] on the picture, in a script of [rx] by [ry]: from the left and the right, and from the top or the bottom, whichever its lines are measured from. */
+private fun DrawScope.margins(s: AssStyle, rx: Int, ry: Int, alpha: Float) {
+    val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+    fun line(a: Offset, b: Offset) { drawLine(Color.Black.copy(alpha = 0.45f * alpha), a, b, 2.6.dp.toPx(), pathEffect = dash); drawLine(Color.White.copy(alpha = 0.95f * alpha), a, b, 1.2.dp.toPx(), pathEffect = dash) }
+    for (x in floatArrayOf(s.marginL * size.width / rx, size.width - s.marginR * size.width / rx)) if (x in 0f..size.width) line(Offset(x, 0f), Offset(x, size.height))
+    val y = when (s.alignment) { in 1..3 -> size.height - s.marginV * size.height / ry; in 7..9 -> s.marginV * size.height / ry; else -> return }
+    if (y in 0f..size.height) line(Offset(0f, y), Offset(size.width, y))
 }

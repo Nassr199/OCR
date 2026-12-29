@@ -13,7 +13,6 @@ import com.abdulrahman.hardsubocr.video.FramePreview
 import com.abdulrahman.hardsubocr.video.FrameReel
 import com.abdulrahman.hardsubocr.video.Picture
 import com.abdulrahman.hardsubocr.video.VideoDecoder
-import com.abdulrahman.hardsubocr.video.VideoEngine
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
 import org.junit.Assert.assertEquals
@@ -122,9 +121,9 @@ class OldFilmsOnDeviceTest {
         val out = ArrayList<Seg>(); var with = ""
         val t0 = SystemClock.elapsedRealtime()
         VideoScanner(
-            ctx, uri, info, RoiRect.DEFAULT, s.scanParams(), 1, false, VideoEngine.LETTERS, false, useRust = true, readText = true,
+            ctx, uri, info, listOf(RoiRect.DEFAULT), s.bridgeMs, com.abdulrahman.hardsubocr.core.Processing.RUST,
             onLog = { if ("🎞" in it) with = it }, onProgress = { _, _, _ -> },
-            onSegment = { a, b, img, _ -> synchronized(out) { out.add(Seg(a, b, img.argb.contentHashCode())) } }, blend = true
+            onLine = { a, b, img, _ -> synchronized(out) { out.add(Seg(a, b, img.argb.contentHashCode())) } }, blend = true
         ).run { true }
         say("%-22s %s • %s | %s | %d lines in %d ms".format(name, info.label, info.codec, with, out.size, SystemClock.elapsedRealtime() - t0))
         return out.sortedBy { it.from }

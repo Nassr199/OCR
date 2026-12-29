@@ -95,8 +95,11 @@ internal class AssScreen(ctx: Context, private val fonts: FontShelf) {
     /** What is on the picture at [ms], as far as it is known by now; what is missing is asked for. Asked as the picture itself is drawn. */
     fun seen(ms: Long): Shot? {
         if (ms != time) { time = ms; ask() }
+        // (3.0.60: looked at whichever is shown: the picture is drawn anew when this one comes. A film that was stopped on a frame drawn
+        // ahead went on showing that, and what was done to its line was seen only once the film went on)
+        val now = shot
         val a = ahead
-        return if (a != null && abs(a.first - ms) <= 1) a.second else shot
+        return if (a != null && abs(a.first - ms) <= 1) a.second else now
     }
 
     /** Drawn for the frame that comes next: its time, and what is on it. */

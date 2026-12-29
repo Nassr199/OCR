@@ -301,6 +301,67 @@ class ScriptOnDeviceTest {
         }
     }
 
+    /** The film as it is on the screen, its lower half: where the lines are. */
+    private fun shown(): IntArray {
+        val r = EditorPlayerUi.placeForTest!!; val b = auto.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        val x = r.left.toInt().coerceIn(0, b.width - 2); val y = r.center.y.toInt().coerceIn(0, b.height - 2)
+        val w = minOf(r.width.toInt(), b.width - x); val h = minOf((r.height / 2).toInt(), b.height - y)
+        return IntArray(w * h).also { b.getPixels(it, 0, w, x, y, w, h) }
+    }
+    private fun apart(a: IntArray, b: IntArray) = if (a.size != b.size) Int.MAX_VALUE else a.indices.count { k -> maxOf(Math.abs(Color.red(a[k]) - Color.red(b[k])), Math.abs(Color.green(a[k]) - Color.green(b[k])), Math.abs(Color.blue(a[k]) - Color.blue(b[k]))) > 60 }
+
+    /**
+     * 3.0.60: the film played and was stopped, a line on it is marked and given tags from the panel: the film shows each at once, as it
+     * stands. (Until 3.0.59 one that stood on a frame drawn ahead showed them only once it was played again.)
+     */
+    @Test fun a_tag_shows_on_the_film_that_stands() {
+        asked()
+        val film = File(inst.targetContext.filesDir, "talk.mp4")
+        Assume.assumeTrue(film.exists())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            Thread.sleep(4_000)
+            val a = act
+            main {
+                vm = ViewModelProvider(a)[MainViewModel::class.java]
+                vm.closeSetup(); vm.setBackgroundCardForTest(true)
+                Appearance.mode = ThemeMode.LIGHT
+                vm.editor.previewForTest("الحلقة 12", talk, emptyList(), null); vm.editor.convertTo(SubFormat.ASSA)
+                vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4")
+            }
+            wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
+            assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
+            Thread.sleep(4_000)
+            // played and stopped, as a person does it, until it stands within a line
+            var k = -1
+            for (n in 0 until 12) {
+                press("تشغيل"); Thread.sleep(2_600); press("إيقاف مؤقت"); Thread.sleep(2_500)
+                val ms = vm.editor.playheadMs ?: continue
+                k = talk.indexOfFirst { ms >= it.startMs + 250 && ms <= it.endMs - 250 }
+                if (k >= 0) break
+            }
+            assertTrue("it stands within a line", k >= 0)
+            val stood = vm.editor.playheadMs
+            main { vm.editor.startMarking(k) }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); Thread.sleep(3_000)
+            shot("still_marked")
+            var before = shown()
+            for ((n, t) in listOf("مائل", "تسطير", "يتوسطه خط", "عريض").withIndex()) {
+                val t0 = SystemClock.uptimeMillis()
+                assertTrue(press(t))
+                var changed = 0
+                val came = wait(8_000) { changed = apart(before, shown()); changed > 60 }
+                say("$t on the film that stands: ${if (came) "after ${SystemClock.uptimeMillis() - t0} ms" else "NOT SEEN"}, $changed pixels others; line ${k + 1} «${vm.editor.cues[k].e.text}», at ${vm.editor.playheadMs} ms, stopped at $stood")
+                Thread.sleep(1_000); shot("still_$n")
+                assertTrue(t, came)
+                before = shown()
+            }
+            // and a line put to the top by a tag stands there
+            val top = SystemClock.uptimeMillis(); main { vm.editor.align(listOf(k), 8) }
+            val went = wait(8_000) { apart(before, shown()) > 60 }
+            say("put to the top: ${if (went) "after ${SystemClock.uptimeMillis() - top} ms" else "NOT SEEN"}"); Thread.sleep(1_000); shot("still_top"); assertTrue(went)
+            assertEquals(stood, vm.editor.playheadMs)
+        }
+    }
+
     /** A line opened, whose last letter has points under it, slowed; and a finger on the film that goes down to the thousandths. */
     @Test fun a_line_opens_and_a_finger_goes_deep() {
         asked()

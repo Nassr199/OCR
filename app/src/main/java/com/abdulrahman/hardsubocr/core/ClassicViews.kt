@@ -584,7 +584,7 @@ object ClassicViews {
      * 3.0.14: letters that never left the screen between two pictures of the same subtitle area (two
      * pieces the detector cut where the scene moved): enough of each picture's letters stayed, pixel for
      * pixel ([stayedInk]) — a word's ink at least. Proof that a line stayed, not of which line: two pieces
-     * are one line only when they also read the same (the joins in [Arbiter]).
+     * are one line only when they also read the same (the joins in [LineChains]).
      */
     fun stillOnScreen(a: IntArray, ma: IntArray?, b: IntArray, mb: IntArray?, w: Int, h: Int): Boolean {
         if (ma == null || mb == null) return false

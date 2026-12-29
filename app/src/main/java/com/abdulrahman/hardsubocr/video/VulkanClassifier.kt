@@ -1,8 +1,5 @@
 package com.abdulrahman.hardsubocr.video
 
-import com.abdulrahman.hardsubocr.core.LumaGrid
-import com.abdulrahman.hardsubocr.core.ScanParams
-import com.abdulrahman.hardsubocr.core.SubStyle
 
 /** JNI entry points of libhsocrvk.so (native/vk_classify.c, built with the NDK in CI). */
 object VulkanNative {
@@ -11,7 +8,6 @@ object VulkanNative {
     @JvmStatic external fun nativeCreate(): Long
     @JvmStatic external fun nativeInfo(handle: Long): String
     @JvmStatic external fun nativeError(): String
-    @JvmStatic external fun nativeClassify(handle: Long, luma: ByteArray, w: Int, h: Int, params: IntArray, out: ByteArray): Boolean
     @JvmStatic external fun nativeDestroy(handle: Long)
     /** 3.0.22: the letters engine's stage (native/letters.comp). */
     @JvmStatic external fun nativeLetters(
@@ -20,9 +16,9 @@ object VulkanNative {
 }
 
 /**
- * The per-pixel stage of the text detector ([com.abdulrahman.hardsubocr.core.ScanMask.classify])
- * as a Vulkan compute shader on the phone's GPU, through its own driver (Adreno, Mali, Xclipse…).
- * Integer-only: the result is bit-identical to the CPU, which the scanner checks.
+ * The letters of a frame ([com.abdulrahman.hardsubocr.core.ClassicViews.engineLetters]) as a Vulkan compute shader on the
+ * phone's graphics processor, through its own driver (Adreno, Mali, Xclipse…). Integers only: the result is the processor's own,
+ * to the bit, which [FrameStage] checks. One serves areas of any size: its buffers grow to the largest.
  */
 class VulkanClassifier private constructor(private var handle: Long, raw: String) {
 
@@ -48,20 +44,6 @@ class VulkanClassifier private constructor(private var handle: Long, raw: String
         }
 
     private val lock = Any()
-
-    /** Same bytes as ScanMask.classify(g, p). Thread-safe. */
-    fun classify(g: LumaGrid, p: ScanParams): ByteArray {
-        val n = g.width * g.height
-        val out = ByteArray(n)
-        val prm = intArrayOf(
-            g.width, g.height, n, p.ridgeRadius,
-            p.brightHigh, p.contrastHigh, p.brightLow, p.contrastLow,
-            if (p.style == SubStyle.DARK) 1 else 0, p.radius.coerceAtLeast(1), 0, 0
-        )
-        val ok = synchronized(lock) { handle != 0L && VulkanNative.nativeClassify(handle, g.data, g.width, g.height, prm, out) }
-        if (!ok) throw IllegalStateException("Vulkan: " + runCatching { VulkanNative.nativeError() }.getOrDefault("?"))
-        return out
-    }
 
     /**
      * 3.0.22: the subtitle area of one frame for the letters engine, on the GPU: its ARGB (as

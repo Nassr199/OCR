@@ -139,6 +139,8 @@ fun ExtractTab(
     // 3.0.30: the key typed right in the next-step card
     var keyEntry by remember { mutableStateOf(false) }
     LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
+    // 3.0.60: what there is of this film from before, as its regions and what is looked for in it are set now
+    LaunchedEffect(vm.sourceMode, vm.videoInfo, vm.output, vm.regions, vm.darkLines, vm.screenTexts, vm.subLang, running) { if (!running) vm.lookBefore() }
     val acts = StepActs(
         openCard = { if (it == 1) sourceOpen = true; if (it != 1 || !chrome.twoPane) deckOpen = it },
         enterKey = { keyEntry = true },
@@ -477,6 +479,7 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(step.note, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                if (t < 0) SavedBefore(vm)
                 if (t == 0 && entry) {
                     // 3.0.30: the key entered here, the card moves on once it is saved
                     Spacer(Modifier.height(14.dp))
@@ -506,6 +509,43 @@ private fun NextStepCard(vm: MainViewModel, ready: List<Boolean>, acts: StepActs
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 3.0.60: the film chosen was extracted before with the very same settings, and its pictures are still there: they can be read
+ * by the engine chosen now, at once. A new extraction, by the bar's button, goes through the film again, into a folder of its own.
+ */
+@Composable
+private fun SavedBefore(vm: MainViewModel) {
+    val e = vm.before?.saved?.takeIf { vm.sourceMode == SourceMode.VIDEO && vm.videoMode != VideoMode.FRAMES_ONLY }
+    // (kept while it folds away)
+    var last by remember { mutableStateOf(e) }
+    if (e != null) last = e
+    AnimatedVisibility(visible = e != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+        val x = last ?: return@AnimatedVisibility
+        val scheme = MaterialTheme.colorScheme
+        Column(Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(scheme.outlineVariant.copy(alpha = 0.5f)))
+            Spacer(Modifier.height(12.dp))
+            Label("استُخرجت صوره من قبل", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                Words.count(x.lines, "صورة سطر واحد", "صورتا سطرين", "صور أسطر", "صورة سطر", "صورة سطر") +
+                    (if (x.textCount > 0) "، و" + Words.count(x.textCount, "نص واحد", "نصان", "نصوص", "نصًا", "نص") + " على الشاشة" else "") +
+                    "، بالإعدادات المختارة الآن نفسها" + (if (x.readers.isEmpty()) "." else "، وقُرئت بـ ${x.readers.distinct().joinToString(" و") { Words.apart(it) }}.") +
+                    " تُقرأ كما هي دون فحص الفيديو من جديد، ويُحفظ الملف بجانبها.",
+                style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            LiquidButton(
+                onClick = { vm.readBefore() }, material = GlassMaterial.Clear, minHeight = 48.dp, shapeRadius = 16.dp,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(AppIcons.Scan, null, Modifier.size(20.dp))
+                Label("قراءتها بـ ${engineName(vm.engine)}", fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -746,11 +786,10 @@ private fun SourceCard(
                 ) { vm.chooseVideoMode(it) }
                 Hint(
                     if (vm.videoMode == VideoMode.FRAMES_ONLY)
-                        "تُحفظ صورة لكل ترجمة في مجلد «اسم الفيديو_RGBImages» بأسماء تحمل التوقيت (كما يحفظها VideoSubFinder) ثم ينتهي. " +
-                            "لاستخراج النص لاحقًا اختر «مجلد صور» وحدد ذلك المجلد، فتُقرأ صوره كما تُقرأ في الاستخراج الكامل. أبقِ أسماء الصور كما هي، ففيها التوقيت ومكان السطر. لا يحتاج مفتاح API الآن."
+                        "تُحفظ صورة لكل سطر باسم يحمل توقيته، كما يحفظها VideoSubFinder، ثم ينتهي. " +
+                            "لقراءة النص لاحقًا اختر «مجلد صور» وحدد مجلد الصور، فتُقرأ كما تُقرأ في الاستخراج الكامل. أبقِ أسماء الصور كما هي، ففيها التوقيت ومكان السطر. لا يحتاج إلى مفتاح."
                     else
-                        "على مرحلتين: الأولى تستخرج صور الترجمات كلها في مجلد «اسم الفيديو_RGBImages» تمامًا كما في «حفظ الصور فقط»، " +
-                            "والثانية تقرؤها تلقائيًا بـ ${engineName(vm.engine)} ثم تكتب ملف SRT. " +
+                        "على مرحلتين: الأولى تستخرج صور الأسطر كلها، والثانية تقرؤها بـ ${engineName(vm.engine)} وتكتب ملف SRT. " +
                             "وقبل البدء يُختبر ${engineName(vm.engine)} بقراءة واحدة، فلا يبدأ استخراج الصور إن كان المحرك لا يعمل.",
                     Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
                 )
@@ -810,6 +849,12 @@ private fun OutputCard(vm: MainViewModel, enabled: Boolean, onPick: () -> Unit, 
             LiquidButton(onClick = onPick, enabled = enabled, material = GlassMaterial.Clear, modifier = Modifier.weight(1f)) { IconText(AppIcons.Folder, "اختيار مجلد") }
             if (o != null) LiquidButton(onClick = { vm.clearOutput() }, enabled = enabled, material = GlassMaterial.Clear) { Label("إزالة") }
         }
+        // 3.0.60: a folder for each extraction, and which one the next is
+        if (vm.sourceMode == SourceMode.VIDEO) Hint(
+            "لكل استخراج مجلد مستقل باسم الفيديو، فيه ملف SRT وصور الأسطر وتقرير، ولا يُحذف استخراج سابق." +
+                (vm.before?.folder?.takeIf { o != null }?.let { "\nمجلد الاستخراج القادم: ${Words.apart(it)}" } ?: ""),
+            Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)
+        )
     }
 }
 

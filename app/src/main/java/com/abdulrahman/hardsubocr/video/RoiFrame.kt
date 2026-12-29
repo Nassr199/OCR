@@ -1,7 +1,7 @@
 package com.abdulrahman.hardsubocr.video
 
 import android.graphics.Rect
-import com.abdulrahman.hardsubocr.core.LumaGrid
+import com.abdulrahman.hardsubocr.core.Negative
 import com.abdulrahman.hardsubocr.core.YuvArgb
 
 /**
@@ -50,17 +50,10 @@ class RoiFrame(val w: Int, val h: Int) {
         }
     }
 
-    /** Same sampling as [Yuv.lumaGrid] (nearest pixel every [step]). */
-    fun grid(step: Int): LumaGrid {
-        val gw = maxOf(1, w / step)
-        val gh = maxOf(1, h / step)
-        val data = ByteArray(gw * gh)
-        for (gy in 0 until gh) {
-            val src = gy * step * w
-            val o = gy * gw
-            for (gx in 0 until gw) data[o + gx] = y[src + gx * step]
-        }
-        return LumaGrid(gw, gh, data)
+    /** 3.0.60: becomes the negative of [of] ([Negative]), a frame of the same size. */
+    fun negativeOf(of: RoiFrame) {
+        Negative.light(of.y, y); Negative.colour(of.u, u); Negative.colour(of.v, v)
+        ptsUs = of.ptsUs
     }
 
     /** BT.601 limited-range → ARGB, every [step] pixels (same math as [Yuv.toArgb]; the code is [YuvArgb]). */

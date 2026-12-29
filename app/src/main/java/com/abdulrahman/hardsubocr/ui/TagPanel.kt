@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -232,7 +233,7 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
             val end: @Composable () -> Unit = { ToolEnds(ed, film, i, plays = page == TagPage.PLACE || page == TagPage.FADE || page == TagPage.CHANGE || page == TagPage.KARAOKE) }
             when (page) {
                 TagPage.ALL -> AllTags(panel, scroll, film, i, go)
-                TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, hands.font, ed.styles.map { it.font }, onAddFont) { hands.font(it); back() } }
+                TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, with.font, ed.styles.map { it.font }, shown = panel.open && panel.page == TagPage.FONTS, onAddFont) { with.font(it) } }
                 else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else null) {
                     when (page) {
                         TagPage.FONT -> FontTags(with, if (ends) null else vm.fonts, vm::attachFont) { go(TagPage.FONTS) }
@@ -324,6 +325,9 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
     val hands = panel.hands
     val ed = hands.ed
     val scheme = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    // (under a film, on a small phone, there may be less room than they would take: they come closer first, all of them seen at once)
+    val each = ((maxHeight - 72.dp) / TOOLS.size).coerceIn(46.dp, TOOL_HIGH)
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(8.dp)) {
         // what they work on
         Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -343,14 +347,16 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
             if (k > 0) Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((icon, name, what) in row) when (what) {
-                    is AssProp -> TagTool(icon, name, names, on = hands.over(what).let { it != null && it != 0.0 }) { hands.flag(what) }
-                    is TagPage -> TagTool(icon, name, names, on = null, marked = what in panel.marks, to = what) { onGo(what) }
-                    else -> TagTool(icon, name, names, on = null, enabled = hands.hasTags) { hands.bare() }
+                    is AssProp -> TagTool(icon, name, names, on = hands.over(what).let { it != null && it != 0.0 }, high = each) { hands.flag(what) }
+                    is TagPage -> TagTool(icon, name, names, on = null, marked = what in panel.marks, to = what, high = each) { onGo(what) }
+                    else -> TagTool(icon, name, names, on = null, enabled = hands.hasTags, high = each) { hands.bare() }
                 }
             }
         }
     }
+    }
 }
+private val TOOL_HIGH = 58.dp
 
 private val TOOLS: List<List<Triple<ImageVector, String, Any?>>> = listOf(
     listOf(Triple(AppIcons.Bold, "عريض", AssProp.BOLD), Triple(AppIcons.Italic, "مائل", AssProp.ITALIC), Triple(AppIcons.Underline, "تسطير", AssProp.UNDERLINE), Triple(AppIcons.Strikeout, "يتوسطه خط", AssProp.STRIKEOUT)),
@@ -361,10 +367,12 @@ private val TOOLS: List<List<Triple<ImageVector, String, Any?>>> = listOf(
 
 /** A tool of the tags: its icon over its name; [on]: what is set at a touch is set; [marked]: something of it is in the line. */
 @Composable
-internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, on: Boolean?, marked: Boolean = false, enabled: Boolean = true, to: Any? = null, onClick: () -> Unit) {
+internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, on: Boolean?, marked: Boolean = false, enabled: Boolean = true, to: Any? = null, high: Dp = TOOL_HIGH, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
+    // what its icon and its name leave above and below them
+    val air = ((high - 44.dp) / 2).coerceIn(1.dp, 7.dp)
     val lit by animateFloatAsState(if (on == true) 1f else 0f, Motion.quick(), label = "tagOn")
     val ink = lerp(LocalContentColor.current, scheme.primary, lit)
     MadeAtTheTouch(src, to)
@@ -377,15 +385,15 @@ internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, 
             .clickable(interactionSource = src, indication = null, enabled = enabled, role = if (on == null) Role.Button else Role.Switch) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() }
             .then(if (on == null) Modifier else Modifier.semantics { toggleableState = if (on) ToggleableState.On else ToggleableState.Off })
             .alpha(if (enabled) 1f else 0.38f)
-            .heightIn(min = 58.dp)
-            .padding(horizontal = 4.dp, vertical = 7.dp),
+            .heightIn(min = high)
+            .padding(horizontal = 4.dp, vertical = air),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.rowGoes(to).size(21.dp), tint = ink)
             if (marked) Box(Modifier.size(34.dp, 21.dp).drawBehind { drawCircle(scheme.primary, 2.6.dp.toPx(), Offset(size.width - 2.6.dp.toPx(), 3.dp.toPx())) })
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(if (high < 54.dp) 2.dp else 5.dp))
         val wide = if (to == null) 0f else remember(names, name) { names.wide(name) }
         Label(name, Modifier.rowSays(to, 12f, wide), color = ink, fontSize = 12.sp, fontWeight = FontWeight.Medium, align = TextAlign.Center, lines = 2, among = names)
     }
@@ -502,7 +510,7 @@ private fun PlaceTags(hands: LineHands, film: ToolFilm?) {
     val way = AssLine.move(l)
     val kind = if (way != null) 2 else if (AssLine.pos(l) != null) 1 else 0
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AlignGrid(AssLine.align(l, hands.style)) { n -> hands.holds(); hands.whole { x, y -> AssLine.aligned(x, n, ed.styleOf(y)) } }
+        AlignGrid(AssLine.align(l, hands.style)) { n -> hands.holds(); ed.align(hands.lines, n) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Segmented(listOf(0 to "تلقائي", 1 to "ثابت", 2 to "متحرك"), kind, small = true) { k ->
                 hands.holds()

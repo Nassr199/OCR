@@ -4,6 +4,7 @@ import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import android.graphics.Typeface
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,16 +38,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.data.FontShelf
@@ -124,31 +132,46 @@ internal fun PanelSearch(value: String, hint: String, onChange: (String) -> Unit
     )
 }
 
+/** A row of the list of fonts: the heading of a part of it, or a font: [name] as a style says it, and what it is here (null: it is not on this phone). */
+private class FontAt(val part: String, val name: String?, val font: FontShelf.Font?)
+
 /**
- * The fonts there are, each written in itself: those the file's styles use first, whether they are on the phone or not, then those
- * added and those inside the script, then the phone's own.
+ * The fonts there are, each written in itself and in the list once: those the file's styles use first, whether they are on the phone
+ * or not, then those added and those inside the script, then the phone's own.
+ *
+ * 3.0.60: one that is touched is taken at once and the list stays: it is seen on the line, beside the list, and another can be tried
+ * (Aegisub's own list shuts after each). It opens where the font in use is; and what adds one from a file is always under it, whole,
+ * however little room there is.
  */
 @Composable
-internal fun FontList(fonts: FontShelf, now: String?, inFile: List<String>, onAdd: () -> Unit, high: Dp = 300.dp, onPick: (String) -> Unit) {
+internal fun ColumnScope.FontList(fonts: FontShelf, now: String?, inFile: List<String>, /** Seen now: what is in the file is taken as it was when the list was opened, and no row goes from under a finger. */ shown: Boolean, onAdd: () -> Unit, onPick: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     LaunchedEffect(fonts) { withContext(Dispatchers.Default) { fonts.ready() } }
     var query by remember { mutableStateOf("") }
-    val used = remember(inFile) { inFile.map { it.removePrefix("@") }.distinctBy { it.lowercase() } }
+    val used = remember(shown, fonts.version) { (listOfNotNull(now) + inFile).map { it.removePrefix("@") }.filter { it.isNotBlank() }.distinctBy { it.lowercase() } }
     val q = query.trim()
-    fun has(n: String) = q.isEmpty() || n.contains(q, true)
-    val state = rememberLazyListState()
-    PanelSearch(query, "البحث في الخطوط") { query = it }
-    LazyColumn(Modifier.fillMaxWidth().heightIn(max = high), state = state, contentPadding = PaddingValues(vertical = 2.dp)) {
-        fun part(title: String, list: List<Pair<String, FontShelf.Font?>>, removes: Boolean = false) {
-            if (list.isEmpty()) return
-            item(key = title) { Label(title, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.primary) }
-            items(list, key = { "$title/${it.first}" }) { (n, f) -> FontLine(n, f, fonts, n.equals(now, true), if (removes && f != null) ({ fonts.remove(f) }) else null) { onPick(n) } }
-        }
-        part("في الملف", used.filter(::has).map { it to fonts.find(it) })
-        part("مضافة", (fonts.inside + fonts.added).filter { has(it.name) }.distinctBy { it.name }.map { it.name to it }, removes = true)
+    val rows = remember(used, q, fonts.version, fonts.phone.size, fonts.added.size) {
+        fun has(n: String) = q.isEmpty() || n.contains(q, true)
+        val first = used.filter(::has).map { FontAt("في الملف", it, fonts.find(it)) }
+        val there = first.mapNotNull { it.font?.name?.lowercase() }.toHashSet()
+        fun rest(part: String, l: List<FontShelf.Font>) = l.filter { has(it.name) && there.add(it.name.lowercase()) }.map { FontAt(part, it.name, it) }
+        val added = rest("مضافة", fonts.inside + fonts.added)
         // (a phone has a font for every script there is: those that have neither Arabic nor Latin letters are not for a subtitle)
-        part("خطوط الهاتف", fonts.phone.filter { has(it.name) && (it.arabic || it.latin) }.map { it.name to it })
-        if (q.isNotEmpty() && fonts.all.none { has(it.name) } && used.none(::has)) item(key = "none") {
+        val phone = rest("خطوط الهاتف", fonts.phone.filter { it.arabic || it.latin })
+        listOf(first, added, phone).filter { it.isNotEmpty() }.flatMap { listOf(FontAt(it[0].part, null, null)) + it }
+    }
+    val state = rememberLazyListState()
+    // where the font in use is; while one is looked for by its name, from the first
+    LaunchedEffect(shown, rows.isEmpty()) { if (shown) { val k = rows.indexOfFirst { it.name != null && it.name.equals(now, true) }; state.scrollToItem((k - 2).coerceAtLeast(0)) } else query = "" }
+    LaunchedEffect(q) { if (q.isNotEmpty()) state.scrollToItem(0) }
+    val removable = fonts.added.isNotEmpty()
+    PanelSearch(query, "البحث في الخطوط") { query = it }
+    LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 420.dp).softEnds(state), state = state, contentPadding = PaddingValues(vertical = 2.dp)) {
+        items(rows, key = { if (it.name == null) it.part else "${it.part}/${it.name}" }, contentType = { it.name == null }) { r ->
+            if (r.name == null) Label(r.part, Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.primary)
+            else FontLine(r.name, r.font, fonts, r.name.equals(now, true), removable, { r.font?.let(fonts::remove) }) { onPick(r.name) }
+        }
+        if (q.isNotEmpty() && rows.isEmpty()) item(key = "none") {
             // (a name may be written that this phone does not have: another player's may)
             PanelRow(EditorTool(AppIcons.Font, "استخدام الاسم «$q»")) { onPick(q) }
         }
@@ -156,21 +179,34 @@ internal fun FontList(fonts: FontShelf, now: String?, inFile: List<String>, onAd
     PanelRow(EditorTool(AppIcons.Plus, "إضافة خط من ملف", primary = true)) { onAdd() }
 }
 
+/** Where a list goes on, above or below, it fades into the panel it is on: nothing of it is cut off by an edge. */
+private fun Modifier.softEnds(state: androidx.compose.foundation.lazy.LazyListState): Modifier = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    val h = 18.dp.toPx()
+    if (state.canScrollBackward) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+    if (state.canScrollForward) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - h, size.height), topLeft = Offset(0f, size.height - h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+}
+
 @Composable
-private fun FontLine(name: String, font: FontShelf.Font?, fonts: FontShelf, on: Boolean, onRemove: (() -> Unit)?, onPick: () -> Unit) {
+private fun FontLine(name: String, font: FontShelf.Font?, fonts: FontShelf, on: Boolean, /** Some font of the list can be taken away: the rows keep the place of its sign. */ removable: Boolean, onRemove: () -> Unit, onPick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val face by produceState<Typeface?>(null, font) { value = if (font == null) null else withContext(Dispatchers.Default) { fonts.face(font) } }
     val style = if (face == null) TextStyle.Default else TextStyle(fontFamily = FontFamily(face!!))
     Row(
-        Modifier.fillMaxWidth().height(44.dp).drawBehind { if (on) drawRoundRect(scheme.primary.copy(alpha = 0.16f), cornerRadius = CornerRadius(14.dp.toPx())) }.tapped(null, 14.dp) { onPick() }.padding(start = 12.dp, end = 6.dp),
+        Modifier.fillMaxWidth().height(46.dp).drawBehind { if (on) drawRoundRect(scheme.primary.copy(alpha = 0.16f), cornerRadius = CornerRadius(14.dp.toPx())) }
+            .tapped(null, 14.dp) { onPick() }.semantics { selected = on }.padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(Words.apart(name), Modifier.weight(1f), fontSize = 16.sp, color = if (on) scheme.primary else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis, style = style)
+        Spacer(Modifier.width(8.dp))
         when {
-            font == null -> { Icon(Icons.Filled.Warning, "غير موجود على الهاتف", Modifier.size(16.dp), tint = Amber.ink); Spacer(Modifier.width(6.dp)) }
-            font.arabic -> { Text("أبجد هوّز", fontSize = 16.sp, color = scheme.onSurfaceVariant, maxLines = 1, style = style); Spacer(Modifier.width(6.dp)) }
+            font == null -> Icon(Icons.Filled.Warning, "غير موجود على الهاتف", Modifier.size(16.dp), tint = Amber.ink)
+            font.arabic -> Text("أبجد هوّز", fontSize = 16.sp, color = scheme.onSurfaceVariant, maxLines = 1, style = style)
         }
-        if (on) { Icon(AppIcons.Done, null, Modifier.size(19.dp), tint = scheme.primary); Spacer(Modifier.width(4.dp)) }
-        if (onRemove != null && font?.from == FontShelf.From.ADDED) Box(Modifier.size(32.dp).tapped("حذف الخط $name", 16.dp) { onRemove() }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
+        Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) { if (on) Icon(AppIcons.Done, null, Modifier.size(19.dp), tint = scheme.primary) }
+        if (removable) {
+            if (font?.from == FontShelf.From.ADDED) Box(Modifier.size(32.dp).tapped("حذف الخط $name", 16.dp) { onRemove() }, contentAlignment = Alignment.Center) { Icon(Icons.Filled.Close, null, Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
+            else Spacer(Modifier.width(32.dp))
+        }
     }
 }
