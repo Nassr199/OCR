@@ -150,6 +150,15 @@ class ScreenTextsTest {
         assertEquals(4_900_000L to 9_000_000L, got[0].startUs to got[0].endUs)
     }
 
+    /** One lost for a moment and found again in its place is one text, from its first frame to its last; another in its place is another. */
+    @Test
+    fun a_text_found_again_is_the_same_one() {
+        val got = ScreenList.settled(listOf(item(6_479, 9_854, "الحلقة العاشرة"), item(9_270, 10_729, "الحلقة العاشره"), item(10_800, 12_000, "الحلقة العاشرة")))
+        assertEquals(listOf(6_479_000L to 12_000_000L), got.map { it.startUs to it.endUs })
+        assertEquals(listOf("الحلقة العاشرة", "يتبع"), rest(listOf(item(6_479, 9_854, "الحلقة العاشرة"), item(9_854, 12_000, "يتبع"))))
+        assertEquals(listOf("يتبع", "يتبع"), rest(listOf(item(6_479, 9_854, "يتبع"), item(12_000, 14_000, "يتبع"))))
+    }
+
     @Test
     fun a_name_that_comes_back_all_through_the_film_is_a_logo() {
         val logo = listOf(10, 20, 90, 44)

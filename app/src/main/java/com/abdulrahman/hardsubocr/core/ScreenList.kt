@@ -43,6 +43,13 @@ object ScreenList {
             val k = once.indexOfFirst { o -> common(o.box, t.box) * 2 >= minOf(area(o.box), area(t.box)) && both(o.startUs, o.endUs, t.startUs, t.endUs).let { it > 0 && it * 2 >= minOf(o.long, t.long) } }
             if (k < 0) once.add(t) else if (alike(once[k].bare, t.bare)) once[k] = once[k].at(t, t)
         }
+        // and one that was lost for a moment and found again in its place, before it was given up or right after: it never went
+        var n = 0
+        while (n < once.size) {
+            val a = once[n]
+            val k = (n + 1 until once.size).firstOrNull { val o = once[it]; a.bare.isNotEmpty() && near(a.box, o.box) && alike(a.bare, o.bare) && both(a.startUs, a.endUs, o.startUs, o.endUs) >= -ScreenTexts.BRIDGE_US }
+            if (k == null) n++ else { val o = once.removeAt(k); once[n] = a.at(o, o); n = 0 }
+        }
         // a logo: the same place, the same letters or nearly, all through the film; and the same name wherever else it stands
         val logos = HashSet<Item>()
         for (t in once) if (t !in logos) {
