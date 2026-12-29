@@ -303,7 +303,18 @@ class ScriptOnDeviceTest {
 
     /** The film as it is on the screen, its lower half: where the lines are. */
     private fun shown(): IntArray {
-        val r = EditorPlayerUi.placeForTest!!; val b = auto.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+        val r = EditorPlayerUi.placeForTest!!
+        // (an emulator gives none now and then)
+        val b = (0 until 8).firstNotNullOf { k -> if (k > 0) Thread.sleep(400); auto.takeScreenshot() }
+        return pixels(b.copy(Bitmap.Config.ARGB_8888, false), r)
+    }
+    /** The same once nothing of it moves any more: the emulator draws a frame in a second or more, and what was done last comes late. */
+    private fun rested(within: Long = 60_000): IntArray {
+        val t = SystemClock.uptimeMillis(); var was = shown(); var same = 0
+        while (same < 3 && SystemClock.uptimeMillis() - t < within) { Thread.sleep(1_500); val now = shown(); if (apart(was, now) < 20) same++ else same = 0; was = now }
+        return was
+    }
+    private fun pixels(b: Bitmap, r: Rect): IntArray {
         val x = r.left.toInt().coerceIn(0, b.width - 2); val y = r.center.y.toInt().coerceIn(0, b.height - 2)
         val w = minOf(r.width.toInt(), b.width - x); val h = minOf((r.height / 2).toInt(), b.height - y)
         return IntArray(w * h).also { b.getPixels(it, 0, w, x, y, w, h) }
@@ -341,23 +352,21 @@ class ScriptOnDeviceTest {
             }
             assertTrue("it stands within a line", k >= 0)
             val stood = vm.editor.playheadMs
-            main { vm.editor.startMarking(k) }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); Thread.sleep(3_000)
-            shot("still_marked")
-            var before = shown()
+            main { vm.editor.startMarking(k) }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم")
+            var before = rested(); shot("still_marked")
             for ((n, t) in listOf("مائل", "تسطير", "يتوسطه خط", "عريض").withIndex()) {
                 val t0 = SystemClock.uptimeMillis()
                 assertTrue(press(t))
                 var changed = 0
-                val came = wait(8_000) { changed = apart(before, shown()); changed > 60 }
+                val came = wait(20_000) { changed = apart(before, shown()); changed > 60 }
                 say("$t on the film that stands: ${if (came) "after ${SystemClock.uptimeMillis() - t0} ms" else "NOT SEEN"}, $changed pixels others; line ${k + 1} «${vm.editor.cues[k].e.text}», at ${vm.editor.playheadMs} ms, stopped at $stood")
-                Thread.sleep(1_000); shot("still_$n")
+                before = rested(); shot("still_$n")
                 assertTrue(t, came)
-                before = shown()
             }
             // and a line put to the top by a tag stands there
             val top = SystemClock.uptimeMillis(); main { vm.editor.align(listOf(k), 8) }
-            val went = wait(8_000) { apart(before, shown()) > 60 }
-            say("put to the top: ${if (went) "after ${SystemClock.uptimeMillis() - top} ms" else "NOT SEEN"}"); Thread.sleep(1_000); shot("still_top"); assertTrue(went)
+            val went = wait(20_000) { apart(before, shown()) > 60 }
+            say("put to the top: ${if (went) "after ${SystemClock.uptimeMillis() - top} ms" else "NOT SEEN"}"); rested(); shot("still_top"); assertTrue(went)
             assertEquals(stood, vm.editor.playheadMs)
         }
     }
