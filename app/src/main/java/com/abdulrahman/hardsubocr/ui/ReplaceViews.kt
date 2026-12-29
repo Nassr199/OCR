@@ -1,34 +1,48 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.alpha
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,32 +51,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,7 +76,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
@@ -83,6 +86,7 @@ import com.abdulrahman.hardsubocr.core.FindReplace
 import com.abdulrahman.hardsubocr.core.MultiReplace
 import com.abdulrahman.hardsubocr.core.NetRegex
 import com.abdulrahman.hardsubocr.core.SeRegex
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -144,7 +148,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
     }
     LaunchedEffect(cats.toList(), ed.cues.toList()) {
         delay(150)
-        val texts = ed.texts()
+        val texts = ed.words()
         val rules = cats.toList()
         preview = withContext(Dispatchers.Default) { MultiReplace.preview(texts, rules) }
     }
@@ -161,7 +165,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             vm.message = when {
                 got.isFailure -> "تعذر استيراد القواعد: ${got.exceptionOrNull()?.message}"
                 list.isNullOrEmpty() -> "لا توجد قواعد استبدال في الملف"
-                else -> { cats.addAll(list); "استُورد ${list.size} مجموعة" }
+                else -> { cats.addAll(list); "استُوردت " + Words.count(list.size, "مجموعة واحدة", "مجموعتان", "مجموعات", "مجموعة", "مجموعة") }
             }
         }
     }
@@ -184,21 +188,22 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
             Column(Modifier.weight(1f)) {
                 Text(swashTitle("استبدال متعدد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("${fixes.size} سطر سيتغير من ${ed.cues.size}", maxLines = 1)
+                Hint("سيتغير ${Words.lines(fixes.size)} من ${Words.num(ed.cues.size)}", maxLines = 1)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المزيد") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
-                    DropdownMenuItem(text = { Text("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
-                    DropdownMenuItem(text = { Text("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
+                    DropdownMenuItem(text = { Label("استيراد قواعد…") }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
+                    DropdownMenuItem(text = { Label("تصدير قالب قواعد (.template)") }, onClick = { menu = false; exportJson.launch("Replace_Rules.template") })
+                    DropdownMenuItem(text = { Label("تصدير CSV") }, onClick = { menu = false; exportCsv.launch("SE_Replace_Rules.csv") })
                 }
             }
         }
     }
 
-    val rulesList: @Composable (Modifier) -> Unit = { mod ->
-        LazyColumn(mod, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val rulesList: @Composable (Modifier, HeadRoom) -> Unit = { mod, room ->
+        val list = rememberLazyListState()
+        LazyColumn(mod.underHead(room) { list.gone() }, list, contentPadding = remember(room, chrome) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = chrome.bottom + 8.dp) }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "how") {
                 // the patterns isolated left to right (U+2066 … U+2069), so "$1" does not read "1$"
                 Hint("تمرّ كل الأسطر على كل قاعدة مفعّلة بالترتيب، وتعمل كل قاعدة على ما تركته التي قبلها. مثال: «تعبير نمطي» يبحث عن \u2066 +([.؟!،])\u2069 ويستبدل بـ \u2066$1\u2069 يزيل المسافة قبل علامة الترقيم.")
@@ -222,22 +227,27 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                     material = GlassMaterial.Clear,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Filled.Add, null); Text("مجموعة جديدة")
+                    Icon(Icons.Filled.Add, null); Label("مجموعة جديدة")
                 }
             }
         }
     }
 
-    val previewList: @Composable (Modifier) -> Unit = { mod ->
-        Column(mod) {
+    val previewList: @Composable (Modifier, HeadRoom) -> Unit = { mod, under -> Headed(
+        mod, under,
+        head = {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${ticked.size} من ${fixes.size} محدد", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Text("الكل") }
-                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Text("لا شيء") }
+                TextButton(onClick = { unticked.clear() }, enabled = fixes.isNotEmpty()) { Label("الكل") }
+                TextButton(onClick = { fixes.forEach { unticked[Triple(it.index, it.before, it.after)] = true } }, enabled = fixes.isNotEmpty()) { Label("لا شيء") }
             }
+        }
+    ) { room ->
+        Column(Modifier.fillMaxSize()) {
+            val list = rememberLazyListState()
             LazyColumn(
-                Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                Modifier.weight(1f).fillMaxWidth().underHead(room) { list.gone() }.softEnds(16.dp, { 0f }, { list.left() / 40f }), list,
+                contentPadding = remember(room) { room.over(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp) },
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (fixes.isEmpty()) item(key = "none") { CenterNote(if (preview == null) "…" else "لا تغيّر القواعد المفعّلة أي سطر.") }
@@ -249,32 +259,35 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
             LiquidButton(
                 onClick = {
                     val n = ed.applyFixes(ticked)
-                    vm.message = "استُبدل في $n سطر"
+                    vm.message = "استُبدل في ${Words.ofLines(n)}"
                 },
                 enabled = ticked.isNotEmpty(),
                 material = GlassMaterial.Tinted,
                 minHeight = 50.dp,
                 shapeRadius = 16.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = chrome.bottom + 8.dp)
-            ) { Text("تطبيق على ${ticked.size} سطر", fontWeight = FontWeight.Bold) }
+            ) { Label("تطبيق على ${Words.ofLines(ticked.size)}", fontWeight = FontWeight.Bold) }
         }
-    }
+    } }
 
     Box(Modifier.fillMaxSize().padding(start = chrome.start).imePadding()) {
         if (chrome.twoPane) {
-            Column(Modifier.fillMaxSize()) {
-                header()
-                Row(Modifier.weight(1f)) {
-                    rulesList(Modifier.weight(1f).fillMaxHeight())
-                    previewList(Modifier.weight(1f).fillMaxHeight())
+            Headed(Modifier.fillMaxSize(), head = header) { room ->
+                Row(Modifier.fillMaxSize()) {
+                    rulesList(Modifier.weight(1f).fillMaxHeight(), room)
+                    previewList(Modifier.weight(1f).fillMaxHeight(), room)
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter)) {
-                header()
-                Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
-                if (tab == 0) rulesList(Modifier.weight(1f).fillMaxWidth()) else previewList(Modifier.weight(1f).fillMaxWidth())
-            }
+            Headed(
+                Modifier.fillMaxSize().widthIn(max = COLUMN_MAX).align(Alignment.TopCenter),
+                head = {
+                    Column(Modifier.fillMaxWidth()) {
+                        header()
+                        Segmented(listOf(0 to "القواعد", 1 to "المعاينة ${fixes.size}"), tab, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) { tab = it }
+                    }
+                }
+            ) { room -> if (tab == 0) rulesList(Modifier.fillMaxSize(), room) else previewList(Modifier.fillMaxSize(), room) }
         }
     }
 
@@ -310,7 +323,7 @@ fun MultipleReplacePage(vm: MainViewModel, handleBack: Boolean = true, onClose: 
                 }
             )
         ) {
-            OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(name, { name = it }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
         }
     }
 }
@@ -324,6 +337,8 @@ private fun writeText(ctx: Context, uri: Uri, text: String, bom: Boolean, onMess
     }.isSuccess
     onMessage(if (ok) "حُفظت القواعد" else "تعذر حفظ الملف")
 }
+
+private fun rulesOf(n: Int) = if (n == 0) "بلا قواعد" else Words.count(n, "قاعدة واحدة", "قاعدتان", "قواعد", "قاعدة", "قاعدة")
 
 @Composable
 private fun CategoryCard(
@@ -346,13 +361,13 @@ private fun CategoryCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(cat.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Hint("${cat.rules.size} قاعدة" + if (cat.active) "" else " • متوقفة", maxLines = 1)
+                Hint(rulesOf(cat.rules.size) + if (cat.active) "" else " • متوقفة", maxLines = 1)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "المجموعة") }
                 DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("إعادة التسمية") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
+                    DropdownMenuItem(text = { Label("إعادة التسمية") }, onClick = { menu = false; onRename() })
+                    DropdownMenuItem(text = { Label("حذف المجموعة", color = scheme.error) }, onClick = { menu = false; confirm = true })
                 }
             }
         }
@@ -387,13 +402,13 @@ private fun CategoryCard(
             }
         }
         TextButton(onClick = onAdd, modifier = Modifier.padding(start = 8.dp)) {
-            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("قاعدة")
+            Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Label("قاعدة")
         }
     }
     if (confirm) LiquidDialog(
         onDismissRequest = { confirm = false },
         title = swashTitle("حذف «${cat.name}»؟"),
-        description = "تُحذف المجموعة و${cat.rules.size} قاعدة فيها.",
+        description = if (cat.rules.isEmpty()) "المجموعة بلا قواعد." else "تُحذف المجموعة وما فيها: ${rulesOf(cat.rules.size)}.",
         actions = listOf(
             LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { confirm = false },
             LiquidDialogAction("حذف", DialogActionStyle.Destructive) { confirm = false; onDelete() }
@@ -449,10 +464,10 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
         actions = actions
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(find, { find = it }, label = { Text("بحث عن") }, isError = error != null, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
             if (error != null) Text("تعبير نمطي غير صالح: $error", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
-            OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(replace, { replace = it }, label = { Text("استبدال بـ") }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
+            OutlinedTextField(description, { description = it }, label = { Text("وصف") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(), textStyle = fieldStyle())
             Segmented(MultiReplace.Type.entries.map { it to it.title }, type, modifier = Modifier.fillMaxWidth()) { type = it }
             if (type == MultiReplace.Type.RegularExpression) Hint("صيغة التعابير النمطية: \u2066$1\u2069 و\u2066${'$'}{name}\u2069 للمجموعات، و\u2066\\n\u2069 لفاصل السطر، و\u2066\\u \\l \\U \\L \\E\u2069 لحالة الأحرف.")
             SwitchRow("كلمة كاملة", if (type == MultiReplace.Type.RegularExpression) "للتعبير النمطي ‎\\b‎ خاص به" else null, whole, enabled = type != MultiReplace.Type.RegularExpression) { whole = it }
@@ -471,9 +486,14 @@ private fun RuleDialog(rule: MultiReplace.Rule?, onDismiss: () -> Unit, onSave: 
  * «Count», each answered in the result line. Its settings are kept, as Subtitle Edit keeps them.
  * «Replace all» goes from the line open to the end, then asks before going on from the top (both one
  * undo step); past the last match a search asks before starting again from the top.
+ *
+ * 3.0.58: two rows of one height, a field and its two actions in each, in the two columns of the bar over them (one row where there
+ * is the width for it). What was a row of its own, cut at its end, is behind the glass at the field's beginning: how to match,
+ * each with its name whole and what it does, and the last searches; the signs of what is set stand in the field. What came of a
+ * search or a replacement is said in its field.
  */
 @Composable
-fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified) {
+fun FindReplacePanel(vm: MainViewModel) {
     val ed = vm.editor
     val s = vm.s
     val scheme = MaterialTheme.colorScheme
@@ -482,9 +502,12 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
     var mode by remember { mutableStateOf(s.findMode) }
     var whole by remember { mutableStateOf(s.findWholeWord) }
     var history by remember { mutableStateOf(s.findHistory) }
-    var historyMenu by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<Pair<String, Boolean>?>(null) }  // text, found something
-    var replaced by remember { mutableStateOf(0) }
+    val options = rememberPopupAnchor()
+    var optionsOpen by remember { mutableStateOf(false) }
+    /** The match shown is the first there is: said once «the one before» was asked for. */
+    var atFirst by remember { mutableStateOf(false) }
+    /** How many have been replaced; null: nothing asked for yet. */
+    var replaced by remember { mutableStateOf<Int?>(null) }
     var wrap by remember { mutableStateOf<String?>(null) }
     var wrapAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var wrapNo by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -506,15 +529,16 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         if (f != null) ed.selected = f.line
     }
 
-    fun notFound() { result = "لم يُعثر على «$search»" to false; show(null) }
+    fun notFound() = show(null)
 
     fun next(fromTop: Boolean = false) {
         keep(search)
+        atFirst = false
         val hit = ed.findHit
         val line = if (fromTop) 0 else hit?.line ?: (ed.selected ?: 0)
         val index = if (fromTop) 0 else hit?.let { it.index + it.text.length } ?: 0
-        val f = finder.findNext(search, ed.texts(), line, index)
-        if (f != null) { show(f); result = null; return }
+        val f = finder.findNext(search, ed.words(), line, index)
+        if (f != null) { show(f); return }
         if (line == 0 && index == 0) { notFound(); return }
         wrap = "لم يُعثر على «$search» حتى آخر سطر. هل تبحث من البداية مرة أخرى؟"
         wrapAction = { next(fromTop = true) }
@@ -525,22 +549,22 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         keep(search)
         val hit = ed.findHit
         val line = hit?.line ?: (ed.selected ?: (ed.cues.size - 1))
-        val index = hit?.let { it.index - 1 } ?: (ed.cues.getOrNull(line)?.e?.text?.length ?: 0) - 1
-        val f = finder.findPrevious(search, ed.texts(), line, index)
-        if (f != null) { show(f); result = null } else result = "لم يُعثر على «$search» قبل هذا" to false
+        val index = hit?.let { it.index - 1 } ?: (ed.words().getOrNull(line)?.length ?: 0) - 1
+        val f = finder.findPrevious(search, ed.words(), line, index)
+        atFirst = f == null
+        if (f != null) show(f)
     }
 
     fun replaceOne() {
         keep(search)
         val hit = ed.findHit
         if (hit != null) {
-            val texts = ed.texts()
+            val texts = ed.words()
             val done = texts.getOrNull(hit.line)?.let { finder.replaceOne(it, hit, search, replace) }
             if (done != null) {
-                ed.setTexts(texts.mapIndexed { k, t -> if (k == hit.line) done.first else t })
-                replaced++
-                result = (if (replaced == 1) "استُبدل تطابق واحد" else "استُبدل $replaced") to true
-                val f = finder.findNext(search, ed.texts(), hit.line, done.second)
+                ed.setWords(texts.mapIndexed { k, t -> if (k == hit.line) done.first else t })
+                replaced = (replaced ?: 0) + 1
+                val f = finder.findNext(search, ed.words(), hit.line, done.second)
                 if (f != null) { show(f); return }
                 show(null)
                 return
@@ -552,20 +576,20 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
     fun replaceAll() {
         keep(search)
         val start = ed.findHit?.line ?: (ed.selected ?: 0)
-        val lines = ed.texts().toMutableList()
+        val lines = ed.words().toMutableList()
         val n = finder.replaceAll(search, replace, lines, start)
-        ed.setTexts(lines)
+        ed.setWords(lines)
         show(null)
         fun report(total: Int) {
-            result = (if (total == 0) "لم يُعثر على «$search»" else "استُبدل $total") to (total > 0)
+            replaced = total
             vm.message = "«$search» ← «$replace»: $total"
         }
         if (start > 0) {
             wrap = (if (n > 0) "استُبدل $n حتى آخر سطر. " else "لم يُعثر على «$search» حتى آخر سطر. ") + "هل تتابع من البداية؟"
             wrapAction = {
-                val again = ed.texts().toMutableList()
+                val again = ed.words().toMutableList()
                 val m = finder.replaceAll(search, replace, again, 0, start)
-                ed.setTexts(again, joinLast = n > 0)
+                ed.setWords(again, joinLast = n > 0)
                 report(n + m)
             }
             wrapNo = { report(n) }
@@ -573,7 +597,7 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
     }
 
     // Subtitle Edit's «Count», shown as one types (3.0.35 did): how many, and which one the line opened is
-    val texts = remember(ed.cues.toList()) { ed.texts() }
+    val texts = remember(ed.cues.toList()) { ed.words() }
     val total = remember(search, mode, whole, texts, badRegex) { if (search.isEmpty() || badRegex) 0 else finder.count(search, texts) }
     val ordinal = remember(ed.findHit, search, mode, whole, texts) {
         val hit = ed.findHit
@@ -591,112 +615,76 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
         }
     }
 
-    // 3.0.37: a find bar — three short rows: find (its count in it) with up / down; replace with its two
-    // actions; Subtitle Edit's options as chips, a line under them saying what the one set does
-    val ok = search.isNotEmpty() && !badRegex
+    val ok = search.isNotEmpty() && !badRegex && total > 0
     val count = when {
         search.isEmpty() -> null
-        badRegex -> "خطأ"
+        badRegex -> "نمط غير صالح"
         total == 0 -> "لا نتائج"
+        atFirst -> "أول نتيجة"
         ordinal > 0 -> "$ordinal من $total"
-        else -> if (total == 1) "نتيجة" else "$total نتائج"
+        else -> Words.count(total, "نتيجة واحدة", "نتيجتان", "نتائج", "نتيجة", "نتيجة")
     }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(scheme.surfaceContainerHigh.copy(alpha = if (isDarkScheme()) 0.6f else 0.8f))
-            .heightIn(max = maxHeight)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        // ---- find
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                FindField(
-                    search, { search = it; ed.findHit = null; result = null; replaced = 0 }, "بحث عن",
-                    error = badRegex,
-                    leading = {
-                        if (history.isNotEmpty()) IconButton(onClick = { historyMenu = true }, modifier = Modifier.size(36.dp)) {
-                            Icon(AppIcons.History, "عمليات البحث الأخيرة", Modifier.size(20.dp))
-                        } else Icon(Icons.Filled.Search, null, Modifier.padding(horizontal = 8.dp).size(20.dp), tint = scheme.onSurfaceVariant)
-                    },
-                    trailing = if (count == null) null else ({
-                        Text(
-                            count, fontSize = 12.sp, maxLines = 1, fontWeight = if (ordinal > 0) FontWeight.SemiBold else FontWeight.Normal,
-                            color = when { badRegex || total == 0 -> scheme.error; ordinal > 0 -> scheme.primary; else -> scheme.onSurfaceVariant },
-                            modifier = Modifier.padding(horizontal = 10.dp)
-                        )
-                    })
-                )
-                DropdownMenu(historyMenu, onDismissRequest = { historyMenu = false }) {
-                    history.forEach { h ->
-                        DropdownMenuItem(
-                            text = { Text(h, maxLines = 1) },
-                            onClick = { historyMenu = false; search = h; ed.findHit = null; result = null },
-                            trailingIcon = {
-                                IconButton(onClick = { val l = history - h; history = l; s.findHistory = l; if (l.isEmpty()) historyMenu = false }) {
-                                    Icon(Icons.Filled.Close, "إزالة", Modifier.size(18.dp))
-                                }
-                            }
-                        )
-                    }
-                    DropdownMenuItem(text = { Text("مسح السجل", color = scheme.error) }, onClick = { historyMenu = false; history = emptyList(); s.findHistory = emptyList() })
+    fun matched(set: () -> Unit) { set(); s.findMode = mode; s.findWholeWord = whole; ed.findHit = null; atFirst = false; replaced = null }
+    val regex = mode == FindReplace.Mode.RegularExpression
+    val signs = listOfNotNull("Aa".takeIf { mode == FindReplace.Mode.CaseSensitive }, "ab".takeIf { whole && !regex }, ".*".takeIf { regex })
+
+    val find: @Composable (Modifier) -> Unit = { mod ->
+        FindField(
+            search, { search = it; ed.findHit = null; atFirst = false; replaced = null }, "بحث عن", mod,
+            error = badRegex, onGo = { if (ok) next() },
+            leading = { FindOptionsButton(options, signs, onOpen = { optionsOpen = true }) },
+            says = count, saysInk = when { badRegex || total == 0 -> scheme.error; ordinal > 0 -> scheme.primary; else -> scheme.onSurfaceVariant }
+        )
+    }
+    val with: @Composable (Modifier) -> Unit = { mod ->
+        FindField(
+            replace, { replace = it }, "استبدال بـ", mod, onGo = null,
+            leading = { Icon(AppIcons.FindReplace, null, Modifier.padding(start = 13.dp, end = 9.dp).size(20.dp), tint = scheme.onSurfaceVariant) },
+            says = replaced?.let { if (it == 0) "لم يُستبدل شيء" else "استُبدل $it" }, saysInk = if (replaced == 0) scheme.onSurfaceVariant else Good.ink
+        )
+    }
+    // the lines run down the list: up is the one before, down the one after
+    val steps: @Composable (Modifier) -> Unit = { mod ->
+        GlassPlate(mod, high = findHigh()) {
+            PlateHalf("السابق", ok, Modifier.weight(1f), { previous() }) { Icon(Icons.Filled.KeyboardArrowUp, null, Modifier.size(24.dp), tint = it) }
+            PlateHalf("التالي", ok, Modifier.weight(1f), { next() }) { Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(24.dp), tint = it) }
+        }
+    }
+    val actions: @Composable (Modifier) -> Unit = { mod ->
+        val words = rememberLabels(remember { listOf("استبدال", "الكل") }, 13.5.sp, FontWeight.SemiBold)
+        GlassPlate(mod, high = findHigh()) {
+            PlateHalf("استبدال", ok, Modifier.weight(1.24f), { replaceOne() }) { Label("استبدال", Modifier.padding(horizontal = 4.dp), color = if (ok) scheme.primary else it, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, among = words) }
+            Box(Modifier.width(1.dp).height(20.dp).background(scheme.onSurface.copy(alpha = 0.12f)))
+            PlateHalf("استبدال الكل", ok, Modifier.weight(1f), { replaceAll() }) { Label("الكل", Modifier.padding(horizontal = 4.dp), color = it, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, among = words) }
+        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+        // both columns are the same in both rows, whatever is in them
+        val side = if (maxWidth < 330.dp) 100.dp else 112.dp
+        if (maxWidth >= 600.dp) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            find(Modifier.weight(1f)); steps(Modifier.width(96.dp)); with(Modifier.weight(1f)); actions(Modifier.width(side))
+        } else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { find(Modifier.weight(1f)); steps(Modifier.width(side)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { with(Modifier.weight(1f)); actions(Modifier.width(side)) }
+        }
+    }
+    GlassPopup(optionsOpen, options, onDismiss = { optionsOpen = false }, look = remember { PopupLook(title = "خيارات البحث") { room -> 322.dp.coerceAtMost(room.width) } }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PanelChoice("مطابقة حالة الأحرف", "A تختلف عن a، ولا أثر لها في العربية", mode == FindReplace.Mode.CaseSensitive, sign = "Aa") {
+                matched { mode = if (mode == FindReplace.Mode.CaseSensitive) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.CaseSensitive }
+            }
+            PanelChoice("كلمة كاملة", "لا يجد «حسن» داخل «حسنًا»", whole && !regex, enabled = !regex, sign = "ab") { matched { whole = !whole } }
+            PanelChoice("تعبير نمطي", "مثل \u2066\\d+\u2069 للأرقام، و\u2066$1\u2069 للمجموعة في الاستبدال", regex, sign = ".*") {
+                matched { mode = if (regex) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.RegularExpression }
+            }
+            if (history.isNotEmpty()) Column(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label("آخر عمليات البحث", Modifier.weight(1f), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurfaceVariant)
+                    TextButton({ history = emptyList(); s.findHistory = emptyList() }, Modifier.height(36.dp)) { Label("مسح", fontSize = 13.sp) }
                 }
-            }
-            Spacer(Modifier.width(6.dp))
-            // the lines run down the list: up is the one before, down the one after
-            FilledTonalIconButton(onClick = { previous() }, enabled = ok && total > 0, modifier = Modifier.size(42.dp)) {
-                Icon(Icons.Filled.KeyboardArrowUp, "السابق")
-            }
-            Spacer(Modifier.width(4.dp))
-            FilledTonalIconButton(onClick = { next() }, enabled = ok && total > 0, modifier = Modifier.size(42.dp)) {
-                Icon(Icons.Filled.KeyboardArrowDown, "التالي")
-            }
-        }
-        // ---- replace
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FindField(replace, { replace = it }, "استبدال بـ", modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(6.dp))
-            LiquidButton(
-                onClick = { replaceOne() }, enabled = ok && total > 0, material = GlassMaterial.Tinted,
-                minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("استبدال", fontSize = 13.sp, maxLines = 1) }
-            Spacer(Modifier.width(4.dp))
-            LiquidButton(
-                onClick = { replaceAll() }, enabled = ok && total > 0, material = GlassMaterial.Clear,
-                minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("الكل", fontSize = 13.sp, maxLines = 1) }
-        }
-        // ---- Subtitle Edit's options
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OptionChip("Aa", "حالة الأحرف", mode == FindReplace.Mode.CaseSensitive) {
-                mode = if (mode == FindReplace.Mode.CaseSensitive) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.CaseSensitive
-                s.findMode = mode; ed.findHit = null; result = null
-            }
-            OptionChip("ab", "كلمة كاملة", whole && mode != FindReplace.Mode.RegularExpression, enabled = mode != FindReplace.Mode.RegularExpression) {
-                whole = !whole; s.findWholeWord = whole; ed.findHit = null; result = null
-            }
-            OptionChip(".*", "تعبير نمطي", mode == FindReplace.Mode.RegularExpression) {
-                mode = if (mode == FindReplace.Mode.RegularExpression) FindReplace.Mode.CaseInsensitive else FindReplace.Mode.RegularExpression
-                s.findMode = mode; ed.findHit = null; result = null
-            }
-        }
-        val note = when {
-            mode == FindReplace.Mode.RegularExpression -> mode.what
-            mode == FindReplace.Mode.CaseSensitive -> mode.what
-            whole -> "كلمة كاملة: لا يجد «حسن» داخل «حسناً»."
-            else -> null
-        }
-        if (note != null) Hint(note)
-        androidx.compose.animation.AnimatedVisibility(result != null, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
-            val r = result
-            if (r != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (r.second) AppIcons.Done else Icons.Filled.Info, null, Modifier.size(16.dp), tint = if (r.second) Good else scheme.onSurfaceVariant)
-                Spacer(Modifier.width(6.dp))
-                Text(r.first, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                for (h in history) key(h) {
+                    SearchedRow(h, onRemove = { (history - h).let { l -> history = l; s.findHistory = l } }) { optionsOpen = false; search = h; ed.findHit = null; atFirst = false; replaced = null }
+                }
             }
         }
     }
@@ -714,7 +702,11 @@ fun FindReplacePanel(vm: MainViewModel, maxHeight: androidx.compose.ui.unit.Dp =
     }
 }
 
-/** A short text field of the find bar: [leading] and [trailing] inside it, the hint while it is empty. */
+/** The height of all that is in the find bar; with the phone's largest text, that of its words. */
+@Composable
+private fun findHigh(): androidx.compose.ui.unit.Dp = with(androidx.compose.ui.platform.LocalDensity.current) { maxOf(44.dp, 27.sp.toDp()) }
+
+/** A field of the find bar: [leading] in it, the hint while it is empty, and at its end what came of it ([says]). */
 @Composable
 private fun FindField(
     value: String,
@@ -722,84 +714,114 @@ private fun FindField(
     hint: String,
     modifier: Modifier = Modifier,
     error: Boolean = false,
-    leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    onGo: (() -> Unit)?,
+    leading: @Composable () -> Unit,
+    says: String?,
+    saysInk: androidx.compose.ui.graphics.Color
 ) {
     val scheme = MaterialTheme.colorScheme
     var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(50)
+    val edge by androidx.compose.animation.animateColorAsState(when { error -> scheme.error; focused -> scheme.primary; else -> scheme.primary.copy(alpha = 0f) }, label = "findEdge")
     androidx.compose.foundation.text.BasicTextField(
         value, onChange,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = scheme.onSurface, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+        textStyle = fieldStyle(MaterialTheme.typography.bodyLarge).copy(color = scheme.onSurface, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(scheme.primary),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = if (onGo != null) androidx.compose.ui.text.input.ImeAction.Search else androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = if (onGo != null) androidx.compose.foundation.text.KeyboardActions(onSearch = { onGo() }) else androidx.compose.foundation.text.KeyboardActions.Default,
         modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
+            .height(findHigh())
             .onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->
             Row(
                 Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(scheme.surface.copy(alpha = 0.7f))
-                    .border(
-                        if (focused || error) 1.5.dp else 1.dp,
-                        when { error -> scheme.error; focused -> scheme.primary; else -> scheme.outlineVariant },
-                        RoundedCornerShape(14.dp)
-                    )
-                    .padding(start = if (leading == null) 12.dp else 2.dp, end = if (trailing == null) 12.dp else 0.dp),
+                    .background(scheme.surfaceContainerHighest, shape)
+                    .border(1.5.dp, edge, shape),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                leading?.invoke()
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+                leading()
+                Box(Modifier.weight(1f).padding(end = if (says == null) 14.dp else 0.dp), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Label(hint, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant.copy(alpha = 0.8f))
                     inner()
                 }
-                trailing?.invoke()
+                if (says != null) Text(says, Modifier.padding(start = 8.dp, end = 14.dp), fontSize = 12.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.SemiBold, color = saysInk)
             }
         }
     )
 }
 
-/** One of Subtitle Edit's find options as a chip: its sign and its name, lit while it is set. */
+/** At the beginning of the search's field: how it matches, and the last searches. The signs of what is set beside it. */
 @Composable
-private fun OptionChip(sign: String, label: String, on: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+private fun FindOptionsButton(anchor: PopupAnchor, signs: List<String>, onOpen: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(50))
-            .background(if (on) scheme.primary else scheme.surface.copy(alpha = 0.6f))
-            .border(1.dp, if (on) scheme.primary else scheme.outlineVariant, RoundedCornerShape(50))
-            .clickable(enabled = enabled, onClick = onClick)
-            .alpha(if (enabled) 1f else 0.4f)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            sign, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (on) scheme.onPrimary else scheme.primary,
+    val src = remember { MutableInteractionSource() }
+    val icon = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.Search)
+    val more = androidx.compose.ui.graphics.vector.rememberVectorPainter(Icons.Filled.KeyboardArrowDown)
+    // the glass that opens is drawn out of it, and what is on it goes with the first of the way
+    val face = remember(icon, more) {
+        PopupFace { _, a, _, t, ink, _ ->
+            val gone = 1f - smoothstep(0.06f, 0.36f, t)
+            if (gone > 0.004f) glyphs(icon, more, a, ink.copy(alpha = ink.alpha * gone))
+        }
+    }
+    val spot = remember { arrayOfNulls<Rect>(1) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(48.dp, findHigh())
+                .onGloballyPositioned { if (it.isAttached) spot[0] = it.boundsInRoot() }
+                .clickable(interactionSource = src, indication = null, role = Role.Button) { anchor.at = spot[0]; anchor.face = face; onOpen() }
+                .pressScale(src)
+                .semantics { contentDescription = "خيارات البحث" }
+                .drawBehind { if (!anchor.away) glyphs(icon, more, Rect(Offset.Zero, size), scheme.onSurface) }
+        )
+        for (sign in signs) Text(
+            sign, Modifier.padding(end = 7.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = scheme.primary,
             style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)
         )
-        Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 13.sp, color = if (on) scheme.onPrimary else scheme.onSurface, maxLines = 1)
     }
 }
 
-/** Subtitle Edit's find modes: Case insensitive (here «عادي»), Case sensitive, Regular expression. */
-internal val FindReplace.Mode.title: String
-    get() = when (this) {
-        FindReplace.Mode.CaseInsensitive -> "عادي"
-        FindReplace.Mode.CaseSensitive -> "حالة الأحرف"
-        FindReplace.Mode.RegularExpression -> "تعبير نمطي"
-    }
+/** The glass of a search and the little arrow that says there is more under it, in [a]. */
+private fun DrawScope.glyphs(icon: Painter, more: Painter, a: Rect, ink: androidx.compose.ui.graphics.Color) {
+    val way = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) -1f else 1f
+    val big = 21.dp.toPx(); val small = 14.dp.toPx()
+    val tint = androidx.compose.ui.graphics.ColorFilter.tint(ink.copy(alpha = 1f))
+    translate(a.center.x - way * 4.dp.toPx() - big / 2, a.center.y - big / 2) { with(icon) { draw(androidx.compose.ui.geometry.Size(big, big), ink.alpha, tint) } }
+    translate(a.center.x + way * 13.dp.toPx() - small / 2, a.center.y - small / 2) { with(more) { draw(androidx.compose.ui.geometry.Size(small, small), ink.alpha * 0.7f, tint) } }
+}
 
-/** What a find mode does, in a line under the choice. */
-internal val FindReplace.Mode.what: String
-    get() = when (this) {
-        FindReplace.Mode.CaseInsensitive -> "يجد ما كتبته كما هو، ولا يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A = a)."
-        FindReplace.Mode.CaseSensitive -> "يفرّق بين الحروف اللاتينية الكبيرة والصغيرة (A ≠ a). لا أثر له في العربية."
-        FindReplace.Mode.RegularExpression -> "نمط بحث بالتعابير النمطية (Regex)، مثل \u2066\\d+\u2069 للأرقام، و\u2066$1\u2069 لإعادة استخدام المجموعة في الاستبدال."
+/** One of the last searches, as it was written. */
+@Composable
+private fun SearchedRow(text: String, onRemove: () -> Unit, onPick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val src = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 40.dp).panelPress(src, 15.dp).clickable(interactionSource = src, indication = null, role = Role.Button, onClick = onPick).padding(start = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(AppIcons.History, null, Modifier.size(20.dp), tint = scheme.onSurfaceVariant)
+        Spacer(Modifier.width(13.dp))
+        Text(text, Modifier.weight(1f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = androidx.compose.material3.LocalTextStyle.current.copy(textDirection = TextDirection.Content), textAlign = if (androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl) androidx.compose.ui.text.style.TextAlign.Right else androidx.compose.ui.text.style.TextAlign.Left)
+        IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) { Icon(Icons.Filled.Close, "إزالة", Modifier.size(16.dp), tint = scheme.onSurfaceVariant) }
     }
+}
+
+/** One of the actions of a [GlassPlate], as high as it is: [content] in the ink it is to have. */
+@Composable
+private fun PlateHalf(name: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit, content: @Composable (androidx.compose.ui.graphics.Color) -> Unit) {
+    val ink = androidx.compose.material3.LocalContentColor.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Box(
+        modifier
+            .fillMaxHeight()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, role = Role.Button) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onClick() }
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center
+    ) { content(if (enabled) ink else ink.copy(alpha = 0.32f)) }
+}
 
 /** The match found, lit in its line's text (no focus needed). */
 internal fun findHighlight(hit: FindReplace.Found?, line: Int, text: String, color: androidx.compose.ui.graphics.Color): androidx.compose.ui.text.input.VisualTransformation {

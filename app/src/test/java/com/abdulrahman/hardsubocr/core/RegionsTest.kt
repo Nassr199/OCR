@@ -161,4 +161,43 @@ class RegionsTest {
         val (_, px, got) = read(84, 420)
         assertTrue(px === got)
     }
+
+    /** 3.0.60: a region whose dark lines are followed too is there twice and is one place; the picture's own texts are at the top always. */
+    @Test
+    fun a_region_twice_is_one_place_and_the_pictures_texts_are_at_the_top() {
+        val low = Regions.Span(0.7f, 0.98f); val high = Regions.Span(0.02f, 0.28f); val s = Regions.SCREEN
+        assertEquals(listOf(false, false, true), List(3) { Regions.atTop(listOf(low, low, s), it) })
+        assertEquals(listOf(false, true, false, true, true), List(5) { Regions.atTop(listOf(low, high, low, high, s), it) })
+        // a region in the lower half alone is not at the top because texts are looked for too
+        assertEquals(false, Regions.atTop(listOf(low, s), 0)); assertEquals(true, Regions.atTop(listOf(high, s), 0))
+    }
+
+    /** 3.0.60: a logo beside a line is filled in from what is at its sides, up to the line's own letters and never over them. */
+    @Test
+    fun a_logo_beside_a_line_is_filled_in() {
+        val w = 200; val h = 60; val row = intArrayOf(240, 240, 240, 20, 90, 20, 190, 45)
+        assertEquals(listOf(listOf(7, 17, 53, 43)), Regions.fills(w, h, listOf(intArrayOf(10, 20, 50, 40)), listOf(row)).map { it.toList() })
+        // it reaches to the line: up to its first letter
+        assertEquals(listOf(listOf(7, 17, 89, 43)), Regions.fills(w, h, listOf(intArrayOf(10, 20, 88, 40)), listOf(row)).map { it.toList() })
+        // in the line itself: left as it is
+        assertTrue(Regions.fills(w, h, listOf(intArrayOf(100, 20, 140, 40)), listOf(row)).isEmpty())
+        val px = IntArray(w * h) { i -> if (i % w in 10..50 && i / w in 20..40) -1 else if (i % w < 30) 0xFF204060.toInt() else 0xFF406080.toInt() }
+        val out = Regions.filled(px, w, listOf(intArrayOf(7, 17, 53, 43)))
+        for (y in 0 until h) for (x in 0 until w) {
+            val c = out[y * w + x]
+            if (x in 7..53 && y in 17..43) assertTrue((c shr 16 and 255) in 0x20..0x40 && (c and 255) in 0x60..0x80) else assertEquals(px[y * w + x], c)
+        }
+        assertTrue(Regions.filled(px, w, emptyList()) === px)
+        // a logo known by several boxes, one inside another: none is filled in from the logo's own letters
+        val two = Regions.filled(px, w, listOf(intArrayOf(7, 17, 53, 43), intArrayOf(30, 25, 45, 35), intArrayOf(48, 25, 60, 35)))
+        assertTrue((25..35).all { y -> (7..60).all { x -> (two[y * w + x] shr 16 and 255) in 0x20..0x40 } })
+    }
+
+    /** 3.0.60: where a picture was cut is told by its name. */
+    @Test
+    fun the_place_of_a_picture_is_in_its_name() {
+        val name = FrameComposite.vsfFileName(1_000, 2_500, 64, 412, 512, 96, 640, 480, "jpeg")
+        assertEquals(name, listOf(64, 412, 512, 96), Timestamps.parseVsfBox(name)!!.toList())
+        assertEquals(null, Timestamps.parseVsfBox("0_00_01_000__0_00_02_500.jpeg"))
+    }
 }

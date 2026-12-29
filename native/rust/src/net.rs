@@ -467,7 +467,7 @@ fn conv(x: &Planes, k: &Conv) -> Option<Planes> {
 /// Adds to each row of `out` the rows `from`, each times its weight (`w`: `per` weights for each of `out`).
 /// # Safety
 /// `n` values can be read after every pointer of `from` and written after every pointer of `out`; those of `out` are apart.
-unsafe fn taps(out: &[*mut f32], from: &[*const f32], w: &[f32], per: usize, n: usize) {
+pub(crate) unsafe fn taps(out: &[*mut f32], from: &[*const f32], w: &[f32], per: usize, n: usize) {
     debug_assert!(from.len() == per && w.len() == per * out.len());
     #[cfg(target_arch = "aarch64")]
     if out.len() == 4 {
@@ -506,7 +506,7 @@ unsafe fn taps(out: &[*mut f32], from: &[*const f32], w: &[f32], per: usize, n: 
 }
 
 #[inline(always)]
-fn mla(a: f32, b: f32, c: f32) -> f32 {
+pub(crate) fn mla(a: f32, b: f32, c: f32) -> f32 {
     if cfg!(any(target_arch = "aarch64", target_feature = "fma")) {
         b.mul_add(c, a)
     } else {

@@ -5,6 +5,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import com.abdulrahman.hardsubocr.core.DiagLog
 import com.abdulrahman.hardsubocr.net.Net
+import com.abdulrahman.hardsubocr.ui.Words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,7 +127,7 @@ class BackgroundWatch(private val context: Context, private val network: Boolean
                 (if (r.netOk + r.netFailed > 0) "، والشبكة متاحة (${r.netOk}/${r.netOk + r.netFailed})" else "")
             Verdict.CPU_SLEPT -> "نام المعالج ${clock(r.sleptMs)} من ${clock(r.offMs)} والشاشة مطفأة رغم طلب التطبيق إبقاءه يقظًا"
             Verdict.FROZEN -> "جمّد النظام التطبيق ${clock(r.stalledMs)} من ${clock(r.offMs)} والشاشة مطفأة"
-            Verdict.NO_NETWORK -> "عمل التطبيق، لكن الشبكة انقطعت عنه والشاشة مطفأة (${r.netFailed} من ${r.netOk + r.netFailed} محاولات)"
+            Verdict.NO_NETWORK -> "عمل التطبيق، لكن الشبكة انقطعت عنه والشاشة مطفأة (${r.netFailed} من ${Words.count(r.netOk + r.netFailed, "محاولة واحدة", "محاولتين", "محاولات", "محاولة", "محاولة")})"
         }
     }
 }

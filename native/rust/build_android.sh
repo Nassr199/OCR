@@ -40,8 +40,8 @@ for row in \
   for a in $("$TC/llvm-readelf" -lW "$so" | awk '$1 == "LOAD" { print $NF }'); do
     if [ $((a)) -lt 16384 ]; then echo "$abi: a LOAD segment aligned to $a, not 16 KB"; "$TC/llvm-readelf" -lW "$so"; exit 1; fi
   done
-  # every function the app calls (RustLetters.kt: the letters engine; RustNet.kt: the networks) is there
-  for k in RustLetters RustNet; do
+  # every function the app calls (RustLetters.kt: the letters engine; RustNet.kt: the networks; RustSync.kt: subtitles in step) is there
+  for k in RustLetters RustNet RustSync; do
     wanted=$(sed -n 's/.*external fun \(native[A-Za-z]*\).*/\1/p' "$APP/$k.kt" | sort)
     exports=$("$TC/llvm-nm" -D --defined-only "$so" | sed -n "s/.* T Java_com_abdulrahman_hardsubocr_core_${k}_//p" | sort)
     [ -n "$wanted" ] && [ "$exports" = "$wanted" ] || { echo "$abi: the functions of $k exported:" $exports "— called:" $wanted; exit 1; }

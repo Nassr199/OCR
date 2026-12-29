@@ -1,8 +1,7 @@
 package com.abdulrahman.hardsubocr.video
 
 import android.graphics.Rect
-import android.media.Image
-import com.abdulrahman.hardsubocr.core.LumaGrid
+import com.abdulrahman.hardsubocr.core.Negative
 import com.abdulrahman.hardsubocr.core.YuvArgb
 
 /**
@@ -19,14 +18,14 @@ class RoiFrame(val w: Int, val h: Int) {
     private var row = ByteArray(0)
     var ptsUs = 0L
 
-    fun fill(image: Image, r: Rect) {
+    fun fill(image: Picture, r: Rect) {
         val hi = if (image.format == FORMAT_P010) 1 else 0
         copy(image.planes[0], r.left, r.top, w, h, hi, y)
         copy(image.planes[1], r.left / 2, r.top / 2, cw, ch, hi, u)
         copy(image.planes[2], r.left / 2, r.top / 2, cw, ch, hi, v)
     }
 
-    private fun copy(pl: Image.Plane, x0: Int, y0: Int, cols: Int, rows: Int, hi: Int, dst: ByteArray) {
+    private fun copy(pl: Picture.Plane, x0: Int, y0: Int, cols: Int, rows: Int, hi: Int, dst: ByteArray) {
         val buf = pl.buffer.duplicate()
         val rs = pl.rowStride
         val ps = pl.pixelStride
@@ -51,17 +50,10 @@ class RoiFrame(val w: Int, val h: Int) {
         }
     }
 
-    /** Same sampling as [Yuv.lumaGrid] (nearest pixel every [step]). */
-    fun grid(step: Int): LumaGrid {
-        val gw = maxOf(1, w / step)
-        val gh = maxOf(1, h / step)
-        val data = ByteArray(gw * gh)
-        for (gy in 0 until gh) {
-            val src = gy * step * w
-            val o = gy * gw
-            for (gx in 0 until gw) data[o + gx] = y[src + gx * step]
-        }
-        return LumaGrid(gw, gh, data)
+    /** 3.0.60: becomes the negative of [of] ([Negative]), a frame of the same size. */
+    fun negativeOf(of: RoiFrame) {
+        Negative.light(of.y, y); Negative.colour(of.u, u); Negative.colour(of.v, v)
+        ptsUs = of.ptsUs
     }
 
     /** BT.601 limited-range → ARGB, every [step] pixels (same math as [Yuv.toArgb]; the code is [YuvArgb]). */

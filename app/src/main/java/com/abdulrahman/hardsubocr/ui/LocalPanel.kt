@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -48,6 +49,7 @@ import com.abdulrahman.hardsubocr.core.LocalPresets
 import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.data.LocalModelStore
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 /**
@@ -149,7 +151,8 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
                 minLines = 3,
                 maxLines = 8,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = fieldStyle()
             )
         }
     }
@@ -158,7 +161,7 @@ private fun ReadingOptions(vm: MainViewModel, enabled: Boolean, busy: Boolean) {
     // ---------------------------------------------------------------- the test
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         TextButton(onClick = { l.runTest() }, enabled = enabled && !l.testing && !busy && l.ready) {
-            Text(if (l.testing) "جارٍ تجربة النموذج…" else "▶ تجربة النموذج")
+            Label(if (l.testing) "جارٍ تجربة النموذج…" else "▶ تجربة النموذج")
         }
         if (l.testing) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
     }
@@ -210,10 +213,10 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             if (d.inApp) {
-                if (l.downloadPaused) TextButton(onClick = { l.resumeDownload() }) { Text("متابعة") }
-                else TextButton(onClick = { l.pauseDownload() }) { Text("إيقاف مؤقت") }
+                if (l.downloadPaused) TextButton(onClick = { l.resumeDownload() }) { Label("متابعة") }
+                else TextButton(onClick = { l.pauseDownload() }) { Label("إيقاف مؤقت") }
             }
-            TextButton(onClick = { l.cancelDownload() }) { Text("إلغاء") }
+            TextButton(onClick = { l.cancelDownload() }) { Label("إلغاء") }
         }
     }
 
@@ -222,7 +225,7 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
         ProgressLine(w, "${(l.workFraction * 100).toInt()}%", l.workFraction, MaterialTheme.colorScheme.primary)
         Row(Modifier.fillMaxWidth()) {
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { l.cancelWork() }) { Text("إيقاف") }
+            TextButton(onClick = { l.cancelWork() }) { Label("إيقاف") }
         }
     }
 
@@ -243,9 +246,9 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
             )
             RowSpaced {
                 LiquidButton(onClick = onPick, enabled = enabled && !busy, material = GlassMaterial.Tinted, minHeight = 40.dp, modifier = Modifier.weight(1f)) {
-                    Text(if (vision) "اختيار ملف النموذج" else "اختيار ملف الرؤية")
+                    Label(if (vision) "اختيار ملف النموذج" else "اختيار ملف الرؤية")
                 }
-                TextButton(onClick = { l.dropPending() }) { Text("إلغاء") }
+                TextButton(onClick = { l.dropPending() }) { Label("إلغاء") }
             }
         }
     }
@@ -253,10 +256,10 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     Spacer(Modifier.height(10.dp))
     RowSpaced {
         LiquidButton(onClick = onPick, enabled = enabled && !busy, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-            Text("📂 من الجوال")
+            IconText(AppIcons.Folder, "من الجوال")
         }
         LiquidButton(onClick = onLink, enabled = enabled && !busy && l.download == null, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) {
-            Text("🔗 من Hugging Face")
+            IconText(AppIcons.Link, "Hugging Face")
         }
     }
     Hint(
@@ -303,7 +306,7 @@ private fun DeviceModels(vm: MainViewModel, enabled: Boolean, busy: Boolean, onP
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.weight(1f))
         TextButton(onClick = { onDelete(m) }, enabled = enabled && !busy && !l.testing) {
-            Text("حذف النموذج من الجوال", color = MaterialTheme.colorScheme.error)
+            Label("حذف النموذج من الجوال", color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -329,9 +332,9 @@ private fun PresetRow(p: LocalPresets.Preset, enabled: Boolean, onDownload: () -
         }
         RowSpaced {
             LiquidButton(onClick = onDownload, enabled = enabled, material = GlassMaterial.Tinted, minHeight = 40.dp, modifier = Modifier.weight(1f)) {
-                Text("⬇ تنزيل (${LocalModelStore.gb(p.totalBytes)})")
+                IconText(AppIcons.Download, "تنزيل (${LocalModelStore.gb(p.totalBytes)})")
             }
-            TextButton(onClick = { runCatching { uri.openUri(p.model.url.substringBefore("/resolve/")) } }) { Text("↗ صفحة النموذج") }
+            TextButton(onClick = { runCatching { uri.openUri(p.model.url.substringBefore("/resolve/")) } }) { Label("↗ صفحة النموذج") }
         }
     }
 }
@@ -420,13 +423,14 @@ private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Un
                     value = q, onValueChange = { q = it; if (listing != null || l.hfError != null) l.hfReset() }, singleLine = true,
                     placeholder = { Text("unsloth/Qwen3-VL-8B-Instruct-GGUF") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
             l.hfError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
             if (listing != null && l.hfError == null) {
                 Spacer(Modifier.height(10.dp))
-                Text("ملف النموذج", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Label("ملف النموذج", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 Hint("Q4_0 هو الأنسب للمعالج العصبي والرسومي في Snapdragon. الأكبر حجمًا أدق وأبطأ.")
                 ChoiceList(
                     listing.models.map { ChoiceItem(it.path, it.quant.ifEmpty { it.name }, "\u200F${LocalModelStore.gb(it.size)} · \u2068${it.name}\u2069") },
@@ -434,7 +438,7 @@ private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Un
                     true
                 ) { path -> l.hfModel = listing.models.firstOrNull { it.path == path } }
                 Spacer(Modifier.height(8.dp))
-                Text("ملف الرؤية", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+                Label("ملف الرؤية", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
                 if (listing.vision.size == 1) {
                     Hint("\u200F\u2068${listing.vision[0].name}\u2069 · ${LocalModelStore.gb(listing.vision[0].size)}")
                 } else {
@@ -445,7 +449,7 @@ private fun HfDialog(l: LocalModelsUi, onDismiss: () -> Unit, onDirect: () -> Un
                     ) { path -> l.hfVision = listing.vision.firstOrNull { it.path == path } }
                 }
             }
-            TextButton(onClick = onDirect, modifier = Modifier.padding(top = 4.dp)) { Text("من موقع آخر: رابط مباشر") }
+            TextButton(onClick = onDirect, modifier = Modifier.padding(top = 4.dp)) { Label("من موقع آخر: رابط مباشر") }
         }
     }
 }
@@ -479,14 +483,16 @@ private fun LinkDialog(onDismiss: () -> Unit, onSubmit: (String, String) -> Stri
                     value = a, onValueChange = { a = it; err = null }, singleLine = true,
                     placeholder = { Text("https://…/model-Q4_K_M.gguf") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = b, onValueChange = { b = it; err = null }, singleLine = true,
                     placeholder = { Text("https://…/mmproj-f16.gguf") }, shape = RoundedCornerShape(14.dp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = fieldStyle()
                 )
             }
         }

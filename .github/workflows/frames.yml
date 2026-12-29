@@ -1,0 +1,90 @@
+name: frames check
+# 3.0.55: what the app's movements cost the screen's thread, on the emulator, in a build that is not for debugging
+# (FramesOnDeviceTest): once as the app is right after an update (nothing compiled ahead: Android's «verify» state), and
+# once as it is after the system has compiled what the app's profile names («speed-profile»); then the profile of what ran,
+# as text, for app/src/main/baseline-prof.txt. Runs on ui-shots with "[frames]" in the commit message; publishes to the
+# branch mpv-check-results; releases nothing.
+# "[region]" instead: the region screen on films of real pictures — a long one of high resolution opened, a finger on its time
+# (RegionOpensOnDeviceTest, RegionTimeOnDeviceTest). "[player]": the editor's player on them (PlayerOnDeviceTest),
+# with "[rest]" only what is drawn at rest and the time under a finger; with "[cursor]" only the cursor's mark. "[panel]": the
+# glass that grows out of its button and the lines that go through the open one, frame by frame (PanelOnDeviceTest). "[old]": the
+# films the phone itself does not read: AVI, WMV, RealMedia… (OldFilmsOnDeviceTest). "[ass]": a script's lines as the player's own
+# libass draws them, the editor with one over a film, and a finger on the film's thousandths (ScriptOnDeviceTest). "[screen]": the
+# texts of the picture itself, a logo beside the lines, dark lines, every way of processing and the extractions' folders
+# (ScreenTextsOnDeviceTest).
+on:
+  push:
+    branches: [ui-shots]
+permissions:
+  contents: write
+jobs:
+  frames:
+    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[screen]')
+    env:
+      REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[screen]')) && '1' || '0' }}
+      # "[ass] [colours]": of a script's tests only that of the colours' tool, over and over
+      ONLY: ${{ contains(github.event.head_commit.message, '[colours]') && 'colours' || '' }}
+      # "[ways]": the player's settings measured against one another too
+      WAYS: ${{ contains(github.event.head_commit.message, '[ways]') && '1' || '0' }}
+      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[screen]') && 'ScreenTextsOnDeviceTest' || contains(github.event.head_commit.message, '[ass]') && 'ScriptOnDeviceTest' || contains(github.event.head_commit.message, '[old]') && 'OldFilmsOnDeviceTest' || contains(github.event.head_commit.message, '[panel]') && 'PanelOnDeviceTest' || contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[grid]') && 'GridOnDeviceTest' || contains(github.event.head_commit.message, '[cursor]') && 'CursorOnDeviceTest' || contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest CursorOnDeviceTest') || '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: chmod +x ./gradlew
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: App font (Thmanyah Sans)
+        env:
+          THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
+        run: bash tools/fonts.sh
+      - name: Native libraries
+        run: |
+          bash native/rust/build_android.sh
+          bash native/film/build_android.sh
+          bash native/ass/build_android.sh
+      - name: Build the app and its test, not for debugging
+        run: ./gradlew --no-daemon -PtestBuild=bench :app:assembleBench :app:assembleBenchAndroidTest
+      - name: The films made in an earlier run
+        if: env.REGION == '1'
+        uses: actions/cache@v4
+        with:
+          path: films
+          key: films-${{ contains(env.REGION_TESTS, 'OldFilms') && 'old' || contains(env.REGION_TESTS, 'ScreenTexts') && 'screen' || env.REGION_TESTS && 'player' || 'all' }}-${{ hashFiles('tools/films.sh', 'tools/says120.py', 'tools/oldfilms.*', 'tools/xvid_chunks.c', 'bench/rust/*.ass') }}
+      - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
+        if: env.REGION == '1'
+        run: ls films/talk.mp4 2>/dev/null || ls films/old.done 2>/dev/null || ls films/clip_screen.mp4 2>/dev/null || bash tools/films.sh
+      - name: A small clip (Big Buck Bunny, Blender Foundation, CC BY 3.0)
+        if: contains(github.event.head_commit.message, '[grid]')
+        run: curl -fsSL --retry 3 --max-time 120 -o films/clip.mp4 https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; ls -l films
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          disk-size: 8G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash tools/frames.sh
+      - name: Publish
+        if: always()
+        run: |
+          mkdir -p out && cp -f frames/* out/ 2>/dev/null || true
+          echo "${GITHUB_SHA}" > out/commit.txt
+          cd out && git init -q
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -q -b mpv-check-results
+          git add -A
+          git commit -q -m "frames check ${GITHUB_SHA}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" mpv-check-results

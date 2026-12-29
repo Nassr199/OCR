@@ -13,11 +13,7 @@ import com.abdulrahman.hardsubocr.App
 import com.abdulrahman.hardsubocr.core.AiProfile
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.GeminiEngine
-import com.abdulrahman.hardsubocr.core.LumaGrid
-import com.abdulrahman.hardsubocr.core.ScanMask
-import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
-import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.data.VideoMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.ReadingWay
@@ -43,6 +39,7 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.job.Source
 import com.abdulrahman.hardsubocr.net.Net
 import com.abdulrahman.hardsubocr.video.FramePreview
+import com.abdulrahman.hardsubocr.video.FrameReel
 import com.abdulrahman.hardsubocr.video.VideoInfo
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +69,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var lastLog by mutableStateOf<List<com.abdulrahman.hardsubocr.job.LogLine>>(emptyList())
-        private set
+        internal set
 
     init {
         viewModelScope.launch { job.collect { if (it is JobState.Running) lastLog = it.progress.log } }
@@ -118,22 +115,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var lastErrorReport by mutableStateOf(s.lastErrorReport)
         private set
 
-    /** Result of "test the GPU" in the settings (null = not run). */
-    var gpuTest by mutableStateOf<String?>(null)
-        private set
-    var gpuTesting by mutableStateOf(false)
+    /** 3.0.60: how fast each way of processing the frames is on this phone (null: not tried). */
+    var speeds by mutableStateOf<List<com.abdulrahman.hardsubocr.video.SpeedTest.Result>?>(null)
+        internal set
+    var tryingSpeeds by mutableStateOf(false)
         private set
 
-    fun testGpu() {
-        if (gpuTesting) return
-        gpuTesting = true
-        gpuTest = null
+    fun trySpeeds() {
+        if (tryingSpeeds) return
+        if (JobManager.isRunning) { message = "أوقف الاستخراج أولًا: يشغل المعالج الآن"; return }
+        tryingSpeeds = true
         viewModelScope.launch {
-            val text = withContext(Dispatchers.Default) {
-                runCatching { com.abdulrahman.hardsubocr.video.GpuSelfTest.run() }.getOrElse { "✖ " + (it.message ?: it.javaClass.simpleName) }
+            val r = withContext(Dispatchers.Default) { runCatching { com.abdulrahman.hardsubocr.video.SpeedTest.run() }.onFailure { DiagLog.e("Video", "قياس السرعة", it) }.getOrNull() }
+            if (r == null) message = "تعذر قياس السرعة" else {
+                speeds = r
+                DiagLog.i("Video", "سرعة الطرق: " + r.joinToString(" • ") { "${it.way.title}: " + (if (it.fps > 0) "%.0f إطار/ث".format(it.fps) else it.why.orEmpty()) })
             }
-            gpuTest = text
-            gpuTesting = false
+            tryingSpeeds = false
         }
     }
     var fetchedGemini by mutableStateOf<List<String>>(emptyList())
@@ -182,16 +180,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var previewLoading by mutableStateOf(false)
         private set
-    var maskOverlay by mutableStateOf<Bitmap?>(null)
+    /** 3.0.60: what the engine sees in the frame shown: the letters in the region being set, and the texts of the picture itself. */
+    internal var sight by mutableStateOf<FrameSight?>(null)
         private set
-    var maskCount by mutableStateOf(0)
+    var showSight by mutableStateOf(true)
+    /** 3.0.60: dark lines are looked for too; the texts of the picture itself are. */
+    var darkLines by mutableStateOf(s.darkLines)
         private set
-    var showMask by mutableStateOf(true)
-    var brightThreshold by mutableStateOf(s.brightThreshold)
-        private set
-    var contrastDelta by mutableStateOf(s.contrastDelta)
-        private set
-    var darkText by mutableStateOf(s.darkText)
+    var screenTexts by mutableStateOf(s.screenTexts)
         private set
     var subLang by mutableStateOf(s.subLang)
         private set
@@ -204,12 +200,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var filmJob: Job? = null
     private var filmKey: String? = null
-    private var maskJob: Job? = null
+    private var sightJob: Job? = null
 
     // ------------------------------------------------------------------ messages & editor
     var message by mutableStateOf<String?>(null)
     /** 3.0.26: the subtitle editor (its own tab). */
     val editor = SubtitleEditor(app, viewModelScope, s)
+    /** 3.0.59: the fonts a script can be drawn in, and what is done to the look of its lines. */
+    val fonts = com.abdulrahman.hardsubocr.data.FontShelf(app)
+    /** Styles kept from one file to the next, and small pictures of what a style looks like. */
+    val styleShelf by lazy { com.abdulrahman.hardsubocr.data.StyleShelf(app, s) }
+    internal val samples = AssPictures(fonts)
+    /** Counts the changes of what a style is previewed on (kept in the settings). */
+    var stylePreview by androidx.compose.runtime.mutableIntStateOf(0)
+    internal val hands = LineHands(editor)
+    internal val tags = TagPanel(hands)
+    internal val stylePicker = StylePicker()
+    /** What a subtitle is worked on as: with styles and tags, or without. */
+    var editorAss by mutableStateOf(s.editorAss)
+        private set
+    fun chooseEditorAss(on: Boolean) { editorAss = on; s.editorAss = on }
+    fun addFont(uri: android.net.Uri) {
+        viewModelScope.launch {
+            val names = withContext(Dispatchers.IO) { fonts.add(uri) }
+            message = if (names == null) "هذا الملف ليس خطًا يمكن استخدامه" else "أُضيف الخط ${names.joinToString("، ") { Words.apart(it) }}"
+        }
+    }
+    /** The font [name], added to the app from a file, put into the script open now, or taken out of it: other players find it there. */
+    fun attachFont(name: String, on: Boolean) {
+        viewModelScope.launch {
+            val files = withContext(Dispatchers.IO) { if (!on) emptyList() else fonts.files(name).mapNotNull { f -> runCatching { com.abdulrahman.hardsubocr.core.AssFonts.named(f.name) to f.readBytes() }.getOrNull() } }
+            if (on && files.isEmpty()) return@launch
+            editor.attach(files) { n, data -> files.any { it.first == n } || !on && com.abdulrahman.hardsubocr.core.FontNames.of(data).any { it.called(name) } }
+        }
+    }
+    /** The colours used last in the styles and the tags, the newest first; as a script has them. */
+    var usedColors by mutableStateOf(s.assColors.split(' ').mapNotNull { it.toIntOrNull(16) ?: it.toLongOrNull(16)?.toInt() })
+        private set
+    fun colorUsed(c: Int) {
+        if (usedColors.firstOrNull() == c) return
+        usedColors = (listOf(c) + usedColors.filter { it != c }).take(16)
+        s.assColors = usedColors.joinToString(" ") { "%08X".format(java.util.Locale.ROOT, it) }
+    }
+    /** 3.0.54: the automatic synchronization of the subtitle in the editor. */
+    val autoSync = AutoSyncModel(app, viewModelScope, editor) { message = it }
+    /** The next subtitle opened goes to that page at once (the card on the editor's start page). */
+    var syncOnOpen by mutableStateOf(false)
 
     // settings-screen mirror (forces recomposition on change)
     var settingsVersion by mutableStateOf(0)
@@ -228,9 +264,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Closed, saved or not («لاحقًا» saves nothing): it does not open by itself again. */
     fun closeSetup() { s.setupDone = true; setupOpen = false }
     /** The setup's choices, saved as the settings pages save them. Each job reads them when it starts. */
-    fun applySetup(rust: Boolean, gpu: Boolean, merge: Choice, images: com.abdulrahman.hardsubocr.data.ImagesAfter) {
-        s.rust = rust
-        s.gpu = gpu
+    fun applySetup(processing: com.abdulrahman.hardsubocr.core.Processing, merge: Choice, images: com.abdulrahman.hardsubocr.data.ImagesAfter) {
+        s.processing = processing
         s.mergeChoice = merge
         chooseImagesAfter(images)
         setupVersion++
@@ -239,7 +274,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         s.lastMulti?.split('\u001E')?.mapNotNull { FolderRef.parse(it) }?.forEach { multi.add(MultiRow(it, -1)) }
         folder?.let { refreshFolderCount(it) }
-        video?.let { loadVideoInfo(it.uri) }
+        video?.let { loadVideoInfo(it.uri, after = 1_800) }
     }
 
     private fun parseFile(s: String?): PickedFile? {
@@ -332,7 +367,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         fetchedGemini = models
                         val missing = GeminiEngine.SUGGESTED_MODELS.filter { it !in models }
                         KeyTest(
-                            e, true, "✓ المفتاح يعمل — ${models.size} نموذج يقرأ الصور متاح لحسابك" +
+                            e, true, "✓ المفتاح يعمل — النماذج التي تقرأ الصور في حسابك: ${models.size}" +
                                 (if (models.isNotEmpty() && geminiModel !in models) "\n⚠️ النموذج المختار «$geminiModel» غير متاح لهذا المفتاح" else "") +
                                 (if (models.isNotEmpty() && missing.isNotEmpty() && missing.size < GeminiEngine.SUGGESTED_MODELS.size)
                                     "\nغير متاح لحسابك الآن: " + missing.joinToString("، ") else "")
@@ -438,6 +473,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ================================================================== source actions
     fun chooseSource(m: SourceMode) {
         sourceMode = m; s.sourceMode = m
+        // the video remembered from the last time is the source now
+        if (m == SourceMode.VIDEO && preview == null) video?.let { if (videoInfo != null) getReady(it.uri, 400) }
     }
 
     fun onImagePicked(uri: Uri?) {
@@ -467,7 +504,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         folderImages = null
         viewModelScope.launch {
             folderImages = withContext(Dispatchers.IO) {
-                runCatching { Saf.listImages(ctx, f).size }.getOrNull()
+                runCatching { com.abdulrahman.hardsubocr.data.Extractions.pictures(ctx, f) }.getOrNull()
             }
         }
     }
@@ -490,7 +527,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         folderDialogLoading = true
         folderDialog = emptyList()
         viewModelScope.launch {
-            val found = withContext(Dispatchers.IO) { runCatching { Saf.imageFolders(ctx, parent) }.getOrDefault(emptyList()) }
+            val found = withContext(Dispatchers.IO) { runCatching { com.abdulrahman.hardsubocr.data.Extractions.foldersIn(ctx, parent) }.getOrDefault(emptyList()) }
             folderDialogLoading = false
             if (found.isEmpty()) {
                 folderDialog = null
@@ -545,24 +582,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         Saf.persist(ctx, uri, false)
         val f = PickedFile(uri, Saf.displayName(ctx, uri))
         video = f; s.lastVideo = f.ser()
-        preview = null; maskOverlay = null
-        filmJob?.cancel(); filmKey = null; filmstrip = emptyList()
+        forgetFrames()
         loadVideoInfo(uri)
     }
 
-    private fun loadVideoInfo(uri: Uri) {
+    /** Another video: nothing of the one before is shown for it. */
+    private fun forgetFrames() {
+        readyJob?.cancel(); previewJob?.cancel(); filmJob?.cancel(); stopFetching()
+        preview = null; sight = null; previewLoading = false; previewTimeUs = 0L
+        filmKey = null; filmstrip = emptyList()
+    }
+
+    private fun loadVideoInfo(uri: Uri, after: Long = 250) {
         videoInfo = null
         viewModelScope.launch {
-            videoInfo = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() }
-            if (videoInfo == null) message = "تعذر قراءة معلومات الفيديو"
-            else if (previewTimeUs == 0L) previewTimeUs = (videoInfo!!.durationUs / 3).coerceAtLeast(0)
+            val info = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.onFailure { DiagLog.w("Video", "تعذر فتح الفيديو: ${it.message ?: it.javaClass.simpleName}") }.getOrNull() }
+            // another one was chosen meanwhile
+            if (video?.uri != uri) return@launch
+            videoInfo = info
+            if (info == null) message = "تعذر فتح الفيديو: الملف تالف أو صيغته غير مدعومة"
+            else {
+                if (previewTimeUs == 0L) previewTimeUs = (info.durationUs / 3).coerceAtLeast(0)
+                getReady(uri, after)
+            }
         }
     }
 
-    // ================================================================== ROI screen
-    fun openRoiEditor() {
-        if (preview == null) loadPreview(previewTimeUs)
+    private var readyJob: Job? = null
+
+    /**
+     * 3.0.55: what the region screen opens with, made ready while the video is only chosen: its first picture, the player's
+     * libraries read, the pictures of its time strip. Quietly: on its own, after the screen is up, and not while a job has the
+     * phone's decoder.
+     */
+    private fun getReady(uri: Uri, after: Long) {
+        readyJob?.cancel()
+        readyJob = viewModelScope.launch {
+            delay(after)
+            if (sourceMode != SourceMode.VIDEO || job.value is JobState.Running) return@launch
+            MpvPlayer.warm()
+            if (preview == null) {
+                val t = previewTimeUs
+                val b = withContext(Dispatchers.Default) { runCatching { FramePreview.grab(ctx, uri, t) }.getOrNull() }
+                // (and on its way to the graphics chip already: the first frame of the screen has nothing to carry over)
+                if (b != null && preview == null && previewTimeUs == t && video?.uri == uri) { b.prepareToDraw(); preview = b; lookAgain() }
+            }
+            if (video?.uri != uri || onRegion || job.value is JobState.Running || filmstrip.any { it != null }) return@launch
+            FrameReel(ctx, uri, 1, 288).let { fetching = it; loadFilmstrip(STRIP, it) }
+        }
     }
+    /** The decoder the strip's pictures are fetched with before the region screen is opened; let go when they are here, or when it is. */
+    private var fetching: FrameReel? = null
+    private fun stopFetching() { fetching?.close(); fetching = null }
+
+    private var onRegion = false
+    /**
+     * The region screen comes ([here]) or goes. Its player is to have the phone's decoder first: where there is one alone for a
+     * picture of this size, a player that finds it taken decodes on the processor. What the strip still misses is fetched on
+     * the screen, once the player's picture is there.
+     */
+    fun regionShown(here: Boolean) { onRegion = here; if (here) stopFetching() }
+    override fun onCleared() { stopFetching(); samples.close(); super.onCleared() }
+
+    // ================================================================== ROI screen
+    /** Tests only: the frames around a moment, where there is no decoder to give them. */
+    @androidx.annotation.VisibleForTesting
+    internal var framesForTest: NearFrames? = null
+    /** Tests only: the hand on the region screen's time. */
+    @androidx.annotation.VisibleForTesting
+    internal var handForTest: TimeHand? = null
+    /** And the one on the time of the editor's film. */
+    @androidx.annotation.VisibleForTesting
+    internal var editorHandForTest: TimeHand? = null
 
     fun loadPreview(timeUs: Long) {
         val v = video ?: return
@@ -581,29 +672,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 message = "تعذر عرض الإطار"; return@launch
             }
             preview = bmp
-            recomputeMask()
+            lookAgain()
         }
     }
 
     /**
-     * Fills the timeline strip with [count] frames spread over the video, one after another (the
-     * strip shows each as it arrives). Display only, on its own decoder: the extraction is untouched.
+     * Fills the time strip with [count] pictures spread over the video, one after another (the strip shows each as it comes).
+     * Display only. 3.0.55: from [reel], the decoder the region screen has open for the frames around a moment, going from one
+     * key frame to the next; where it cannot, each from a decoder opened for it, as before. Called again, only what is missing.
      */
-    fun loadFilmstrip(count: Int) {
+    fun loadFilmstrip(count: Int, reel: FrameReel?) {
         val v = video ?: return
         val dur = videoInfo?.durationUs ?: return
         if (count <= 0 || dur <= 0) return
+        // the screen has its own decoder open now, and it fetches what is still missing
+        if (reel !== fetching) stopFetching()
         val key = "${v.uri}|$count|$dur"
-        if (key == filmKey) return
-        filmKey = key
+        if (key != filmKey) { filmKey = key; filmstrip = List(count) { null } }
         filmJob?.cancel()
-        filmstrip = List(count) { null }
-        filmJob = viewModelScope.launch {
-            for (i in 0 until count) {
-                val t = (dur * (i + 0.5) / count).toLong()
-                val bmp = withContext(Dispatchers.Default) { runCatching { FramePreview.thumb(ctx, v.uri, t) }.getOrNull() }
-                filmstrip = filmstrip.toMutableList().also { if (i < it.size) it[i] = bmp }
-            }
+        val missing = filmstrip.indices.filter { filmstrip[it] == null }
+        if (missing.isEmpty()) { if (reel === fetching) stopFetching(); return }
+        fun at(i: Int) = (dur * (i + 0.5) / count).toLong()
+        fun got(i: Int, b: Bitmap?) { if (key == filmKey) filmstrip = filmstrip.toMutableList().also { it[i] = b } }
+        if (reel != null && reel.failed == null) reel.strip(LongArray(missing.size) { at(missing[it]) }, 200, { k, b -> got(missing[k], b) }) { if (reel === fetching) stopFetching() }
+        else filmJob = viewModelScope.launch {
+            for (i in missing) got(i, withContext(Dispatchers.Default) { runCatching { FramePreview.thumb(ctx, v.uri, at(i)) }.getOrNull() })
         }
     }
 
@@ -611,9 +704,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     @androidx.annotation.VisibleForTesting
     internal fun useVideoForTest(uri: Uri, name: String) {
         video = PickedFile(uri, name)
-        preview = null; maskOverlay = null
-        filmJob?.cancel(); filmKey = null; filmstrip = emptyList()
+        forgetFrames()
         loadVideoInfo(uri)
+    }
+
+    /** Tests only: a film chosen, and what its file says of it (no video file in a test). */
+    @androidx.annotation.VisibleForTesting
+    internal fun showFilmForTest(name: String, info: VideoInfo) {
+        sourceMode = SourceMode.VIDEO
+        video = PickedFile(Uri.EMPTY, name)
+        videoInfo = info
     }
 
     /** Tests only: the region screen with a given frame, video and strip (no video file in a test). */
@@ -623,7 +723,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         previewTimeUs = atUs
         preview = frame
         filmstrip = strip
-        recomputeMask()
+        lookAgain()
     }
 
     fun setRoi(r: RoiRect, persist: Boolean) {
@@ -634,13 +734,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun keepRegions() {
         s.roi = regions[0].normalized()
         s.moreRois = regions.drop(1).map { it.normalized() }
-        recomputeMask()
+        lookAgain()
     }
 
     fun selectRegion(n: Int) {
         if (n !in regions.indices || n == regionAt) return
         regionAt = n
-        recomputeMask()
+        lookAgain()
     }
 
     /** 3.0.51: one more region, where the picture is still free (the top first), and it is the one being set. */
@@ -664,7 +764,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseLang(l: SubLang) {
-        subLang = l; s.subLang = l; recomputeMask()
+        subLang = l; s.subLang = l; lookAgain()
     }
 
     fun chooseVideoMode(m: VideoMode) {
@@ -688,62 +788,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (out.images.isEmpty() || index in deletingImages) return
         deletingImages.add(index)
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) { out.images.all { Saf.deleteFolder(ctx, it) } }
+            val ok = withContext(Dispatchers.IO) { out.images.all { Saf.deleteFolder(ctx, it) }.also { if (it) com.abdulrahman.hardsubocr.data.Extractions.withoutPictures(ctx, out.images[0]) } }
             deletingImages.remove(index)
             if (ok) {
                 DiagLog.i("Video", "حُذفت صور الترجمة (${out.imageCount} صورة) من نتيجة «${out.name}»")
-                JobManager.replaceOutput(index, out.copy(images = emptyList(), imagesDeleted = true, info = "حُذفت صور الترجمة (${out.imageCount} صورة)"))
+                JobManager.replaceOutput(index, out.copy(images = emptyList(), imagesDeleted = true, info = "حُذفت صور الترجمة (${Words.pictures(out.imageCount)})"))
             } else message = "تعذر حذف صور الترجمة"
         }
     }
 
-    fun setMaskParams(bright: Int = brightThreshold, contrast: Int = contrastDelta, dark: Boolean = darkText) {
-        brightThreshold = bright; contrastDelta = contrast; darkText = dark
-        s.brightThreshold = bright; s.contrastDelta = contrast; s.darkText = dark
-        recomputeMask()
-    }
+    fun chooseDarkLines(on: Boolean) { darkLines = on; s.darkLines = on; lookAgain() }
+    fun chooseScreenTexts(on: Boolean) { screenTexts = on; s.screenTexts = on; lookAgain() }
 
-    private fun recomputeMask() {
+    /** 3.0.60: the frame shown as the engine sees it ([FrameSight]); the texts of the picture a moment later: the app's reader tells which are Arabic. */
+    private fun lookAgain() {
         val bmp = preview ?: return
-        val r = roi.normalized()
-        val params = ScanParams.preset(subLang, if (darkText) SubStyle.DARK else SubStyle.LIGHT, brightThreshold, contrastDelta)
-        maskJob?.cancel()
-        maskJob = viewModelScope.launch {
-            val res = withContext(Dispatchers.Default) { runCatching { maskOf(bmp, r, params) }.getOrNull() }
-            if (res != null) {
-                maskOverlay = res.first; maskCount = res.second
-            }
+        val r = roi.normalized(); val dark = darkLines; val texts = screenTexts
+        sightJob?.cancel()
+        sightJob = viewModelScope.launch {
+            val seen = withContext(Dispatchers.Default) { runCatching { FrameSight.of(bmp, r, dark) }.getOrNull() } ?: return@launch
+            val before = sight?.takeIf { it.of === bmp && texts }?.texts.orEmpty()
+            sight = seen.with(before)
+            if (!texts) return@launch
+            delay(350)   // the hand may still be moving
+            val found = withContext(Dispatchers.Default) { runCatching { FrameSight.texts(ctx, bmp) }.getOrDefault(emptyList()) }
+            sight = seen.with(found)
         }
-    }
-
-    /** Same grid + mask as the decoder, computed from the preview frame (luma from RGB, BT.601). */
-    private fun maskOf(bmp: Bitmap, r: RoiRect, params: ScanParams): Pair<Bitmap, Int> {
-        val l = (r.left * bmp.width).toInt().coerceIn(0, bmp.width - 2)
-        val t = (r.top * bmp.height).toInt().coerceIn(0, bmp.height - 2)
-        val rw = ((r.right * bmp.width).toInt() - l).coerceIn(2, bmp.width - l)
-        val rh = ((r.bottom * bmp.height).toInt() - t).coerceIn(2, bmp.height - t)
-        val step = maxOf(1, rw / 640)
-        val gw = maxOf(1, rw / step)
-        val gh = maxOf(1, rh / step)
-        val px = IntArray(rw * rh)
-        bmp.getPixels(px, 0, rw, l, t, rw, rh)
-        val luma = ByteArray(gw * gh)
-        for (gy in 0 until gh) for (gx in 0 until gw) {
-            val c = px[(gy * step) * rw + gx * step]
-            val rr = (c shr 16) and 0xFF
-            val gg = (c shr 8) and 0xFF
-            val bb = c and 0xFF
-            luma[gy * gw + gx] = (((66 * rr + 129 * gg + 25 * bb + 128) shr 8) + 16).coerceIn(0, 255).toByte()
-        }
-        val mask = ScanMask.lineFilter(ScanMask.compute(LumaGrid(gw, gh, luma), params), params)
-        val out = IntArray(gw * gh)
-        for (i in out.indices) if (mask.bits[i]) out[i] = 0xE6FF3B30.toInt()
-        return Bitmap.createBitmap(out, gw, gh, Bitmap.Config.ARGB_8888) to mask.count
-    }
-
-    fun textDetected(): Boolean {
-        val m = maskOverlay ?: return false
-        return maskCount >= maxOf(24, (0.0006 * m.width * m.height).toInt())
     }
 
     // ================================================================== start / stop
@@ -769,15 +839,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun start() {
+    /**
+     * 3.0.60: what there is of the film chosen from before: the folder its next extraction goes to ([folder]), and the last
+     * extraction that looked for the very same things in it, whose pictures are still there ([saved]): they can be read as
+     * they are, without going through the film again.
+     */
+    class Before(val folder: String?, val saved: com.abdulrahman.hardsubocr.core.Extraction?)
+    var before by mutableStateOf<Before?>(null)
+        internal set
+    private var beforeJob: Job? = null
+
+    fun lookBefore() {
+        beforeJob?.cancel()
+        if (beforeForTest) return
+        val v = video; val info = videoInfo; val out = output
+        if (sourceMode != SourceMode.VIDEO || v == null || info == null) { before = null; return }
+        val recipe = com.abdulrahman.hardsubocr.data.Extractions.recipe(regions, darkLines, screenTexts && subLang == SubLang.ARABIC, subLang)
+        beforeJob = viewModelScope.launch {
+            before = withContext(Dispatchers.IO) {
+                val name = com.abdulrahman.hardsubocr.core.Numbered.fit(v.name.substringBeforeLast('.'))
+                Before(
+                    if (out == null) null else runCatching { com.abdulrahman.hardsubocr.core.Numbered.next(name, Saf.listChildren(ctx, out).map { it.name }) }.getOrNull(),
+                    runCatching { com.abdulrahman.hardsubocr.data.Extractions.run { ready(ctx, film(ctx, v.uri, v.name, info.durationUs), recipe) } }.getOrNull()
+                )
+            }
+        }
+    }
+
+    /** The pictures of that extraction, read by the engine chosen: its subtitle is put beside them. */
+    fun readBefore() { FolderRef.parse(before?.saved?.pictures)?.let { start(Source.Folder(it)) } }
+
+    /** [from]: what is read, where it is another thing than the source chosen. */
+    fun start(from: Source? = null) {
         canStart()?.let { message = it; return }
+        stopFetching()
         // remember what was typed even if the user did not press «حفظ»
         s.geminiModel = geminiModel; s.openRouterModel = openRouterModel
         if (geminiKey.isNotBlank()) s.geminiKey = geminiKey
         if (openRouterKey.isNotBlank()) s.openRouterKey = openRouterKey
         if (visionKey.isNotBlank()) s.visionKey = visionKey
 
-        val src: Source = when (sourceMode) {
+        val src: Source = from ?: when (sourceMode) {
             SourceMode.IMAGE -> image!!.let { Source.Image(it.uri, it.name) }
             SourceMode.FOLDER -> Source.Folder(folder!!)
             SourceMode.MULTI -> Source.Multi(multi.map { it.folder })
@@ -808,14 +910,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             resume = s.resume,
             lensLanguage = s.lensLanguage,
             lensRegion = s.lensRegion,
-            scan = s.scanParams(),
-            analyzeEvery = s.analyzeEvery,
+            bridgeMs = s.bridgeMs,
             videoMode = s.videoMode,
-            videoEngine = s.videoEngine,
             topAtTop = topAtTop,
-            gpu = s.gpu,
-            rust = s.rust,
-            saveClean = s.saveClean,
+            processing = s.processing,
+            darkLines = s.darkLines,
+            screenTexts = s.screenTexts,
             deleteImagesAfter = s.imagesAfter == com.abdulrahman.hardsubocr.data.ImagesAfter.DELETE,
             lang = s.subLang,
             profile = s.profileFor(e),
@@ -848,6 +948,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A job's result in the editor. */
     fun openInEditor(index: Int) {
         val o = outputs().getOrNull(index) ?: return
+        syncOnOpen = false
         editor.openResult(index, o)
         // 3.0.28: a result read from a video opens with that video in the player
         if (sourceMode == SourceMode.VIDEO) video?.let { editor.linkVideo(it.uri, it.name) }
@@ -857,8 +958,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun editorSaved(uri: Uri, entries: List<SubEntry>) {
         val i = editor.jobIndex
         val o = i?.let { outputs().getOrNull(it) }
-        if (i != null && o != null) JobManager.replaceOutput(i, o.copy(uri = uri, entries = entries, partial = false))
-        message = "✓ تم حفظ ${editor.name}.srt"
+        // (a result is a SubRip file: written in another format from here, it is another file)
+        if (i != null && o != null && editor.format == com.abdulrahman.hardsubocr.core.SubFormat.SUBRIP) JobManager.replaceOutput(i, o.copy(uri = uri, entries = entries, partial = false))
+        message = "✓ تم حفظ ${Words.file(editor.fileName)}"
     }
 
     /** Saves the editor's file; false when a «save as» is needed. */
@@ -903,13 +1005,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ================================================================== settings helpers
     fun clearResumeCache() {
         val n = FileOcrCache.clearAll(ctx)
-        message = "تم مسح ذاكرة الاستئناف ($n ملف)"
+        message = if (n == 0) "ذاكرة الاستئناف فارغة" else "تم مسح ذاكرة الاستئناف (${Words.count(n, "ملف واحد", "ملفان", "ملفات", "ملفًا", "ملف")})"
         bumpSettings()
     }
 
     fun cacheSizeLabel(): String {
         val n = FileOcrCache.fileCount(ctx)
-        return sizeLabel(FileOcrCache.sizeBytes(ctx)) + if (n > 0) " • $n مهمة" else ""
+        return sizeLabel(FileOcrCache.sizeBytes(ctx)) + if (n > 0) " • " + Words.count(n, "مهمة واحدة", "مهمتان", "مهام", "مهمة", "مهمة") else ""
     }
 
     private fun sizeLabel(b: Long): String =
@@ -943,6 +1045,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         folder = f
         folderImages = images
     }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun setFilmForTest(film: PickedFile, info: VideoInfo, out: FolderRef, was: Before?) {
+        sourceMode = SourceMode.VIDEO
+        video = film; videoInfo = info; output = out
+        before = was
+        beforeForTest = true
+    }
+    private var beforeForTest = false
 
     @androidx.annotation.VisibleForTesting
     internal fun setBackgroundCardForTest(off: Boolean) {

@@ -27,8 +27,13 @@ object SavedPicture {
         val startUs: Long, val endUs: Long,
         val links: List<Link> = emptyList(),
         /** The columns that are the line's, where logos may stand at the picture's sides ([Regions.span]); null: all of them. */
-        val keep: IntRange? = null
-    )
+        val keep: IntRange? = null,
+        /** 3.0.60: the boxes a logo beside it stands in ([Regions.fills]), to be left out of what is read. */
+        val fills: List<IntArray> = emptyList()
+    ) {
+        /** 3.0.60: it is a text of the picture itself ([ScreenTexts]), of no region. */
+        val onScreen: Boolean get() = regions.getOrNull(region) == Regions.SCREEN
+    }
 
     private val NAME = "HSOCR-LINE\u0000".toByteArray(Charsets.US_ASCII)
     private const val APP11 = 0xEB
@@ -54,13 +59,17 @@ object SavedPicture {
         w.u16(o.keep?.first ?: 0xFFFF); w.u16(o.keep?.last ?: 0xFFFF)
         val links = o.links.take(200); w.u8(links.size)
         for (l in links) { w.u64(l.startUs); w.u8(if (l.twin) 1 else 0) }
+        // (3.0.60: after all that a version before it reads)
+        val fills = o.fills.take(20); w.u8(fills.size); for (q in fills) for (v in q) w.u16(v)
         return w.b.toByteArray()
     }
 
     private fun read(q: In): Origin {
         val letters = q.u8() and 1 == 1; val region = q.u8(); val regions = List(q.u8()) { Regions.Span(q.u16() / 65_535f, q.u16() / 65_535f) }
         val from = q.u64(); val to = q.u64(); val k0 = q.u16(); val k1 = q.u16()
-        return Origin(letters, region, regions, from, to, List(q.u8()) { Link(q.u64(), q.u8() == 1) }, if (k0 == 0xFFFF) null else k0..k1)
+        val links = List(q.u8()) { Link(q.u64(), q.u8() == 1) }
+        val fills = if (q.at < q.end) List(q.u8()) { IntArray(4) { q.u16() } } else emptyList()
+        return Origin(letters, region, regions, from, to, links, if (k0 == 0xFFFF) null else k0..k1, fills)
     }
 
     /** [picture] (a JPEG) with what is known of it in it; [picture] itself where it cannot be put in, or nothing is. */
@@ -151,7 +160,8 @@ object SavedPicture {
             val q = In(picture, at + 4)
             if (q.u8() != VERSION) return null
             q.at += 4
-            if (q.u16() == 0) null else read(q)
+            val known = q.u16()
+            if (known == 0) null else read(In(picture, q.at, minOf(picture.size, q.at + known)))
         }.getOrNull()
     }
 

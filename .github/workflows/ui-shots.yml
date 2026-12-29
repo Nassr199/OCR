@@ -21,7 +21,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
 
       - name: App font (Thmanyah Sans, decrypted only with the repository secret)
@@ -29,17 +29,36 @@ jobs:
           THMANYAH_FONT_KEY: ${{ secrets.THMANYAH_FONT_KEY }}
         run: bash tools/fonts.sh
 
+      # 3.0.54: the Rust library for this machine: the synchronization's pictures and tests run the real engine
+      - name: Rust library (tests, then the one the JVM tests load)
+        run: cd native/rust && cargo test --release --quiet && cargo build --release
+
+      # 3.0.59: a script's lines are drawn by libass, this machine's own through the app's bridge, in the letters a phone has: Android's
+      # Roboto and Noto Naskh Arabic, and no other font of this machine
+      - name: libass and a phone's fonts
+        run: |
+          sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y libass9 fontconfig >/dev/null
+          mkdir -p /tmp/ass /tmp/deb /tmp/phone && cd /tmp/deb
+          apt-get -qq download fonts-noto-core fonts-roboto-unhinted && for d in *.deb; do dpkg-deb -x $d x; done
+          find x -name 'NotoNaskhArabic-*.ttf' -o -name 'NotoNaskhArabicUI-*.ttf' -o -name 'Roboto-*.ttf' -o -name 'NotoSerif-Regular.ttf' -o -name 'NotoSerif-Bold.ttf' | grep -E -- '-(Regular|Bold|Italic|BoldItalic)\.ttf$' | xargs -I{} cp {} /tmp/phone/
+          ls /tmp/phone
+          printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><dir>/tmp/phone</dir><cachedir>/tmp/phone/cache</cachedir></fontconfig>' > /tmp/ass/fonts.conf
+          cd "$GITHUB_WORKSPACE" && gcc -std=gnu11 -O2 -fPIC -shared -Wall -Wextra -Werror -Wno-unused-parameter -Wno-parentheses -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" native/ass/ass.c -o /tmp/ass/libhsocr_ass.so -ldl -lpthread
+
       - name: Render the screens, test the liquid glass
         continue-on-error: true
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" 2>&1 | tee shots.log
+          export LD_LIBRARY_PATH="$PWD/native/rust/target/release:/tmp/ass" FONTCONFIG_FILE=/tmp/ass/fonts.conf HSOCR_PHONE_FONTS=/tmp/phone
+          export HSOCR_SIZES=1
+          ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.abdulrahman.hardsubocr.ui.*" --tests "com.abdulrahman.hardsubocr.core.*" --tests "com.abdulrahman.hardsubocr.data.*" 2>&1 | tee shots.log
 
       - name: Publish (branch ui-shots-results)
         if: always()
         run: |
           mkdir -p /tmp/out
           cp app/build/shots/*.png /tmp/out/ 2>/dev/null || true
+          cp app/build/shots/*.txt /tmp/out/ 2>/dev/null || true
           grep -E "^e: |error:|FAILED|Exception|Caused by|What went wrong" -A3 shots.log | head -300 > /tmp/out/errors.txt || true
           tail -120 shots.log > /tmp/out/tail.txt || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do [ -f "$f" ] && cp "$f" /tmp/out/; done

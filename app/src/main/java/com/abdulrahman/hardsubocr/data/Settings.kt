@@ -12,11 +12,10 @@ import com.abdulrahman.hardsubocr.core.LocalPromptMode
 import com.abdulrahman.hardsubocr.core.LocalRuntime
 import com.abdulrahman.hardsubocr.core.MergeMode
 import com.abdulrahman.hardsubocr.core.OpenRouterEngine
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
-import com.abdulrahman.hardsubocr.core.ScanParams
 import com.abdulrahman.hardsubocr.core.SubLang
-import com.abdulrahman.hardsubocr.core.SubStyle
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
 import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
@@ -82,6 +81,10 @@ class Settings(context: Context) {
     var editorVideoShare: Float
         get() = sp.getFloat("editor_video_share", 0.34f)
         set(v) = putFloat("editor_video_share", v)
+    /** 3.0.54: how much of a wide screen the list of lines takes beside the open one. */
+    var editorListShare: Float
+        get() = sp.getFloat("editor_list_share", 0.5f)
+        set(v) = putFloat("editor_list_share", v)
     var editorVideoSide: Float
         get() = sp.getFloat("editor_video_side", 0.5f)
         set(v) = putFloat("editor_video_side", v)
@@ -268,6 +271,57 @@ class Settings(context: Context) {
         get() = sp.getBoolean("crlf", false)
         set(v) = putBool("crlf", v)
 
+    /** 3.0.55: the time strip has been held open once: how is no longer told. */
+    var knowsFineTime: Boolean
+        get() = sp.getBoolean("knows_fine_time", false)
+        set(v) = sp.edit().putBoolean("knows_fine_time", v).apply()
+
+    /** 3.0.56: how many times the editor's player has told what a finger that stays on the picture does; many, once it has been done. */
+    var heldFilmTold: Int
+        get() = sp.getInt("held_film_told", 0)
+        set(v) = sp.edit().putInt("held_film_told", v).apply()
+
+    /** 3.0.59: a finger held on the film has gone deeper than its frames: how is no longer told. */
+    var knowsDepth: Boolean
+        get() = sp.getBoolean("knows_depth", false)
+        set(v) = sp.edit().putBoolean("knows_depth", v).apply()
+
+    /** 3.0.59: the tags of a script's lines are shown as they are written, in the list and in the field, rather than as signs. */
+    var editorRawTags: Boolean
+        get() = sp.getBoolean("editor_raw_tags", false)
+        set(v) = putBool("editor_raw_tags", v)
+
+    /** 3.0.59: the storage of styles that is open. */
+    var styleStorage: String
+        get() = sp.getString("style_storage", null) ?: ""
+        set(v) = sp.edit().putString("style_storage", v).apply()
+
+    /** 3.0.59: what a style is previewed with: words of one's own (empty: a line of the file), on the film's picture or on a colour (0xRRGGBB). */
+    var stylePreviewText: String
+        get() = sp.getString("style_preview_text", null) ?: ""
+        set(v) = sp.edit().putString("style_preview_text", v).apply()
+    var stylePreviewFilm: Boolean
+        get() = sp.getBoolean("style_preview_film", true)
+        set(v) = putBool("style_preview_film", v)
+    var stylePreviewColor: Int
+        get() = sp.getInt("style_preview_color", 0x7D99B0)
+        set(v) = sp.edit().putInt("style_preview_color", v).apply()
+
+    /** 3.0.59: what a subtitle is worked on as: its text and its times alone (SRT), or with styles and tags (ASS): what is new, read from a film or in an SRT file opens as one. */
+    var editorAss: Boolean
+        get() = sp.getBoolean("editor_ass", false)
+        set(v) = putBool("editor_ass", v)
+
+    /** 3.0.59: the colours used last in the styles and the tags, as a script writes them, the newest first. */
+    var assColors: String
+        get() = sp.getString("ass_colors", null) ?: ""
+        set(v) = sp.edit().putString("ass_colors", v).apply()
+
+    /** 3.0.56: the job's log stands open under its card, or folded up to its title. */
+    var logOpen: Boolean
+        get() = sp.getBoolean("log_open", true)
+        set(v) = putBool("log_open", v)
+
     var overwrite: Boolean
         get() = sp.getBoolean("overwrite", true)
         set(v) = putBool("overwrite", v)
@@ -448,69 +502,24 @@ class Settings(context: Context) {
         get() = enumOf("sub_lang", SubLang.ARABIC)
         set(v) = put("sub_lang", v.name)
 
-    // v2.1: new detector → new keys so the old 175 / 0.32 defaults are not carried over
-    var brightThreshold: Int
-        get() = sp.getInt("v_bright2", 150)
-        set(v) = putInt("v_bright2", v)
-
-    var contrastDelta: Int
-        get() = sp.getInt("v_contrast2", 60)
-        set(v) = putInt("v_contrast2", v)
-
-    var darkText: Boolean
+    /** 3.0.60: dark lines on a light ground are looked for as well, by the same engine and as exactly (until 3.0.59 this chose the old detectors, and all the lines were theirs). */
+    var darkLines: Boolean
         get() = sp.getBoolean("v_dark", false)
         set(v) = putBool("v_dark", v)
 
-    val subStyle: SubStyle get() = if (darkText) SubStyle.DARK else SubStyle.LIGHT
-
-    /**
-     * 3.0.20: every frame, always. Skipping frames misses short lines: a real line shown for K frames between
-     * frames without it is caught from 4 frames when every frame is analysed, from 7 with every second one
-     * (every frame is decoded either way: skipping saves only the analysis).
-     */
-    val analyzeEvery: Int get() = 1
-
-    /**
-     * 3.0.20: no piece is dropped for being short: a short piece of a line is the line, its letters decide
-     * (the shortest line the detector catches is 4 frames anyway). The slider, and the 80 that 3.0.19 put
-     * back without measuring anything, are gone.
-     */
-    val minDurationMs: Int get() = 0
+    /** 3.0.60: the texts of the picture itself are looked for as well: a title's card, a sign's translation, «يتبع». */
+    var screenTexts: Boolean
+        get() = sp.getBoolean("v_screen", false)
+        set(v) = putBool("v_screen", v)
 
     var videoMode: VideoMode
         get() = enumOf("v_mode", VideoMode.FRAMES_AND_TEXT)
         set(v) = put("v_mode", v.name)
 
-    /**
-     * 3.0.21: one engine, the subtitle followed by its own letters ([com.abdulrahman.hardsubocr.core.LetterTrack]):
-     * on a whole 24-minute episode, 1 picture per line instead of 1737 pieces (859 of them no subtitle at all).
-     * It looks for light letters in a dark outline: dark letters on a light band stay with «الأدق» (2.1 and its
-     * evidence). «سريع» and «حساس لكل تغيير» are no longer offered.
-     */
-    val videoEngine: com.abdulrahman.hardsubocr.video.VideoEngine get() =
-        if (darkText) com.abdulrahman.hardsubocr.video.VideoEngine.ENSEMBLE else com.abdulrahman.hardsubocr.video.VideoEngine.LETTERS
-
-    /** Vulkan compute acceleration (Adreno…), auto-verified against the CPU. */
-    var gpu: Boolean
-        get() = sp.getBoolean("v_gpu", true)
-        set(v) = putBool("v_gpu", v)
-
-    /**
-     * 3.0.34: the letters engine's per-frame stage in Rust (NEON on arm64), checked against the Kotlin code while
-     * it scans (any difference turns it off). Off: the Kotlin code only (to compare the two on a real video).
-     */
-    var rust: Boolean
-        get() = sp.getBoolean("v_rust", true)
-        set(v) = putBool("v_rust", v)
-
-    /** Re-join one line cut into pieces (flash, scene cut, false change): 3.0.20, always — the engine's own work. */
-    val repairSplits: Boolean get() = true
-
-    /** Background removal by combining several frames of the same subtitle. */
-    /** Also save black-on-white images (VideoSubFinder TXTImages). */
-    var saveClean: Boolean
-        get() = sp.getBoolean("v_clean", false)
-        set(v) = putBool("v_clean", v)
+    /** 3.0.60: where the letters of a film's frames are computed. Before: two switches (Rust, Vulkan), whose choice is carried over. */
+    var processing: Processing
+        get() = Processing.of(sp.getString("v_way", null)) ?: Processing.before(sp.getBoolean("v_rust", true), sp.getBoolean("v_gpu", true))
+        set(v) = put("v_way", v.id)
 
     /**
      * 3.0.14: the subtitle images of «استخراج كامل» once its SRT is saved: ask on the result (default),
@@ -521,10 +530,8 @@ class Settings(context: Context) {
         else enumOf("v_images_after", ImagesAfter.ASK)
         set(v) = put("v_images_after", v.name)
 
-    fun scanParams(): ScanParams = ScanParams.preset(
-        // composite = false: every subtitle image is ONE real frame (merging frames erased lines)
-        subLang, subStyle, brightThreshold, contrastDelta, repairSplits, false, minDurationMs.toLong()
-    )
+    /** The longest hole a line may have and still be itself (ms): by the language of the subtitles. */
+    val bridgeMs: Long get() = subLang.bridgeMs
 
     // ---------------------------------------------------------------- derived
     /**

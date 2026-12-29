@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -20,6 +21,18 @@ val Teal = Color(0xFF5FD4C4)
 val Amber = Color(0xFFF2B544)
 val Good = Color(0xFF4CC38A)
 val Bad = Color(0xFFFF7A6E)
+
+/**
+ * 3.0.55: the three as writing and small marks. They are made for a dark ground; on a light one the same hues are deeper, so
+ * that a warning is read there as well as it is seen.
+ */
+val Color.ink: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) this else when (this) {
+        Amber -> Color(0xFF8A5800)
+        Good -> Color(0xFF137A48)
+        Bad -> Color(0xFFC03A2E)
+        else -> this
+    }
 
 /**
  * Every text of the app in Thmanyah Sans: titles and big numbers (display, headline, title) in Bold
@@ -55,6 +68,14 @@ fun appTypography(family: FontFamily?): Typography {
         labelSmall = t.labelSmall.f(FontWeight.Medium)
     )
 }
+
+/**
+ * 3.0.59: how letters are set in a field. A field cuts what of them reaches beyond its lines, and in the app's own letters the points
+ * under a last ي do (0.6 em under the line, where a line gives them 0.35): the lines of a field have the room for them.
+ */
+@Composable
+fun fieldStyle(from: TextStyle = androidx.compose.material3.LocalTextStyle.current): TextStyle =
+    from.copy(lineHeight = from.fontSize * 1.72f, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment(0.2f), LineHeightStyle.Trim.None))
 
 /**
  * The app's theme: the look chosen on the appearance page ([Appearance]: 3.0.26), light or dark as the

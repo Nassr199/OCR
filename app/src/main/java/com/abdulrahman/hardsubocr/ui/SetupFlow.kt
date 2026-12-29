@@ -3,6 +3,7 @@ package com.abdulrahman.hardsubocr.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,17 +53,17 @@ import androidx.compose.ui.unit.dp
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.Merge
 import com.abdulrahman.hardsubocr.core.MergeMode
-import com.abdulrahman.hardsubocr.core.RustLetters
+import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.data.Choice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import com.abdulrahman.hardsubocr.ui.theme.swashTitle
+import com.abdulrahman.hardsubocr.ui.theme.Label
 
 /**
  * 3.0.45: the guided setup — the choices a first extraction depends on, one step at a time, before the first
- * video: how its frames are processed (Rust or Kotlin on the CPU; with Vulkan on the GPU or not), how the pieces
+ * video: how its frames are processed (3.0.60: the very choice of the video settings, [ProcessingPicker]), how the pieces
  * of one subtitle are merged, and what becomes of the subtitle images afterwards.
  *
  * Drawn as the extraction tab's step card is (3.0.31): the same glass card, the ring of three arcs lit as each
@@ -74,18 +75,17 @@ import com.abdulrahman.hardsubocr.ui.theme.swashTitle
  * starts); «لاحقًا» saves nothing. It opens by itself once; then from Settings («الإعداد الموجّه»).
  */
 @Composable
-fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAvailable: Boolean = RustLetters.usable) {
+fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0) {
     val s = vm.s
     val firstRun = remember { !s.setupDone }
     var step by rememberSaveable { mutableIntStateOf(startStep.coerceIn(0, SETUP_STEPS)) }
-    var rust by rememberSaveable { mutableStateOf(rustAvailable && s.rust) }
-    var gpu by rememberSaveable { mutableStateOf(s.gpu) }
+    var processing by rememberSaveable { mutableStateOf(s.processing) }
     var merge by rememberSaveable { mutableStateOf(s.mergeChoice) }
     var images by rememberSaveable { mutableStateOf(vm.imagesAfter) }
     var forward by remember { mutableStateOf(true) }
     fun go(to: Int) { forward = to > step; step = to }
     fun save() {
-        vm.applySetup(rust, gpu, merge, images)
+        vm.applySetup(processing, merge, images)
         go(SETUP_STEPS)
     }
     BackHandler { if (step in 1 until SETUP_STEPS) go(step - 1) else onClose() }
@@ -94,10 +94,10 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
     val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
     val transition = { Motion.sharedAxisX(forward = forward, rtl = rtl, distancePx = distance) }
 
-    val stepCard: @Composable (Int) -> Unit = { k -> SetupStepCard(k, summary(vm, rust, gpu, merge, images, rustAvailable)) }
+    val stepCard: @Composable (Int) -> Unit = { k -> SetupStepCard(k, summary(vm, processing, merge, images)) }
     val choices: @Composable ColumnScope.(Int) -> Unit = { k ->
         when (k) {
-            0 -> ProcessingChoices(vm, rust, gpu, rustAvailable, { rust = it }, { gpu = it })
+            0 -> ProcessingPicker(vm, processing) { processing = it }
             1 -> MergeChoices(vm, merge) { merge = it }
             2 -> ImagesChoices(images) { images = it }
             else -> DoneNote()
@@ -124,7 +124,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     minHeight = 40.dp,
                     shapeRadius = 14.dp,
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                ) { Text(if (firstRun) "لاحقًا" else "إغلاق", maxLines = 1) }
+                ) { Label(if (firstRun) "لاحقًا" else "إغلاق") }
             }
         )
     }
@@ -132,11 +132,11 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
     Box(Modifier.fillMaxSize()) {
         AppBackground()
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            if (maxWidth >= 700.dp) {
+            if (maxWidth >= 700.dp && maxWidth > maxHeight) {
                 // a wide screen (a phone on its side, a tablet): the step on the start side with its buttons,
                 // its choices beside it
                 Row(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                    Column(Modifier.weight(0.44f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(0.44f).fillMaxHeight().softScroll(rememberScrollState())) {
                         header()
                         AnimatedContent(step, transitionSpec = { transition() }, label = "setupStepWide") { k ->
                             Box(Modifier.padding(horizontal = 16.dp)) { stepCard(k) }
@@ -146,7 +146,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     }
                     AnimatedContent(step, Modifier.weight(0.56f).fillMaxHeight(), transitionSpec = { transition() }, label = "setupChoicesWide") { k ->
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+                            Modifier.fillMaxSize().softScroll(rememberScrollState()).padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) { choices(k) }
                     }
@@ -156,7 +156,7 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
                     header()
                     AnimatedContent(step, Modifier.weight(1f), transitionSpec = { transition() }, label = "setupStep") { k ->
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            Modifier.fillMaxSize().softScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             stepCard(k)
@@ -168,6 +168,13 @@ fun SetupFlow(vm: MainViewModel, onClose: () -> Unit, startStep: Int = 0, rustAv
             }
         }
     }
+}
+
+/** 3.0.55: scrolls, and fades away under what stands over it (the title) and over what stands under it (the buttons). */
+@Composable
+private fun Modifier.softScroll(state: ScrollState): Modifier {
+    val over = with(LocalDensity.current) { 20.dp.toPx() }
+    return softEnds(20.dp, { state.into(over) }, { state.rest(over) }).verticalScroll(state)
 }
 
 /** The setup's steps before its last page («كل شيء جاهز»). */
@@ -188,16 +195,16 @@ private fun stepInfo(k: Int, summary: String): SetupStepInfo = when (k) {
     )
     2 -> SetupStepInfo(
         "صور الترجمة",
-        "في «استخراج كامل» من فيديو تُحفظ لكل ترجمة صورة في مجلد «اسم الفيديو_RGBImages» ثم تُقرأ. ماذا يحدث لها بعد حفظ ملف SRT؟",
+        "لكل استخراج مجلد باسم الفيديو، فيه ملف SRT وصورة لكل ترجمة. ماذا يحدث للصور بعد حفظ الملف؟",
         AppIcons.Image
     )
     else -> SetupStepInfo("كل شيء جاهز", summary, AppIcons.Done)
 }
 
 /** What the setup will save (its last page), line by line. */
-private fun summary(vm: MainViewModel, rust: Boolean, gpu: Boolean, merge: Choice, images: ImagesAfter, rustAvailable: Boolean): String =
+private fun summary(vm: MainViewModel, processing: Processing, merge: Choice, images: ImagesAfter): String =
     listOf(
-        "المعالجة: " + (if (rust && rustAvailable) "سريع (Rust)" else "أساسي (Kotlin)") + (if (gpu) "، مع المعالج الرسومي" else "، بدون المعالج الرسومي"),
+        "المعالجة: " + processing.title,
         "الدمج: " + vm.mergeLabel(merge),
         "الصور: " + imagesLabel(images)
     ).joinToString("\n")
@@ -234,9 +241,9 @@ private fun SetupStepCard(k: Int, summary: String) {
                     if (done) "تم الإعداد" else "الخطوة ${k + 1} من $SETUP_STEPS",
                     style = MaterialTheme.typography.labelLarge, color = tone, fontWeight = FontWeight.SemiBold
                 )
-                Text(
-                    swashTitle(info.title), style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                Label(
+                    info.title, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -256,7 +263,7 @@ private fun SetupButtons(step: Int, onBack: () -> Unit, onNext: () -> Unit, modi
                 minHeight = 48.dp,
                 shapeRadius = 16.dp,
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-            ) { Text("السابق", maxLines = 1) }
+            ) { Label("السابق") }
         }
         LiquidButton(
             onClick = onNext,
@@ -268,64 +275,15 @@ private fun SetupButtons(step: Int, onBack: () -> Unit, onNext: () -> Unit, modi
             modifier = Modifier.weight(1f)
         ) {
             if (step >= SETUP_STEPS - 1) Icon(AppIcons.Done, null, Modifier.size(20.dp))
-            Text(
+            Label(
                 when {
                     step < SETUP_STEPS - 1 -> "التالي"
                     step == SETUP_STEPS - 1 -> "حفظ الاختيارات"
                     else -> "ابدأ"
                 },
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                fontWeight = FontWeight.Bold
             )
         }
-    }
-}
-
-// ============================================================================ step 1: processing
-
-@Composable
-private fun ProcessingChoices(
-    vm: MainViewModel, rust: Boolean, gpu: Boolean, rustAvailable: Boolean,
-    onRust: (Boolean) -> Unit, onGpu: (Boolean) -> Unit
-) {
-    SettingsCard("المعالج المركزي") {
-        LiquidTiles(
-            listOf(
-                TileSpec("🦀", "سريع (Rust)", "أسرع عادةً", badge = if (rustAvailable) "موصى به" else null, icon = AppIcons.Sparkle, mark = Color(0xFFFFA25C) to Color(0xFFD9482B)),
-                TileSpec("⚙", "أساسي (Kotlin)", "للمقارنة أو عند مشكلة", icon = AppIcons.Tune, mark = Color(0xFFA594FF) to Color(0xFF5845D2))
-            ),
-            selected = if (rust && rustAvailable) 0 else 1,
-            enabled = rustAvailable,
-            modifier = Modifier.padding(top = 4.dp)
-        ) { onRust(it == 0) }
-        Hint(
-            if (!rustAvailable) "الطريقة السريعة غير متاحة على هذا الجهاز، فتعمل الطريقة الأساسية."
-            else if (rust) "يقارن التطبيق نتيجته بالطريقة الأساسية أثناء التحليل. إن اختلفت النتيجة أو لم يكن أسرع على جوالك، رجع إلى الطريقة الأساسية تلقائيًا."
-            else "الطريقة التي تُقارَن بها الطريقة السريعة. النتيجة نفسها، وعادةً أبطأ.",
-            Modifier.padding(top = 8.dp, start = 4.dp)
-        )
-    }
-    SettingsCard("المعالج الرسومي") {
-        LiquidTiles(
-            listOf(
-                TileSpec("🧮", "بدون المعالج الرسومي", "المعالج المركزي فقط", icon = AppIcons.Activity, mark = Color(0xFF6FD3B8) to Color(0xFF1E8C78)),
-                TileSpec("🖥", "مع المعالج الرسومي", "عبر Vulkan، إن ناسب جوالك", icon = AppIcons.Scan, mark = Color(0xFF64B5FF) to Color(0xFF2F5BD8))
-            ),
-            selected = if (gpu) 1 else 0,
-            enabled = true,
-            modifier = Modifier.padding(top = 4.dp)
-        ) { onGpu(it == 1) }
-        Hint(
-            if (gpu) "في أول 30 إطارًا يحلل التطبيق على المعالجين ويقارن النتيجة والسرعة، ثم يكمل على المعالج الرسومي ما لم يكن المعالج المركزي أسرع منه بوضوح. في بعض الجوالات يكون «بدون المعالج الرسومي» أسرع."
-            else "كل التحليل على المعالج المركزي من البداية.",
-            Modifier.padding(top = 8.dp, start = 4.dp)
-        )
-        Hint("سجل الاستخراج يذكر المعالج الذي استُعمل وسرعته.", Modifier.padding(top = 4.dp, start = 4.dp))
-        Spacer(Modifier.height(8.dp))
-        LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-            Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
-        }
-        val test = vm.gpuTest
-        ResultLine(test, ok = test != null && !test.contains("✖") && !test.contains("⚠"))
     }
 }
 
@@ -401,7 +359,7 @@ private fun MergePreview(mode: MergeMode) {
     val out = remember(mode) { merged(mode) }
     val total = MERGE_SAMPLE.maxOf { it.endMs }.toFloat()
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        Text("في الصور", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Label("في الصور", style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         Spacer(Modifier.height(4.dp))
         Lane(MERGE_SAMPLE, total, scheme.surfaceContainerHighest, scheme.onSurface)
         Spacer(Modifier.height(10.dp))
@@ -448,7 +406,7 @@ private fun ImagesChoices(images: ImagesAfter, onImages: (ImagesAfter) -> Unit) 
         ChoiceList(
             listOf(
                 ChoiceItem(ImagesAfter.ASK, imagesLabel(ImagesAfter.ASK), "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
-                ChoiceItem(ImagesAfter.KEEP, imagesLabel(ImagesAfter.KEEP), "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
+                ChoiceItem(ImagesAfter.KEEP, imagesLabel(ImagesAfter.KEEP), "تبقى في مجلد الاستخراج للمراجعة، أو لقراءتها بمحرك آخر دون تحليل الفيديو من جديد."),
                 ChoiceItem(ImagesAfter.DELETE, imagesLabel(ImagesAfter.DELETE), "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
             ),
             images

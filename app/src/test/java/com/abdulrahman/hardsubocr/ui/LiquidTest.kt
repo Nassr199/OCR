@@ -30,9 +30,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -338,16 +344,19 @@ class LiquidTest {
      */
     @Test
     fun kit_glass_shader_compiles() {
-        val made = runCatching { android.graphics.RuntimeShader(KIT_GLASS_SOURCE) }
-        assertTrue("the kit's glass shader compiled: ${made.exceptionOrNull()}", made.isSuccess)
-        // and takes every uniform it declares, at its size
-        val shader = made.getOrThrow()
-        val sizes = mapOf("float" to 1, "float2" to 2, "float3" to 3, "float4" to 4)
-        val uniforms = Regex("uniform (float[234]?)\\s+(\\w+);").findAll(KIT_GLASS_SKSL).map { it.groupValues[2] to sizes.getValue(it.groupValues[1]) }.toList()
-        assertTrue("uniforms found: ${uniforms.size}", uniforms.size > 30)
-        for ((name, n) in uniforms) {
-            val set = runCatching { shader.setFloatUniform(name, FloatArray(n) { 0.5f }) }
-            assertTrue("uniform $name: ${set.exceptionOrNull()}", set.isSuccess)
+        // (3.0.57: and the small one of the frame of what opens over the page)
+        for ((name, source, least) in listOf(Triple("the kit's glass", KIT_GLASS_SOURCE, 30), Triple("its frame", KIT_FRAME_SKSL, 7))) {
+            val made = runCatching { android.graphics.RuntimeShader(source) }
+            assertTrue("$name compiled: ${made.exceptionOrNull()}", made.isSuccess)
+            // and takes every uniform it declares, at its size
+            val shader = made.getOrThrow()
+            val sizes = mapOf("float" to 1, "float2" to 2, "float3" to 3, "float4" to 4)
+            val uniforms = Regex("uniform (float[234]?)\\s+(\\w+);").findAll(source).map { it.groupValues[2] to sizes.getValue(it.groupValues[1]) }.toList()
+            assertTrue("$name, uniforms found: ${uniforms.size}", uniforms.size >= least)
+            for ((u, n) in uniforms) {
+                val set = runCatching { shader.setFloatUniform(u, FloatArray(n) { 0.5f }) }
+                assertTrue("$name, uniform $u: ${set.exceptionOrNull()}", set.isSuccess)
+            }
         }
     }
 
@@ -376,14 +385,14 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, selected, { selected = it }, vertical = false,
-                            extent = tabW, maxExtent = 76.dp,
+                            extent = { tabW }, maxExtent = 76.dp,
                             modifier = Modifier.semantics { testTag = "tabs_bar" }
                         )
                         ActionSlot(action, vertical = false) { a ->
@@ -467,12 +476,12 @@ class LiquidTest {
                     )
                     FoldingBar(
                         fold = { 0f },
-                        openTabs = tabW * 4 + 8.dp,
+                        openTabs = { tabW * 4 + 8.dp },
                         modifier = Modifier.align(Alignment.BottomCenter).fillMaxSize()
                     ) {
                         LiquidTabs(
                             backdrop, fourTabs, tab.ordinal, { tab = Tab.entries[it] },
-                            vertical = false, extent = tabW, maxExtent = 76.dp
+                            vertical = false, extent = { tabW }, maxExtent = 76.dp
                         )
                         ActionSlot(barAction, vertical = false) { a ->
                             LiquidAction(a, null, {})
@@ -694,56 +703,199 @@ class LiquidTest {
         assertEquals(6_000L, vm.editor.cues[1].e.startMs)
     }
 
+    /** The editor's tools as the editor has them: the three dots, and what their glass grows into. */
+    private fun toolsOn(menu: EditorMenu, vm: MainViewModel, wide: Boolean, open: androidx.compose.runtime.MutableState<Boolean>, host: ShellOverlayHost = ShellOverlayHost()) = rule.setContent {
+        AppTheme {
+            CompositionLocalProvider(
+                LocalShellOverlay provides host,
+                LocalChrome provides if (wide) Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = true, short = true) else Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
+                LocalTabShown provides true
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(12.dp)) {
+                        EditorToolsButton(vm, open.value, { open.value = it }, menu, onSaveIn = {}, onMoreTiming = {}, onReadIn = {})
+                    }
+                    for (one in host.kept) one()
+                }
+            }
+        }
+    }
+
+    private fun someLines() = MainViewModel(rule.activity.application).also {
+        it.editor.previewForTest("clip", listOf(com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "أضنة في السبعينات"), com.abdulrahman.hardsubocr.core.SubEntry(5_000, 6_500, "أول من يجد جوزة قطن تفتحت")), emptyList(), null)
+    }
+
     @Test
     @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
-    fun editor_tools_palette_renders_and_runs_in_landscape() {
-        var visible by mutableStateOf(true)
-        var pointSyncClicked = false
+    fun editor_tools_grow_out_of_the_dots_and_run_in_landscape() {
+        val open = mutableStateOf(false)
+        var points = false
+        val menu = EditorMenu(
+            listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}, EditorTool(AppIcons.Save, "حفظ باسم", opens = ToolOpens.PANEL, panel = PanelTool.SAVE)),
+            listOf(
+                EditorToolGroup("التوقيت", listOf(EditorTool(AppIcons.Clock, "إزاحة التوقيت", opens = ToolOpens.PANEL, panel = PanelTool.SHIFT), EditorTool(AppIcons.SetStart, "مزامنة بالنقاط", opens = ToolOpens.PAGE) { points = true })),
+                EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز", value = "UTF-8", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING)))
+            )
+        )
+        val vm = someLines()
+        toolsOn(menu, vm, wide = true, open = open)
+        rule.waitForIdle()
+        // out of sight it cannot be touched, nor is it told of
+        rule.onNodeWithText("مزامنة بالنقاط").assertDoesNotExist()
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        // a small tool opens in the same glass, and back leads to the menu
+        rule.onNodeWithText("إزاحة التوقيت").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        rule.onNodeWithText("تأخير").performClick()
+        rule.waitForIdle()
+        assertEquals("the times go with the button", 1_000L + vm.s.syncAdjustMs, vm.editor.cues[0].e.startMs)
+        assertTrue("still open: another step may follow", open.value)
+        rule.onNodeWithContentDescription("رجوع").performClick()
+        rule.mainClock.advanceTimeBy(700)
+        rule.waitForIdle()
+        rule.onNodeWithText("مزامنة بالنقاط").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertTrue("the tool that needs a page is run", points)
+        assertTrue("and the panel stays: the page comes over it", open.value)
+        rule.onNodeWithText("إزاحة التوقيت").assertExists()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertTrue("back from the menu puts it into its button", !open.value)
+        rule.onNodeWithText("إزاحة التوقيت").assertDoesNotExist()
+    }
+
+    /** 3.0.58, his words: «when I go into one of the options and come back, the list is to stay open»: where it was, to the point. */
+    @Test
+    @Config(qualifiers = "w411dp-h420dp-port-xxhdpi")
+    fun back_from_a_tool_the_menu_is_where_it_was() {
+        val open = mutableStateOf(false)
+        val many = List(9) { k -> EditorTool(AppIcons.SetStart, "أداة $k") {} }
+        toolsOn(
+            EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}), listOf(EditorToolGroup("التوقيت", many), EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز", value = "UTF-8", opens = ToolOpens.PANEL, panel = PanelTool.ENCODING))))),
+            someLines(), wide = false, open = open
+        )
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.onNodeWithText("الترميز").performScrollTo()
+        rule.waitForIdle()
+        fun at(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+        val was = at("الترميز"); val beside = at("أداة 8")
+        repeat(2) {
+            rule.onNodeWithText("الترميز").performClick()
+            rule.mainClock.advanceTimeBy(900)
+            rule.waitForIdle()
+            rule.onNodeWithText("ترميز الحفظ").assertExists()
+            rule.onNodeWithText("أداة 8").assertDoesNotExist()
+            rule.onNodeWithText("ترميز آخر").performScrollTo().performClick()
+            rule.mainClock.advanceTimeBy(900)
+            rule.waitForIdle()
+            rule.onNodeWithText("كل الترميزات").assertExists()
+            repeat(2) { rule.onNodeWithContentDescription("رجوع").performClick(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle() }
+            assertTrue("the panel is open", open.value)
+            assertEquals("the row is where it was in the list", was, at("الترميز"))
+            assertEquals(beside, at("أداة 8"))
+        }
+    }
+
+    /** A page opened over the page with the open panel: it covers both and takes the touches; gone, the panel is there, at its place, and can be used. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun a_page_comes_over_the_open_panel_and_leaves_it_as_it_was() {
+        val open = mutableStateOf(false)
+        val page = mutableStateOf<Int?>(null)
+        var touched = 0
+        var ran = 0
         val host = ShellOverlayHost()
+        val menu = EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }), listOf(EditorToolGroup("التوقيت", listOf(EditorTool(AppIcons.Sync, "مزامنة تلقائية", opens = ToolOpens.PAGE) { page.value = 2 }, EditorTool(AppIcons.Clock, "إزاحة التوقيت", opens = ToolOpens.PANEL, panel = PanelTool.SHIFT)))))
+        val vm = someLines()
         rule.setContent {
             AppTheme {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalShellOverlay provides host,
-                    LocalChrome provides Chrome(top = 24.dp, bottom = 20.dp, start = 104.dp, wide = true, twoPane = false, short = true),
-                    LocalTabShown provides true
-                ) {
+                CompositionLocalProvider(LocalShellOverlay provides host, LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false), LocalTabShown provides true) {
                     Box(Modifier.fillMaxSize()) {
-                        EditorToolsSheet(
-                            title = "clip.srt",
-                            info = "4 سطر • SubRip • يُحفظ UTF-8",
-                            status = listOf(
-                                EditorToolStatus(AppIcons.Movie, "clip.mp4", true),
-                                EditorToolStatus(AppIcons.Save, "محفوظ", true)
-                            ),
-                            groups = listOf(
-                                EditorToolGroup("الملف", listOf(
-                                    EditorTool(AppIcons.FileOpen, "فتح ترجمة أخرى") {},
-                                    EditorTool(AppIcons.Save, "حفظ باسم") {}
-                                )),
-                                EditorToolGroup("الفيديو والمزامنة", listOf(
-                                    EditorTool(AppIcons.Sync, "مزامنة التوقيت") {},
-                                    EditorTool(AppIcons.SetStart, "مزامنة بالنقاط") { pointSyncClicked = true }
-                                )),
-                                EditorToolGroup("التحرير", listOf(
-                                    EditorTool(AppIcons.SelectAll, "تحديد الكل") {}
-                                ))
-                            ),
-                            onDismiss = { visible = false },
-                            visible = visible
-                        )
-                        host.content?.invoke()
+                        SlideStack(page.value, onBack = { page.value = null }, base = {
+                            Box(Modifier.fillMaxSize()) { Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(12.dp)) { EditorToolsButton(vm, open.value, { open.value = it }, menu, onSaveIn = {}, onMoreTiming = {}, onReadIn = {}) } }
+                        }) { Box(Modifier.fillMaxSize().clickable { touched++ }) { androidx.compose.material3.Text("صفحة المزامنة") } }
+                        for (one in host.kept) one()
                     }
                 }
             }
         }
-        rule.mainClock.advanceTimeBy(300)
         rule.waitForIdle()
-        rule.onNodeWithText("تحديد الكل").assertExists()
-        rule.onNodeWithText("مزامنة بالنقاط").performClick()
-        rule.mainClock.advanceTimeBy(300)
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
         rule.waitForIdle()
-        assertTrue("Point Sync tool clicked", pointSyncClicked)
-        assertTrue("Tools palette dismissed after tool run", !visible)
+        fun at(name: String) = rule.onNodeWithText(name).fetchSemanticsNode().boundsInRoot
+        val was = at("إزاحة التوقيت")
+        rule.onNodeWithText("مزامنة تلقائية").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertTrue("still open under the page", open.value)
+        rule.onNodeWithText("إزاحة التوقيت").assertDoesNotExist()
+        rule.onRoot().performTouchInput { down(was.center); advanceEventTime(40); up() }
+        rule.waitForIdle()
+        assertEquals("the page over it takes the touch", 1, touched)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        assertEquals("back shuts the page alone", null, page.value)
+        assertTrue("the panel is open", open.value)
+        assertEquals("at its place", was, at("إزاحة التوقيت"))
+        rule.onNodeWithText("إزاحة التوقيت").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.onNodeWithText("تأخير").assertExists()
+        rule.onNodeWithContentDescription("رجوع").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.9f)); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertTrue("a touch beside it shuts it", !open.value)
+        assertEquals("and nothing on it was chosen", 0, ran)
+        // back twice in a hurry: the page, and then the panel, though the page is still on its way out
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.onNodeWithText("مزامنة تلقائية").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.advanceTimeBy(96)
+        assertEquals(null, page.value); assertTrue(open.value)
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.mainClock.autoAdvance = true
+        rule.mainClock.advanceTimeBy(1_200)
+        rule.waitForIdle()
+        assertTrue("the second press shuts the panel", !open.value)
+    }
+
+    /** Into a tool and out of it: the glass and what is on it go by one spring, the way back the way there. */
+    @Test
+    fun into_a_tool_and_out_of_it_are_one_movement() {
+        val m = PopupMotion()
+        m.sized(300f, 800f); m.deep(0); m.go(1f)
+        for (k in 1..400) if (!m.step(1f / 120f)) break
+        fun go(depth: Int, high: Float): List<Pair<Float, Float>> { m.deep(depth); m.sized(300f, high); return List(60) { m.step(1f / 120f); m.depth to m.height } }
+        val there = go(1, 400f)
+        for ((d, h) in there) assertEquals("the size goes with the depth", 800f - 400f * d, h, 1.5f)
+        assertEquals(1f, there.last().first, 0.01f)
+        assertTrue("under a third of a second for nine tenths of it", there.indexOfFirst { it.first > 0.9f } < 40)
+        val back = go(0, 800f)
+        for ((a, b) in there.zip(back)) assertEquals("the way back is the way there", a.first, 1f - b.first, 0.01f)
+        // turned round half way it goes on from where it is
+        m.deep(1); m.sized(300f, 400f)
+        repeat(8) { m.step(1f / 120f) }
+        val half = m.depth
+        m.deep(0); m.sized(300f, 800f); m.step(1f / 120f)
+        assertTrue("from where it is: $half, ${m.depth}", kotlin.math.abs(m.depth - half) < 0.12f)
     }
 
     @Test
@@ -853,79 +1005,120 @@ class LiquidTest {
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
-    fun liquid_speed_sheet_opens_and_selects_speed() {
-        var visible by mutableStateOf(true)
-        var pickedSpeed = 1.0
-        val host = ShellOverlayHost()
-        rule.setContent {
-            AppTheme {
-                CompositionLocalProvider(
-                    LocalShellOverlay provides host,
-                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
-                    LocalTabShown provides true
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        LiquidSpeedSheet(
-                            visible = visible,
-                            currentSpeed = pickedSpeed,
-                            onSelect = { s -> pickedSpeed = s; visible = false },
-                            onDismiss = { visible = false }
-                        )
-                        host.content?.invoke()
-                    }
-                }
-            }
+    fun the_glass_leaves_its_button_and_comes_back_without_a_jump() {
+        val m = PopupMotion()
+        val button = androidx.compose.ui.geometry.Rect(30f, 60f, 150f, 180f)
+        val panel = androidx.compose.ui.geometry.Rect(30f, 60f, 930f, 1500f)
+        m.sized(panel.width, panel.height)
+        fun at() = m.shape(button, panel, 78f)
+        assertEquals("it begins as the button itself", button, at().rect)
+        assertEquals("round as it is", 60f, at().radius, 0.5f)
+        m.go(1f)
+        var last = at().rect
+        var most = 0f
+        var landed = 0
+        for (k in 1..240) {
+            val moves = m.step(1f / 120f)
+            val now = at().rect
+            // no edge goes further in one frame than a spring does: nothing jumps, from the first frame on
+            for (d in listOf(now.left - last.left, now.top - last.top, now.right - last.right, now.bottom - last.bottom)) most = maxOf(most, kotlin.math.abs(d))
+            last = now
+            if (!moves) { landed = k; break }
         }
-        rule.mainClock.advanceTimeBy(400)
-        rule.waitForIdle()
-        rule.onNodeWithText("سرعة التشغيل").assertExists()
-        rule.onNodeWithText("1.5×").performClick()
-        rule.mainClock.advanceTimeBy(400)
-        rule.waitForIdle()
-        assertEquals(1.5, pickedSpeed, 1e-4)
-        assertTrue("LiquidSpeedSheet dismissed after selecting speed", !visible)
+        assertTrue("it lands", landed in 30..150)
+        assertTrue("in steps, none longer than a tenth of the way: $most", most < 1500f * 0.10f)
+        assertEquals(panel.right, last.right, 1f); assertEquals(panel.bottom, last.bottom, 1f)
+        assertEquals(1f, m.content, 1e-3f)
+        // turned round half way it carries on from where it is
+        m.go(0f)
+        repeat(8) { m.step(1f / 120f) }
+        val half = at().rect
+        m.go(1f)
+        m.step(1f / 120f)
+        assertTrue("from where it is", kotlin.math.abs(at().rect.bottom - half.bottom) < 90f)
+        m.go(0f)
+        for (k in 1..240) if (!m.step(1f / 120f)) break
+        assertTrue("back on the button", !m.up)
+        assertEquals(button, at().rect)
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
-    fun editor_tools_portrait_drag_to_dismiss_closes_cleanly() {
-        var visible by mutableStateOf(true)
-        val host = ShellOverlayHost()
-        rule.setContent {
-            AppTheme {
-                CompositionLocalProvider(
-                    LocalShellOverlay provides host,
-                    LocalChrome provides Chrome(top = 24.dp, bottom = 102.dp, start = 0.dp, wide = false),
-                    LocalTabShown provides true
-                ) {
-                    Box(Modifier.fillMaxSize()) {
-                        EditorToolsSheet(
-                            title = "clip.srt",
-                            info = "4 سطر • SubRip • يُحفظ UTF-8",
-                            status = listOf(EditorToolStatus(AppIcons.Save, "محفوظ", true)),
-                            groups = listOf(
-                                EditorToolGroup("الملف", listOf(EditorTool(AppIcons.Save, "حفظ باسم") {}))
-                            ),
-                            onDismiss = { visible = false },
-                            visible = visible
-                        )
-                        host.content?.invoke()
-                    }
-                }
-            }
-        }
-        rule.mainClock.advanceTimeBy(400)
+    fun a_touch_beside_the_tools_puts_them_back_into_the_dots() {
+        val open = mutableStateOf(false)
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") {}), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") {})))), someLines(), wide = false, open = open)
         rule.waitForIdle()
-        rule.onNodeWithText("clip.srt").performTouchInput {
-            down(center)
-            moveBy(Offset(0f, 360f), delayMillis = 80)
-            moveBy(Offset(0f, 360f), delayMillis = 80)
-            up()
-        }
-        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        assertTrue("Portrait tools sheet dismissed via downward drag", !visible)
+        rule.onNodeWithText("الترميز").assertExists()
+        rule.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.9f)); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertTrue("closed by a touch beside it", !open.value)
+        rule.onNodeWithText("الترميز").assertDoesNotExist()
+        // and the page under it can be touched again
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.waitForIdle()
+        assertTrue(open.value)
+    }
+
+    /** On the emulator a second touch on the dots, while the glass was still on its way back to them, chose the tool that lay over them. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun on_its_way_back_the_glass_takes_no_touch_and_its_button_opens_it_again() {
+        val open = mutableStateOf(false)
+        var ran = 0
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        rule.waitForIdle()
+        val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        // (the frame of the touch that shuts it, and the one in which it learns of it)
+        for (wait in listOf(2, 5, 9)) {
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            repeat(wait) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue("it is on its way back", !open.value)
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertEquals("nothing that lay there was chosen, $wait frames after", 0, ran)
+            assertTrue("the button opened it again, $wait frames after", open.value)
+            rule.onNodeWithText("الترميز").assertExists()
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
+    /** Two quick touches on the dots open the tools: the second does not choose the one that has come to lie there. */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
+    fun two_quick_touches_on_the_dots_only_open_the_tools() {
+        val open = mutableStateOf(false)
+        var ran = 0
+        toolsOn(EditorMenu(listOf(EditorTool(AppIcons.FileOpen, "فتح ترجمة") { ran++ }, EditorTool(AppIcons.Save, "حفظ باسم") { ran++ }, EditorTool(AppIcons.SelectLines, "تحديد أسطر") { ran++ }), listOf(EditorToolGroup("النص", listOf(EditorTool(AppIcons.Encoding, "الترميز") { ran++ })))), someLines(), wide = false, open = open)
+        rule.waitForIdle()
+        val dots = rule.onNodeWithContentDescription("الأدوات").fetchSemanticsNode().boundsInRoot.center
+        rule.mainClock.autoAdvance = false
+        for (wait in listOf(3, 8, 14, 20)) {
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(wait) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue("open, $wait frames after", open.value)
+            rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+            repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertEquals("nothing was chosen, $wait frames after", 0, ran)
+            assertTrue("and it stays open, $wait frames after", open.value)
+            rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+            repeat(80) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+            assertTrue(!open.value)
+        }
+        // once it is there, a touch on what lies there chooses it
+        rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+        repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        rule.onRoot().performTouchInput { down(dots); advanceEventTime(30); up() }
+        repeat(20) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
+        assertEquals(1, ran)
+        rule.mainClock.autoAdvance = true
     }
 
     @Test
@@ -953,7 +1146,7 @@ class LiquidTest {
         }
         rule.waitForIdle()
         rule.onNodeWithText("فتح فيديو للمعاينة").assertExists()
-        rule.onNodeWithText("مزامنة بالنقاط").assertExists()
+        rule.onNodeWithText("مزامنة تلقائية").assertExists()
         rule.onNodeWithText("ربط مجلد الصور").assertDoesNotExist()
     }
 
@@ -984,14 +1177,8 @@ class LiquidTest {
 
     @Test
     @Config(qualifiers = "w834dp-h390dp-land-xxhdpi")
-    fun save_as_dialog_in_landscape_is_bounded_and_shows_all_three_formats() {
-        val vm = MainViewModel(rule.activity.application)
-        vm.editor.previewForTest(
-            "Susuz.Yaz.2026",
-            listOf(com.abdulrahman.hardsubocr.core.SubEntry(1_000, 2_500, "أضنة في السبعينات")),
-            emptyList(),
-            null
-        )
+    fun save_as_in_landscape_shows_all_three_formats_in_the_tools_glass() {
+        val vm = someLines()
         val host = ShellOverlayHost()
         rule.setContent {
             AppTheme {
@@ -1002,37 +1189,37 @@ class LiquidTest {
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         EditorTab(vm)
-                        host.content?.invoke()
+                        for (one in host.kept) one()
                     }
                 }
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithContentDescription("المزيد").performClick()
-        rule.mainClock.advanceTimeBy(400)
+        rule.onNodeWithContentDescription("الأدوات").performClick()
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
         rule.onNodeWithText("حفظ باسم").performClick()
-        rule.mainClock.advanceTimeBy(400)
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-
-        // All three formats must be visible simultaneously without clipping in landscape
-        rule.onNodeWithText("SubRip").assertExists()
-        rule.onNodeWithText("Advanced Sub Station Alpha").assertExists()
-        rule.onNodeWithText("WebVTT").assertExists()
-
-        // Cancelling Save As opened from Tools MUST return into the Tools sheet
-        rule.onNodeWithText("إلغاء").performClick()
-        rule.mainClock.advanceTimeBy(400)
+        // all three stand in the screen, none under its edge
+        val foot = rule.onRoot().fetchSemanticsNode().size.height
+        for (f in listOf("SubRip", "Advanced Sub Station Alpha", "WebVTT")) {
+            val b = rule.onNode(androidx.compose.ui.test.hasText(f, substring = true) and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().boundsInRoot
+            assertTrue("$f at $b", b.height > 10f && b.bottom <= foot)
+        }
+        // back is the menu
+        rule.onNodeWithContentDescription("رجوع").performClick()
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        rule.onNodeWithText("تحديد الكل").assertExists()
+        rule.onNodeWithText("تحديد أسطر").assertExists()
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
-    fun liquid_button_and_speed_sheet_respond_to_real_finger_touch() {
-        var btnClicks by mutableIntStateOf(0)
-        var speedOpen by mutableStateOf(false)
-        var speed by mutableStateOf(1.0)
+    fun a_glass_button_and_what_another_opens_respond_to_a_real_finger() {
+        var clicks by mutableIntStateOf(0)
+        var open by mutableStateOf(false)
+        var picked = ""
         val host = ShellOverlayHost()
         rule.setContent {
             AppTheme {
@@ -1043,34 +1230,34 @@ class LiquidTest {
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         androidx.compose.foundation.layout.Column {
-                            LiquidButton(onClick = { btnClicks++; speedOpen = true }, material = GlassMaterial.Clear) {
-                                Text("فتح السرعة")
+                            LiquidButton(onClick = { clicks++ }, material = GlassMaterial.Clear) { Text("زر") }
+                            val a = rememberPopupAnchor()
+                            PopupButton(a, "القائمة", { open = true }, Modifier.size(44.dp), face = DotsFace)
+                            GlassPopup(open, a, { open = false }, PopupLook { 280.dp }) {
+                                androidx.compose.foundation.layout.Column { for (t in listOf("أول", "ثانٍ")) PanelRow(EditorTool(AppIcons.Save, t)) { picked = t; open = false } }
                             }
                         }
-                        LiquidSpeedSheet(
-                            visible = speedOpen,
-                            currentSpeed = speed,
-                            onSelect = { s -> speed = s; speedOpen = false },
-                            onDismiss = { speedOpen = false }
-                        )
-                        host.content?.invoke()
+                        for (one in host.kept) one()
                     }
                 }
             }
         }
         rule.waitForIdle()
-        val at = center("فتح السرعة")
+        val at = center("زر")
         rule.onRoot().performTouchInput { down(at); advanceEventTime(40); up() }
-        rule.mainClock.advanceTimeBy(400)
+        rule.mainClock.advanceTimeBy(300)
         rule.waitForIdle()
-        assertEquals("LiquidButton fires onClick on real finger tap", 1, btnClicks)
-        rule.onNodeWithText("1.5×").assertExists()
-        val pickAt = center("1.5×")
-        rule.onRoot().performTouchInput { down(pickAt); advanceEventTime(40); up() }
-        rule.mainClock.advanceTimeBy(400)
+        assertEquals("the button takes a finger's tap", 1, clicks)
+        val dots = rule.onNodeWithContentDescription("القائمة").fetchSemanticsNode().boundsInRoot.center
+        rule.onRoot().performTouchInput { down(dots); advanceEventTime(60); up() }
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
-        assertEquals(1.5, speed, 1e-4)
-        assertTrue("Speed sheet closed after real touch pick", !speedOpen)
+        val row = center("ثانٍ")
+        rule.onRoot().performTouchInput { down(row); advanceEventTime(40); up() }
+        rule.mainClock.advanceTimeBy(900)
+        rule.waitForIdle()
+        assertEquals("ثانٍ", picked)
+        assertTrue(!open)
     }
 
     @Test
@@ -1104,32 +1291,33 @@ class LiquidTest {
 
         // Pick 10 ms step & enable Keep Duration
         rule.onNodeWithText("10 م.ث").performClick()
-        rule.onNodeWithText("تثبيت المدة").performClick()
+        val keeps = rule.onNode(androidx.compose.ui.test.isToggleable() and androidx.compose.ui.test.hasText("تثبيت المدة"))
+        keeps.performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
+        keeps.assertIsOn()
 
         // Nudge start + twice using Start's '+' button (must NOT reset step back to 100 ms or change cue.id)
-        val plusNodes = rule.onAllNodes(androidx.compose.ui.test.hasText("+"))
-        plusNodes[0].performClick()
+        val more = rule.onNodeWithContentDescription("البداية: أكثر")
+        more.performClick()
         rule.waitForIdle()
         assertEquals("cue 0 id preserved after 1st nudge", initialId0, vm.editor.cues[0].id)
         assertEquals("1st nudge used 10 ms", 1_010L, vm.editor.cues[0].e.startMs)
         assertEquals("duration kept at 2000 ms", 3_010L, vm.editor.cues[0].e.endMs)
 
-        plusNodes[0].performClick()
+        more.performClick()
         rule.waitForIdle()
         assertEquals("cue 0 id preserved after 2nd nudge", initialId0, vm.editor.cues[0].id)
         assertEquals("2nd nudge STILL used 10 ms (did not reset to 100 ms)", 1_020L, vm.editor.cues[0].e.startMs)
         assertEquals("duration still kept at 2000 ms", 3_020L, vm.editor.cues[0].e.endMs)
-        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
+        keeps.assertIsOn()
 
-        // Navigate to next cue via «التالي ←»: step (10 ms) & keepDuration must persist cleanly
-        rule.onNodeWithText("التالي ←").performClick()
+        // Navigate to next cue: step (10 ms) & keepDuration must persist cleanly
+        rule.onNodeWithContentDescription("السطر التالي").performClick()
         rule.mainClock.advanceTimeBy(400)
         rule.waitForIdle()
         assertEquals(1, vm.editor.selected)
-        rule.onNodeWithText("تثبيت المدة ✓").assertExists()
-        rule.onAllNodes(androidx.compose.ui.test.hasText("+"))[0].performClick()
+        keeps.assertIsOn()
+        more.performClick()
         rule.waitForIdle()
         assertEquals("cue 1 id preserved after nudge", initialId1, vm.editor.cues[1].id)
         assertEquals("cue 1 nudge inherited 10 ms step", 4_010L, vm.editor.cues[1].e.startMs)
@@ -1174,16 +1362,32 @@ class LiquidTest {
     fun process_log_renders_streaming_lines_cleanly() {
         var lines by mutableStateOf((1..8).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "🖼 00:00:0$k,000 → 00:00:0${k + 1},000 (1 إطار)") })
         rule.setContent {
-            AppTheme {
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
-                    logSection(lines, LogFilter.ALL) {}
-                }
-            }
+            AppTheme { LogPanel({ lines }, LogFilter.ALL, {}, Modifier.fillMaxSize()) }
         }
         rule.waitForIdle()
         lines = listOf(com.abdulrahman.hardsubocr.job.LogLine(9L, "🖼 00:00:09,000 → 00:00:10,000 (1 إطار)")) + lines
         rule.waitForIdle()
-        rule.onNodeWithText("🖼 00:00:09,000 → 00:00:10,000 (1 إطار)").assertExists()
-        rule.onNodeWithText("9 سطر").assertExists()
+        // 3.0.54: a row says when and what (LogText.kt), not the raw line
+        rule.onNodeWithText(Words.clock(9_000, tenths = true)).assertExists()
+        assertEquals(9, rule.onAllNodesWithText("صورة سطر • 1.0 ث • 1 إطار").fetchSemanticsNodes().size)
+        rule.onNodeWithText("9 أسطر").assertExists()
+    }
+
+    /** 3.0.55: the log beside the dashboard keeps to its newest lines, and stays where it is once scrolled down to read. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-xhdpi")
+    fun log_pane_follows_the_newest_lines_until_scrolled() {
+        fun lines(top: Int) = (top downTo top - 80).map { k -> com.abdulrahman.hardsubocr.job.LogLine(k.toLong(), "✓ IMG_$k  ←  سطر رقم $k") }
+        var shown by mutableStateOf(lines(100))
+        rule.setContent { AppTheme { LogPanel({ shown }, LogFilter.ALL, {}, Modifier.fillMaxSize()) } }
+        rule.waitForIdle()
+        for (k in 101..140 step 3) { shown = lines(k); rule.waitForIdle() }
+        rule.onNodeWithText("سطر رقم 139", substring = true).assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 1_500f) }
+        rule.waitForIdle()
+        val before = rule.onAllNodesWithText("سطر رقم 12", substring = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        for (k in 142..150 step 2) { shown = lines(k); rule.waitForIdle() }
+        val after = rule.onAllNodesWithText("سطر رقم 12", substring = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertEquals("the lines being read stay where they are", before, after)
     }
 }

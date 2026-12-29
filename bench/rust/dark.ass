@@ -1,0 +1,37 @@
+[Script Info]
+; The lines of screen.ass, dark on a light edge (3.0.60)
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Edge,Noto Naskh Arabic,64,&H00101010,&H000000FF,&H00F0F0F0,&H80000000,1,0,0,0,100,100,0,0,1,4,0,2,60,60,50,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:02.00,0:00:04.60,Edge,,0,0,0,,لا تتوقف الآن، الطريق ما زال طويلًا
+Dialogue: 0,0:00:05.20,0:00:07.40,Edge,,0,0,0,,هل رأيت إلى أين ذهب؟
+Dialogue: 0,0:00:07.72,0:00:10.72,Edge,,0,0,0,,كنا نظن أن الشتاء لن ينتهي\Nلكن الربيع جاء في موعده
+Dialogue: 0,0:00:11.04,0:00:13.44,Edge,,0,0,0,,سأعود قبل أن تغيب الشمس
+Dialogue: 0,0:00:13.44,0:00:14.54,Edge,,0,0,0,,لا بأس
+Dialogue: 0,0:00:14.86,0:00:17.56,Edge,,0,0,0,,شكرًا لك… لن أنسى هذا أبدًا
+Dialogue: 0,0:00:17.88,0:00:20.18,Edge,,0,0,0,,«ما الذي تبحثين عنه هنا؟»
+Dialogue: 0,0:00:20.78,0:00:23.58,Edge,,0,0,0,,إنه صغير، لكنه شجاع أكثر مما تظن
+Dialogue: 0,0:00:23.90,0:00:26.50,Edge,,0,0,0,,اتبعيني، وابقي قريبة من الجدار\Nولا تنظري إلى الأسفل
+Dialogue: 0,0:00:26.50,0:00:28.70,Edge,,0,0,0,,انتظر!
+Dialogue: 0,0:00:29.30,0:00:32.30,Edge,,0,0,0,,قلت لكم منذ البداية إن الجسر القديم مغلق
+Dialogue: 0,0:00:32.62,0:00:35.02,Edge,,0,0,0,,ولن نصل قبل المساء
+Dialogue: 0,0:00:35.34,0:00:36.44,Edge,,0,0,0,,من هناك؟
+Dialogue: 0,0:00:37.04,0:00:39.74,Edge,,0,0,0,,افتح النافذة قليلًا
+Dialogue: 0,0:00:39.74,0:00:42.04,Edge,,0,0,0,,البحر هادئ هذه الليلة\Nكأنه ينتظرنا
+Dialogue: 0,0:00:42.36,0:00:45.16,Edge,,0,0,0,,حسنًا، لنبدأ من جديد
+Dialogue: 0,0:00:45.76,0:00:48.36,Edge,,0,0,0,,أين وضعت المفتاح؟
+Dialogue: 0,0:00:48.68,0:00:50.88,Edge,,0,0,0,,تحت الحجر الثالث، كما اتفقنا
+Dialogue: 0,0:00:51.20,0:00:54.20,Edge,,0,0,0,,لم يبق سوى القليل
+Dialogue: 0,0:00:54.20,0:00:56.60,Edge,,0,0,0,,أسمع خطواتهم
+Dialogue: 0,0:00:56.92,0:00:58.02,Edge,,0,0,0,,أطفئ الضوء
+Dialogue: 0,0:00:58.34,0:01:01.04,Edge,,0,0,0,,لا أحد يعرف هذا الطريق غيرنا
+Dialogue: 0,0:01:01.64,0:01:03.94,Edge,,0,0,0,,سنلتقي عند البئر القديمة
+Dialogue: 0,0:01:04.26,0:01:07.06,Edge,,0,0,0,,وداعًا

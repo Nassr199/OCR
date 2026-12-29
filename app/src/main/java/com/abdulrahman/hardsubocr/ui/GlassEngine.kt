@@ -97,6 +97,8 @@ uniform float  uTextured;
 uniform float  uFrost;
 uniform float  uFrostBlur;
 uniform float  uFrostMix;
+uniform float  uFrostRim;
+uniform float  uFrostEven;
 uniform float3 uFrostCenter;
 uniform float3 uFrostEdge;
 uniform float3 uSurface;
@@ -227,7 +229,16 @@ half4 main(float2 coord) {
         float2 at = uCenter + magnified;
         if (uFrostBlur > 0.5) {
             float3 fr = softAt((at + bend) * uUnit);
-            glass = uFrostMix < 0.999 ? mix(backAt(at + bend, soft), fr, uFrostMix) : fr;
+            if (uFrostRim > 0.0) {
+                // the frost thins towards the rim, which bends the page as clear glass does
+                float3 clear = float3(
+                    sharpAt((at + bend * (1.0 + split)) * uUnit).r,
+                    sharpAt((at + bend) * uUnit).g,
+                    sharpAt((at + bend * (1.0 - split)) * uUnit).b);
+                glass = mix(fr, clear, uFrostRim * smoothstep(0.02, 0.5, bendEdge));
+            } else {
+                glass = uFrostMix < 0.999 ? mix(backAt(at + bend, soft), fr, uFrostMix) : fr;
+            }
         } else {
             glass = float3(
                 backAt(at + bend * (1.0 + split), soft).r,
@@ -246,7 +257,12 @@ half4 main(float2 coord) {
     float top = (1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * uTopRefl * 0.6 + uTopBase;
     glass *= dim3(float3(1.0) - float3(1.0, 1.0, 0.72) * top);
     // Frost: a still lens is its flat highlight colour.
-    if (uTextured > 0.5) { glass = mix(glass, mix(uFrostCenter, uFrostEdge, pow(depth, 1.6)), uFrost); }
+    if (uTextured > 0.5) {
+        float3 cover = mix(uFrostCenter, uFrostEdge, pow(depth, 1.6));
+        // what is far from the glass's own light is covered more: words on it are read over a black film as over the page
+        float off = abs(dot(glass - cover, float3(0.2126, 0.7152, 0.0722)));
+        glass = mix(glass, cover, uFrost + (1.0 - uFrost) * uFrostEven * smoothstep(0.25, 1.0, off));
+    }
 
     // Inner shading: just inside the rim, a wide band on the left, a deep ring.
     float up = clamp(-dir.y, 0.0, 1.0);
@@ -355,6 +371,50 @@ half4 main(float2 coord) {
 
     float4 col = mix(outsideCol, float4(clamp(glass, 0.0, 1.0), 1.0), mask);
     return half4(col * uAlpha);
+}
+"""
+
+/**
+ * 3.0.57: the frame of what opens over the page (the kit's version 4: faceFinish, faceHairline), laid over its glass: a sheen inside
+ * the top and the bottom, a fine line of light on the rim, from straight above, and a fine dark line just outside it. How light the
+ * glass and the page are is told ([uSeen]), and what is laid over them brings them to what the kit makes of them.
+ *
+ * A small program of its own. In the glass's own it made that half as long again to compile, and every phone's first page waits for it.
+ */
+internal const val KIT_FRAME_SKSL = """
+uniform float2 uAt;
+uniform float2 uHalf;
+uniform float  uRadius;
+uniform float  uDp;
+uniform float4 uFrame;
+uniform float2 uSeen;
+uniform float  uAlpha;
+
+float cover(float d) { return 1.0 - smoothstep(-0.8 / uDp, 0.8 / uDp, d); }
+float line(float d, float width) {
+    float l = 7.0 * (cover(d - width * 0.173) + cover(d - width * 0.827)) + 16.0 * cover(d - width * 0.5);
+    return max(l / 30.0 - cover(d), 0.0);
+}
+
+half4 main(float2 coord) {
+    float2 p = (coord - uAt) / uDp;
+    float2 q = abs(p) - uHalf + float2(uRadius);
+    float d = length(max(q, float2(0.0))) + min(max(q.x, q.y), 0.0) - uRadius;
+    if (d <= -18.0 || d >= 3.0) { return half4(0.0); }
+    // how much the edge here looks up or down
+    float up = q.x > 0.0 && q.y > 0.0 ? q.y / max(length(q), 1e-4) : (q.y >= q.x ? 1.0 : 0.0);
+    float shine = up * up * up;
+    float deep = max(-d, 0.0);
+    float bump = deep < 7.0 ? smoothstep(0.0, 7.0, deep) : 1.0 - smoothstep(7.0, 18.0, deep);
+    float glass = uSeen.x * (1.0 - 0.019 * ((p.y < 0.0 ? up : 0.0) * bump + (1.0 - up) * (1.0 - smoothstep(5.0, 17.0, deep))));
+    glass += (1.0 - glass) * uFrame.y * shine * max(1.0 - deep / 6.0, 0.0);
+    glass = min(glass + uFrame.x * shine * line(-d, 1.02) / max(cover(d), 1e-4), 1.0);
+    float page = uSeen.y * (1.0 - line(d, 0.85) * min(uFrame.z * mix(uFrame.w, 1.0, 1.0 - up) / max(uSeen.y, 0.65), 0.9));
+    float mask = 1.0 - smoothstep(-1.0 / uDp, 1.0 / uDp, d);
+    float was = mix(uSeen.y, uSeen.x, mask);
+    float by = mix(page, glass, mask) - was;
+    float a = clamp(by > 0.0 ? by / max(1.0 - was, 0.02) : -by / max(was, 0.02), 0.0, 1.0) * uAlpha;
+    return half4(half3(by > 0.0 ? a : 0.0), a);
 }
 """
 
@@ -667,6 +727,10 @@ data class GlassOptics(
     val frostBlur: Float = 0f,
     /** How much of the frosted blur covers the sharp bent picture (1.0 card, 0.89 dialog). */
     val frostMix: Float = 1f,
+    /** 3.0.54: how clear the rim of a frosted glass stays (0: frosted all over): soft in the middle, bending and clear at its edges. */
+    val frostRim: Float = 0f,
+    /** 3.0.58: how much more of the frost lies over what is far from its own light, a black film under white glass (0: the same everywhere). */
+    val frostEven: Float = 0f,
     val frostCenter: Color = Color.White,
     val frostEdge: Color = frostCenter,
     val edgeClear: Float = 0.2f,
@@ -688,12 +752,24 @@ data class GlassOptics(
     val outlineWidthDp: Float = 0f,
     /** Directional specular rim shine along upper-left & lower-right corners (Glisse / iOS 26 bezel). */
     val bezelShine: Float = 0f,
+    /** 3.0.57: the frame of what opens over the page (the kit's version 4), in place of a border. */
+    val frame: GlassFrame? = null,
     val shadow: Float = 0f,
     val shadowSoftness: Float = 34f,
     val shadowOffset: Float = 22f,
     /** Corner radius in design units; null: a pill. */
     val radius: Float? = null
 )
+
+/** The light on the rim of a surface that opens, and the fine dark line outside it (glass-surface.tsx FROSTED): shares. */
+@Immutable
+class GlassFrame(val shine: Float, val sheen: Float, val hairline: Float, val cap: Float) {
+    companion object {
+        val Dark = GlassFrame(0.275f, 0.0825f, 0.46f, 0f)
+        val Light = GlassFrame(0.198f, 0.099f, 0.38f, 0.3f)
+        fun of(dark: Boolean) = if (dark) Dark else Light
+    }
+}
 
 /** Whether the real material runs here: Android 13+ and the shader compiled on this device. */
 internal object GlassShader {
@@ -729,6 +805,9 @@ class GlassParts internal constructor(
     internal val shader: Any? by lazy {
         if (enableShader && Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_GLASS_SOURCE) else null
     }
+    /** The program of the frame laid over it, for a glass that has one. */
+    internal val frame: RuntimeShader? by lazy { if (enableShader && Build.VERSION.SDK_INT >= 33 && GlassShader.available) RuntimeShader(KIT_FRAME_SKSL) else null }
+    internal val frameBrush by lazy { frame?.let { androidx.compose.ui.graphics.ShaderBrush(it) } }
     internal val values = HashMap<String, FloatArray>()
     internal var changed = true
     internal var effect: androidx.compose.ui.graphics.RenderEffect? = null
@@ -972,6 +1051,8 @@ fun DrawScope.drawKitGlass(
     s.set("uFrost", optics.frost.coerceIn(0f, 1f))
     s.set("uFrostBlur", if (frosted) 1f else 0f)
     s.set("uFrostMix", optics.frostMix.coerceIn(0f, 1f))
+    s.set("uFrostRim", optics.frostRim.coerceIn(0f, 1f))
+    s.set("uFrostEven", optics.frostEven.coerceIn(0f, 1f))
     s.set("uFrostCenter", optics.frostCenter.red, optics.frostCenter.green, optics.frostCenter.blue)
     s.set("uFrostEdge", optics.frostEdge.red, optics.frostEdge.green, optics.frostEdge.blue)
     s.set("uSurface", surface.red, surface.green, surface.blue)
@@ -1012,17 +1093,44 @@ fun DrawScope.drawKitGlass(
     parts.sampler.record(plain, layoutDirection, IntSize(layerW, total)) {
         if (textured) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) { drawUnder() }
-            if (softRow > 0 && softLayer != null) translate(0f, softRow.toFloat()) { drawLayer(softLayer) }
-            if (wideRow > 0 && wideLayer != null) translate(0f, wideRow.toFloat()) { drawLayer(wideLayer) }
+            if (softRow > 0 && softLayer != null) within(0f, softRow.toFloat(), softLayer.size.width.toFloat(), softH.toFloat()) { drawLayer(softLayer) }
+            if (wideRow > 0 && wideLayer != null) within(0f, wideRow.toFloat(), wideLayer.size.width.toFloat(), wideH.toFloat()) { drawLayer(wideLayer) }
         } else {
             // tinted glass reads nothing under it, but its picture must hold something: an empty one is
             // skipped by the renderer, effect and all (3.0.39's first build drew no main button)
             drawRect(surface)
         }
     }
-    translate(left, topY) { drawLayer(parts.sampler) }
+    within(left, topY, w.toFloat(), h.toFloat()) { drawLayer(parts.sampler) }
+    optics.frame?.let { drawFrame(parts, center, half, radius * unit, it, optics, surface, alpha) }
     return Offset(left, topY)
 }
+
+/** The frame of what opens over the page, on its glass. */
+@RequiresApi(33)
+internal fun DrawScope.drawFrame(parts: GlassParts, center: Offset, half: Size, radius: Float, f: GlassFrame, optics: GlassOptics, surface: Color, alpha: Float) {
+    val s = parts.frame ?: return
+    val brush = parts.frameBrush ?: return
+    fun light(c: Color) = 0.2126f * c.red + 0.7152f * c.green + 0.0722f * c.blue
+    val page = light(surface)
+    val room = 3f * density
+    s.setFloatUniform("uAt", half.width + room, half.height + room)
+    s.setFloatUniform("uHalf", half.width / density, half.height / density)
+    s.setFloatUniform("uRadius", radius / density)
+    s.setFloatUniform("uDp", density)
+    s.setFloatUniform("uFrame", f.shine, f.sheen, f.hairline, f.cap)
+    s.setFloatUniform("uSeen", page + (light(optics.frostEdge) - page) * optics.frost.coerceIn(0f, 1f), page)
+    s.setFloatUniform("uAlpha", alpha.coerceIn(0f, 1f))
+    translate(center.x - half.width - room, center.y - half.height - room) { drawRect(brush, Offset.Zero, Size((half.width + room) * 2f, (half.height + room) * 2f)) }
+}
+
+/**
+ * Draws [content] at ([x], [y]), nothing of it past [w] by [h]. 3.0.55: Android runs a layer's effect over all of the room it may
+ * draw in, not over the layer: every glass, a small button too, had its shader run for the whole screen, on every frame drawn,
+ * to come out empty everywhere but on itself. Told where it ends, it is run there alone.
+ */
+private inline fun DrawScope.within(x: Float, y: Float, w: Float, h: Float, crossinline content: DrawScope.() -> Unit) =
+    translate(x, y) { clipRect(0f, 0f, w, h) { content() } }
 
 private fun pow2(x: Float): Float = Math.pow(2.0, x.toDouble()).toFloat()
 
@@ -1057,7 +1165,10 @@ internal fun DrawScope.drawGlassFallback(
             )
         }
     }
-    val bodyAlpha = if (optics.textured) lerpF(0.12f, 0.94f, optics.frost.coerceIn(0f, 1f)) else 1f
+    // 3.0.54: a frosted pane (a sheet, a dialog, the bar) cannot blur what lies under it here: it covers it instead,
+    // or the page's letters would run through its own
+    val covers = optics.frostBlur > 0f && (optics.frostRim > 0f || optics.shadow > 0f)
+    val bodyAlpha = if (!optics.textured) 1f else if (covers) 0.96f else lerpF(0.12f, 0.94f, optics.frost.coerceIn(0f, 1f))
     if (optics.textured) {
         val body = if (optics.frost < 0.05f) Color.White.copy(alpha = if (dark) 0.85f else 1f)
         else {
@@ -1103,6 +1214,15 @@ internal fun DrawScope.drawGlassFallback(
             style = Stroke(bw), alpha = alpha
         )
     }
+    optics.frame?.let { f ->
+        val bw = max(1f, 0.85f * density)
+        drawRoundRect(Color.Black.copy(alpha = f.hairline * 0.55f), Offset(tl.x - bw / 2f, tl.y - bw / 2f), Size(size.width + bw, size.height + bw), CornerRadius(r.x + bw / 2f), style = Stroke(bw), alpha = alpha)
+        val lit = Color.White.copy(alpha = (f.shine * 1.3f).coerceAtMost(1f))
+        drawRoundRect(
+            Brush.verticalGradient(0f to lit, 0.12f to lit.copy(alpha = lit.alpha * 0.3f), 0.5f to Color.Transparent, 0.88f to lit.copy(alpha = lit.alpha * 0.3f), 1f to lit, startY = tl.y, endY = tl.y + size.height),
+            Offset(tl.x + bw / 2f, tl.y + bw / 2f), Size(size.width - bw, size.height - bw), CornerRadius(max(r.x - bw / 2f, 0f)), style = Stroke(bw), alpha = alpha
+        )
+    }
     if (optics.bezelShine > 0f) {
         val bw = max(1f, 1.15f * density)
         val s = optics.bezelShine
@@ -1130,7 +1250,7 @@ internal fun DrawScope.drawGlassFallback(
 }
 
 /** The kit's clear glass of a button or a bar (glass-layer.tsx), [pc] pressed; over a page of colour [page]. */
-fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0f, radius: Float? = null): GlassOptics {
+fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0f, radius: Float? = null, frostRim: Float = 0f): GlassOptics {
     val p = pc.coerceIn(0f, 1f)
     val col = clearTint(page)
     return GlassOptics(
@@ -1142,6 +1262,7 @@ fun buttonGlass(pc: Float, page: Color, tint: Float = 0.6f, frostBlur: Float = 0
         blurEdge = 2.2f,
         frost = tint,
         frostBlur = frostBlur,
+        frostRim = frostRim,
         frostCenter = col,
         frostEdge = col,
         mirror = 1f,
@@ -1211,7 +1332,7 @@ fun cardGlass(
 
 /**
  * The kit's dialog glass (glass-dialog.tsx): deeper frosted pane (`frostMix = 0.89`, `saturation = 1.5`,
- * radial rim pull, crisp directional border + drop shadow) so text stays effortless to read over any page.
+ * radial rim pull, the kit's frame of light + drop shadow) so text stays effortless to read over any page.
  */
 fun dialogGlass(
     dark: Boolean,
@@ -1236,14 +1357,47 @@ fun dialogGlass(
     rim = 0f,
     caustic = 0f,
     inner = 0f,
-    topRefl = if (dark) 0.08f else 0.14f,
+    topRefl = 0f,
     topBase = 0f,
     fresnel = 0f,
     mirror = 0f,
-    borderColor = if (dark) Color.White.copy(alpha = 0.42f) else Color.Black.copy(alpha = 0.08f),
-    borderWidthDp = if (dark) 0.7f else 0.5f,
-    bezelShine = if (dark) 0.30f else 0.50f,
+    // 3.0.57: the frame every opened surface has in the kit's version 4: light from straight above, a fine dark line outside
+    frame = GlassFrame.of(dark),
     shadow = 0.16f,
+    shadowSoftness = 40f,
+    shadowOffset = 22f,
+    radius = radiusUnits
+)
+
+/**
+ * 3.0.57: the glass of what a button opens (glass-popup.tsx CARD, with the frame of the kit's version 4): the page under it
+ * blurred past reading, in the grey of the buttons round it, light along its rim from straight above and a fine dark line outside.
+ */
+fun popupGlass(dark: Boolean, pane: Color, radiusUnits: Float, frostBlurUnits: Float, tint: Float = if (dark) 0.70f else 0.72f): GlassOptics = GlassOptics(
+    textured = true,
+    bevel = 42f,
+    bendCurve = 12f,
+    edgeBand = 0.245f,
+    radialDpX = 25f,
+    radialDpY = 54f,
+    saturation = 1.5f,
+    blurCenter = 0f,
+    blurEdge = 0f,
+    frost = tint,
+    frostBlur = frostBlurUnits,
+    frostMix = 1f,
+    frostEven = 0.72f,
+    frostCenter = pane,
+    frostEdge = pane,
+    rim = 0f,
+    caustic = 0f,
+    inner = 0f,
+    topRefl = 0f,
+    topBase = 0f,
+    fresnel = 0f,
+    mirror = 0f,
+    frame = GlassFrame.of(dark),
+    shadow = if (dark) 0.20f else 0.13f,
     shadowSoftness = 40f,
     shadowOffset = 22f,
     radius = radiusUnits

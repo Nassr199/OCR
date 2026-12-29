@@ -2,19 +2,13 @@
 
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import com.abdulrahman.hardsubocr.BuildConfig
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -26,22 +20,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -52,45 +35,37 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.abdulrahman.hardsubocr.data.Choice
-import com.abdulrahman.hardsubocr.data.EnhanceChoice
 import com.abdulrahman.hardsubocr.data.ImagesAfter
 import com.abdulrahman.hardsubocr.data.Settings
 import com.abdulrahman.hardsubocr.core.LetterTrack
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
-import com.abdulrahman.hardsubocr.core.ScanParams
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import kotlin.math.roundToInt
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 
 /** Settings pages, in the order of the list. */
-enum class SettingsPage(val title: String, val emoji: String) {
-    APPEARANCE("المظهر", "🎨"),
-    READING("القراءة والأداء", "⚡"),
-    VIDEO("الفيديو", "🎬"),
-    BACKGROUND("العمل في الخلفية", "🔋"),
-    MERGE("دمج المقاطع", "🔗"),
-    SRT("ملف الترجمة", "📄"),
-    LENS("Google Lens", "🔎"),
-    CACHE("الاستئناف والذاكرة", "♻"),
-    DIAG("سجل التشخيص", "🩺"),
-    ABOUT("حول التطبيق", "ℹ️")
+enum class SettingsPage(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    APPEARANCE("المظهر", AppIcons.Palette),
+    READING("القراءة والأداء", AppIcons.Bolt),
+    VIDEO("الفيديو", AppIcons.Movie),
+    BACKGROUND("العمل في الخلفية", AppIcons.Battery),
+    MERGE("دمج المقاطع", AppIcons.Merge),
+    SRT("ملف الترجمة", AppIcons.Page),
+    LENS("Google Lens", AppIcons.ImageSearch),
+    CACHE("الاستئناف والذاكرة", AppIcons.Storage),
+    DIAG("سجل التشخيص", AppIcons.Report),
+    ABOUT("حول التطبيق", AppIcons.Info)
 }
 
 /** The values shown on the settings pages; every change is saved at once, as before. */
@@ -108,8 +83,7 @@ class SettingsUi(s: Settings) {
     var toUtf8 by mutableStateOf(s.autoConvertToUtf8)
     var resume by mutableStateOf(s.resume)
     var region by mutableStateOf(s.lensRegion)
-    var gpu by mutableStateOf(s.gpu)
-    var rust by mutableStateOf(s.rust)
+    var processing by mutableStateOf(s.processing)
 }
 
 /**
@@ -121,7 +95,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
     // 3.0.45: read anew when the guided setup saves its choices (it writes the same settings)
     val u = remember(vm.setupVersion) { SettingsUi(vm.s) }
     val chrome = LocalChrome.current
-    if (asTab && chrome.twoPane) {
+    if (asTab && chrome.listAndPage) {
         SettingsTwoPane(vm, u)
         return
     }
@@ -130,6 +104,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, asTab: Boolean = false
     SlideStack(
         page = page,
         onBack = { page = null },
+        ahead = SettingsPage.entries,
         base = { SettingsHub(vm, u, onBack = if (asTab) null else onBack, onOpen = { page = it }) }
     ) { p ->
         SettingsPageScreen(p.title, onBack = { page = null }) { PageContent(p, vm, u) }
@@ -151,9 +126,7 @@ private fun SettingsTwoPane(vm: MainViewModel, u: SettingsUi) {
             SettingsHub(vm, u, onBack = null, onOpen = { page = it }, selected = page)
         }
         Box(Modifier.weight(0.58f).fillMaxHeight()) {
-            AnimatedContent(targetState = page, transitionSpec = { Motion.fadeThrough() }, label = "settingsDetail") { p ->
-                SettingsPageScreen(p.title, onBack = null) { PageContent(p, vm, u) }
-            }
+            KeptPages(page, SettingsPage.entries) { p -> SettingsPageScreen(p.title, onBack = null) { PageContent(p, vm, u) } }
         }
     }
     }
@@ -172,12 +145,12 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
         }
         SettingsGroup("المعالجة", Modifier.reveal(1)) {
             // 3.0.45: the guided setup again (SetupFlow.kt): video processing, merging, images, one step at a time
-            SettingsRow("🧭", "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة، خطوة بخطوة") { vm.openSetup() }
+            SettingsRow(AppIcons.Compass, "الإعداد الموجّه", "معالجة الفيديو والدمج وصور الترجمة") { vm.openSetup() }
             Entry(SettingsPage.READING, onOpen, selected,
-                "Lens وVision: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
+                "${Words.ltr("Lens / Vision")}: ${u.workersLens} • الذكاء الاصطناعي: ${u.workersAi} • المحاولات: ${u.retries}")
             Entry(SettingsPage.VIDEO, onOpen, selected, listOf(
-                "كل إطار", "من أول ظهور للحروف", if (u.rust) "Rust" else "Kotlin", if (u.gpu) "Vulkan" else null
-            ).filterNotNull().joinToString(" • "))
+                "كل إطار", "من أول ظهور للحروف", if (u.processing == com.abdulrahman.hardsubocr.core.Processing.AUTO) "المعالجة تلقائية" else u.processing.title
+            ).joinToString(" • "))
             val bg = rememberBackgroundStatus()
             Entry(SettingsPage.BACKGROUND, onOpen, selected,
                 if (bg.ready) "مضبوط: الإشعار، وبلا قيود على البطارية والبيانات" else "يحتاج إلى ضبط ليكتمل العمل والشاشة مطفأة", last = true)
@@ -185,8 +158,8 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
         SettingsGroup("النص والملف", Modifier.reveal(2)) {
             Entry(SettingsPage.MERGE, onOpen, selected, vm.mergeLabel(u.merge))
             Entry(SettingsPage.SRT, onOpen, selected, listOf(
-                if (u.bom) "UTF-8 مع BOM" else "UTF-8",
-                if (u.crlf) "CRLF" else "LF",
+                Words.ltr(if (u.bom) "UTF-8 + BOM" else "UTF-8"),
+                Words.ltr(if (u.crlf) "CRLF" else "LF"),
                 if (u.overwrite) "استبدال الملف" else "اسم جديد"
             ).joinToString(" • "), last = true)
         }
@@ -203,66 +176,35 @@ private fun SettingsHub(vm: MainViewModel, u: SettingsUi, onBack: (() -> Unit)?,
 
 @Composable
 private fun Entry(p: SettingsPage, onOpen: (SettingsPage) -> Unit, selected: SettingsPage?, summary: String, last: Boolean = false) {
-    SettingsRow(p.emoji, p.title, summary, divider = !last, selected = p == selected) { onOpen(p) }
+    SettingsRow(p.icon, p.title, summary, divider = !last, selected = p == selected) { onOpen(p) }
 }
 
 
 /**
- * One settings page: large title that folds into the bar while scrolling, content in 16 dp margins.
- * A phone on its side has little height: a one-line bar that stays (its own pinned scroll behaviour;
- * a collapsing behaviour with no large bar attached to it would swallow every upward scroll).
+ * One settings page. 3.0.54: a page has its title on one line beside the way back, as the editor's pages have, and it stays there;
+ * the list of settings, with nothing to go back to, begins with its title where every other tab's is.
+ * 3.0.55: the page goes on under the status bar and fades away there (it was cut along the bar's edge), and the list's title
+ * stays too: it grows small as the page goes up (PageTop.kt).
  */
 @Composable
 internal fun SettingsPageScreen(title: String, onBack: (() -> Unit)?, content: @Composable ColumnScope.() -> Unit) {
     val chrome = LocalChrome.current
-    val bar = if (chrome.short) TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
-    else TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    Scaffold(
-        modifier = Modifier.padding(start = chrome.start).nestedScroll(bar.nestedScrollConnection),
-        // the tab's own surface (the app background) shows through, under the frosted bar
-        containerColor = Color.Transparent,
-        // 3.0.45: no room kept under the page for the navigation bar: the page scrolls on under it, edge to edge as
-        // every other tab does (its end padding, chrome.bottom, keeps the last card clear of the bars). The default
-        // insets ended the page above the gesture bar, a band cut straight across the bottom of the screen.
-        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        topBar = {
-            val titleText: @Composable () -> Unit = { Text(swashTitle(title), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            val back: @Composable () -> Unit = {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-            }
-            // a phone on its side has little height: a one-line bar instead of the large title
-            if (chrome.short) {
-                TopAppBar(
-                    title = titleText, navigationIcon = back,
-                    // the page scrolls below the bar (its content is clipped there): the bar stays clear when it
-                    // scrolls, instead of turning into a dark box over the app's background
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent
-                    ),
-                    scrollBehavior = bar
-                )
-            } else {
-                LargeTopAppBar(
-                    title = titleText, navigationIcon = back,
-                    colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                    scrollBehavior = bar
-                )
-            }
-        }
-    ) { padding ->
-        val scroll = rememberScrollState()
-        FoldsBar(scroll)
+    val scroll = rememberScrollState()
+    FoldsBar(scroll)
+    AtTopAgain(scroll)
+    Box(Modifier.fillMaxSize().padding(start = chrome.start)) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
+                .underTop(chrome.top, if (onBack == null) SMALL_TOP else BACK_TOP) { scroll.gone() }
                 .imePadding()
                 .verticalScroll(scroll)
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = maxOf(32.dp, chrome.bottom))
+                .padding(start = 16.dp, end = 16.dp, top = chrome.top + (if (onBack == null) LARGE_TOP else BACK_TOP + 6.dp), bottom = maxOf(32.dp, chrome.bottom))
                 .reveal(0),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) { content() }
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+            content = content
+        )
+        if (onBack == null) PageTitle(title, chrome.top, { scroll.gone() }) else BackTitle(title, chrome.top, onBack)
     }
 }
 
@@ -291,12 +233,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         }
 
         SettingsPage.VIDEO -> {
-            // 3.0.20: one engine and nothing to set in it. Each knob that was here decided something the engine
-            // now decides by its letters logic, and each could only cost lines (measured on real frames): skipping
-            // frames misses short lines (every 2: none under 7 frames); a minimum above the shortest line caught
-            // (4 frames) drops short lines, one below it drops only fragments the letters join anyway; «سريع» and
-            // «حساس لكل تغيير» alone gave the results the reports showed (both still run inside it, as evidence).
-            val engine = remember(vm.settingsVersion) { ScanParams.preset(s.subLang) }
+            // 3.0.20: one engine and nothing to set in it: each knob that was here decided something the engine now decides by the
+            // letters themselves, and each could only cost lines
             SettingsCard("المحرك") {
                 // 3.0.51: what the engine does, a point at a time (it was one long paragraph)
                 Text("يتابع حروف الترجمة في كل إطار من الفيديو، داخل المنطقة التي تحددها.", style = MaterialTheme.typography.bodyMedium)
@@ -306,48 +244,28 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
                 PointLine("تمييز الترجمة", "يستنتج المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها، ليفرّق بينها وبين أسماء الشارة والشعارات وكتابة المشهد.")
                 PointLine("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
+                PointLine("الشعارات", "ما يبقى في مكانه بينما تتغير الأسطر شعار: لا يُعدّ سطرًا، ولا يُقرأ مع السطر الذي بجانبه.")
                 PointLine("أكثر من منطقة", "إن ظهرت سطور أخرى في أعلى الفيديو فأضف لها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
                     // the shortest line it catches: the time the same letters must stay to begin one
                     StatTile("أقصر مدة للسطر", "${LetterTrack.CONFIRM_US / 1000} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    StatTile("أطول انقطاع داخل السطر", "${engine.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                    StatTile("أطول انقطاع داخل السطر", "${s.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا يحتاج المحرك إلى إعداد. وللترجمة الداكنة على خلفية فاتحة خيار في شاشة «منطقة الترجمة»، يعمل مع المنطقة الأولى فقط.")
+                Hint("لا يحتاج المحرك إلى إعداد. وخيارا «نص داكن على خلفية فاتحة» و«نصوص الشاشة» في شاشة «منطقة الترجمة».")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(
                     listOf(
                         ChoiceItem(ImagesAfter.ASK, "السؤال بعد كل استخراج", "يظهر في نتيجة الاستخراج زر «حذف» لصوره، فتقرر لكل حلقة."),
-                        ChoiceItem(ImagesAfter.KEEP, "الاحتفاظ بها", "تبقى في مجلد «اسم الفيديو_RGBImages» للمراجعة أو لإعادة القراءة."),
+                        ChoiceItem(ImagesAfter.KEEP, "الاحتفاظ بها", "تبقى في مجلد الاستخراج للمراجعة، أو لقراءتها بمحرك آخر دون تحليل الفيديو من جديد."),
                         ChoiceItem(ImagesAfter.DELETE, "حذفها تلقائيًا", "بعد حفظ ملف SRT، وفقط إذا قُرئت كل الصور؛ وإلا تبقى ويظهر زر «حذف» في النتيجة.")
                     ),
                     vm.imagesAfter
                 ) { vm.chooseImagesAfter(it) }
             }
-            SettingsCard("المعالج المركزي") {
-                SwitchRow(
-                    "التحليل بكود أصلي (Rust)",
-                    "يحلل الإطارات بكود أصلي على أنوية المعالج المركزي، وهو أسرع عادةً. يقارن التطبيق نتيجته بالطريقة الأساسية (Kotlin) أثناء التحليل، ويرجع إليها تلقائيًا إن اختلفت النتيجة أو لم يكن أسرع على جهازك.",
-                    u.rust
-                ) { u.rust = it; s.rust = it }
-                val info = remember { com.abdulrahman.hardsubocr.core.RustLetters.info }
-                Hint(info ?: "المكتبة الأصلية غير متاحة على هذا الجهاز، فتعمل الطريقة الأساسية.")
-            }
-            SettingsCard("المعالج الرسومي") {
-                SwitchRow(
-                    "التحليل على المعالج الرسومي (Vulkan)",
-                    "يحلل الإطارات على المعالج الرسومي في جهازك. يقارن التطبيق نتيجته بالمعالج المركزي، ويتوقف عن استعماله إن اختلفت.",
-                    u.gpu
-                ) { u.gpu = it; s.gpu = it }
-                Spacer(Modifier.height(6.dp))
-                LiquidButton(onClick = { vm.testGpu() }, enabled = !vm.gpuTesting, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (vm.gpuTesting) "جارٍ الاختبار…" else "اختبار المعالج الرسومي")
-                }
-                val gpu = vm.gpuTest
-                ResultLine(gpu, ok = gpu != null && !gpu.contains("✖") && !gpu.contains("⚠"))
-            }
+            ProcessingPicker(vm, u.processing) { u.processing = it; s.processing = it }
         }
 
         SettingsPage.BACKGROUND -> BackgroundPage(vm)
@@ -368,7 +286,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SettingsCard(null) {
                 SwitchRow("UTF-8 مع BOM", "تحتاج إليه بعض برامج ويندوز لتعرض العربية صحيحة", u.bom) { u.bom = it; s.bom = it }
                 SwitchRow("نهايات أسطر ويندوز (CRLF)", "لبرامج ويندوز القديمة", u.crlf) { u.crlf = it; s.crlf = it }
-                SwitchRow("استبدال الملف إن وُجد", "إن كان الخيار متوقفًا حُفظ الملف باسم جديد مثل «الاسم (2).srt»", u.overwrite) { u.overwrite = it; s.overwrite = it }
+                SwitchRow("استبدال الملف إن وُجد", "إن كان الخيار متوقفًا حُفظ الملف باسم جديد مثل «${Words.file("الاسم (2).srt")}»", u.overwrite) { u.overwrite = it; s.overwrite = it }
             }
             SettingsCard("الترميز") {
                 SwitchRow(
@@ -386,7 +304,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
         SettingsPage.LENS -> SettingsCard(null) {
             OutlinedTextField(
                 u.region, { u.region = it; s.lensRegion = it },
-                label = { Text("رمز الدولة") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                label = { Text("رمز الدولة") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                textStyle = fieldStyle()
             )
             Spacer(Modifier.height(6.dp))
             Hint("رمز الدولة الذي يُرسل مع كل طلب (الافتراضي US). لغة القراءة تُضبط تلقائيًا من «لغة الترجمة» في الشاشة الرئيسية.")
@@ -400,7 +319,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
             SettingsCard("الذاكرة المؤقتة") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("الحجم: $cacheLabel", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    LiquidButton(onClick = { vm.clearResumeCache() }, material = GlassMaterial.Clear, minHeight = 40.dp) { Text("مسح") }
+                    LiquidButton(onClick = { vm.clearResumeCache() }, material = GlassMaterial.Clear, minHeight = 40.dp) { Label("مسح") }
                 }
                 Spacer(Modifier.height(6.dp))
                 Hint("تنظيف تلقائي: تُحذف ذاكرة أي مهمة لم تُستخدم 30 يومًا، ولا يتجاوز المجموع 64 MB (الأقدم أولًا). وتُحذف الإطارات المؤقتة لأي مهمة لم تكتمل.")
@@ -423,9 +342,9 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 Hint("يُحتفظ بآخر 3 MB تقريبًا")
                 Spacer(Modifier.height(10.dp))
                 RowSpaced {
-                    LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("💾 حفظ") }
-                    LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Text("↗ إرسال") }
-                    LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Text("مسح") }
+                    LiquidButton(onClick = { saveDiag.launch(vm.diagFileName()) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { IconText(AppIcons.Save, "حفظ") }
+                    LiquidButton(onClick = { vm.shareDiagnostics(context) }, material = GlassMaterial.Clear, minHeight = 42.dp, modifier = Modifier.weight(1f)) { Label("↗ إرسال") }
+                    LiquidButton(onClick = { vm.clearDiagnostics() }, material = GlassMaterial.Clear, minHeight = 42.dp) { Label("مسح") }
                 }
             }
         }
@@ -453,9 +372,12 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("مشغّل الفيديو", "libmpv-android، وفيه \u2066mpv 0.41\u2069 و\u2066FFmpeg 8.1\u2069 وlibass وHarfBuzz وFriBidi وFreeType وfontconfig، بترخيص GPL-3.0.")
                 // 3.0.52: trained with tools/letters (sources and licences: NOTICE.md)
                 PointLine("عزل النص وقراءته", "شبكات صغيرة دُرّبت لهذا التطبيق على نصوص رُسمت بخطوط مفتوحة فوق صور مفتوحة الترخيص، وتعمل على جهازك. والجمل التي دُرّبت عليها من مجموعة OpenSubtitles v2018 في مشروع OPUS ‏(opensubtitles.org)، ومن قائمة كلمات FrequencyWords ‏(Hermit Dave). التفاصيل في ملف NOTICE.md.")
+                PointLine("المزامنة التلقائية", "محرك التطبيق بلغة Rust، بُني بعد دراسة ثلاثة مشاريع مفتوحة المصدر: \u2066alass\u2069 (Kaegi) و\u2066ffsubsync\u2069 (Stephen Macke) و\u2066AutoSubSync\u2069 (Deniz Şafak). وتُحدَّد مواضع الكلام بشبكة \u2066Silero VAD\u2069 بترخيص MIT.")
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
+                // 3.0.59: written anew after Aegisub's own source and manual (BSD-3-Clause: NOTICE.md)
+                PointLine("الأنماط والوسوم", "بُنيت على طريقة Aegisub وتسمياته العربية (Aegisub Project، بترخيص BSD). وترسم المعاينة مكتبة libass نفسها التي يرسم بها المشغّل.")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
-                PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen)، بترخيص MIT.")
+                PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen) حتى إصداره \u20664.0.5\u2069، بترخيص MIT.")
                 if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {
                     PointLine("خط الواجهة", "ثمانية سانس (thmanyah sans)، © ثمانية للنشر والتوزيع، مستخدم وفق ترخيصه.")
                 }

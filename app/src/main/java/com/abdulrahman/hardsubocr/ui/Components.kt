@@ -2,6 +2,7 @@
 
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -37,27 +38,17 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Animatable
-import androidx.compose.runtime.Stable
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -100,8 +91,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -113,29 +102,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.R
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Good
-import com.abdulrahman.hardsubocr.ui.theme.FitLabel
+import com.abdulrahman.hardsubocr.ui.theme.Label
+import com.abdulrahman.hardsubocr.ui.theme.OneOf
+import com.abdulrahman.hardsubocr.ui.theme.LabelSet
+import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 // ============================================================================ motion
@@ -169,11 +160,6 @@ object Motion {
         shrinkVertically(size, shrinkTowards = Alignment.Top) + fadeOut(tween(180, easing = FastOutLinearInEasing))
 
     /**
-     * Material shared-axis X between a page and the page it opens. Forward moves along the reading
-     * direction: the new page comes from the end side (from the left in Arabic) while the old one
-     * fades out in the first 90 ms; back is the mirror image.
-     */
-    /**
      * Material fade-through between tabs and between the states of a card: the old content fades out
      * in 90 ms, the new one fades in and grows from 94 %.
      */
@@ -185,6 +171,10 @@ object Motion {
         sizeTransform = SizeTransform { _, _ -> size }
     )
 
+    /**
+     * Material shared-axis X between the steps of one page. Forward moves along the reading direction: the new step
+     * comes from the end side (from the left in Arabic) while the old one fades out in the first 90 ms; back is the mirror image.
+     */
     fun sharedAxisX(forward: Boolean, rtl: Boolean, distancePx: Int): ContentTransform {
         val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
         val enter = slideInHorizontally(tween(PAGE, easing = FastOutSlowInEasing)) { sign * distancePx } +
@@ -192,53 +182,6 @@ object Motion {
         val exit = slideOutHorizontally(tween(PAGE, easing = FastOutSlowInEasing)) { -sign * distancePx } +
             fadeOut(tween(90, easing = FastOutLinearInEasing))
         return enter togetherWith exit
-    }
-}
-
-/**
- * 3.0.26: the system's predictive back gesture on a page. While the gesture is held the page follows it
- * — it shrinks toward 90 %, slides a little toward the edge it is pulled from, its corners round — so
- * what back will do is seen before letting go; let go, [onBack]; cancelled, it springs back.
- */
-@Stable
-class BackGesture {
-    internal val progress = Animatable(0f)
-    internal var fromLeft by mutableStateOf(false)
-}
-
-@Composable
-fun rememberBackGesture(enabled: Boolean, onBack: () -> Unit): BackGesture {
-    val g = remember { BackGesture() }
-    val current by rememberUpdatedState(onBack)
-    androidx.activity.compose.PredictiveBackHandler(enabled) { events ->
-        try {
-            events.collect { e ->
-                g.fromLeft = e.swipeEdge == androidx.activity.BackEventCompat.EDGE_LEFT
-                g.progress.snapTo(e.progress)
-            }
-            current()
-            g.progress.snapTo(0f)
-        } catch (c: kotlin.coroutines.cancellation.CancellationException) {
-            g.progress.animateTo(0f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium))
-            throw c
-        }
-    }
-    return g
-}
-
-@Composable
-fun Modifier.backGesture(g: BackGesture): Modifier {
-    val shift = with(LocalDensity.current) { 16.dp.toPx() }
-    val corner = with(LocalDensity.current) { 28.dp.toPx() }
-    return this.graphicsLayer {
-        val p = androidx.compose.animation.core.FastOutSlowInEasing.transform(g.progress.value)
-        val s = 1f - 0.1f * p
-        scaleX = s; scaleY = s
-        translationX = (if (g.fromLeft) 1f else -1f) * shift * p
-        if (p > 0f) {
-            shape = RoundedCornerShape(corner * p)
-            clip = true
-        }
     }
 }
 
@@ -260,7 +203,14 @@ fun Modifier.pressScale(source: MutableInteractionSource): Modifier {
  * so every screen renders immediately on frame 1 at full frame rate.
  */
 @Composable
-fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier {
+fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUSED_PARAMETER") refract: Boolean = true): Modifier = glassCard({ shape }, null)
+
+/**
+ * 3.0.56: [corners] is read as the card is drawn: corners that move are drawn anew at each step, and nothing is made or laid out
+ * for them. While [ahead] draws, the card does not cut off what lies past its edge (what it is to open to, drawn unseen).
+ */
+@Composable
+private fun Modifier.glassCard(corners: () -> Shape, ahead: Early?): Modifier {
     val scheme = MaterialTheme.colorScheme
     val dark = isDarkScheme()
     val cardColor = scheme.surfaceContainer
@@ -273,9 +223,9 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUS
     val shineLow = Color.White.copy(alpha = if (dark) 0.02f else 0.08f)
     val shineEcho = Color.White.copy(alpha = if (dark) 0.15f else 0.44f)
     return this
-        .clip(shape)
+        .graphicsLayer { shape = corners(); clip = ahead?.now != true }
         .drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
+            val outline = corners().createOutline(size, layoutDirection, this)
             drawOutline(outline, fill)
             // Luminous top glass sheen fading cleanly into the translucent body.
             drawOutline(outline, Brush.verticalGradient(listOf(topSheen, Color.Transparent), 0f, size.height * 0.42f))
@@ -298,7 +248,7 @@ fun Modifier.glassCard(shape: Shape = RoundedCornerShape(24.dp), @Suppress("UNUS
 
 /**
  * A card's place in a [Deck]: whether it is the open one, what it is set to (shown under its title),
- * whether that is ready, how to open or close it, its shape in the deck and its mark. A [SectionCard]
+ * whether that is ready, how to open or close it, its corners in the deck and its mark. A [SectionCard]
  * under one becomes a card of the deck; the cards inside it are not.
  */
 class DeckSlot(
@@ -306,7 +256,8 @@ class DeckSlot(
     val summary: String,
     val ok: Boolean?,
     val onToggle: () -> Unit,
-    val shape: Shape = RoundedCornerShape(24.dp),
+    /** As they are now: read as the card is drawn. */
+    val corners: () -> Shape = { RoundedCornerShape(24.dp) },
     val icon: ImageVector? = null
 )
 
@@ -318,6 +269,9 @@ val LocalDeckSlot = androidx.compose.runtime.compositionLocalOf<DeckSlot?> { nul
  * the gaps on both sides of it widen to 14 dp and its corners round — while its content opens; the
  * one closing steps back in. Gaps, corners and sizes all move on the same spring. Opening a card
  * brings it into view.
+ *
+ * 3.0.56: the gaps are read as the deck is laid out and the corners as a card is drawn. (Read as the deck was made, every step
+ * of the movement made the deck and its cards anew, their titles and marks too.)
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -335,6 +289,7 @@ fun Deck(
     val small = 6.dp
     val requesters = remember(count) { List(count) { BringIntoViewRequester() } }
     var shown by remember { mutableStateOf(open) }
+    val toggle by rememberUpdatedState(onToggle)
     LaunchedEffect(open) {
         // only when a card is opened by hand, not when the tab first shows the deck
         if (open != shown && open in 0 until count) requesters[open].bringIntoView()
@@ -343,18 +298,16 @@ fun Deck(
     Column(modifier.fillMaxWidth()) {
         for (k in 0 until count) {
             if (k > 0) {
-                val gap by animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
-                Spacer(Modifier.height(gap))
+                val gap = animateDpAsState(if (open == k || open == k - 1) 14.dp else 3.dp, Motion.soft(), label = "deckGap$k")
+                Spacer(Modifier.layout { _, c -> layout(c.minWidth, gap.value.roundToPx()) { } })
             }
-            val top by animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
-            val bottom by animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            val top = animateDpAsState(if (k == 0 || open == k || open == k - 1) big else small, Motion.soft(), label = "deckTop$k")
+            val bottom = animateDpAsState(if (k == count - 1 || open == k || open == k + 1) big else small, Motion.soft(), label = "deckBottom$k")
+            val slot = remember(open == k, summaries[k], ready[k], icons[k], top, bottom) {
+                DeckSlot(open == k, summaries[k], ready[k], { toggle(k) }, { RoundedCornerShape(top.value, top.value, bottom.value, bottom.value) }, icons[k])
+            }
             Box(Modifier.bringIntoViewRequester(requesters[k])) {
-                CompositionLocalProvider(
-                    LocalDeckSlot provides DeckSlot(
-                        open == k, summaries[k], ready[k], { onToggle(k) },
-                        RoundedCornerShape(top, top, bottom, bottom), icons[k]
-                    )
-                ) { card(k) }
+                CompositionLocalProvider(LocalDeckSlot provides slot) { card(k) }
             }
         }
     }
@@ -401,9 +354,11 @@ fun SectionCard(
     var ownOpen by rememberSaveable(title) { mutableStateOf(true) }
     val open = slot?.open ?: ownOpen
     val folds = collapsible || slot != null
-    val chevron by animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
-    val shape = slot?.shape ?: RoundedCornerShape(24.dp)
-    Column(modifier.fillMaxWidth().glassCard(shape)) {
+    val chevron = animateFloatAsState(if (open) 180f else 0f, Motion.soft(), label = "chevron")
+    val round = RoundedCornerShape(24.dp)
+    val above = LocalEarly.current
+    val ahead = if (folds) remember(above) { Early(above) } else null
+    Column(modifier.fillMaxWidth().glassCard(slot?.corners ?: { round }, ahead)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -416,37 +371,81 @@ fun SectionCard(
                 .padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = if (folds) 14.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CardMark(icon ?: slot?.icon, emoji)
+            CardMark(icon ?: slot?.icon ?: AppIcons.of(emoji), emoji)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    swashTitle(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                    maxLines = if (slot != null) 1 else 2, overflow = TextOverflow.Ellipsis
-                )
+                Label(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, lines = if (slot != null) 1 else 2)
                 val sub = slot?.summary ?: subtitle
-                if (sub != null) Hint(sub, maxLines = 1)
+                // (what a folded card is set to keeps to its line; what a card is about is said in full)
+                // (where the line is short for all of it, what it is set to without the name of its kind, which its icon shows)
+                if (sub != null && slot != null) OneOf(listOf(sub, sub.substringAfter(" • ")).distinct(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else if (sub != null) Hint(sub, maxLines = 2)
             }
             trailing?.invoke()
             val ok = slot?.ok
             if (ok != null) {
-                val c by animateColorAsState(if (ok) Good else Amber, Motion.quick(), label = "deckMark")
+                val c by animateColorAsState((if (ok) Good else Amber).ink, Motion.quick(), label = "deckMark")
                 Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Warning, null, Modifier.size(20.dp), tint = c)
                 Spacer(Modifier.width(4.dp))
             }
             if (folds) {
                 Icon(
                     Icons.Filled.KeyboardArrowDown, null,
-                    Modifier.size(28.dp).rotate(chevron), tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Modifier.size(28.dp).graphicsLayer { rotationZ = chevron.value }, tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        AnimatedVisibility(visible = open || !folds, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
+        val inside: @Composable () -> Unit = {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (folds) 2.dp else 0.dp)) {
                 // the cards inside a deck card are cards of their own
                 CompositionLocalProvider(LocalDeckSlot provides null) { content() }
             }
         }
+        if (ahead != null) Fold(open, ahead, inside) else inside()
     }
+}
+
+/**
+ * 3.0.55: what a card opens to. It is made before it is asked for, while the app is [Quiet], and kept once made: opened, the card
+ * unrolls what is there already, from the frame of the touch on. (Made in that frame, a card's whole content stood before the
+ * first step of its opening.) Closed, it takes no room, is not drawn, not touched, and not told of.
+ *
+ * 3.0.56: made as soon as the first page has come in, before anything that is out of sight; and drawn once by then, unseen
+ * ([ahead]). The engine's card has five tiles of colours and a lens of glass that nothing else on the first page has: the first
+ * time it was opened after a start the graphics driver made its programs for them in the middle of the movement.
+ */
+@Composable
+private fun Fold(open: Boolean, ahead: Early, content: @Composable () -> Unit) {
+    val there = remember { mutableStateOf(open) }
+    val fold = remember { Animatable(if (open) 1f else 0f) }
+    val focus = LocalFocusManager.current
+    val typed = remember { booleanArrayOf(false) }
+    LaunchedEffect(open) {
+        if (open && !there.value) { there.value = true; withFrameNanos { }; withFrameNanos { } }
+        // nothing is typed into a closed card
+        if (!open && typed[0]) focus.clearFocus()
+        fold.animateTo(if (open) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f, visibilityThreshold = 0.0008f))
+    }
+    LaunchedEffect(Unit) {
+        if (there.value) return@LaunchedEffect
+        delay(520)
+        Quiet.inTurn { if (!there.value) { there.value = true; withFrameNanos { }; withFrameNanos { } } }
+        Quiet.ahead { ahead.draw() }
+    }
+    if (there.value) Box(
+        Modifier
+            .graphicsLayer { clip = !ahead.now }
+            .onFocusChanged { typed[0] = it.hasFocus }
+            .layout { m, c ->
+                val p = m.measure(c.copy(minHeight = 0))
+                val f = fold.value.coerceIn(0f, 1f)
+                // closed too it keeps its place, unseen: what it looks like is not drawn up anew each time it opens
+                layout(p.width, (p.height * f).roundToInt()) {
+                    p.placeRelativeWithLayer(0, 0) { alpha = ((fold.value - 0.06f) / 0.6f).coerceIn(0f, 1f).coerceAtLeast(ahead.light) }
+                }
+            }
+            .then(HiddenElement(!open))
+    ) { content() }
 }
 
 // ============================================================================ settings list
@@ -493,36 +492,31 @@ fun SettingsCard(title: String?, modifier: Modifier = Modifier, content: @Compos
 }
 
 /**
- * Two-line list item (72 dp): 40 dp icon tile, title, what it is set to now, and a chevron that
+ * Two-line list item (72 dp): 40 dp icon tile (3.0.54: the app's own marks), title, what it is set to now, and a chevron that
  * points the way the page opens (left in Arabic).
  */
 @Composable
-fun SettingsRow(emoji: String, title: String, summary: String, divider: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+fun SettingsRow(icon: ImageVector, title: String, summary: String, divider: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val bg by animateColorAsState(if (selected) scheme.primaryContainer.copy(alpha = 0.6f) else Color.Transparent, Motion.quick(), label = "rowSel")
+    val bg by animateColorAsState(if (selected) scheme.primaryContainer.copy(alpha = 0.6f) else scheme.primaryContainer.copy(alpha = 0f), Motion.quick(), label = "rowSel")
+    // 3.0.55: the row chosen stands on a soft plate of its own inside the card (it was a band from edge to edge)
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .background(bg)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .drawBehind { drawRect(bg) }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .background(
-                    Brush.linearGradient(listOf(scheme.primaryContainer, scheme.secondaryContainer)),
-                    RoundedCornerShape(12.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) { Text(emoji, fontSize = 18.sp) }
+        CardMark(icon, "")
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(swashTitle(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Label(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(2.dp))
-            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(8.dp))
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(24.dp), tint = scheme.onSurfaceVariant)
@@ -579,7 +573,7 @@ fun AppHeader(statusText: String, statusColor: Color, onSettings: () -> Unit, bu
 
 @Composable
 fun StatusPill(text: String, color: Color, busy: Boolean = false) {
-    val c by animateColorAsState(color, Motion.quick(), label = "pill")
+    val c by animateColorAsState(color.ink, Motion.quick(), label = "pill")
     Row(
         Modifier
             .background(c.copy(alpha = 0.16f), RoundedCornerShape(50))
@@ -610,6 +604,9 @@ fun SelectTile(
     ringed: Boolean = false,
     icon: ImageVector? = null,
     mark: Pair<Color, Color>? = null,
+    /** 3.0.57: the titles, and the words under them, of the tiles it stands among: written at one size. */
+    titles: LabelSet? = null,
+    subtitles: LabelSet? = null,
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -650,14 +647,8 @@ fun SelectTile(
             Icon(icon, null, Modifier.padding(4.dp).size(28.dp), tint = tint)
         } else Text(emoji, fontSize = 26.sp, modifier = Modifier.padding(4.dp))
         Spacer(Modifier.height(4.dp))
-        Text(
-            swashTitle(title), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = if (selected) scheme.onPrimaryContainer else scheme.onSurface
-        )
-        Text(
-            subtitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
-            maxLines = 2, textAlign = TextAlign.Center
-        )
+        Label(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (selected) scheme.onPrimaryContainer else scheme.onSurface, align = TextAlign.Center, among = titles)
+        Label(subtitle, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, align = TextAlign.Center, lines = 2, among = subtitles, tail = false)
         if (badge != null) {
             Spacer(Modifier.height(4.dp))
             Text(
@@ -665,7 +656,7 @@ fun SelectTile(
                 modifier = Modifier
                     .background(Amber.copy(alpha = 0.18f), RoundedCornerShape(50))
                     .padding(horizontal = 8.dp, vertical = 1.dp),
-                color = Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold
+                color = Amber.ink, fontSize = 10.sp, fontWeight = FontWeight.Bold
             )
         }
     }
@@ -674,7 +665,7 @@ fun SelectTile(
 @Composable
 fun CheckLine(text: String, color: Color = Good) {
     Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.CheckCircle, null, tint = color, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.CheckCircle, null, tint = color.ink, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
@@ -693,7 +684,7 @@ fun PointLine(title: String, text: String) {
     }
 }
 
-/** Counter tile; a changed value slides in. */
+/** Counter tile. 3.0.55: its figures change in place, all of one width: during a job they change several times a second, and a slide for each was never still. */
 @Composable
 fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Column(
@@ -702,15 +693,8 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AnimatedContent(
-            targetState = value,
-            transitionSpec = {
-                (slideInVertically(Motion.quick()) { it / 2 } + fadeIn(Motion.quick())) togetherWith
-                    (slideOutVertically(Motion.quick()) { -it / 2 } + fadeOut(tween(Motion.FAST)))
-            },
-            label = "stat"
-        ) { v -> Text(v, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp), maxLines = 1) }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Label(value, color = color, style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontFeatureSettings = "tnum"), tail = false)
+        Label(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -719,19 +703,21 @@ fun StatTile(label: String, value: String, color: Color, modifier: Modifier = Mo
  * updates (published every 300 ms) instead of jumping.
  */
 @Composable
-fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
-    Box(modifier.size(118.dp), contentAlignment = Alignment.Center) {
+fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier, size: Dp = 118.dp) {
+    val glide = animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "ring")
+    // the ring glides as it is drawn; the figure is written again only when it reads otherwise
+    val percent by remember { androidx.compose.runtime.derivedStateOf { String.format(java.util.Locale.US, "%.1f%%", glide.value * 100) } }
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
         CircularProgressIndicator(
-            progress = { f },
+            progress = { glide.value },
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.primary,
-            strokeWidth = 11.dp,
+            strokeWidth = if (size < 110.dp) 9.dp else 11.dp,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             strokeCap = StrokeCap.Round
         )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(String.format(java.util.Locale.US, "%.1f%%", f * 100), style = MaterialTheme.typography.headlineSmall.copy(fontSize = 24.sp))
+            Text(percent, style = MaterialTheme.typography.headlineSmall.copy(fontSize = if (size < 110.dp) 20.sp else 24.sp, fontFeatureSettings = "tnum"))
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -742,9 +728,11 @@ fun ProgressRing(fraction: Float, label: String, modifier: Modifier = Modifier) 
 fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
     val f by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(320, easing = LinearEasing), label = "bar")
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(swashTitle(title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // each on one line, and beside one another where there is room for both: neither is cut short for the other
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.Center) {
+            Label(title, Modifier.align(Alignment.CenterVertically).padding(end = 10.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(detail, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically))
         }
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
@@ -757,13 +745,13 @@ fun ProgressLine(title: String, detail: String, fraction: Float, color: Color) {
     }
 }
 
-/** Colour of a live-log line from its leading symbol. */
-fun logColor(line: String): Color = when {
-    line.startsWith("✓") -> Color(0xFF7FE3B0)
-    line.startsWith("✖") -> Color(0xFFFF8A80)
-    line.startsWith("↻") -> Color(0xFFFFD27F)
-    line.startsWith("♻") -> Color(0xFF9CCBFF)
-    else -> Color(0xFFB6C4C1)
+/** 3.0.54: a button's words after the app's own mark (an emoji stood there, each phone's own drawing of it). */
+@Composable
+internal fun IconText(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, null, Modifier.size(18.dp))
+        Label(text)
+    }
 }
 
 @Composable
@@ -894,7 +882,7 @@ fun ResultLine(text: String?, ok: Boolean) {
         enter = fadeIn(Motion.quick()) + expandVertically(Motion.size),
         exit = fadeOut(tween(Motion.FAST)) + shrinkVertically(Motion.size)
     ) {
-        val c = if (ok) Good else MaterialTheme.colorScheme.error
+        val c = if (ok) Good.ink else MaterialTheme.colorScheme.error
         AnimatedContent(
             targetState = hidden,
             transitionSpec = { (fadeIn(tween(Motion.NORMAL, delayMillis = 60)) togetherWith fadeOut(tween(Motion.FAST))).using(SizeTransform(clip = false)) },
@@ -904,7 +892,7 @@ fun ResultLine(text: String?, ok: Boolean) {
                 TextButton(onClick = { hidden = false }, modifier = Modifier.padding(top = 2.dp)) {
                     Box(Modifier.size(8.dp).background(c, CircleShape))
                     Spacer(Modifier.width(8.dp))
-                    Text("إظهار النتيجة", style = MaterialTheme.typography.labelLarge)
+                    Label("إظهار النتيجة", style = MaterialTheme.typography.labelLarge)
                     Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(18.dp))
                 }
             } else {
@@ -943,10 +931,14 @@ fun <T> Segmented(
     selected: T,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    /** Among the parts of one thing rather than on a page of its own: lower, its words smaller. */
+    small: Boolean = false,
     onSelect: (T) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
     val index = options.indexOfFirst { it.first == selected }
+    val size = if (small) 11.5.sp else 12.5.sp
+    val labels = rememberLabels(options.map { it.second }, size, FontWeight.Bold)
     val currentOptions by rememberUpdatedState(options)
     val currentOnSelect by rememberUpdatedState(onSelect)
     LiquidSelector(
@@ -956,15 +948,16 @@ fun <T> Segmented(
         modifier = modifier.fillMaxWidth(),
         enabled = enabled,
         axis = LensAxis.Horizontal,
-        corner = 12.dp,
+        corner = if (small) 10.5.dp else 12.dp,
         growX = 0.05f,
         growY = 0.22f,
-        background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(16.dp))
+        background = Modifier.background(scheme.surfaceContainerHighest, RoundedCornerShape(if (small) 13.dp else 16.dp))
     ) {
         val g = glass
+        val room = if (small) 2.5.dp else 4.dp
         Row(
-            Modifier.fillMaxWidth().padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxWidth().padding(room),
+            horizontalArrangement = Arrangement.spacedBy(room)
         ) {
             options.forEachIndexed { i, (value, label) ->
                 val on = i == index
@@ -973,21 +966,14 @@ fun <T> Segmented(
                 Box(
                     Modifier
                         .weight(1f)
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = if (small) 29.dp else 40.dp)
                         .liquidItem(i)
                         .selectable(selected = on, interactionSource = null, indication = null, enabled = enabled, role = Role.RadioButton) { onSelect(value) }
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
+                        .padding(horizontal = if (small) 2.dp else 4.dp, vertical = if (small) 3.dp else 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    // never broken inside a word («منخف/ض»): the swash goes, then the size steps down
-                    FitLabel(
-                        label,
-                        color = fg,
-                        fontSize = 12.5.sp,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center
-                    )
+                    // 3.0.57: each with its tail, all of one size, none cut or broken inside a word
+                    Label(label, color = fg, fontSize = size, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, align = TextAlign.Center, lines = if (small) 1 else 2, among = labels)
                 }
             }
         }
@@ -1064,6 +1050,8 @@ fun LiquidTiles(
     onSelect: (Int) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
+    val titles = rememberLabels(tiles.map { it.title }, 14.sp, FontWeight.Bold)
+    val subtitles = rememberLabels(tiles.map { it.subtitle }, MaterialTheme.typography.labelSmall, tail = false)
     val currentOnSelect by rememberUpdatedState(onSelect)
     LiquidSelector(
         selected = selected,
@@ -1085,7 +1073,8 @@ fun LiquidTiles(
                         val i = row * columns + col
                         SelectTile(
                             t.emoji, t.title, t.subtitle, i == selected, enabled,
-                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark
+                            Modifier.weight(1f).fillMaxHeight().liquidItem(i), badge = t.badge, ringed = true, icon = t.icon, mark = t.mark,
+                            titles = titles, subtitles = subtitles
                         ) { onSelect(i) }
                     }
                     if (!spanLast || row != rows.lastIndex) repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
@@ -1105,7 +1094,7 @@ fun ErrorDetails(details: String, startExpanded: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { open = !open }) { Text(if (open) "▲ إخفاء التفاصيل التقنية" else "▼ عرض التفاصيل التقنية") }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { clipboard.setText(AnnotatedString(details)) }) { Text("📋 نسخ التقرير") }
+        TextButton(onClick = { clipboard.setText(AnnotatedString(details)) }) { IconText(AppIcons.Copy, "نسخ التقرير") }
     }
     AnimatedVisibility(
         visible = open,

@@ -26,6 +26,8 @@ class App : Application() {
         if (processName().endsWith(":llm")) return
         // a GPU or NPU that ended the model's process: «تلقائي» keeps to the CPU until the user picks a device again
         com.abdulrahman.hardsubocr.llm.LlmClient.onAcceleratorDied = { settings.localAccelFailed = true }
+        // 3.0.56: the saved keys are deciphered away from the screen's thread, which asks for them as the first page is made
+        Thread({ runCatching { settings.geminiKey; settings.openRouterKey; settings.visionKey } }, "keys").start()
         com.abdulrahman.hardsubocr.ui.theme.Appearance.mode = settings.themeMode
         com.abdulrahman.hardsubocr.ui.theme.Appearance.design = settings.design
         com.abdulrahman.hardsubocr.ui.theme.Appearance.black = settings.themeBlack

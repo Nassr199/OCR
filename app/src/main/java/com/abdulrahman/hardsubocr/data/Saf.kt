@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import com.abdulrahman.hardsubocr.core.Numbered
 import java.io.FileNotFoundException
 
 /** A folder reachable through a persisted Storage Access Framework tree grant. */
@@ -32,7 +33,7 @@ object Saf {
     val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp", "bmp")
     const val SRT_MIME = "application/x-subrip"
 
-    fun isImageName(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in IMAGE_EXTS
+    fun isPicture(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in IMAGE_EXTS
 
     fun persist(context: Context, uri: Uri, write: Boolean) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or (if (write) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
@@ -97,25 +98,7 @@ object Saf {
     }
 
     fun listImages(context: Context, folder: FolderRef): List<DocEntry> =
-        listChildren(context, folder).filter { !it.isDir && (isImageName(it.name)) }.sortedBy { it.name }
-
-    /** Sub folders of [parent] that directly contain images (plus [parent] itself if it does). */
-    fun imageFolders(context: Context, parent: FolderRef): List<Pair<FolderRef, Int>> {
-        val res = ArrayList<Pair<FolderRef, Int>>()
-        val children = listChildren(context, parent)
-        val own = children.count { !it.isDir && isImageName(it.name) }
-        if (own > 0) res.add(parent to own)
-        for (d in children.filter { it.isDir }.sortedBy { it.name.lowercase() }) {
-            val f = FolderRef(parent.treeUri, d.docId, d.name)
-            val n = try {
-                listChildren(context, f).count { !it.isDir && isImageName(it.name) }
-            } catch (e: Exception) {
-                0
-            }
-            if (n > 0) res.add(f to n)
-        }
-        return res
-    }
+        listChildren(context, folder).filter { !it.isDir && (isPicture(it.name)) }.sortedBy { it.name }
 
     fun readBytes(context: Context, uri: Uri): ByteArray =
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -185,15 +168,21 @@ object Saf {
     }
 
     /**
-     * Empty sub folder for a new export (like VideoSubFinder's "clear folders" before a run):
-     * an existing one with the same name is deleted first, so re-running never mixes old images.
+     * 3.0.60: a new folder in [parent] for one extraction: [name], and where there is one of that name already the next number
+     * after it, «الاسم (2)». What is there is never written into, and never deleted: until 3.0.59 a second extraction of an
+     * episode deleted the pictures of the first.
      */
-    fun freshSubFolder(context: Context, parent: FolderRef, name: String): FolderRef {
-        listChildren(context, parent).firstOrNull { it.isDir && it.name == name }?.let {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, it.uri) }
-        }
-        return subFolder(context, parent, name)
+    fun newFolder(context: Context, parent: FolderRef, name: String): FolderRef {
+        val free = Numbered.next(name, listChildren(context, parent).map { it.name })
+        val uri = DocumentsContract.createDocument(
+            context.contentResolver, parent.documentUri, DocumentsContract.Document.MIME_TYPE_DIR, free
+        ) ?: throw FileNotFoundException("تعذر إنشاء المجلد $free")
+        // (a provider may still give it another name)
+        return FolderRef(parent.treeUri, DocumentsContract.getDocumentId(uri), queryName(context.contentResolver, uri) ?: free)
     }
+
+    /** The document at [folder] is still there. */
+    fun exists(context: Context, folder: FolderRef): Boolean = queryName(context.contentResolver, folder.documentUri) != null
 
     /** Deletes a folder this app made, with everything in it (3.0.13: the images of a finished job). */
     fun deleteFolder(context: Context, folder: FolderRef): Boolean =

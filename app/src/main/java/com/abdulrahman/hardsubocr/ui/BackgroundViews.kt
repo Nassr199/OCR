@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import com.abdulrahman.hardsubocr.ui.theme.ink
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -25,10 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,6 +52,7 @@ import com.abdulrahman.hardsubocr.job.JobState
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
+import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
 
 /** What the system says about this app's background work, read again whenever the app comes back. */
@@ -138,7 +138,7 @@ fun rememberBackgroundSetup(): BackgroundSetup {
 private fun StatusRow(ok: Boolean, title: String, okText: String, needText: String, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-            if (ok) Icon(Icons.Filled.CheckCircle, null, tint = Good, modifier = Modifier.size(20.dp))
+            if (ok) Icon(Icons.Filled.CheckCircle, null, tint = Good.ink, modifier = Modifier.size(20.dp))
             else Box(Modifier.size(10.dp).background(Amber, CircleShape))
         }
         Spacer(Modifier.width(10.dp))
@@ -148,7 +148,7 @@ private fun StatusRow(ok: Boolean, title: String, okText: String, needText: Stri
         }
         if (!ok) {
             Spacer(Modifier.width(8.dp))
-            LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 38.dp) { Text(action, maxLines = 1) }
+            LiquidButton(onClick = onClick, material = GlassMaterial.Clear, minHeight = 38.dp) { Label(action) }
         }
     }
 }
@@ -234,8 +234,8 @@ fun BackgroundCard(vm: MainViewModel, status: BackgroundStatus, modifier: Modifi
         Background.makerSteps(maker)?.let { Hint("ولأجهزة ${maker.label}: $it", Modifier.padding(top = 4.dp)) }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            LiquidButton(onClick = setup.start, enabled = !setup.busy, material = GlassMaterial.Tinted, modifier = Modifier.weight(1f)) { Text("ضبط الآن") }
-            TextButton(onClick = { vm.hideBackgroundCard() }) { Text("لاحقًا") }
+            LiquidButton(onClick = setup.start, enabled = !setup.busy, material = GlassMaterial.Tinted, modifier = Modifier.weight(1f)) { Label("ضبط الآن") }
+            TextButton(onClick = { vm.hideBackgroundCard() }) { Label("لاحقًا") }
         }
     }
 }
@@ -263,7 +263,7 @@ fun BackgroundPage(vm: MainViewModel) {
         StatusRows(status, all = true)
         Spacer(Modifier.height(6.dp))
         LiquidButton(onClick = setup.start, enabled = !setup.busy && !status.ready, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
-            Text(if (status.ready) "كل ما يقرؤه التطبيق مضبوط" else "ضبط الكل الآن")
+            Label(if (status.ready) "كل ما يقرؤه التطبيق مضبوط" else "ضبط الكل الآن")
         }
     }
     Background.makerSteps(maker)?.let { steps ->
@@ -272,7 +272,7 @@ fun BackgroundPage(vm: MainViewModel) {
             Spacer(Modifier.height(8.dp))
             val page = remember { Background.makerPage(context, maker) }
             LiquidButton(onClick = { system.open(page ?: Background.appDetails(context)) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
-                Text(if (page != null) "فتح صفحة ${maker.label}" else "فتح إعدادات التطبيق", maxLines = 1)
+                Label(if (page != null) "فتح صفحة ${maker.label}" else "فتح إعدادات التطبيق")
             }
         }
     }
@@ -286,7 +286,7 @@ fun BackgroundPage(vm: MainViewModel) {
                     Amber
                 )
                 Spacer(Modifier.height(8.dp))
-                LiquidButton(onClick = { BackgroundProbe.stop(context) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("إيقاف الاختبار") }
+                LiquidButton(onClick = { BackgroundProbe.stop(context) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Label("إيقاف الاختبار") }
             }
             else -> {
                 val last = (p as? BackgroundProbe.State.Done)?.report ?: BackgroundWatch.Report.decode(vm.s.backgroundProbe)
@@ -296,7 +296,7 @@ fun BackgroundPage(vm: MainViewModel) {
                     val fix = fixFor(context, v, status)
                     if (fix != null) {
                         Spacer(Modifier.height(6.dp))
-                        LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("فتح الإعداد المطلوب") }
+                        LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Label("فتح الإعداد المطلوب") }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -305,7 +305,7 @@ fun BackgroundPage(vm: MainViewModel) {
                     enabled = job !is JobState.Running,
                     material = GlassMaterial.Tinted,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(if (last == null) "ابدأ الاختبار" else "أعد الاختبار") }
+                ) { Label(if (last == null) "ابدأ الاختبار" else "أعد الاختبار") }
             }
         }
     }
@@ -315,7 +315,7 @@ fun BackgroundPage(vm: MainViewModel) {
             val fix = fixFor(context, BackgroundWatch.verdict(r, needOff = 20_000), status)
             if (fix != null) {
                 Spacer(Modifier.height(6.dp))
-                LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Text("فتح الإعداد المطلوب") }
+                LiquidButton(onClick = { system.open(fix) }, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) { Label("فتح الإعداد المطلوب") }
             }
         }
     }

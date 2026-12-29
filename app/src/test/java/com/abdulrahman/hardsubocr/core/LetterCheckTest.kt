@@ -123,6 +123,9 @@ class LetterCheckTest {
     }
 
     @Test fun figures_and_foreign_words_keep_their_places() {
+        // several numbers with commas between run from the left together, whichever comma it is: a comma taken for a «٠» is one figure too many
+        assertArrayEquals(check.lettersOf("من فوق ٥٥,٨٧,٨٨"), check.lettersOf("من فوق ٥٥,٨٧،٨٨"))
+        assertEquals("من فوق ٥٥,٨٧،٨٨", decided(listOf(shapes("من فوق ٥٥,٨٧،٨٨"), net("من فوق ٥٥,٨٧،٨٨"), picture("من فوق ٥٥,٨٧٠٨٨")), seen("من فوق ٨٨،٧٨,٥٥")))
         val looks = listOf(net("طربقاً 12 طويلاً"), shapes("طريقا 12 طويلا"))
         val got = decided(looks, seen("طريقا 21 طويلا"))
         assertArrayEquals(ids("طريقا21طويلا"), check.lettersOf(got))

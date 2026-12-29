@@ -10,17 +10,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,11 +37,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.node.invalidateSemantics
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -78,7 +75,8 @@ enum class Tab { EXTRACT, PROCESS, EDITOR, SETTINGS }
 /**
  * Room the navigation takes over a tab: the frosted bar at the bottom of a phone ([bottom]), or the
  * rail on the start side of a wider screen ([start]); [top] is the status bar. [twoPane]: wide enough
- * for two columns side by side; [short]: little height (a phone on its side).
+ * for two columns side by side, and wider than tall (3.0.54: a tablet held upright has one wide column,
+ * as tall as it is, instead of two narrow ones over an empty lower half); [short]: little height (a phone on its side).
  */
 data class Chrome(
     val top: Dp,
@@ -86,7 +84,9 @@ data class Chrome(
     val start: Dp,
     val wide: Boolean,
     val twoPane: Boolean = wide,
-    val short: Boolean = false
+    val short: Boolean = false,
+    /** 3.0.54: wide enough for the settings' list beside the page it opens, upright or on its side. */
+    val listAndPage: Boolean = twoPane
 )
 
 val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
@@ -95,6 +95,18 @@ val LocalChrome = staticCompositionLocalOf { Chrome(0.dp, 0.dp, 0.dp, false) }
 @androidx.compose.runtime.Stable
 class ShellOverlayHost {
     var content by mutableStateOf<(@Composable () -> Unit)?>(null)
+    /** 3.0.57: what the buttons of the page shown open, made ahead and kept out of sight until then (GlassPopup.kt). */
+    val kept = androidx.compose.runtime.mutableStateListOf<@Composable () -> Unit>()
+}
+
+/**
+ * 3.0.55: until [panel] stands on the overlay, made and laid out though not seen yet: what brings it in begins then, with
+ * nothing left to build on the way. (The two began together, and the first steps of the motion were lost in the building.)
+ */
+internal suspend fun ShellOverlayHost?.stands(panel: @Composable () -> Unit) {
+    if (this != null) androidx.compose.runtime.snapshotFlow { content === panel }.first { it }
+    androidx.compose.runtime.withFrameNanos { }
+    androidx.compose.runtime.withFrameNanos { }
 }
 
 val LocalShellOverlay = staticCompositionLocalOf<ShellOverlayHost?> { null }
@@ -113,6 +125,11 @@ val TWO_PANE_FROM = 780.dp
 val COLUMN_MAX = 720.dp
 
 class MainActivity : ComponentActivity() {
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean {
+        Quiet.touch()
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -138,36 +155,41 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val REGION_AHEAD = listOf(Screen.ROI)
+
 @Composable
 fun AppRoot(vm: MainViewModel = viewModel()) {
     var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     var tab by rememberSaveable { mutableStateOf(Tab.EXTRACT) }
-    val goHome = { screen = Screen.HOME }
-    val back = rememberBackGesture(screen != Screen.HOME) { goHome() }
     // back from another tab returns to the extraction tab before it leaves the app
     BackHandler(enabled = screen == Screen.HOME && tab != Tab.EXTRACT) { tab = Tab.EXTRACT }
+    WritingEnds(vm.setupOpen)
+    WritingEndsWithTheKeyboard()
 
-    // Pages move along the reading direction (Material shared axis X): a page opened from the
-    // tabs comes in from the left in Arabic, and goes back the same way it came.
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val distance = with(LocalDensity.current) { Motion.AXIS_DISTANCE.roundToPx() }
     Box(Modifier.fillMaxSize()) {
     // 3.0.45: under the guided setup the app is out of reach of a screen reader too (only the setup is read)
-    Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier)) {
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = { Motion.sharedAxisX(forward = targetState != Screen.HOME, rtl = rtl, distancePx = distance) },
-        label = "screen"
-    ) { s ->
-        when (s) {
-            Screen.HOME -> Shell(
-                vm, tab, onTab = { tab = it },
-                onOpenRoi = { vm.openRoiEditor(); screen = Screen.ROI },
-                onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
-            )
-            Screen.ROI -> Box(Modifier.fillMaxSize().backGesture(back)) { RoiScreen(vm, onBack = goHome) }
-        }
-    }
+    // 3.0.55: at the app's very first start the setup covers all of it: the setup is drawn first, and what is under it once that
+    // is on the screen (drawn together, they made the first picture wait for both)
+    var under by remember { mutableStateOf(!vm.setupOpen) }
+    if (!under) LaunchedEffect(Unit) { kotlinx.coroutines.delay(700); under = true }
+    Box(Modifier.fillMaxSize().then(if (vm.setupOpen) Modifier.clearAndSetSemantics { } else Modifier).drawWithContent { if (under || !vm.setupOpen) drawContent() }) {
+        // 3.0.55: the region screen slides over the tabs, which stay as they were under it. They were taken down when it had
+        // come, and built again, every one of them, in the frame that went back to them.
+        SlideStack(
+            page = screen.takeIf { it != Screen.HOME },
+            onBack = { screen = Screen.HOME },
+            // a finger across the picture draws a region: only the phone's own gesture takes the screen back
+            swipe = false,
+            // made ahead while the source is a video: its button is on the screen then
+            ahead = if (vm.sourceMode == com.abdulrahman.hardsubocr.data.SourceMode.VIDEO) REGION_AHEAD else emptyList(),
+            base = {
+                Shell(
+                    vm, tab, onTab = { tab = it },
+                    onOpenRoi = { screen = Screen.ROI },
+                    onOpenEditor = { i -> vm.openInEditor(i); tab = Tab.EDITOR }
+                )
+            }
+        ) { RoiScreen(vm, onBack = { screen = Screen.HOME }) }
     }
     // 3.0.45: the guided setup over everything (SetupFlow.kt): by itself once, then from Settings
     androidx.compose.animation.AnimatedVisibility(
@@ -192,8 +214,10 @@ fun AppRoot(vm: MainViewModel = viewModel()) {
 @Composable
 fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Unit, onOpenEditor: (Int) -> Unit) {
     val context = LocalContext.current
-    val state by vm.job.collectAsState()
-    val running = state is JobState.Running
+    // 3.0.55: the shell itself knows only whether a job runs; how far it is, is read where it is shown. (Every tick of a job,
+    // several a second, made the bar and every tab kept behind this one over again.)
+    val job = vm.job.collectAsState()
+    val running by remember(job) { androidx.compose.runtime.derivedStateOf { job.value is JobState.Running } }
     // 3.0.39: the liquid-glass kit's glass: the page recorded once, every glass over it draws it through its lens
     val backdrop = rememberBackdrop()
     val overlayHost = remember { ShellOverlayHost() }
@@ -241,12 +265,12 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             BarAction.NONE -> {}
         }
     }
-    val fraction = (state as? JobState.Running)?.progress?.fraction
     val dirty = vm.editor.open && vm.editor.dirty
-    val items = remember(fraction, dirty) {
+    val fractionOf: () -> Float = remember(job) { { (job.value as? JobState.Running)?.progress?.fraction ?: 0f } }
+    val items = remember(running, dirty, fractionOf) {
         listOf(
             NavItem("الاستخراج", AppIcons.Subtitles),
-            NavItem("المعالجة", AppIcons.Activity, progress = fraction),
+            NavItem("المعالجة", AppIcons.Activity, progress = if (running) fractionOf else null),
             NavItem("التحرير", AppIcons.EditNote, dot = dirty),
             NavItem("الإعدادات", AppIcons.Tune)
         )
@@ -254,20 +278,25 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= WIDE_FROM
-        val twoPane = maxWidth >= TWO_PANE_FROM
+        val twoPane = maxWidth >= TWO_PANE_FROM && maxWidth > maxHeight
         val short = maxHeight < 560.dp
         val ld = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val chrome = if (wide) {
-            Chrome(top = top, bottom = safe.calculateBottomPadding() + 20.dp, start = safe.calculateStartPadding(ld) + 16.dp + 76.dp + 12.dp, wide = true, twoPane = twoPane, short = short)
+            Chrome(top = top, bottom = safe.calculateBottomPadding() + 20.dp, start = safe.calculateStartPadding(ld) + 16.dp + 76.dp + 12.dp, wide = true, twoPane = twoPane, short = short, listAndPage = maxWidth >= TWO_PANE_FROM)
         } else {
             Chrome(top = top, bottom = navBottom + 12.dp + 66.dp + 24.dp, start = 0.dp, wide = false)
         }
 
+        // 3.0.54: on its side a phone may have its camera on the side across from the rail: the pages keep clear of it
+        val acrossRail = if (wide) safe.calculateEndPadding(ld) else 0.dp
+
         androidx.compose.runtime.SideEffect { PerfProbe.bar = bar }
         val glass = !PerfProbe.noGlass
+        // under everything: the ground of the page covers it
+        WarmEffects()
         Box(Modifier.fillMaxSize().then(if (glass) Modifier.backdropSource(backdrop) else Modifier).then(if (wide) Modifier else Modifier.nestedScroll(bar.connection))) {
             AppBackground()
             CompositionLocalProvider(
@@ -282,11 +311,13 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                 // a tab shown again is only faded in — nothing is built in the frame it appears (building
                 // the extraction tab there cost three or four frames, a jolt at the start of the change)
                 KeepTabs(tab, keep = { true }, ahead = Tab.entries) { t ->
-                    when (t) {
-                        Tab.EXTRACT -> ExtractTab(vm, running, fraction, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
-                        Tab.PROCESS -> ProcessTab(vm, state, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
-                        Tab.EDITOR -> EditorTab(vm)
-                        Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
+                    Box(Modifier.fillMaxSize().padding(end = if (t == Tab.EDITOR && vm.editor.fullscreen) 0.dp else acrossRail)) {
+                        when (t) {
+                            Tab.EXTRACT -> ExtractTab(vm, running, fractionOf, onOpenRoi, onShowProgress = { onTab(Tab.PROCESS) })
+                            Tab.PROCESS -> ProcessTab(vm, job, onOpenEditor, onGoExtract = { onTab(Tab.EXTRACT) })
+                            Tab.EDITOR -> EditorTab(vm)
+                            Tab.SETTINGS -> SettingsScreen(vm, onBack = { onTab(Tab.EXTRACT) }, asTab = true)
+                        }
                     }
                 }
             }
@@ -299,22 +330,23 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             // nothing over the video
         } else if (wide) {
             // 3.0.33: the rail kept clear of the status bar and the screen's foot: centred in what is left,
-            // its tabs shorter (down to 50 dp) when a phone on its side has too little height for 62 dp each
+            // its tabs shorter (down to 50 dp) when a phone on its side has too little height for 62 dp each.
+            // 3.0.54: the button's place is kept on every tab, whether the tab has something for it to do or not: the
+            // tabs stay where they are when one is chosen, instead of moving up and down as the button came and went
             val safeTop = safe.calculateTopPadding()
             val safeBottom = safe.calculateBottomPadding()
-            val hasAction = barAction != BarAction.NONE
-            val maxRailExtent = ((maxHeight - safeTop - safeBottom - 16.dp - 8.dp) / 4).coerceIn(50.dp, 62.dp)
-            val railTarget = ((maxHeight - safeTop - safeBottom - 16.dp - (if (hasAction) 14.dp + 64.dp else 0.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
-            val railExtent by androidx.compose.animation.core.animateDpAsState(railTarget, spring(1f, 460f), label = "railExtent")
+            val railExtent = ((maxHeight - safeTop - safeBottom - 16.dp - (14.dp + 64.dp) - 8.dp) / 4).coerceIn(50.dp, 62.dp)
             Column(
                 Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = safe.calculateStartPadding(ld) + 16.dp, top = safeTop + 8.dp, bottom = safeBottom + 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent, maxExtent = maxRailExtent)
-                ActionSlot(barAction, vertical = true) { a ->
-                    LiquidAction(a, null, action)
+                LiquidTabs(backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = true, extent = railExtent, maxExtent = railExtent)
+                Box(Modifier.height(14.dp + 64.dp), contentAlignment = Alignment.TopCenter) {
+                    ActionSlot(barAction, vertical = true) { a ->
+                        LiquidAction(a, null, action)
+                    }
                 }
             }
         } else {
@@ -331,10 +363,10 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             val tabTarget = if (!hasAction) maxTabW
             else ((room - (if (labelled) 150.dp else 66.dp)) / 4).coerceIn(54.dp, 70.dp)
             // Critically damped spring matching ActionSlot's expand/shrink so total width changes monotonically with zero jump.
-            val tabW by androidx.compose.animation.core.animateDpAsState(tabTarget, spring(1f, 460f), label = "tabW")
+            val tabW = androidx.compose.animation.core.animateDpAsState(tabTarget, spring(1f, 460f), label = "tabW")
             FoldingBar(
                 fold = { bar.value },
-                openTabs = tabW * 4 + 8.dp,
+                openTabs = { tabW.value * 4 + 8.dp },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -342,9 +374,9 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
                     .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
             ) {
                 if (!PerfProbe.noTabs) LiquidTabs(
-                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = tabW, maxExtent = maxTabW,
+                    backdrop, items, tab.ordinal, { onTab(Tab.entries[it]) }, vertical = false, extent = { tabW.value }, maxExtent = maxTabW,
                     fold = { bar.value }, foldVelocity = { bar.velocity }, onUnfold = { bar.open() }
-                ) else Box(Modifier.size(tabW * 4 + 8.dp, 64.dp))
+                ) else Box(Modifier.size(tabTarget * 4 + 8.dp, 64.dp))
                 // 3.0.33: folded, a touch on the button first opens the bar (as X does); open, it acts
                 if (!PerfProbe.noAction) ActionSlot(barAction, vertical = false) { a ->
                     LiquidAction(a, label, { if (bar.value > 0.5f) bar.open() else action() })
@@ -366,6 +398,12 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
             ) {
                 Box(Modifier.fillMaxSize().zIndex(10f)) { renderOverlay() }
             }
+        }
+        if (overlayHost.kept.isNotEmpty()) CompositionLocalProvider(
+            LocalChrome provides chrome,
+            LocalBackdrop provides (if (glass) backdrop else null)
+        ) {
+            for (one in overlayHost.kept) androidx.compose.runtime.key(one) { Box(Modifier.fillMaxSize().zIndex(11f)) { one() } }
         }
     }
 }
@@ -424,16 +462,17 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
     val composed = remember { androidx.compose.runtime.mutableStateListOf(current) }
     if (current !in composed) composed.add(current)
     // the tabs not yet shown are made hidden, one a frame, once the first is up
+    // 3.0.56: and once what the first one's own cards open to is made, a hand on the screen first (one made as a card was
+    // opened held the card)
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(700)
-        for (t in ahead) {
-            if (t !in composed) {
-                composed.add(t)
-                androidx.compose.runtime.withFrameNanos { }
-                kotlinx.coroutines.delay(80)
-            }
+        for (t in ahead) if (t !in composed) Quiet.inTurn {
+            if (t !in composed) composed.add(t)
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(80)
         }
     }
+    WritingEnds(current)
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
     val motion = remember { TabMotion(current) }
     LaunchedEffect(current) {
@@ -447,6 +486,7 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
         for (t in composed.toList()) {
             androidx.compose.runtime.key(t) {
                 val shown = t == motion.to
+                val early = rememberEarly()
                 // 3.0.33: the same chain of modifiers shown or hidden — only a flag in it changes. A chain that
                 // changed (semantics and touches added or taken off) drew the whole tab anew in the frame of
                 // the change: the most of that frame's work, the editor's long list above all.
@@ -454,10 +494,10 @@ fun KeepTabs(current: Tab, keep: (Tab) -> Boolean, ahead: List<Tab> = emptyList(
                     Modifier
                         .fillMaxSize()
                         .zIndex(if (shown) 2f else if (t == motion.from) 1f else 0f)
-                        .graphicsLayer { motion.place(this, t) }
-                        .then(HiddenTabElement(!shown))
+                        .graphicsLayer { motion.place(this, t, early) }
+                        .then(HiddenElement(!shown))
                 ) {
-                    CompositionLocalProvider(LocalTabShown provides shown) { content(t) }
+                    CompositionLocalProvider(LocalTabShown provides shown, LocalEarly provides early) { content(t) }
                 }
             }
         }
@@ -498,8 +538,9 @@ private class TabMotion(first: Tab) {
     private fun enterOffset(p: Float) = way * 0.2f * (1f - Emphasized.transform(p))
     private fun enterAlpha(p: Float) = androidx.compose.animation.core.FastOutSlowInEasing.transform(((p - 0.08f) / 0.55f).coerceIn(0f, 1f))
 
-    fun place(scope: androidx.compose.ui.graphics.GraphicsLayerScope, t: Tab) = with(scope) {
+    fun place(scope: androidx.compose.ui.graphics.GraphicsLayerScope, t: Tab, early: Early) = with(scope) {
         val p = progress.value
+        onePicture(from != null && (t == to || t == from) || early.now)
         when (t) {
             to -> {
                 alpha = if (from == null) 1f else enterAlpha(p)
@@ -511,8 +552,9 @@ private class TabMotion(first: Tab) {
                 translationX = (leaveAt + (-way * 0.2f - leaveAt) * e) * size.width
             }
             else -> {
-                alpha = 0f
-                translationX = 0f
+                alpha = early.light
+                // (between two points of the screen, as it is on its way: another program than for one that stands on them)
+                translationX = if (early.now) 0.4f else 0f
             }
         }
     }
@@ -535,6 +577,9 @@ class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val 
     private var target = 0f
     /** The page's run in one direction: negative pushed on, positive pulled back. */
     private var run = 0f
+    private var other = false
+    /** 3.0.56: the movement being told of is that of a list in a panel of its own, which ends over the bar: the bar stays. */
+    fun aside() { other = true }
 
     val connection = object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPostScroll(
@@ -542,6 +587,7 @@ class BarFold(private val scope: kotlinx.coroutines.CoroutineScope, private val 
             available: androidx.compose.ui.geometry.Offset,
             source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
         ): androidx.compose.ui.geometry.Offset {
+            if (other) { other = false; return androidx.compose.ui.geometry.Offset.Zero }
             val dy = consumed.y
             if (dy != 0f) {
                 run = if ((dy < 0f) == (run < 0f)) run + dy else dy
@@ -596,9 +642,9 @@ fun FoldsBar(state: androidx.compose.foundation.gestures.ScrollableState) {
  * smoothly to 0 px with no single-frame snap when the button unmounts.
  */
 @Composable
-fun FoldingBar(fold: () -> Float, openTabs: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val openTabsPx = with(LocalDensity.current) { openTabs.roundToPx() }
+fun FoldingBar(fold: () -> Float, openTabs: () -> androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content, modifier) { measurables, c ->
+        val openTabsPx = openTabs().roundToPx()
         val loose = c.copy(minWidth = 0, minHeight = 0)
         val placeables = measurables.map { it.measure(loose) }
         val tabs = placeables[0]
@@ -634,19 +680,19 @@ internal object PerfProbe {
  * own root is always hit first; it gives way all the same). Shown or hidden is a flag in one node: no
  * modifier comes or goes, nothing is laid out or drawn anew for it.
  */
-private class HiddenTabElement(val hidden: Boolean) : androidx.compose.ui.node.ModifierNodeElement<HiddenTabNode>() {
-    override fun create() = HiddenTabNode(hidden)
-    override fun update(node: HiddenTabNode) {
+internal class HiddenElement(val hidden: Boolean) : androidx.compose.ui.node.ModifierNodeElement<HiddenNode>() {
+    override fun create() = HiddenNode(hidden)
+    override fun update(node: HiddenNode) {
         if (node.hidden != hidden) {
             node.hidden = hidden
             node.invalidateSemantics()
         }
     }
-    override fun equals(other: Any?) = other is HiddenTabElement && other.hidden == hidden
+    override fun equals(other: Any?) = other is HiddenElement && other.hidden == hidden
     override fun hashCode() = hidden.hashCode()
 }
 
-private class HiddenTabNode(var hidden: Boolean) : Modifier.Node(),
+internal class HiddenNode(var hidden: Boolean) : Modifier.Node(),
     androidx.compose.ui.node.PointerInputModifierNode, androidx.compose.ui.node.SemanticsModifierNode {
     override val shouldClearDescendantSemantics: Boolean get() = hidden
     override fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.applySemantics() {}
