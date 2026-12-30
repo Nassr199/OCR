@@ -240,23 +240,30 @@ class Matroska private constructor(private val src: Bytes, private val e: Ebml) 
     fun indexed(track: Track): Boolean {
         val l = (places ?: runCatching { index() }.getOrDefault(emptyMap()).also { places = it })[track.number] ?: return false
         val count = counts[track.number]
-        return if (count != null) l.size.toLong() == count else (muxer.startsWith("Lavf") || writer.startsWith("mkvmerge")) && sure.getOrPut(track.number) { runCatching { agrees(track, l) }.getOrDefault(false) }
+        return if (count != null) l.size.toLong() == count else (muxer.startsWith("Lavf") || writer.startsWith("mkvmerge")) && track.number in (sure ?: runCatching { agreed() }.getOrDefault(emptySet()).also { sure = it })
     }
-    private val sure = HashMap<Int, Boolean>()
+    private var sure: Set<Int>? = null
 
     /** The clusters the index knows of. */
     private var clusters: Set<Long> = emptySet()
 
-    /** Some clusters of the film, looked through: those the index has lines of this track in, as many as it says; and some it has none in. */
-    private fun agrees(track: Track, l: List<LongArray>): Boolean {
-        val by = l.groupingBy { it[0] }.eachCount()
-        fun some(all: List<Long>): List<Long> = if (all.size <= 5) all else (0..4).map { all[it * (all.size - 1) / 4] }
+    /**
+     * Of the tracks the file has no count of, those that have in some clusters of the film, from its beginning to its end, as many lines as
+     * the index says of each. One look for all of them, however many languages there are.
+     */
+    private fun agreed(): Set<Int> {
+        val by = places!!.filterKeys { it !in counts }.mapValues { (_, l) -> l.groupingBy { it[0] }.eachCount() }
+        fun some(all: List<Long>, n: Int): List<Long> = if (all.size <= n) all else (0 until n).map { all[it * (all.size - 1) / (n - 1)] }
+        val looked = some(clusters.sorted(), 10).toHashSet()
+        for (b in by.values) if (looked.count { it in b } < 3) looked += some(b.keys.sorted(), 3)
+        val out = by.keys.toHashSet()
         e.stretch(32_768)
-        return (some(by.keys.sorted()) + some((clusters - by.keys).sorted())).all { at ->
-            var had = 0
-            through({ true }, setOf(track.number), begin + at, begin + at + 1) { _, _ -> had++ }
-            had == (by[at] ?: 0)
+        for (at in looked.sorted()) {
+            val had = HashMap<Int, Int>()
+            through({ true }, by.keys, begin + at, begin + at + 1) { n, _ -> had.merge(n, 1, Int::plus) }
+            out.removeAll { (had[it] ?: 0) != (by.getValue(it)[at] ?: 0) }
         }
+        return out
     }
 
     private fun index(): Map<Int, List<LongArray>> {

@@ -95,6 +95,18 @@ class MatroskaTest {
         assertEquals("الكلام رقم 0 من الفيلم", open(film(one, many())).samples()[2])
     }
 
+    @Test fun `of many languages each is trusted by itself, at one look for all`() {
+        // thirty of them, in a film whose program tells no counts; one of them lacks some of its lines in the index
+        val all = 2..31
+        val film = film(listOf(MkvFilm.film) + all.map { MkvFilm.track(it, "S_TEXT/UTF8") }, List(60) { c -> MkvFilm.cluster(c * 5_000L, *(listOf(MkvFilm.picture(0)) + all.map { MkvFilm.line(it, 100 + it, 900, "اللغة $it الكلام ${c + 1}") } + MkvFilm.picture(2_000)).toTypedArray()) }, index = true, writer = "mkvmerge v60", without = 9)
+        val held = Held(film); val m = Matroska.open(held)!!; val head = held.all
+        for (t in m.tracks) assertEquals("${t.number}", t.number != 9, m.indexed(t))
+        assertTrue("${held.all - head} of ${held.size}", held.all - head < held.size / 3); val once = held.all
+        for (t in m.tracks) m.indexed(t)
+        assertEquals("nothing is read again", once, held.all)
+        for (t in listOf(m.tracks[0], m.tracks[7], m.tracks[29])) assertEquals(60, m.lines(t)!!.size)
+    }
+
     @Test fun `given up on the way`() {
         val m = open(film(one, many())); var n = 0
         assertNull(m.lines(m.tracks[0]) { ++n < 20 }); assertEquals(20, n)

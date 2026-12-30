@@ -19,8 +19,8 @@ internal object MkvFilm {
     fun line(track: Int, at: Int, long: Int?, t: String) = line(track, at, long, t.toByteArray())
     fun cluster(at: Long, vararg blocks: ByteArray) = part(0x1F43B675, num(0xE7, at), *blocks)
 
-    /** The film: [clusters] after its head; with [index] and [counts], the places of the subtitles' lines and how many there are, as mkvmerge has them. */
-    fun film(tracks: List<ByteArray>, clusters: List<ByteArray>, index: Boolean = false, counts: Map<Int, Int> = emptyMap(), files: ByteArray = ByteArray(0), writer: String = "a test", broken: Int = 0, open: Boolean = false): ByteArray {
+    /** The film: [clusters] after its head; with [index] and [counts], the places of the subtitles' lines and how many there are, as mkvmerge has them ([without]: a track the index lacks some lines of). */
+    fun film(tracks: List<ByteArray>, clusters: List<ByteArray>, index: Boolean = false, counts: Map<Int, Int> = emptyMap(), files: ByteArray = ByteArray(0), writer: String = "a test", broken: Int = 0, open: Boolean = false, without: Int = 0): ByteArray {
         val info = part(0x1549A966, num(0x2AD7B1, 1_000_000), text(0x4D80, "libmatroska"), text(0x5741, writer))
         val list = part(0x1654AE6B, *tracks.toTypedArray())
         val tags = if (counts.isEmpty()) ByteArray(0) else part(0x1254C367, *counts.map { (t, n) ->
@@ -34,7 +34,7 @@ internal object MkvFilm {
             var k = 12 + 1 + 8 + 8; val stamp = (0 until 8).fold(0L) { v, x -> v shl 8 or (c[12 + 9 + x].toLong() and 0xFF) }
             while (k < c.size) {
                 val n = (1 until 8).fold(0L) { v, x -> v shl 8 or (c[k + 1 + x].toLong() and 0xFF) }.toInt()
-                if (c[k] == 0xA0.toByte()) { val b = k + 9 + 9; val t = c[b].toInt() and 0x7F; val rel = (c[b + 1].toInt() shl 8 or (c[b + 2].toInt() and 0xFF)); cues.add(part(0xBB, num(0xB3, stamp + rel), part(0xB7, num(0xF7, t.toLong()), num(0xF1, at), num(0xF0, (k - 12 + if (cues.size == broken - 1) 7 else 0).toLong())))) }
+                if (c[k] == 0xA0.toByte()) { val b = k + 9 + 9; val t = c[b].toInt() and 0x7F; val rel = (c[b + 1].toInt() shl 8 or (c[b + 2].toInt() and 0xFF)); if (t != without || clusters.indexOf(c) % 4 != 3) cues.add(part(0xBB, num(0xB3, stamp + rel), part(0xB7, num(0xF7, t.toLong()), num(0xF1, at), num(0xF0, (k - 12 + if (cues.size == broken - 1) 7 else 0).toLong())))) }
                 k += 9 + n
             }
             at += c.size
