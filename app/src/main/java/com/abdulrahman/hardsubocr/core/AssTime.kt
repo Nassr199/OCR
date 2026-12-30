@@ -1,6 +1,7 @@
 package com.abdulrahman.hardsubocr.core
 
 import kotlin.math.ceil
+import kotlin.math.roundToLong
 
 /**
  * 3.0.62: the times of an Advanced Sub Station Alpha script. The format has hundredths of a second, two figures and no more
@@ -10,7 +11,8 @@ import kotlin.math.ceil
  *
  * What a line is seen on are frames: from the first that is not before its beginning to the last before its end. A time that lies on a
  * frame, or just after one, may have its nearest hundredth beyond it, and the line would come or go a frame late, or early. Where the
- * film is there and its frames are known ([Frames]), the hundredth on the other side is taken then.
+ * film is there and its frames are known ([Frames]), or the lines' own times tell them ([Frames.of]), the hundredth on the other side is
+ * taken then.
  */
 object AssTime {
     /** The nearest hundredth, in ms. */
@@ -37,6 +39,25 @@ object AssTime {
         fun keeps(ms: Long, to: Long): Boolean {
             val f = at + ceil((ms - 1.0 - at) / step - 1e-9) * step
             return to <= f + 1e-3 && to - 0.5 > f - step
+        }
+
+        companion object {
+            private val RATES = doubleArrayOf(24_000 / 1001.0, 24.0, 25.0, 30_000 / 1001.0, 30.0, 50.0, 60_000 / 1001.0, 60.0)
+
+            /**
+             * The frames the [times] of a subtitle were taken from, with no film there to ask: every one of them lies on a frame of one of
+             * the usual rates, in whole thousandths, as some programs write them. Null for all others: those that lie half way between two
+             * frames, as Aegisub and the app's own extraction have them (they would be every other frame of twice the rate), need nothing
+             * but the nearest hundredth; and so do those that were set by ear.
+             */
+            fun of(times: List<Long>): Frames? {
+                if (times.size < 12) return null
+                for (r in RATES) {
+                    val step = 1000 / r; var half = true
+                    if (times.all { t -> val n = (t / step).roundToLong(); if (n % 2 == 0L) half = false; t - n * step in -1.0..0.501 } && !half) return Frames(0.0, step)
+                }
+                return null
+            }
         }
     }
 }

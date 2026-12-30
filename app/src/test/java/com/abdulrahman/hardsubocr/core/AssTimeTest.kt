@@ -61,6 +61,18 @@ class AssTimeTest {
         assertTrue("$kept", kept > 50_000); assertTrue("(the nearest alone moves some: $moved)", moved > 1_000)
     }
 
+    /** With no film there, a subtitle whose times all lie on frames tells which ones; one of any other times tells none. */
+    @Test fun the_frames_a_subtitle_tells() {
+        val dice = java.util.Random(7)
+        for (r in rates) {
+            val step = 1000 / r; val at = List(60) { 30L + dice.nextInt(90_000) }
+            for (whole in listOf<(Double) -> Long>({ it.toLong() }, { it.roundToLong() })) assertEquals("$r", step, AssTime.Frames.of(at.map { whole(at(it.toInt(), step)) })!!.step, 1e-9)
+            // half way between two, as Aegisub and the extraction write them
+            assertEquals("$r", null, AssTime.Frames.of(at.map { ((it - 0.5) * step).roundToLong() }))
+        }
+        assertEquals(null, AssTime.Frames.of(List(60) { dice.nextInt(5_000_000).toLong() })); assertEquals(null, AssTime.Frames.of(List(5) { it * 1_000L }))
+    }
+
     /** Lines that follow one another still do, and none overlaps another. */
     @Test fun the_order_of_times_stays() {
         for (f in listOf(null, AssTime.Frames(12.4, 1001 / 24.0), AssTime.Frames(0.0, 1000 / 60.0))) { var was = 0L; for (t in 0L..80_000L) { val c = AssTime.fit(t, f); assertTrue("$t", c >= was); was = c } }

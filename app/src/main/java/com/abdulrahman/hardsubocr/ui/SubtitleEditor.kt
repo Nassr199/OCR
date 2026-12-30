@@ -135,16 +135,23 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     /** When the film's frames are shown, where they come evenly: a line stays on its own as its times become hundredths ([AssTime.fit]). */
     private var frames: AssTime.Frames? = null
+    /** Those the lines' own times tell, as long as no film does. */
+    private var told: AssTime.Frames? = null
     private fun Cue.fit(): Cue {
         if (format != SubFormat.ASSA) return this
-        val a = AssTime.fit(e.startMs, frames)
+        val by = frames ?: told
+        val a = AssTime.fit(e.startMs, by)
         // (however short, it is there)
-        val b = AssTime.fit(e.endMs, frames).let { if (it <= a && e.endMs > e.startMs) a + 10 else it }
+        val b = AssTime.fit(e.endMs, by).let { if (it <= a && e.endMs > e.startMs) a + 10 else it }
         if (a == e.startMs && b == e.endMs) return this
         val was = precise
         return copy(e = e.copy(startMs = a, endMs = b), exact = Exact(was.startMs, was.endMs, a, b))
     }
-    private fun fitAll() { if (format == SubFormat.ASSA) for (k in cues.indices) cues[k].let { c -> val f = c.fit(); if (f !== c) cues[k] = f } }
+    private fun fitAll() {
+        if (format != SubFormat.ASSA) return
+        told = if (frames == null) AssTime.Frames.of(cues.flatMap { val e = it.precise; listOf(e.startMs, e.endMs) }) else null
+        for (k in cues.indices) cues[k].let { c -> val f = c.fit(); if (f !== c) cues[k] = f }
+    }
     /** The film's frames are known by now. A script that is in its file already stays as it is there. */
     fun framesAre(f: AssTime.Frames) {
         frames = f

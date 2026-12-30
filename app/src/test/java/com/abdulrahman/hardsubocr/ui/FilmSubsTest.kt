@@ -99,7 +99,7 @@ class FilmSubsTest {
         val more = put("آخر.mkv", film(listOf(picture, ass, srt), said)); ed.openFile(more) { told.add(it) }
         until { subs.choosing }; assertEquals(one, ed.video); assertEquals(2, subs.all.size)
         subs.leave(); until { subs.film == one }; assertFalse(subs.choosing); assertEquals(one, ed.video)
-        ed.openFile(more) { told.add(it) }; until { subs.choosing }; subs.want(subs.all[0]); until { ed.video == more && ed.filmTrack != null }; assertEquals(3, ed.cues.size); assertFalse(subs.choosing)
+        ed.openFile(more) { told.add(it) }; until { subs.choosing }; subs.want(subs.all[0]); until { ed.video == more && ed.filmTrack != null && told.size == 2 }; assertEquals(3, ed.cues.size); assertFalse(subs.choosing)
         // none that can be opened: it is said, and all stays
         told.clear(); ed.openFile(put("صور.mkv", film(listOf(picture, track(2, "S_HDMV/PGS")), said))) { told.add(it) }
         until { told.isNotEmpty() }; assertTrue(told[0], "صور" in told[0]); until { subs.film == more }; assertEquals(3, ed.cues.size)
