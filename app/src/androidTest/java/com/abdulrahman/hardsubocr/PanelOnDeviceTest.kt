@@ -264,6 +264,33 @@ class PanelOnDeviceTest {
         }
     }
 
+    /** 3.0.62: the list of the fonts back into the row it came out of: as it was opened, after another font was chosen, and with the keyboard over it. */
+    @Test fun the_fonts_list_shuts() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+        Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
+        fun still(t: String): Boolean { var last: Rect? = null; var since = 0L; return wait(25_000) { val n = place(t); val at = SystemClock.uptimeMillis(); if (n == null || n != last) { last = n; since = at }; n != null && at - since > 1_100 }.also { if (!it) say("not standing still: $t") } }
+        val thread = HandlerThread("frames").apply { start() }
+        auto.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            editor(); watch(thread)
+            main { Appearance.mode = ThemeMode.LIGHT; vm.editor.convertTo(com.abdulrahman.hardsubocr.core.SubFormat.ASSA); vm.editor.selected = null }; vm.fonts.ready(); Thread.sleep(2_500)
+            tap("الأدوات"); still("الأنماط"); tap("الأنماط"); val own = "\u2068${vm.editor.styles.first().name}\u2069"; still(own); Thread.sleep(1_500); tap(own); still("الخط: ")
+            Thread.sleep(2_000); val row = place("الخط: ")
+            measured("the fonts' list opens and shuts", 8, 500) { k -> if (k % 2 == 0) { tap("الخط: "); still("البحث في الخطوط") } else { tap("رجوع"); wait(20_000) { place("البحث في الخطوط") == null }; still("الخط: ") } }
+            strip("fonts_open", 20, 0.30f, 10) { tap("الخط: ") }; still("البحث في الخطوط"); shot("fonts")
+            strip("fonts_shut", 20, 0.30f, 10) { tap("رجوع") }; still("الخط: ")
+            // another font first
+            tap("الخط: "); still("البحث في الخطوط"); val other = vm.fonts.phone.first { f -> f.arabic && !f.name.equals(vm.editor.styles.first().font, true) }.name
+            if (!tap("\u2068$other\u2069")) say("not seen: $other"); Thread.sleep(2_500)
+            strip("fonts_shut_chosen", 20, 0.30f, 10) { tap("رجوع") }; still("الخط: "); say("chosen: ${node({ says(it, "الخط: ") }) { n -> n.config.getOrNull(SemanticsProperties.ContentDescription)?.first() }}, the row where it was: ${place("الخط: ") == row}")
+            // while it is written in
+            tap("الخط: "); still("البحث في الخطوط"); tap("البحث في الخطوط"); Thread.sleep(4_000); shot("fonts_typing")
+            strip("fonts_shut_typing", 24, 0.30f, 12) { tap("رجوع") }; still("الخط: "); Thread.sleep(1_500); shot("fonts_after")
+            main { Appearance.mode = ThemeMode.SYSTEM }; say("✓ the fonts' list")
+        }
+        thread.quitSafely()
+    }
+
     @Test fun first_frame_to_last() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
