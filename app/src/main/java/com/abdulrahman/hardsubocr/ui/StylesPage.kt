@@ -71,6 +71,7 @@ import com.abdulrahman.hardsubocr.core.AssHead
 import com.abdulrahman.hardsubocr.core.AssStyle
 import com.abdulrahman.hardsubocr.core.AssStylesFile
 import com.abdulrahman.hardsubocr.core.SeEncoding
+import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.TagLine
 import com.abdulrahman.hardsubocr.core.scaled
 import com.abdulrahman.hardsubocr.data.Saf
@@ -96,7 +97,10 @@ private sealed class Asked {
     class Delete(val style: AssStyle, val kept: Boolean, val lines: Int) : Asked()
     /** One of its name is there already, where it is copied to: the storage ([kept]) or the file. */
     class Same(val style: AssStyle, val kept: Boolean) : Asked()
-    class From(val name: String, val styles: List<AssStyle>) : Asked()
+    /** Styles of the file or the storage [name], to be taken into the storage ([kept]) or the file. */
+    class From(val name: String, val file: AssStylesFile, val kept: Boolean) : Asked()
+    /** The storage as a file. */
+    object Out : Asked()
     object Storage : Asked()
     object NoStorage : Asked()
 }
@@ -107,7 +111,7 @@ private class PageMenu {
     val anchor = PopupAnchor()
     var of by mutableStateOf<Which?>(null)
     var open by mutableStateOf(false)
-    fun show(at: Rect?, what: Which?) { of = what; anchor.at = at; anchor.face = DotsFace; open = true }
+    fun show(at: Rect?, what: Which?, face: PopupFace = DotsFace) { of = what; anchor.at = at; anchor.face = face; open = true }
 }
 
 /** A real line of the file in the style [name], to show it by: the nearest to where the film is; its words alone. None is in it: another of the file's. */
@@ -131,7 +135,8 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
     var asked by remember { mutableStateOf<Asked?>(null) }
     val menu = remember { PageMenu() }
     val more = remember { PageMenu() }
-    val storages = remember { PageMenu() }
+    // (3.0.62: out of its row and back into it, as the fonts' list)
+    val storages = remember { PageMenu().apply { anchor.row = ROW_CORNER } }
     val high = head.playRes.second
     val two = !chrome.short && (chrome.twoPane || chrome.wide)
 
@@ -171,6 +176,7 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
         if (at >= 0 && n != at) put(kept, l.toMutableList().also { it.add(n, it.removeAt(at)) })
     }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val kept = tab == 1
         if (uri != null) scope.launch {
             val got = withContext(Dispatchers.IO) {
                 runCatching {
@@ -179,9 +185,28 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
                 }.getOrNull()
             }
             if (got == null || got.second.styles.isEmpty()) vm.message = "لا أنماط في الملف المحدد"
-            else { val k = high.toDouble() / (got.second.high ?: StyleShelf.HIGH); asked = Asked.From(got.first, got.second.styles.map { it.scaled(k, k) }) }
+            else asked = Asked.From(got.first, got.second, kept)
         }
     }
+    // the storage given out as a file, of styles for a film so many points high
+    var measure by remember { mutableStateOf(0) }
+    fun given(uri: Uri?, asScript: Boolean) {
+        val now = shelf.styles; val name = shelf.name; val to = measure
+        if (uri == null || now.isEmpty() || to <= 0) return
+        scope.launch {
+            val done = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = now.map { StyleShelf.taken(it, to) }
+                    // (as wide as the open script's picture is, for its height)
+                    val text = if (asScript) AssStylesFile.script(outside(name), out, Math.round(head.playRes.first * to / high.toDouble()).toInt(), to) else AssStylesFile.sty(out, to)
+                    if (Saf.overwrite(context, uri, ("\uFEFF" + text).toByteArray())) Saf.displayName(context, uri) else null
+                }.getOrNull()
+            }
+            vm.message = if (done == null) "تعذر حفظ الملف" else "صُدّر المخزن إلى الملف ${Words.file(done)}"
+        }
+    }
+    val saveSty = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { given(it, false) }
+    val saveAss = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.ASSA.mime)) { given(it, true) }
 
     val list: @Composable (Modifier) -> Unit = { mod ->
         Headed(mod, head = {
@@ -206,12 +231,13 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
                 // which of the storages
                 AnimatedVisibility(tab == 1, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
                     val at = remember { arrayOfNulls<Rect>(1) }
+                    val sign = androidx.compose.ui.graphics.vector.rememberVectorPainter(AppIcons.Storage)
                     Row(
-                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }.height(42.dp)
-                            .tapped("المخزن: ${storage(shelf.name)}", 15.dp, restLight = 0.055f) { storages.show(at[0], null) }.padding(horizontal = 12.dp),
+                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 8.dp).onGloballyPositioned { if (it.isAttached) { at[0] = it.boundsInRoot(); if (storages.anchor.motion.up) storages.anchor.at = at[0] } }.height(42.dp)
+                            .tapped("المخزن: ${storage(shelf.name)}", ROW_CORNER, restLight = 0.055f) { storages.show(at[0], null, IconFace(sign, 19.dp, starts = 21.5.dp)) }.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(AppIcons.Storage, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
+                        Icon(sign, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(10.dp))
                         Text(Words.apart(storage(shelf.name)), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Icon(Icons.Filled.KeyboardArrowDown, null, Modifier.size(19.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,7 +253,7 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
                 ) {
                     val kept = tab == 1
                     val those = all(kept)
-                    if (those.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) { CenterNote("هذا المخزن فارغ. انسخ إليه نمطًا من الملف لتستخدمه في ملفات أخرى.") }
+                    if (those.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) { CenterNote("هذا المخزن فارغ. انسخ إليه أنماطًا من الملف، أو استوردها من ملف آخر.") }
                     itemsIndexed(those, key = { k, s -> "$kept $k ${s.name}" }) { _, s ->
                         StyleCard(vm, s, lines = if (kept) null else ed.styleUses[s.name] ?: 0, on = two && shown == Which(s.name, kept), onMenu = { menu.show(it, Which(s.name, kept)) }, onTake = if (kept) ({ takes(s, toKept = false) }) else null) { editing = Which(s.name, kept) }
                     }
@@ -256,7 +282,7 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
     // ------------------------------------------------------------------ the menus
 
     @Composable fun Menu(m: PageMenu, title: String, wide: androidx.compose.ui.unit.Dp = 270.dp, content: @Composable () -> Unit) {
-        GlassPopup(m.open, m.anchor, onDismiss = { m.open = false }, look = remember { PopupLook(title = title) { room -> wide.coerceAtMost(room.width) } }) {
+        GlassPopup(m.open, m.anchor, onDismiss = { m.open = false }, look = remember(wide) { PopupLook(title = title) { room -> wide.coerceAtMost(room.width) } }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(8.dp)) { content() }
         }
         BackHandler(enabled = m.open) { m.open = false }
@@ -271,7 +297,7 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
             PanelRow(row(menu, AppIcons.EditNote, "إعادة تسمية") { asked = Asked.Name(s, w.kept) }, row = 0) { menu.open = false; asked = Asked.Name(s, w.kept) }
             for ((k, t) in listOf(
                 row(menu, AppIcons.Copy, "إنشاء نسخة") { copy(s, w.kept) },
-                if (w.kept) row(menu, AppIcons.FileOpen, "نسخ إلى الملف") { takes(s, toKept = false) } else row(menu, AppIcons.Storage, "نسخ إلى المخزن") { takes(s, toKept = true) }
+                if (w.kept) row(menu, AppIcons.Subtitles, "نسخ إلى الملف") { takes(s, toKept = false) } else row(menu, AppIcons.Storage, "نسخ إلى المخزن") { takes(s, toKept = true) }
             ).withIndex()) PanelRow(t, row = k + 1) { t.action() }
             if (!w.kept) row(menu, AppIcons.SelectLines, "تحديد أسطره", lines > 0, Words.num(lines)) { ed.markOnly(ed.cues.indices.filter { ed.styleName(ed.cues[it].e) == s.name }); onLines() }.let { t -> PanelRow(t) { t.action() } }
             PanelLine()
@@ -288,7 +314,9 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
     Menu(more, "الأنماط", 300.dp) {
         val kept = tab == 1
         val rows = if (kept) listOf(
-            row(more, AppIcons.FileOpen, "نسخ الكل إلى الملف", shelf.styles.isNotEmpty()) { asked = Asked.From(storage(shelf.name), all(true)) },
+            row(more, AppIcons.FileOpen, "استيراد من ملف") { openFile.launch(SUBTITLE_TYPES) },
+            row(more, AppIcons.SaveTo, "تصدير المخزن", shelf.styles.isNotEmpty()) { asked = Asked.Out },
+            row(more, AppIcons.Subtitles, "نسخ الكل إلى الملف", shelf.styles.isNotEmpty()) { asked = Asked.From(storage(shelf.name), AssStylesFile(all(true), high), kept = false) },
             row(more, AppIcons.Sort, "فرز أبجدي", shelf.styles.size > 1) { put(true, all(true).sortedBy { it.name.lowercase() }) }
         ) else listOf(
             row(more, AppIcons.FileOpen, "استيراد من ملف") { openFile.launch(SUBTITLE_TYPES) },
@@ -302,7 +330,8 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
         )
         rows.forEachIndexed { k, t -> PanelRow(t, row = k) { t.action() } }
     }
-    Menu(storages, "المخازن", 300.dp) {
+    // (as wide as the row it comes out of)
+    Menu(storages, "المخازن", with(androidx.compose.ui.platform.LocalDensity.current) { storages.anchor.at?.width?.toDp() } ?: 300.dp) {
         for (n in shelf.names) PanelChoice(storage(n), null, n == shelf.name) { storages.open = false; editing = null; shelf.open(n) }
         Spacer(Modifier.height(4.dp))
         PanelRow(EditorTool(AppIcons.Plus, "مخزن جديد", primary = true)) { storages.open = false; asked = Asked.Storage }
@@ -348,16 +377,23 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
                 LiquidDialogAction("إضافة باسم آخر", DialogActionStyle.Quiet) { asked = null; take(a.style, a.kept, instead = false) }, quit
             )
         )
-        is Asked.From -> StylesFrom(vm, a.name, a.styles, onClose = { asked = null }) { picked, instead ->
+        is Asked.From -> StylesFrom(vm, a, high, all(a.kept), onClose = { asked = null }) { picked, instead, into ->
             asked = null
-            var l = ed.styles
-            for (s in picked) {
-                val at = l.indexOfLast { it.name == s.name }
-                l = if (at >= 0 && instead) l.toMutableList().also { it[at] = s } else l + s.copy(name = AssHead.free(s.name) { n -> l.any { it.name == n } })
+            if (a.kept) {
+                editing = null
+                val n = shelf.takeIn(picked, high, instead, into)
+                vm.message = if (n == 0) "الأنماط المحددة موجودة في المخزن كما هي" else "أُضيف إلى المخزن ${Words.apart(storage(shelf.name))}: ${stylesOf(n)}"
+            } else {
+                val l = AssStylesFile.joined(ed.styles, picked, instead)
+                val n = l.withIndex().count { (k, s) -> ed.styles.getOrNull(k) != s }
+                ed.restyle(l)
+                tab = 0
+                vm.message = if (n == 0) "الأنماط المحددة موجودة في الملف كما هي" else "أُضيف إلى الملف ${stylesOf(n)} (يمكن التراجع)"
             }
-            ed.restyle(l)
-            tab = 0
-            vm.message = "أُضيف إلى الملف ${Words.count(picked.size, "نمط واحد", "نمطان", "أنماط", "نمطًا", "نمط")} (يمكن التراجع)"
+        }
+        Asked.Out -> StylesOut(storage(shelf.name), shelf.styles, high, onClose = { asked = null }) { asScript, to ->
+            asked = null; measure = to
+            if (asScript) saveAss.launch(outside(shelf.name) + ".ass") else saveSty.launch(outside(shelf.name) + ".sty")
         }
         Asked.Storage -> {
             var text by remember { mutableStateOf("") }
@@ -375,8 +411,10 @@ internal fun StylesPage(vm: MainViewModel, still: Bitmap?, onLines: () -> Unit, 
     }
 }
 
-/** What a storage is called on the page. */
+/** What a storage is called on the page, and as a file. */
 private fun storage(n: String) = if (n == StyleShelf.FIRST) "الافتراضي" else n
+private fun outside(n: String) = if (n == StyleShelf.FIRST) StyleShelf.FIRST_FILE else n
+private fun stylesOf(n: Int) = Words.count(n, "نمط واحد", "نمطان", "أنماط", "نمطًا", "نمط")
 
 @Composable
 private fun NameField(text: String, wrong: String?, onText: (String) -> Unit) {
@@ -401,46 +439,119 @@ private fun StyleCard(vm: MainViewModel, s: AssStyle, lines: Int?, on: Boolean, 
                 Text(Words.apart(s.name), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Hint("${Words.apart(s.font)} • ${AssWords.number(s.size)}" + if (lines == null) "" else " • " + if (lines == 0) "غير مستخدم" else Words.lines(lines), maxLines = 1)
             }
-            if (onTake != null) IconButton(onClick = onTake) { Icon(AppIcons.FileOpen, "نسخ إلى الملف", tint = scheme.primary) }
+            if (onTake != null) IconButton(onClick = onTake) { Icon(AppIcons.Subtitles, "نسخ إلى الملف", tint = scheme.primary) }
             IconButton(onClick = { onMenu(at[0]) }, modifier = Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) { Icon(Icons.Filled.MoreVert, "خيارات النمط ${s.name}", tint = scheme.onSurfaceVariant) }
         }
     }
 }
 
-/** The styles of another file: which of them to take, and whether they take the place of those of the same names. */
+/**
+ * The styles of another file: which of them to take, where to, and whether they take the place of those of the same names. A storage of
+ * Aegisub's (.sty) comes as a storage of its own unless the open one is said; and as it does not say what picture it was measured on,
+ * that is asked for with it.
+ */
 @Composable
-private fun StylesFrom(vm: MainViewModel, name: String, styles: List<AssStyle>, onClose: () -> Unit, onTake: (List<AssStyle>, Boolean) -> Unit) {
-    val ed = vm.editor
+private fun StylesFrom(vm: MainViewModel, from: Asked.From, high: Int, now: List<AssStyle>, onClose: () -> Unit, onTake: (List<AssStyle>, instead: Boolean, into: String?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    val picked = remember(styles) { mutableStateListOf<String>().also { l -> l.addAll(styles.map { it.name }) } }
-    var instead by remember { mutableStateOf(false) }
-    val same = styles.count { s -> s.name in picked && ed.styles.any { it.name == s.name } }
-    LiquidDialog(
-        onDismissRequest = onClose, title = swashTitle("استيراد الأنماط"), description = Words.file(name),
-        actions = listOf(
-            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { onClose() },
-            LiquidDialogAction("استيراد", DialogActionStyle.Solid, enabled = picked.isNotEmpty()) { onTake(styles.filter { it.name in picked }, instead) }
-        )
-    ) {
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp)) {
-            itemsIndexed(styles, key = { k, s -> "$k ${s.name}" }) { _, s ->
-                val on = s.name in picked
-                Row(
-                    Modifier.fillMaxWidth().height(54.dp).tapped(null, 16.dp) { if (on) picked.remove(s.name) else picked.add(s.name) }.padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LiquidCheckbox(on, { if (it) picked.add(s.name) else picked.remove(s.name) })
-                    Spacer(Modifier.width(10.dp))
-                    StyleSample(s, vm, 56.dp, 38.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(Words.apart(s.name), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (ed.styles.any { it.name == s.name }) Text("موجود في الملف", fontSize = 12.sp, color = scheme.onSurfaceVariant)
-                    }
+    val all = from.file.styles
+    var made by remember(from) { mutableStateOf(from.file.high ?: AssStylesFile.madeFor(all, high)) }
+    val heights = remember(from) { heights(high, made) }
+    val styles = remember(from, made, high) { val k = high.toDouble() / made; if (made == high) all else all.map { it.scaled(k, k) } }
+    val picked = remember(from) { mutableStateListOf<String>().also { l -> l.addAll(all.map { it.name }) } }
+    var instead by remember(from) { mutableStateOf(false) }
+    val own = remember(from) { vm.styleShelf.free(from.name.substringBeforeLast('.')) }
+    var fresh by remember(from) { mutableStateOf(from.kept && from.name.endsWith(".sty", true)) }
+    val names = remember(now, fresh) { if (fresh) emptySet() else now.mapTo(HashSet()) { it.name } }
+    fun pick(n: String, on: Boolean) { if (!on) picked.remove(n) else if (n !in picked) picked.add(n) }
+    // (of all of them, picked or not: the row does not come and go as they are)
+    val same = all.any { it.name in names }
+    val options: @Composable () -> Unit = {
+        if (from.kept) Column {
+            Segmented(listOf(false to "المخزن الحالي", true to "مخزن جديد"), fresh) { fresh = it }
+            Hint("المخزن: ${Words.apart(if (fresh) own else storage(vm.styleShelf.name))}", Modifier.padding(start = 6.dp, top = 5.dp), maxLines = 1)
+        }
+        if (from.file.high == null) MeasuredFor(made, heights, "لا يذكره ملف الأنماط.") { made = it }
+        if (same) SwitchRow("استبدال المتطابق في الاسم", "وإلا أُضيفت بأسماء جديدة", instead) { instead = it }
+    }
+    val chosen: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+        if (all.size > 1) item(key = "all") {
+            val on = picked.size == all.size
+            fun turn(to: Boolean) { picked.clear(); if (to) picked.addAll(all.map { it.name }) }
+            Row(Modifier.fillMaxWidth().height(48.dp).tapped(null, 16.dp) { turn(!on) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                LiquidCheckbox(on, { turn(it) })
+                Spacer(Modifier.width(10.dp))
+                Text("الكل", Modifier.weight(1f), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (on) Words.num(all.size) else "${Words.num(picked.size)} من ${Words.num(all.size)}", Modifier.padding(end = 6.dp), fontSize = 13.sp, color = scheme.onSurfaceVariant)
+            }
+        }
+        itemsIndexed(styles, key = { k, s -> "$k ${s.name}" }) { _, s ->
+            val on = s.name in picked
+            Row(
+                Modifier.fillMaxWidth().height(54.dp).tapped(null, 16.dp) { pick(s.name, !on) }.padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LiquidCheckbox(on, { pick(s.name, it) })
+                Spacer(Modifier.width(10.dp))
+                StyleSample(s, vm, 56.dp, 38.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(Words.apart(s.name), fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${Words.apart(s.font)} • ${AssWords.number(s.size)}" + if (s.name !in names) "" else if (from.kept) " • موجود في المخزن" else " • موجود في الملف",
+                        fontSize = 12.sp, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
-        if (same > 0) SwitchRow("استبدال المتطابق في الاسم", "وإلا أُضيفت بأسماء جديدة", instead) { instead = it }
+    }
+    // on a phone's side what is chosen lies beside the styles, not over them
+    val beside = LocalChrome.current.short && (from.kept || from.file.high == null || same)
+    LiquidDialog(
+        onDismissRequest = onClose, title = swashTitle("استيراد الأنماط"), description = Words.file(from.name), maxWidth = if (beside) 660.dp else 440.dp,
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { onClose() },
+            LiquidDialogAction("استيراد", DialogActionStyle.Solid, enabled = picked.isNotEmpty()) { onTake(styles.filter { it.name in picked }, instead, if (fresh) own else null) }
+        )
+    ) {
+        if (beside) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) { options() }
+            LazyColumn(Modifier.weight(1f)) { chosen() }
+        } else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
+            item(key = "options") { Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { options() } }
+            chosen()
+        }
     }
 }
 
+/** The heights to choose from: those films are worked on at, the open script's, and the one found. */
+private fun heights(own: Int, found: Int = own) = listOf(480, 720, 1080, own, found).distinct().sorted()
+
+/** How high the picture is that a file's styles are measured on. */
+@Composable
+private fun MeasuredFor(high: Int, among: List<Int>, note: String?, modifier: Modifier = Modifier, onHigh: (Int) -> Unit) {
+    Column(modifier) {
+        Label("المقاسات لفيديو بارتفاع", Modifier.padding(start = 6.dp, bottom = 6.dp), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Segmented(among.map { it to "$it" }, high, small = true, onSelect = onHigh)
+        if (note != null) Hint(note, Modifier.padding(start = 6.dp, top = 5.dp))
+    }
+}
+
+/** A storage as a file: one of Aegisub's own, or a script styles are taken from. */
+@Composable
+private fun StylesOut(name: String, styles: List<AssStyle>, high: Int, onClose: () -> Unit, onGive: (asScript: Boolean, high: Int) -> Unit) {
+    var script by remember { mutableStateOf(false) }
+    var to by remember { mutableStateOf(high) }
+    LiquidDialog(
+        onDismissRequest = onClose, title = swashTitle("تصدير المخزن"), description = "${Words.apart(name)} • ${stylesOf(styles.size)}",
+        actions = listOf(
+            LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { onClose() },
+            LiquidDialogAction("تصدير", DialogActionStyle.Solid) { onGive(script, to) }
+        )
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PanelChoice("مخزن Aegisub", "يُنسخ إلى مجلد مخازنه:\n${Words.ltr("%APPDATA%\\Aegisub\\catalog")}", !script, sign = "STY") { script = false }
+            PanelChoice("ملف ترجمة", "أنماط بلا أسطر، يستوردها Aegisub وSubtitle Edit.", script, sign = "ASS") { script = true }
+            MeasuredFor(to, remember(high) { heights(high) }, null, Modifier.padding(top = 4.dp)) { to = it }
+        }
+    }
+}

@@ -149,6 +149,9 @@ internal class PanelTrail(val anchor: PopupAnchor) {
         lanes.indices.sumOf { i -> if (if (d >= i) d - i < GOES else i - d < 0.985f) 1 shl i else 0 }
     }
 
+    /** Whether anything of the page [t] is to be seen now: it stands there, or is on its way. */
+    fun sees(t: Any): Boolean = motion.up && lanes.indexOf(t).let { it >= 0 && seen shr it and 1 == 1 }
+
     companion object {
         /** The page that is left has gone this far into the way. */
         const val GOES = 0.82f

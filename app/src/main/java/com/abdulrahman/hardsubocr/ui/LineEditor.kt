@@ -93,7 +93,7 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.AssLine
 import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.TagLine
-import com.abdulrahman.hardsubocr.core.Timestamps
+import com.abdulrahman.hardsubocr.core.SubFormat
 import com.abdulrahman.hardsubocr.core.WrittenLine
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.ink
@@ -304,7 +304,7 @@ internal fun LineEditor(
         }
     }
     if (timeDialog) DirectTimeDialog(
-        index = i, startMs = cue.e.startMs, endMs = cue.e.endMs,
+        ed, index = i, startMs = cue.e.startMs, endMs = cue.e.endMs,
         onDismiss = { timeDialog = false },
         onSave = { a, b -> ed.setTimes(i, a, b); timeDialog = false }
     )
@@ -349,13 +349,14 @@ private fun LineTimes(ed: SubtitleEditor, i: Int, stepMs: Long, keepDuration: Bo
         // 3.0.57: the three of them side by side wherever there is room (a phone on its side has its actions in view then)
         val three = maxWidth >= 300.dp
         val shape = if (!three || maxWidth >= 560.dp) TimeShape.SIDES else TimeShape.NARROW
-        fun said(ms: Long) = Timestamps.srt(ms)
+        val script = ed.format == SubFormat.ASSA
+        fun said(ms: Long) = ed.time(ms)
         val start: @Composable (Modifier) -> Unit = { m ->
             TimeCard("البداية", said(e.startMs), null, figures, m, false, shape, onValue, { if (keepDuration) ed.setStartKeepDuration(i, (e.startMs - stepMs).coerceAtLeast(0)) else ed.nudge(i, -stepMs, 0) }, { if (keepDuration) ed.setStartKeepDuration(i, e.startMs + stepMs) else ed.nudge(i, stepMs, 0) })
         }
         val end: @Composable (Modifier) -> Unit = { m -> TimeCard("النهاية", said(e.endMs), null, figures, m, false, shape, onValue, { ed.nudge(i, 0, -stepMs) }, { ed.nudge(i, 0, stepMs) }) }
         val span: @Composable (Modifier, TimeShape) -> Unit = { m, s ->
-            TimeCard("المدة", String.format(Locale.US, "%.3f", durMs / 1000.0), "ث", figures, m, warn, s, onValue, { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }, { ed.setDuration(i, durMs + stepMs) })
+            TimeCard("المدة", String.format(Locale.US, if (script) "%.2f" else "%.3f", durMs / 1000.0), "ث", figures, m, warn, s, onValue, { ed.setDuration(i, (durMs - stepMs).coerceAtLeast(100L)) }, { ed.setDuration(i, durMs + stepMs) })
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(if (three) 6.dp else 8.dp)) { start(Modifier.weight(1f)); end(Modifier.weight(1f)); if (three) span(Modifier.weight(1f), shape) }

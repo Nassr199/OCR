@@ -35,6 +35,8 @@ class AutoSyncModel(private val ctx: Context, private val scope: CoroutineScope,
     enum class Stage(val title: String) { OPEN("فتح المرجع"), READ("قراءة الترجمة المضمّنة"), LISTEN("تحليل صوت الفيديو"), MATCH("مطابقة الأسطر") }
 
     var by by mutableStateOf(SyncBy.FILE); private set
+    /** A line's time as the editor's file has it. */
+    fun time(ms: Long): String = ed.time(ms)
 
     /** The reference as it was read: its name, and its lines when it has any (the sound has none). */
     var referenceName by mutableStateOf<String?>(null); private set

@@ -269,6 +269,7 @@ fun PointSyncPage(
             val nextText = ed.cues.getOrNull(idx + 1)?.e?.text?.replace('\n', ' ')
             val existingMs = pointByIndex[idx]?.videoMs
             SetSyncPointDialog(
+                ed = ed,
                 index = idx,
                 entry = cue.e,
                 prevText = prevText,
@@ -315,7 +316,7 @@ private fun PointSyncMainBody(
     val ed = vm.editor
     val chrome = LocalChrome.current
     val listState = rememberLazyListState()
-    val filtered = remember(entries, search) { filterCueIndices(entries, search) }
+    val filtered = remember(entries, search) { filterCueIndices(entries, search, ed::time) }
 
     // Bring editor's currently selected line into view initially (SE issue #15062).
     LaunchedEffect(Unit) {
@@ -340,6 +341,7 @@ private fun PointSyncMainBody(
                     val sp = pointByIndex[idx]
                     val gapAfter = gapAfterMs(entries, idx)
                     PointSubtitleRow(
+                        ed = ed,
                         index = idx,
                         entry = entry,
                         syncedToMs = sp?.videoMs,
@@ -523,8 +525,8 @@ private fun PointSyncViaOtherBody(
         return
     }
 
-    val leftFiltered = remember(entries, leftSearch) { filterCueIndices(entries, leftSearch) }
-    val rightFiltered = remember(otherLines, rightSearch) { filterCueIndices(otherLines, rightSearch) }
+    val leftFiltered = remember(entries, leftSearch) { filterCueIndices(entries, leftSearch, ed::time) }
+    val rightFiltered = remember(otherLines, rightSearch) { filterCueIndices(otherLines, rightSearch, ed::time) }
     val leftEntry = entries.getOrNull(selectedLeft)
     val rightEntry = otherLines.getOrNull(selectedRight)
     val compactLand = wide && chrome.short
@@ -568,7 +570,7 @@ private fun PointSyncViaOtherBody(
                             color = scheme.primary
                         )
                         Text(
-                            "⁦${Timestamps.srt(leftEntry.startMs)} → ${Timestamps.srt(rightEntry.startMs)}⁩",
+                            "⁦${ed.time(leftEntry.startMs)} → ${ed.time(rightEntry.startMs)}⁩",
                             fontSize = 11.5.sp,
                             color = scheme.onSurfaceVariant
                         )
@@ -609,6 +611,7 @@ private fun PointSyncViaOtherBody(
                     LazyColumn(Modifier.weight(1f).underHead(list), list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
                         items(leftFiltered, key = { ed.cues[it].id }) { idx ->
                             PointSubtitleRow(
+                                ed = ed,
                                 index = idx,
                                 entry = entries[idx],
                                 syncedToMs = pointByIndex[idx]?.videoMs,
@@ -627,6 +630,7 @@ private fun PointSyncViaOtherBody(
                     LazyColumn(Modifier.weight(1f).underHead(list), list, contentPadding = PaddingValues(top = 4.dp, bottom = chrome.bottom)) {
                         items(rightFiltered, key = { "ref_$it" }) { idx ->
                             PointSubtitleRow(
+                                ed = ed,
                                 index = idx,
                                 entry = otherLines[idx],
                                 syncedToMs = null,
@@ -652,6 +656,7 @@ private fun PointSyncViaOtherBody(
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().underHead(list), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
                     items(leftFiltered, key = { ed.cues[it].id }) { idx ->
                         PointSubtitleRow(
+                            ed = ed,
                             index = idx,
                             entry = entries[idx],
                             syncedToMs = pointByIndex[idx]?.videoMs,
@@ -668,6 +673,7 @@ private fun PointSyncViaOtherBody(
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().underHead(list), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = chrome.bottom)) {
                     items(rightFiltered, key = { "ref_$it" }) { idx ->
                         PointSubtitleRow(
+                            ed = ed,
                             index = idx,
                             entry = otherLines[idx],
                             syncedToMs = null,
@@ -687,6 +693,7 @@ private fun PointSyncViaOtherBody(
 
 @Composable
 private fun SetSyncPointDialog(
+    ed: SubtitleEditor,
     index: Int,
     entry: SubEntry,
     prevText: String?,
@@ -703,13 +710,13 @@ private fun SetSyncPointDialog(
     val player = slot?.player
     val scope = rememberCoroutineScope()
     var targetMs by remember(index, initialTargetMs) { mutableLongStateOf(initialTargetMs.coerceAtLeast(0L)) }
-    var text by remember(index, initialTargetMs) { mutableStateOf(Timestamps.srt(initialTargetMs.coerceAtLeast(0L))) }
+    var text by remember(index, initialTargetMs) { mutableStateOf(ed.time(initialTargetMs.coerceAtLeast(0L))) }
     var parseError by remember { mutableStateOf(false) }
 
     fun setMs(ms: Long) {
         val clamped = ms.coerceAtLeast(0L)
         targetMs = clamped
-        text = Timestamps.srt(clamped)
+        text = ed.time(clamped)
         parseError = false
     }
 
@@ -755,7 +762,7 @@ private fun SetSyncPointDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "⁦${Timestamps.srt(entry.startMs)} → ${Timestamps.srt(entry.endMs)}⁩",
+                        "⁦${ed.time(entry.startMs)} → ${ed.time(entry.endMs)}⁩",
                         style = MaterialTheme.typography.labelMedium,
                         color = scheme.primary,
                         fontWeight = FontWeight.Bold,
@@ -999,7 +1006,7 @@ private fun SyncPointsSummaryCard(
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "⁦${Timestamps.srt(e.startMs)} → ${Timestamps.srt(p.videoMs)}⁩",
+                            "⁦${ed.time(e.startMs)} → ${ed.time(p.videoMs)}⁩",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
@@ -1112,6 +1119,7 @@ private fun SyncPointsChipsRow(
 
 @Composable
 private fun PointSubtitleRow(
+    ed: SubtitleEditor,
     index: Int,
     entry: SubEntry,
     syncedToMs: Long?,
@@ -1164,8 +1172,8 @@ private fun PointSubtitleRow(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                if (syncedToMs != null) "⁦${Timestamps.srt(entry.startMs)} → ${Timestamps.srt(syncedToMs)}⁩"
-                else "⁦${Timestamps.srt(entry.startMs)} → ${Timestamps.srt(entry.endMs)}⁩",
+                if (syncedToMs != null) "⁦${ed.time(entry.startMs)} → ${ed.time(syncedToMs)}⁩"
+                else "⁦${ed.time(entry.startMs)} → ${ed.time(entry.endMs)}⁩",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (synced) scheme.primary else scheme.onSurfaceVariant,
                 fontWeight = if (synced) FontWeight.Bold else FontWeight.Normal,
@@ -1213,14 +1221,14 @@ private fun PointSearchBar(query: String, onQuery: (String) -> Unit, placeholder
     )
 }
 
-internal fun filterCueIndices(entries: List<SubEntry>, query: String): List<Int> {
+internal fun filterCueIndices(entries: List<SubEntry>, query: String, time: (Long) -> String = Timestamps::srt): List<Int> {
     val q = query.trim()
     if (q.isEmpty()) return entries.indices.toList()
     val num = q.removePrefix("#").toIntOrNull()
     return entries.indices.filter { i ->
         (num != null && i + 1 == num) ||
             entries[i].text.contains(q, ignoreCase = true) ||
-            Timestamps.srt(entries[i].startMs).contains(q)
+            time(entries[i].startMs).contains(q)
     }
 }
 

@@ -235,7 +235,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The font [name], added to the app from a file, put into the script open now, or taken out of it: other players find it there. */
     fun attachFont(name: String, on: Boolean) {
         viewModelScope.launch {
-            val files = withContext(Dispatchers.IO) { if (!on) emptyList() else fonts.files(name).mapNotNull { f -> runCatching { com.abdulrahman.hardsubocr.core.AssFonts.named(f.name) to f.readBytes() }.getOrNull() } }
+            val files = withContext(Dispatchers.IO) { if (!on) emptyList() else fonts.toAttach(name).map { (n, b) -> com.abdulrahman.hardsubocr.core.AssFonts.named(n) to b } }
             if (on && files.isEmpty()) return@launch
             editor.attach(files) { n, data -> files.any { it.first == n } || !on && com.abdulrahman.hardsubocr.core.FontNames.of(data).any { it.called(name) } }
         }
@@ -250,6 +250,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     /** 3.0.54: the automatic synchronization of the subtitle in the editor. */
     val autoSync = AutoSyncModel(app, viewModelScope, editor) { message = it }
+    /** 3.0.62: the subtitles inside the film in the editor. */
+    val filmSubs = FilmSubs(app, viewModelScope, editor, fonts) { message = it }.also { editor.onFilm = it::openIn }
     /** The next subtitle opened goes to that page at once (the card on the editor's start page). */
     var syncOnOpen by mutableStateOf(false)
 

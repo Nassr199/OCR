@@ -102,13 +102,21 @@ fun EditorTab(vm: MainViewModel) {
     AnimatedContent(ed.open, transitionSpec = { Motion.fadeThrough() }, label = "editorOpen") { isOpen ->
         if (isOpen) {
             // (left last of all that is on the page: what is there still reads the file as it goes)
-            androidx.compose.runtime.DisposableEffect(ed) { onDispose { ed.gone() } }
+            androidx.compose.runtime.DisposableEffect(ed) { onDispose { ed.gone(); vm.filmSubs.look(null) } }
             EditorWorkspace(vm)
         } else EditorStart(
             vm, onOpenFile = { vm.syncOnOpen = false; openSrt.launch(SUBTITLE_TYPES) }, onOpenVideo = { openVideo.launch(VIDEO_TYPES) },
             onSync = { vm.syncOnOpen = true; openSrt.launch(SUBTITLE_TYPES) }
         )
     }
+}
+
+/** «Save as»: a new file in the format the subtitle is in, under its own type (Android names the file by it); looked for first where its film is. */
+internal class NewSubtitle : androidx.activity.result.contract.ActivityResultContract<SubtitleEditor, android.net.Uri?>() {
+    override fun createIntent(context: android.content.Context, input: SubtitleEditor): android.content.Intent =
+        android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT).addCategory(android.content.Intent.CATEGORY_OPENABLE).setType(input.format.mime).putExtra(android.content.Intent.EXTRA_TITLE, input.fileName)
+            .also { i -> input.video?.let { i.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, it) } }
+    override fun parseResult(resultCode: Int, intent: android.content.Intent?): android.net.Uri? = intent?.takeIf { resultCode == android.app.Activity.RESULT_OK }?.data
 }
 
 /** What the subtitle pickers offer: any file (Android does not know .ass and .vtt by type everywhere). */
@@ -165,7 +173,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
             }
             item(key = "file") {
                 SectionCard("فتح ملف ترجمة", "📄", cardPad.reveal(2)) {
-                    Hint("يدعم صيغ SubRip (\u2066.srt\u2069) وASSA (\u2066.ass\u2069) وWebVTT (\u2066.vtt\u2069). يمكنك بعد الفتح ربط الملف بفيديو أو بمجلد صور الترجمة.")
+                    Hint("يدعم صيغ SubRip (\u2066.srt\u2069) وASSA (\u2066.ass\u2069) وWebVTT (\u2066.vtt\u2069). يمكنك بعد الفتح ربط الملف بفيديو أو بمجلد صور الترجمة. ولفتح ترجمة مضمّنة في فيديو \u2066MKV\u2069 أو \u2066MP4\u2069 اختر الفيديو نفسه.")
                     Spacer(Modifier.height(10.dp))
                     LiquidButton(onClick = onOpenFile, material = GlassMaterial.Tinted, modifier = Modifier.fillMaxWidth()) {
                         Icon(AppIcons.FileOpen, null, Modifier.size(20.dp)); Label("اختيار ملف ترجمة")
@@ -174,7 +182,7 @@ private fun EditorStart(vm: MainViewModel, onOpenFile: () -> Unit, onOpenVideo: 
             }
             item(key = "video") {
                 SectionCard("البدء بفيديو", "🎬", cardPad.reveal(3)) {
-                    Hint("افتح الفيديو أولًا، ثم افتح ترجمته من قائمة الأدوات ⋮، أو اكتب ترجمة جديدة مباشرة من موضع الفيديو.")
+                    Hint("افتح الفيديو أولًا، ثم اختر من الترجمات المضمّنة فيه، أو افتح ملف ترجمته من قائمة الأدوات ⋮، أو اكتب ترجمة جديدة مباشرة من موضع الفيديو.")
                     Spacer(Modifier.height(10.dp))
                     LiquidButton(onClick = onOpenVideo, material = GlassMaterial.Clear, modifier = Modifier.fillMaxWidth()) {
                         Icon(AppIcons.VideoLink, null, Modifier.size(20.dp)); Label("اختيار فيديو")
@@ -281,17 +289,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
     // «save as» in each format, under its own type (Android names the file by it)
     val onSavedAs: (android.net.Uri?) -> Unit = { uri -> if (uri != null) ed.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it }) }
-    val saveAsSrt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.SUBRIP.mime), onSavedAs)
-    val saveAsAss = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.ASSA.mime), onSavedAs)
-    val saveAsVtt = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(SubFormat.WEBVTT.mime), onSavedAs)
-    val saveAsIn: (SubFormat) -> Unit = { f ->
-        ed.convertTo(f)
-        when (f) {
-            SubFormat.SUBRIP -> saveAsSrt.launch(ed.name + f.ext)
-            SubFormat.ASSA -> saveAsAss.launch(ed.name + f.ext)
-            SubFormat.WEBVTT -> saveAsVtt.launch(ed.name + f.ext)
-        }
-    }
+    val saveAs = rememberLauncherForActivityResult(NewSubtitle(), onSavedAs)
+    val saveAsIn: (SubFormat) -> Unit = { f -> ed.convertTo(f); saveAs.launch(ed) }
     val save = { if (!vm.saveEditor()) saveAsIn(ed.format) }
 
     val review by remember { derivedStateOf { ed.cues.indices.filter { ed.flags(it).isNotEmpty() } } }
@@ -343,9 +342,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     EditorTool(AppIcons.Styles, "الأنماط", value = Words.num(ed.styles.size), opens = ToolOpens.PAGE) { goStyles() },
                     EditorTool(AppIcons.Tags, "الوسوم", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.TAGS)
                 )),
-                EditorToolGroup("الفيديو والصور", listOf(
+                EditorToolGroup("الفيديو والصور", listOfNotNull(
                     if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(VIDEO_TYPES) }
                     else EditorTool(AppIcons.VideoLink, "فتح فيديو", primary = hasLines && !hasPics) { pickVideo.launch(VIDEO_TYPES) },
+                    if (hasVideo && vm.filmSubs.all.isNotEmpty()) EditorTool(AppIcons.FilmSubtitle, "الترجمات المضمّنة", value = Words.num(vm.filmSubs.all.size), opens = ToolOpens.PANEL, panel = PanelTool.FILM_SUBS) else null,
                     if (hasPics) EditorTool(AppIcons.Image, "مجلد الصور", value = if (ed.pics.isNotEmpty()) Words.pictures(ed.pics.size) else null, undoName = "إغلاق مجلد الصور", undo = { ed.unlinkImages(); vm.message = "أُغلق مجلد الصور" }) { pickImages.launch(null) }
                     else EditorTool(AppIcons.Image, "ربط مجلد الصور") { pickImages.launch(null) }
                 ))
@@ -377,6 +377,11 @@ private fun EditorWorkspace(vm: MainViewModel) {
     val look = remember { SubtitleLook(vm.s) }
     val hand = if (slot != null) rememberEditorHand(vm, slot) else null
     if (slot != null && hand != null) EditorHandEffects(vm, slot, hand)
+    // 3.0.62: what subtitles there are inside the film, and the fonts that came with them
+    LaunchedEffect(ed.video) { vm.filmSubs.look(ed.video) }
+    if (ed.format == SubFormat.ASSA && vm.fonts.film.isNotEmpty()) LaunchedEffect(ed) {
+        snapshotFlow { ed.fontsUsed() }.collectLatest { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.fonts.needs(it) } }
+    }
     // 3.0.59: the lines of an ASS script over the film, drawn as players draw them
     val ass = if (slot != null && ed.format == SubFormat.ASSA) rememberAssScreen(vm.fonts) else null
     if (ass != null) WholeScript(ed, ass)
@@ -451,7 +456,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                             padding = remember(room, chrome) { room.over(top = 2.dp, bottom = chrome.bottom) },
                                             around = PaddingValues(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                             modifier = Modifier.fillMaxSize().underHead(room) { listState.gone() }
-                                        ) { EmptyFilter(filter) }
+                                        ) { NoLines(vm, filter) }
                                         // (on its other side is the border that is dragged)
                                         ListRail(listState, rail, right = true, head = room, foot = 8.dp, says = railSays)
                                     }
@@ -480,7 +485,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     LinesBeside(
                                         vm, shown, listState, short = chrome.short, padding = remember(room, chrome) { room.over(bottom = chrome.bottom) },
                                         modifier = Modifier.fillMaxSize().underHead(room) { listState.gone() }
-                                    ) { EmptyFilter(filter) }
+                                    ) { NoLines(vm, filter) }
                                     ListRail(listState, rail, right = true, head = room, foot = chrome.bottom, says = railSays)
                                 }
                             }
@@ -554,7 +559,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                                     padding = remember(room, chrome) { room?.over(top = 4.dp, bottom = chrome.bottom) ?: PaddingValues(top = 4.dp, bottom = chrome.bottom) },
                                     around = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                                     modifier = Modifier.fillMaxSize().then(if (room != null) Modifier.underHead(room) { listState.gone() } else Modifier.softTop(16.dp) { listState.gone() / 40f })
-                                ) { EmptyFilter(filter) }
+                                ) { NoLines(vm, filter) }
                             }
                             // with no film over them the lines go on under the head, to the top of the screen
                             if (slot == null || hand == null) Headed(Modifier.widthIn(max = COLUMN_MAX).fillMaxSize(), head = { bar() }) { room ->
@@ -648,6 +653,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
             )
         )
     }
+    FilmSubsAsked(vm) { saveAsIn(ed.format) }
     if (confirmOther) {
         LiquidDialog(
             onDismissRequest = { confirmOther = false },
@@ -666,6 +672,26 @@ private fun EditorWorkspace(vm: MainViewModel) {
             )
         )
     }
+}
+
+/** 3.0.62: before a subtitle out of the film takes the place of one with changes; and which one, of a film chosen where a subtitle's file was asked for. */
+@Composable
+private fun FilmSubsAsked(vm: MainViewModel, onSaveFirst: () -> Unit) {
+    val f = vm.filmSubs
+    val ed = vm.editor
+    f.asked?.let { one ->
+        LiquidDialog(
+            onDismissRequest = { f.asked = null }, title = swashTitle("تعديلات غير محفوظة"), description = "هل تحفظ التعديلات على «${ed.fileName}» قبل فتح ترجمة أخرى؟",
+            actions = listOf(
+                LiquidDialogAction("حفظ", DialogActionStyle.Solid) { if (vm.saveEditor()) f.take(one) else { f.asked = null; onSaveFirst() } },
+                LiquidDialogAction("فتح دون حفظ", DialogActionStyle.Destructive) { f.take(one) },
+                LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { f.asked = null }
+            )
+        )
+    }
+    if (f.choosing && f.asked == null) LiquidDialog(
+        onDismissRequest = { f.leave() }, title = swashTitle("الترجمات المضمّنة"), description = "اختر ترجمة لتحريرها.", actions = listOf(LiquidDialogAction("إلغاء", DialogActionStyle.Quiet) { f.leave() })
+    ) { FilmSubRows(vm, Modifier.verticalScroll(rememberScrollState())) }
 }
 
 /** The bar over the list: the file, what it holds, undo / redo, the filter, and the file's menu. */
@@ -803,7 +829,17 @@ private fun EditorBar(
     }
 }
 
-/** A small heading inside a menu (Subtitle Edit's menus by name). */
+/** No line yet: 3.0.62, where the film has subtitles in it, those are to be chosen from. */
+@Composable
+private fun NoLines(vm: MainViewModel, filter: Int) {
+    if (filter == 1 || vm.editor.cues.isNotEmpty() || vm.filmSubs.all.isEmpty()) return EmptyFilter(filter)
+    SectionCard("الترجمات المضمّنة", "", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), subtitle = if (vm.filmSubs.written.isEmpty()) "لا ترجمة نصية بينها" else "اختر ترجمة لتحريرها", icon = AppIcons.FilmSubtitle) {
+        FilmSubRows(vm)
+        Spacer(Modifier.height(10.dp))
+        Hint("أو أضف سطرًا جديدًا من موضع الفيديو.")
+    }
+}
+
 @Composable
 private fun EmptyFilter(filter: Int) {
     CenterNote(
@@ -857,9 +893,10 @@ internal object CueTextEdit {
     }
 }
 
-/** Direct millisecond-accurate HH:MM:SS,mmm & duration editor dialog for a single cue. */
+/** A line's times written by hand, as its file has them: HH:MM:SS,mmm, or a script's H:MM:SS.cc; and how long it is there. */
 @Composable
 internal fun DirectTimeDialog(
+    ed: SubtitleEditor,
     index: Int,
     startMs: Long,
     endMs: Long,
@@ -867,9 +904,11 @@ internal fun DirectTimeDialog(
     onSave: (Long, Long) -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    var startText by remember(startMs) { mutableStateOf(Timestamps.srt(startMs)) }
-    var endText by remember(endMs) { mutableStateOf(Timestamps.srt(endMs)) }
-    var durText by remember(startMs, endMs) { mutableStateOf(String.format(Locale.ROOT, "%.3f", (endMs - startMs).coerceAtLeast(0L) / 1000.0)) }
+    val script = ed.format == SubFormat.ASSA
+    fun span(ms: Long) = String.format(Locale.ROOT, if (script) "%.2f" else "%.3f", ms / 1000.0)
+    var startText by remember(startMs) { mutableStateOf(ed.time(startMs)) }
+    var endText by remember(endMs) { mutableStateOf(ed.time(endMs)) }
+    var durText by remember(startMs, endMs) { mutableStateOf(span((endMs - startMs).coerceAtLeast(0L))) }
 
     val parsedStart = SyncTools.parseTimecode(startText)
     val parsedEnd = SyncTools.parseTimecode(endText)
@@ -878,7 +917,7 @@ internal fun DirectTimeDialog(
     LiquidDialog(
         onDismissRequest = onDismiss,
         title = swashTitle("توقيت السطر #${index + 1}"),
-        description = "أدخل التوقيت بصيغة ساعة:دقيقة:ثانية,مللي أو عدّل المدة بالثواني.",
+        description = if (script) "أدخل التوقيت بصيغة ساعة:دقيقة:ثانية.أجزاء المئة أو عدّل المدة بالثواني." else "أدخل التوقيت بصيغة ساعة:دقيقة:ثانية,مللي أو عدّل المدة بالثواني.",
         actions = listOf(
             LiquidDialogAction("إلغاء", DialogActionStyle.Quiet, onClick = onDismiss),
             LiquidDialogAction("حفظ", DialogActionStyle.Solid, enabled = valid) {
@@ -895,7 +934,7 @@ internal fun DirectTimeDialog(
                         val s = SyncTools.parseTimecode(v)
                         val e = SyncTools.parseTimecode(endText)
                         if (s != null && e != null && e >= s) {
-                            durText = String.format(Locale.ROOT, "%.3f", (e - s) / 1000.0)
+                            durText = span(e - s)
                         }
                     },
                     label = { Text("البداية") },
@@ -912,7 +951,7 @@ internal fun DirectTimeDialog(
                         val s = SyncTools.parseTimecode(startText)
                         val e = SyncTools.parseTimecode(v)
                         if (s != null && e != null && e >= s) {
-                            durText = String.format(Locale.ROOT, "%.3f", (e - s) / 1000.0)
+                            durText = span(e - s)
                         }
                     },
                     label = { Text("النهاية") },
@@ -929,7 +968,7 @@ internal fun DirectTimeDialog(
                         val s = SyncTools.parseTimecode(startText)
                         val dSec = v.replace(',', '.').trim().toDoubleOrNull()
                         if (s != null && dSec != null && dSec >= 0.1) {
-                            endText = Timestamps.srt(s + Math.round(dSec * 1000.0))
+                            endText = ed.time(s + Math.round(dSec * 1000.0))
                         }
                     },
                     label = { Text("المدة (ثانية)") },

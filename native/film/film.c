@@ -387,14 +387,14 @@ static int lines_read(Film *m, int stream, int packets, Bytes *o) {
                 put_line(o, from, to, NULL, 0);
             } else {
                 if (id == AV_CODEC_ID_MOV_TEXT) {
+                    /* how long its words are, its words, and their looks: all of it is given (TimedText) */
                     int len = n >= 2 ? t[0] << 8 | t[1] : 0;
-                    t += 2;
-                    n = len <= n - 2 ? len : 0;
-                } else if (id == AV_CODEC_ID_ASS || id == AV_CODEC_ID_SSA) {
+                    if (len == 0 || len > n - 2) n = 0;
+                } else {
                     /* in a file: number, layer, style, name, three margins, effect, then the text */
-                    for (int c = 0; c < 8 && n > 0; t++, n--) c += *t == ',';
+                    if (id == AV_CODEC_ID_ASS || id == AV_CODEC_ID_SSA) for (int c = 0; c < 8 && n > 0; t++, n--) c += *t == ',';
+                    while (n > 0 && t[n - 1] == 0) n--;
                 }
-                while (n > 0 && t[n - 1] == 0) n--;
                 if (n > 0) put_line(o, from, to, t, n);
             }
         }

@@ -47,7 +47,8 @@ object AssCut {
         val parts = AssKaraoke.parts(l)
         val sung = parts.filter { it.at < b }.sumOf { it.cs } * 10
         val first = t.substring(0, a).trim().length; val second = t.length - b
-        val by = if (sung in 1 until long) sung else (long.toLong() * first / (first + second)).toInt()
+        // (at a hundredth of a second, as the times of a script are: what the second half still has to do of a tag is counted from there)
+        val by = if (sung in 1 until long) sung else (long.toLong() * first / (first + second)).toInt().let { m -> AssTime.near(m.toLong()).toInt().takeIf { it in 1 until long } ?: m }
         val fade = AssLine.fade(l)
 
         var x = l.part(0, a).each { later(it, 0, long) }

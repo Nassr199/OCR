@@ -1205,12 +1205,12 @@ class ScreenShots {
     /** The same subtitle as a script, in styles of its own, over the film; [text]: of the open line. */
     private fun assShot(
         name: String, select: Int? = 283, text: String? = null, film: Boolean = true, look: Pair<com.abdulrahman.hardsubocr.ui.theme.ThemeMode, com.abdulrahman.hardsubocr.ui.theme.Design>? = null,
-        first: (MainViewModel) -> Unit = {}, set: (SubtitleEditor) -> Unit = {}, act: (MainViewModel) -> Unit = {}
+        first: (MainViewModel) -> Unit = {}, set: (SubtitleEditor) -> Unit = {}, plays: (MpvPlayer) -> Unit = {}, act: (MainViewModel) -> Unit = {}
     ) {
         lateinit var vm: MainViewModel
         AssScreen.atOnce = true
         com.abdulrahman.hardsubocr.data.FontShelf.phones = File(System.getenv("HSOCR_PHONE_FONTS") ?: "/usr/share/fonts").walkTopDown().filter { it.isDirectory }.map { it.path }.toList()
-        MpvPlayer.pretended = { it.pretend(length = 2_532.0, shape = 16f / 9f, at = 743.2, plays = false) }
+        MpvPlayer.pretended = { it.pretend(length = 2_532.0, shape = 16f / 9f, at = 743.2, plays = false).also(plays) }
         if (film) EditorPlayerUi.stillForTest = sceneAt(743_200_000)
         try {
             shot(name, Tab.EDITOR, look = look, setup = { v ->
@@ -1334,6 +1334,114 @@ class ScreenShots {
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_206_marked_tags_font() = assShot("phone_206_marked_tags_font", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen(TagPage.FONT) }
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi") fun phone_207_marked_tags_small() = assShot("phone_207_marked_tags_small", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
     @Test @Config(qualifiers = "w800dp-h1280dp-port-notnight-xhdpi") fun tablet_78_marked_tags() = assShot("tablet_78_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
+
+    // 3.0.62: the way back from the fonts, frame by frame: to the style's page, and to the tools of the tags
+    private fun goesBack() { rule.onAllNodesWithContentDescription("رجوع").onLast().performClick() }
+    private fun theFonts() { rule.onNodeWithContentDescription("الخط:", substring = true).performClick() }
+    private fun another() { rule.onAllNodesWithText("\u2068AlHor\u2069").onLast().performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_208_fonts_shut() = assShot("phone_208_fonts_shut", select = null) {
+        stylesOpen("أغنية")
+        filmstrip("phone_208_strip_a_out", 14, 32) { theFonts() }; rule.mainClock.autoAdvance = false; waits(900)
+        filmstrip("phone_208_strip_b_back", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false; waits(900); theFonts(); waits(1_500); another()
+        filmstrip("phone_208_strip_c_chosen", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_209_fonts_back() = assShot("phone_209_fonts_back", text = tagged) {
+        tagsOpen(TagPage.FONT); theFonts(); waits(1_500); another()
+        filmstrip("phone_209_strip_back", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false
+    }
+
+    /**
+     * 3.0.62: a colour of the film for the letters of a line, among the tags: «من الفيديو», and a finger on the film. The colour under it is
+     * the line's, and the film stays as it was: neither played nor stopped by the touch.
+     */
+    private fun fromFilm(name: String, x: Float, y: Float) {
+        var player: MpvPlayer? = null
+        assShot(name, text = tagged, plays = { player = it }) { vm ->
+            fun seen(): Bitmap { val v = rule.activity.window.decorView; return Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(android.graphics.Canvas(it)) } }
+            tagsOpen(TagPage.COLORS)
+            val was = vm.editor.cues[283].e.text
+            val film = seen().let { it.getPixel((it.width * x).toInt(), (it.height * y).toInt()) }
+            rule.onNodeWithText("من الفيديو").performClick(); waits(300)
+            rule.onRoot().performTouchInput { down(Offset(width * x - 20f, height * y)) }; waits(100)
+            rule.onRoot().performTouchInput { moveBy(Offset(20f, 0f)) }; waits(200)
+            org.junit.Assert.assertEquals("it is only being taken", was, vm.editor.cues[283].e.text)
+            File("build/shots").mkdirs(); FileOutputStream(File("build/shots/${name}_finger.png")).use { seen().compress(Bitmap.CompressFormat.PNG, 100, it) }
+            rule.onRoot().performTouchInput { up() }; org.robolectric.shadows.ShadowLooper.idleMainLooper(); waits(600)
+            val now = vm.editor.cues[283].e.text
+            org.junit.Assert.assertNotEquals("a colour of the film is the line's", was, now)
+            org.junit.Assert.assertFalse("and it is taken once", vm.tags.picking)
+            val given = Regex("\\\\1?c&H([0-9A-F]{6})&").findAll(now).map { m -> m.groupValues[1].let { listOf(it.substring(4, 6), it.substring(2, 4), it.substring(0, 2)).map { h -> h.toInt(16) } } }.toList()
+            val want = listOf(film shr 16 and 0xFF, film shr 8 and 0xFF, film and 0xFF)
+            org.junit.Assert.assertTrue("$want is among $given", given.any { g -> g.indices.all { k -> kotlin.math.abs(g[k] - want[k]) <= 6 } })
+            org.junit.Assert.assertTrue("the film stands as it stood", player!!.paused)
+            val hex = rule.onNodeWithContentDescription("رمز اللون").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.EditableText)?.text
+            org.junit.Assert.assertEquals("the panel says it too", given.map { g -> g.joinToString("") { "%02X".format(it) } }.first(), hex)
+        }
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_210_tags_from_film() = fromFilm("phone_210_tags_from_film", 0.30f, 0.29f)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_72_tags_from_film() = fromFilm("land_72_tags_from_film", 0.22f, 0.4f)
+
+    // 3.0.62: the subtitles inside the film: over an empty list, among the tools, of a film chosen as a subtitle
+    private fun inside(vm: MainViewModel, now: Int? = null) {
+        fun one(k: Int, f: com.abdulrahman.hardsubocr.core.SubFormat?, codec: String, lang: String, title: String, default: Boolean, count: Int?, sample: String?, forced: Boolean = false, hearing: Boolean = false) = FilmSubs.One(k, f, f == null, codec, lang, title, default, forced, hearing, false, count, sample)
+        val all = listOf(
+            one(3, com.abdulrahman.hardsubocr.core.SubFormat.ASSA, "S_TEXT/ASS", "ar", "", true, 412, "هل رأيت إلى أين ذهب؟"), one(4, com.abdulrahman.hardsubocr.core.SubFormat.ASSA, "S_TEXT/ASS", "en", "Signs & Songs", false, 96, "The Winter Station", forced = true),
+            one(5, com.abdulrahman.hardsubocr.core.SubFormat.SUBRIP, "S_TEXT/UTF8", "en", "", false, 398, "Did you see where he went?", hearing = true), one(6, null, "S_HDMV/PGS", "ja", "", false, null, null)
+        )
+        vm.filmSubs.preview(android.net.Uri.parse("content://sample/film.mp4"), all, all.firstOrNull { it.index == now }, 0.34f)
+    }
+    private fun emptyShot(name: String, now: Int? = null, act: (MainViewModel) -> Unit = {}) = assShot(name, select = null, look = null, set = { ed -> ed.openVideoOnly(android.net.Uri.parse("content://sample/film.mp4"), "الحلقة 12.mkv") }, first = { inside(it, now) }) { act(it); rule.mainClock.advanceTimeBy(600) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_218_film_subs() = emptyShot("phone_218_film_subs")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_219_film_subs_read() = emptyShot("phone_219_film_subs_read", now = 5)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_78_film_subs() = emptyShot("land_78_film_subs")
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_81_film_subs() = emptyShot("tablet_81_film_subs")
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_220_film_subs_tool() = assShot("phone_220_film_subs_tool", select = null, first = { inside(it) }) { openMenu(); rule.onAllNodesWithText("الترجمات المضمّنة").onLast().performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_221_film_subs_menu() = assShot("phone_221_film_subs_menu", select = null, first = { inside(it) }) { openMenu(); waits(600) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_79_film_subs_tool() = assShot("land_79_film_subs_tool", select = null, first = { inside(it) }) { openMenu(); rule.onAllNodesWithText("الترجمات المضمّنة").onLast().performClick(); waits(1_200) }
+
+    // 3.0.62: the storage of styles, taken in from a file and given out as one
+    private val stored: (MainViewModel) -> Unit = { v ->
+        val c = com.abdulrahman.hardsubocr.core.AssColor
+        val own = com.abdulrahman.hardsubocr.core.AssStyle(name = "حوار", font = "Arial", size = 72.0, bold = true, outlineWidth = 3.0, marginV = 54)
+        v.styleShelf.put(listOf(own, own.copy(name = "أغنية", italic = true, primary = c.of(0xC9, 0xF0, 0xFF), outline = c.of(0x16, 0x4A, 0x7A)), own.copy(name = "لافتة", size = 60.0, primary = c.of(0x23, 0x2A, 0x33), outline = c.of(0xF4, 0xF1, 0xE6))))
+    }
+    private fun storageOpen() { stylesOpen(); rule.onNodeWithText("المخزن", substring = true).performClick(); waits(900) }
+    private fun storageMenu(row: String) { rule.onAllNodesWithContentDescription("خيارات").onLast().performClick(); waits(900); rule.onAllNodesWithText(row).onLast().performClick(); waits(900) }
+    /** A file is picked, as the phone's own page of files gives it back. */
+    private fun picked(name: String, text: String) {
+        val f = File(File.createTempFile("pick", "").let { it.delete(); it.mkdirs(); it }, name).apply { writeText(text) }
+        val phone = org.robolectric.Shadows.shadowOf(rule.activity)
+        val asks = phone.nextStartedActivityForResult.intent
+        rule.runOnUiThread { phone.receiveResult(asks, android.app.Activity.RESULT_OK, android.content.Intent().setData(android.net.Uri.fromFile(f))) }
+        val until = System.currentTimeMillis() + 8_000
+        while (rule.onAllNodesWithText("استيراد الأنماط").fetchSemanticsNodes().isEmpty() && System.currentTimeMillis() < until) { Thread.sleep(30); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waits(60) }
+        waits(1_200)
+    }
+    private fun catalog(): String { val c = com.abdulrahman.hardsubocr.core.AssColor; val a = com.abdulrahman.hardsubocr.core.AssStyle(name = "Main", font = "Trebuchet MS", size = 52.0, outlineWidth = 2.4)
+        return listOf(a, a.copy(name = "Main - Top", alignment = 8), a.copy(name = "Thoughts", italic = true), a.copy(name = "OP Romaji", primary = c.of(0xFF, 0xE0, 0x8A)), a.copy(name = "Sign", size = 40.0, primary = c.of(0x23, 0x2A, 0x33), outline = c.of(0xF4, 0xF1, 0xE6))).joinToString("\n") }
+    private fun project(): String { val c = com.abdulrahman.hardsubocr.core.AssColor; val a = com.abdulrahman.hardsubocr.core.AssStyle(name = "حوار", font = "Arial", size = 48.0, bold = true)
+        return "[Script Info]\nPlayResX: 1280\nPlayResY: 720\n\n[V4+ Styles]\n${com.abdulrahman.hardsubocr.core.AssStyle.FORMAT}\n" + listOf(a, a.copy(name = "أغنية", italic = true, primary = c.of(0xFF, 0xD0, 0xE8)), a.copy(name = "ملاحظة", size = 36.0, alignment = 8)).joinToString("\n") + "\n\n[Events]\n" }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_213_storage_menu() = assShot("phone_213_storage_menu", select = null, first = stored) { storageOpen(); rule.onAllNodesWithContentDescription("خيارات").onLast().performClick(); waits(1_200) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_214_storage_from_sty() = assShot("phone_214_storage_from_sty", select = null, first = stored) { storageOpen(); storageMenu("استيراد من ملف"); picked("Series 2019.sty", catalog()); windowsShot("phone_214_storage_from_sty_window") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_215_storage_from_ass() = assShot("phone_215_storage_from_ass", select = null, first = stored) { storageOpen(); storageMenu("استيراد من ملف"); picked("الحلقة 03.ass", project()); windowsShot("phone_215_storage_from_ass_window") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_216_storage_out() = assShot("phone_216_storage_out", select = null, first = stored) { storageOpen(); storageMenu("تصدير المخزن"); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waits(900); windowsShot("phone_216_storage_out_window") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_76_storage_from_sty() = assShot("land_76_storage_from_sty", select = null, first = stored) { storageOpen(); storageMenu("استيراد من ملف"); picked("Series 2019.sty", catalog()); windowsShot("land_76_storage_from_sty_window") }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_77_storage_out() = assShot("land_77_storage_out", select = null, first = stored) { storageOpen(); storageMenu("تصدير المخزن"); org.robolectric.shadows.ShadowLooper.idleMainLooper(); waits(900); windowsShot("land_77_storage_out_window") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_80_storage_from_ass() = assShot("tablet_80_storage_from_ass", select = null, first = stored) { storageOpen(); storageMenu("استيراد من ملف"); picked("الحلقة 03.ass", project()); windowsShot("tablet_80_storage_from_ass_window") }
+    /** The list of the storages, out of its row and back into it. */
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_217_storages() = assShot("phone_217_storages", select = null, first = { v -> v.styleShelf.create("Series 2019"); v.styleShelf.create("Movies"); v.styleShelf.open(com.abdulrahman.hardsubocr.data.StyleShelf.FIRST); stored(v) }) {
+        storageOpen()
+        filmstrip("phone_217_strip_a_out", 14, 32) { rule.onNodeWithContentDescription("المخزن:", substring = true).performClick() }; rule.mainClock.autoAdvance = false; waits(900)
+        filmstrip("phone_217_strip_b_back", 14, 32) { rule.onAllNodesWithText("Movies").onLast().performClick() }; rule.mainClock.autoAdvance = false
+    }
+
+    // 3.0.62: every line says its style, and its times are those its file has
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_211_script_lines() = assShot("phone_211_script_lines", select = null)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_212_script_line_open() = assShot("phone_212_script_line_open")
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_73_script_lines() = assShot("land_73_script_lines", select = null)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_74_script_line_open() = assShot("land_74_script_line_open")
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_75_script_no_film() = assShot("land_75_script_no_film", film = false)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_79_script_lines() = assShot("tablet_79_script_lines")
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_62_styles() = assShot("land_62_styles", select = null) { stylesOpen() }
     @Test @Config(qualifiers = "w891dp-h411dp-land-notnight-xxhdpi") fun land_63_style() = assShot("land_63_style", select = null) { stylesOpen("أغنية") }

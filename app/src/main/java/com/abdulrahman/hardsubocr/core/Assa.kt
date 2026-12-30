@@ -381,13 +381,9 @@ object Assa {
         return sb.toString().trim() + NL
     }
 
-    /**
-     * AppendTimeCode: h:mm:ss.cc. Subtitle Edit rounds the milliseconds to the nearest hundredth; 3.0.59: they are cut down to it. A line
-     * begins on a frame, and a player shows it from the first frame that is not before its time: 12:22.867 written 12:22.87 came a frame
-     * late, and one that ends there stayed a frame too long. Up to 9 ms earlier no other frame is reached.
-     */
+    /** AppendTimeCode: h:mm:ss.cc, the milliseconds to the nearest hundredth, a half up ([AssTime]). */
     internal fun appendTimeCode(sb: StringBuilder, totalMs: Long): StringBuilder {
-        val t = totalMs.coerceAtLeast(0)
+        val t = AssTime.near(totalMs)
         val fragment = t % 1000 / 10
         val h = t / 3_600_000
         val m = t / 60_000 % 60

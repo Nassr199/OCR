@@ -16,11 +16,12 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * 3.0.59: the fonts a script can be drawn in: those of the phone, those brought to the app from files (kept in its own folder),
- * and those inside the script itself.
+ * and those inside the script itself. 3.0.62: and those that came with the film (in an MKV), as the players have them.
  */
 class FontShelf(private val ctx: Context) {
-    enum class From { SCRIPT, ADDED, PHONE }
-    class Font(val name: String, val from: From, val file: File?, val faces: List<FontFace>, val data: ByteArray? = null) {
+    enum class From { SCRIPT, FILM, ADDED, PHONE }
+    class Font(val name: String, val from: From, val file: File?, val faces: List<FontFace>, val data: ByteArray? = null, /** A film's: its file's name there, how large it is, and the file as it is asked for. */ val named: String? = null, val long: Long = 0, private val reads: (() -> ByteArray?)? = null) {
+        fun bytes(): ByteArray? = data ?: runCatching { file?.readBytes() ?: reads?.invoke() }.getOrNull()
         val arabic = faces.any { it.arabic }
         val latin = faces.any { it.latin }
         /** The face that stands for it in a list: the plain one. */
@@ -67,15 +68,41 @@ class FontShelf(private val ctx: Context) {
         if (was.isNotEmpty() || inside.isNotEmpty()) version++
     }
 
-    val all: List<Font> get() = inside + added + phone
+    /** The fonts that came with the film in the editor. */
+    var film by mutableStateOf<List<Font>>(emptyList()); private set
+    /** The names of the fonts the script is written in. */
+    private var needed: Set<String> = emptySet()
+    // (they may be many and large: libass is given those the script is written in)
+    private fun given() = film.filter { f -> needed.any { n -> f.faces.any { it.called(n) } } }
+    @Synchronized
+    fun film(fonts: List<Font>) {
+        if (fonts.isEmpty() && film.isEmpty()) return
+        film = fonts
+        faces.keys.removeAll { it.startsWith(From.FILM.name) }
+        version++
+    }
+    @Synchronized
+    fun needs(names: Set<String>) {
+        val was = given()
+        needed = names.mapTo(HashSet()) { it.removePrefix("@") }
+        if (given() != was) version++
+    }
+
+    val all: List<Font> get() = inside + film + added + phone
     /** The font a style's name means; null: it is not on this phone, nor in the script. */
     fun find(name: String): Font? = name.removePrefix("@").let { n -> all.firstOrNull { f -> f.faces.any { it.called(n) } } }
 
     /** What libass is given beside the phone's own: a name and the file. */
-    fun own(): List<Pair<String, ByteArray>> = inside.mapNotNull { f -> f.data?.let { f.name to it } } + folder.listFiles().orEmpty().filter { it.extension.lowercase() in KINDS }.mapNotNull { f -> runCatching { f.name to f.readBytes() }.getOrNull() }
+    fun own(): List<Pair<String, ByteArray>> = (inside + synchronized(this) { given() }).mapNotNull { f -> f.bytes()?.let { f.name to it } } + folder.listFiles().orEmpty().filter { it.extension.lowercase() in KINDS }.mapNotNull { f -> runCatching { f.name to f.readBytes() }.getOrNull() }
 
     /** The files the app was given the font [name] in: its plain letters, its bold ones… */
-    fun files(name: String): List<File> = folder.listFiles().orEmpty().filter { f -> f.extension.lowercase() in KINDS && FontNames.of(f.path).any { it.called(name) } }.sortedBy { it.name }
+    private fun files(name: String): List<File> = folder.listFiles().orEmpty().filter { f -> f.extension.lowercase() in KINDS && FontNames.of(f.path).any { it.called(name) } }.sortedBy { it.name }
+
+    /** The same, and those of the film, to be put into a script: a file's name and what is in it. */
+    fun toAttach(name: String): List<Pair<String, ByteArray>> = files(name).mapNotNull { f -> runCatching { f.name to f.readBytes() }.getOrNull() }
+        .ifEmpty { film.filter { f -> f.faces.any { it.called(name) } }.mapNotNull { f -> f.bytes()?.let { (f.named ?: f.name) to it } } }
+
+    fun weight(name: String): Long = files(name).sumOf { it.length() }.takeIf { it > 0 } ?: film.filter { f -> f.faces.any { it.called(name) } }.sumOf { it.long }
 
     /** A font's file brought to the app: the names in it. Null: it is not a font. */
     fun add(uri: Uri): List<String>? = runCatching { Saf.readBytes(ctx, uri) }.getOrNull()?.let(::add)
@@ -110,7 +137,7 @@ class FontShelf(private val ctx: Context) {
             faces[key] ?: runCatching {
                 fun of(f: File) = Typeface.Builder(f).setTtcIndex(font.plain.index).build()
                 // (its file is not needed by its name once the face is made)
-                if (font.file != null) of(font.file) else written(font.data!!, ctx.cacheDir).let { f -> try { of(f) } finally { f.delete() } }
+                if (font.file != null) of(font.file) else written(font.bytes()!!, ctx.cacheDir).let { f -> try { of(f) } finally { f.delete() } }
             }.getOrNull()?.also { faces[key] = it }
         }
     }

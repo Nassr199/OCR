@@ -11,7 +11,8 @@ name: frames check
 # films the phone itself does not read: AVI, WMV, RealMedia… (OldFilmsOnDeviceTest). "[ass]": a script's lines as the player's own
 # libass draws them, the editor with one over a film, and a finger on the film's thousandths (ScriptOnDeviceTest). "[screen]": the
 # texts of the picture itself, a logo beside the lines, dark lines, every way of processing and the extractions' folders
-# (ScreenTextsOnDeviceTest).
+# (ScreenTextsOnDeviceTest). "[inside]": a film with subtitles inside it, opened in the editor, and a colour taken from the film for a
+# line's letters (FilmSubsOnDeviceTest).
 on:
   push:
     branches: [ui-shots]
@@ -19,14 +20,14 @@ permissions:
   contents: write
 jobs:
   frames:
-    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[screen]')
+    if: contains(github.event.head_commit.message, '[frames]') || contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[inside]') || contains(github.event.head_commit.message, '[screen]')
     env:
-      REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[screen]')) && '1' || '0' }}
+      REGION: ${{ (contains(github.event.head_commit.message, '[region]') || contains(github.event.head_commit.message, '[player]') || contains(github.event.head_commit.message, '[panel]') || contains(github.event.head_commit.message, '[old]') || contains(github.event.head_commit.message, '[ass]') || contains(github.event.head_commit.message, '[inside]') || contains(github.event.head_commit.message, '[screen]')) && '1' || '0' }}
       # "[ass] [colours]": of a script's tests only that of the colours' tool, over and over
       ONLY: ${{ contains(github.event.head_commit.message, '[colours]') && 'colours' || '' }}
       # "[ways]": the player's settings measured against one another too
       WAYS: ${{ contains(github.event.head_commit.message, '[ways]') && '1' || '0' }}
-      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[screen]') && 'ScreenTextsOnDeviceTest' || contains(github.event.head_commit.message, '[ass]') && 'ScriptOnDeviceTest' || contains(github.event.head_commit.message, '[old]') && 'OldFilmsOnDeviceTest' || contains(github.event.head_commit.message, '[panel]') && 'PanelOnDeviceTest' || contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[grid]') && 'GridOnDeviceTest' || contains(github.event.head_commit.message, '[cursor]') && 'CursorOnDeviceTest' || contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest CursorOnDeviceTest') || '' }}
+      REGION_TESTS: ${{ contains(github.event.head_commit.message, '[inside]') && 'FilmSubsOnDeviceTest' || contains(github.event.head_commit.message, '[screen]') && 'ScreenTextsOnDeviceTest' || contains(github.event.head_commit.message, '[ass]') && 'ScriptOnDeviceTest' || contains(github.event.head_commit.message, '[old]') && 'OldFilmsOnDeviceTest' || contains(github.event.head_commit.message, '[panel]') && 'PanelOnDeviceTest' || contains(github.event.head_commit.message, '[player]') && !contains(github.event.head_commit.message, '[region]') && (contains(github.event.head_commit.message, '[grid]') && 'GridOnDeviceTest' || contains(github.event.head_commit.message, '[cursor]') && 'CursorOnDeviceTest' || contains(github.event.head_commit.message, '[rest]') && 'RestOnDeviceTest EditorTimeOnDeviceTest' || 'RestOnDeviceTest PlayerOnDeviceTest EditorTimeOnDeviceTest FilmFactsOnDeviceTest CursorOnDeviceTest') || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -62,6 +63,9 @@ jobs:
       - name: Films to look at (Big Buck Bunny and Tears of Steel, Blender Foundation, CC BY 3.0)
         if: env.REGION == '1'
         run: ls films/talk.mp4 2>/dev/null || ls films/old.done 2>/dev/null || ls films/clip_screen.mp4 2>/dev/null || bash tools/films.sh
+      - name: A film with subtitles inside it (Tears of Steel, CC BY 3.0; the Amiri font, SIL OFL)
+        if: contains(env.REGION_TESTS, 'FilmSubs')
+        run: bash tools/inside.sh
       - name: A small clip (Big Buck Bunny, Blender Foundation, CC BY 3.0)
         if: contains(github.event.head_commit.message, '[grid]')
         run: curl -fsSL --retry 3 --max-time 120 -o films/clip.mp4 https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4; ls -l films

@@ -139,9 +139,10 @@ internal fun StyleEditor(
     var color by rememberSaveable { mutableStateOf(0) }
     val key = remember { arrayOf(Any()) }
     val was = remember(s.name) { s }
-    val fonts = remember { PopupAnchor() }
+    // (each comes out of its row and goes back into it)
+    val fonts = remember { PopupAnchor().apply { row = ROW_CORNER } }
     var fontsOpen by remember { mutableStateOf(false) }
-    val codes = remember { PopupAnchor() }
+    val codes = remember { PopupAnchor().apply { row = ROW_CORNER } }
     var codesOpen by remember { mutableStateOf(false) }
     val now by rememberUpdatedState(s)
     // where the style is seen: what opens lies beside it, and what is chosen there is seen as it is chosen
@@ -187,7 +188,7 @@ internal fun StyleEditor(
                     StylePart.FONT -> {
                         val at = remember { arrayOfNulls<Rect>(1) }
                         val painter: Painter = rememberVectorPainter(AppIcons.Font)
-                        Box(Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) { FontRow(s.font, vm.fonts, null, vm::attachFont) { fonts.at = at[0]; fonts.face = IconFace(painter, 20.dp); fontsOpen = true } }
+                        FontRow(s.font, vm.fonts, null, vm::attachFont, onPlace = { at[0] = it; if (fonts.motion.up) fonts.at = it }) { fonts.at = at[0]; fonts.face = IconFace(painter, 20.dp, starts = 22.dp); fontsOpen = true }
                         val names = rememberLabels(remember { listOf("عريض", "مائل", "تسطير", "يتوسطه خط") }, 12.sp, FontWeight.Medium)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TagTool(AppIcons.Bold, "عريض", names, s.bold) { once { copy(bold = !bold) } }
@@ -243,8 +244,8 @@ internal fun StyleEditor(
                         }
                         val at = remember { arrayOfNulls<Rect>(1) }
                         val painter: Painter = rememberVectorPainter(AppIcons.Encoding)
-                        Box(Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) {
-                            PanelRow(EditorTool(AppIcons.Encoding, "الترميز", value = Words.ltr("${s.encoding}") + StyleWords.encoding(s.encoding).let { if (it.isEmpty()) "" else " - $it" }, named = true, opens = ToolOpens.PANEL)) { codes.at = at[0]; codes.face = IconFace(painter, 20.dp); codesOpen = true }
+                        Box(Modifier.onGloballyPositioned { if (it.isAttached) { at[0] = it.boundsInRoot(); if (codes.motion.up) codes.at = at[0] } }) {
+                            PanelRow(EditorTool(AppIcons.Encoding, "الترميز", value = Words.ltr("${s.encoding}") + StyleWords.encoding(s.encoding).let { if (it.isEmpty()) "" else " - $it" }, named = true, opens = ToolOpens.PANEL)) { codes.at = at[0]; codes.face = IconFace(painter, 20.dp, starts = 21.dp); codesOpen = true }
                         }
                     }
                     StylePart.PREVIEW -> PreviewPart(vm, words, still != null)
@@ -278,7 +279,7 @@ internal fun StyleEditor(
     // ------------------------------------------------------------------ out of their rows
 
     GlassPopup(fontsOpen, fonts, onDismiss = { fontsOpen = false }, look = remember { PopupLook(title = "اختيار الخط", dims = 0f, through = beside) { room -> 372.dp.coerceAtMost(room.width) } }) {
-        ToolPage("اختيار الخط", { fontsOpen = false }, scrolls = false) { FontList(vm.fonts, s.font, ed.styles.map { it.font }, shown = fontsOpen, onAddFont) { n -> once { copy(font = n) } } }
+        ToolPage("اختيار الخط", { fontsOpen = false }, scrolls = false) { FontList(vm.fonts, s.font, ed.styles.map { it.font }, shown = fontsOpen, seen = { fonts.motion.up }, onAddFont) { n -> once { copy(font = n) } } }
     }
     GlassPopup(codesOpen, codes, onDismiss = { codesOpen = false }, look = remember { PopupLook(title = "الترميز", dims = 0f, through = beside) { room -> 348.dp.coerceAtMost(room.width) } }) {
         ToolPage("الترميز", { codesOpen = false }) {

@@ -15,8 +15,10 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.job.JobManager
@@ -251,6 +253,33 @@ class FrameCosts {
         touched("the tools opened", back = { rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() } }) { clickMark("الأدوات") }
         clickMark("الأدوات"); settle()
         touched("a small tool", back = { clickMark("رجوع") }) { click("إزاحة التوقيت") }
+    }
+
+    /** 3.0.62: the list of fonts out of its row and back into it: among the tools of the tags, and on a style's page; another font chosen on the way. */
+    @Test fun fonts() = open { vm, go ->
+        com.abdulrahman.hardsubocr.data.FontShelf.phones = File(System.getenv("HSOCR_PHONE_FONTS") ?: "/usr/share/fonts").walkTopDown().filter { it.isDirectory }.map { it.path }.toList()
+        lines(vm, pictures = false)
+        rule.runOnUiThread { vm.editor.filmIs(1920 to 1080); vm.editor.convertTo(com.abdulrahman.hardsubocr.core.SubFormat.ASSA); go(Tab.EDITOR); vm.editor.selected = 2 }; settle()
+        fun rests() { repeat(12) { Thread.sleep(60); repeat(6) { frame(rule.activity.window.decorView) } } }
+        fun row() { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("الخط:", substring = true) and androidx.compose.ui.test.hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick) }
+        fun back() { rule.onAllNodes(androidx.compose.ui.test.hasContentDescription("رجوع") and androidx.compose.ui.test.hasClickAction()).onLast().performSemanticsAction(SemanticsActions.OnClick) }
+        var some = listOf("AlArabiya", "Arial")
+        var k = 0
+        fun choose() {
+            val n = some[k++ % some.size]
+            val all = rule.onAllNodesWithText("\u2068$n\u2069")
+            if (all.fetchSemanticsNodes().isEmpty()) println("HSF no $n among " + rule.onAllNodes(androidx.compose.ui.test.hasText("\u2068", substring = true)).fetchSemanticsNodes().map { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text) })
+            all.onLast().performSemanticsAction(SemanticsActions.OnClick); rests()
+        }
+        clickMark("الوسوم"); rests(); rule.onAllNodesWithText("الخط").onLast().performSemanticsAction(SemanticsActions.OnClick); rests()
+        touched("the fonts among the tags", back = ::back) { row() }
+        touched("the same, one chosen", back = { choose(); back() }) { row() }
+        rule.runOnUiThread { vm.tags.shut(); vm.editor.selected = null }; rests()
+        clickMark("الأدوات"); rests(); rule.onAllNodesWithText("الأنماط").onLast().performSemanticsAction(SemanticsActions.OnClick); rests()
+        rule.onAllNodesWithText("\u2068Default\u2069").onLast().performSemanticsAction(SemanticsActions.OnClick); rests()
+        some = listOf("AlArabiya", "AlBattar")
+        touched("the fonts on a style's page", back = ::back) { row() }
+        touched("the same, one chosen", back = { choose(); back() }) { row() }
     }
 
     @Test fun editor() = open { vm, go ->

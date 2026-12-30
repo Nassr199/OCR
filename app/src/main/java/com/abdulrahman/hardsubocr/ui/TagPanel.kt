@@ -160,15 +160,17 @@ internal class TagPanel(val hands: LineHands) {
 /** A tool of the change's end: a page of its own, though the same tool has one for the line itself. */
 private data class AtEnd(val page: TagPage)
 
-/** What lies on a button of a plate as the panel grows out of it: its icon, which goes to the place of the way back. */
-internal class IconFace(private val icon: Painter, private val side: Dp) : PopupFace {
+/** What lies on a button of a plate as the panel grows out of it: its icon, which goes to the place of the way back; [starts]: of a row ([PopupAnchor.row]), how far the middle of its icon is from where it begins. */
+internal class IconFace(private val icon: Painter, private val side: Dp, private val starts: Dp? = null) : PopupFace {
     override fun androidx.compose.ui.graphics.drawscope.DrawScope.draw(g: Grown, a: Rect, press: Float, t: Float, ink: Color, rows: PopupRows.Seen?) {
         val gone = 1f - smoothstep(0.26f, 0.56f, t)
         if (gone <= 0.004f) return
-        val to = rows?.icon(PopupRows.HEAD) ?: a.center
-        val way = smoothstep(0.02f, 0.52f, t)
+        val home = if (starts == null) a.center.x else if (layoutDirection == LayoutDirection.Rtl) a.right - starts.toPx() else a.left + starts.toPx()
+        val to = rows?.icon(PopupRows.HEAD) ?: Offset(home, a.center.y)
+        // (over a row it is on its own place for as long as the row's own is seen through the glass: never two of them side by side)
+        val way = if (starts == null) smoothstep(0.02f, 0.52f, t) else smoothstep(0.22f, 0.58f, t)
         val s = side.toPx()
-        val c = Offset(lerpF(a.center.x, to.x, way).coerceIn(g.rect.left + s / 2, maxOf(g.rect.left + s / 2, g.rect.right - s / 2)), lerpF(a.center.y, to.y, way).coerceIn(g.rect.top + s / 2, maxOf(g.rect.top + s / 2, g.rect.bottom - s / 2)))
+        val c = Offset(lerpF(home, to.x, way).coerceIn(g.rect.left + s / 2, maxOf(g.rect.left + s / 2, g.rect.right - s / 2)), lerpF(a.center.y, to.y, way).coerceIn(g.rect.top + s / 2, maxOf(g.rect.top + s / 2, g.rect.bottom - s / 2)))
         translate(c.x - s / 2, c.y - s / 2) { with(icon) { draw(Size(s, s), alpha = ink.alpha * gone, colorFilter = ColorFilter.tint(ink.copy(alpha = 1f))) } }
     }
 }
@@ -197,7 +199,10 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
             else -> listOf(panel.root, panel.page)
         }
     }
-    SideEffect { hands.on = panel.on }
+    // (read here, so that whatever of the panel it hangs on is heard of: read in the effect alone, the dropper was lit and the film knew
+    // nothing of it, and a touch there played the film)
+    val on = panel.on
+    SideEffect { hands.on = on }
     // nothing to set any more: the line is shut, its format is another
     LaunchedEffect(panel) { androidx.compose.runtime.snapshotFlow { hands.lines.isEmpty() || ed.head == null }.collect { if (it) panel.shut() } }
     // what is worked on is there to be seen: the film goes to where the line is
@@ -236,11 +241,11 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
             val end: @Composable () -> Unit = { ToolEnds(ed, film, i, plays = page == TagPage.PLACE || page == TagPage.FADE || page == TagPage.CHANGE || page == TagPage.KARAOKE) }
             when (page) {
                 TagPage.ALL -> AllTags(panel, scroll, film, i, go)
-                TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, with.font, ed.styles.map { it.font }, shown = panel.open && panel.page == TagPage.FONTS, onAddFont) { with.font(it) } }
+                TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, with.font, ed.styles.map { it.font }, shown = panel.open && panel.page == TagPage.FONTS, seen = { trail.sees(p) }, onAddFont) { with.font(it) } }
                 else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else null) {
                     when (page) {
                         TagPage.FONT -> FontTags(with, if (ends) null else vm.fonts, vm::attachFont) { go(TagPage.FONTS) }
-                        TagPage.COLORS -> ColorTags(vm, panel, with, film != null)
+                        TagPage.COLORS -> ColorTags(vm, panel, with, film)
                         TagPage.EDGES -> EdgeTags(with)
                         TagPage.PLACE -> PlaceTags(hands, film)
                         TagPage.TURN -> TurnTags(with, center = !ends)
@@ -413,7 +418,7 @@ private fun PropRow(hands: LineHands, p: AssProp, name: String, names: LabelSet?
 
 @Composable
 private fun FontTags(hands: LineHands, fonts: com.abdulrahman.hardsubocr.data.FontShelf?, onAttach: (String, Boolean) -> Unit, onFonts: () -> Unit) {
-    if (fonts != null) FontRow(hands.font, fonts, TagPage.FONTS, onAttach, onFonts)
+    if (fonts != null) FontRow(hands.font, fonts, TagPage.FONTS, onAttach, onOpen = onFonts)
     val names = rememberLabels(remember { listOf("الحجم", "التباعد", "التحجيم الأفقي", "التحجيم الرأسي") }, 13.sp, FontWeight.Medium)
     Column(Modifier.fillMaxWidth()) {
         PropRow(hands, AssProp.SIZE, "الحجم", names, 1.0, 1.0..2000.0, wide = 104.dp)
@@ -424,7 +429,7 @@ private fun FontTags(hands: LineHands, fonts: com.abdulrahman.hardsubocr.data.Fo
 }
 
 @Composable
-private fun ColorTags(vm: MainViewModel, panel: TagPanel, hands: LineHands, hasFilm: Boolean) {
+private fun ColorTags(vm: MainViewModel, panel: TagPanel, hands: LineHands, film: ToolFilm?) {
     val k = panel.color
     ColorTabs(AssWords.COLORS, (0..3).map { hands.colorOver(it) }, k) { panel.color = it }
     val now = hands.colorOver(k) ?: hands.look.color(k)
@@ -432,7 +437,8 @@ private fun ColorTags(vm: MainViewModel, panel: TagPanel, hands: LineHands, hasF
     SideEffect { hands.picks = { c -> hands.holds(); hands.color(k, com.abdulrahman.hardsubocr.core.AssColor.withAlpha(c, com.abdulrahman.hardsubocr.core.AssColor.alpha(now)), held = true); vm.colorUsed(c); panel.picking = false } }
     ColorPicker(
         now, used, onHold = hands::holds, onColor = { hands.color(k, it, held = true) },
-        film = if (!hasFilm) null else FromFilm(panel.picking) { panel.picking = !panel.picking }
+        // (a colour is taken from a picture that stands still)
+        film = if (film == null) null else FromFilm(panel.picking) { panel.picking = !panel.picking; if (panel.picking && !film.player.paused) film.player.pause() }
     )
     // (kept among those used before once it has been left as it is for a while)
     LaunchedEffect(now, panel.open) { if (panel.open && hands.over(AssProp.COLORS[k]) != hands.rest(AssProp.COLORS[k])) { kotlinx.coroutines.delay(1_200); vm.colorUsed(now) } }
