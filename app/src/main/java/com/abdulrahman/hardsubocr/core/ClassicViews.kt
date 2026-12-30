@@ -228,7 +228,24 @@ object ClassicViews {
     /** The tallest a letter is: a subtitle area (wide) holds a line or two; in a whole frame a line is about an eighth of its height. */
     fun tallestIn(w: Int, h: Int) = if (w >= 3 * h) h * 45 / 100 else h / 8
 
-    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK, valley: Int = 0, reach: Int = 1, anyRow: Boolean = false, tallest: Int = tallestIn(w, h)): Letters? {
+    /** How tall a letter of an area is at the most, and how high the area is by which its lines are told ([bandsOf]). */
+    class Size(val tallest: Int, val band: Int)
+
+    /**
+     * 3.0.61: a letter is measured by the film's picture, not by the area chosen of it: a subtitle's usual area is [USUAL] % of
+     * the picture's shorter side, [side] (in the area's pixels; 0: not known), and in a higher one, or a narrower one, letters
+     * and lines are what they are in that. Until then a higher area took larger shapes of the scene for letters, and beside
+     * them a short word was no line («نعم...», «حسناً...» of Lucky Star, the area the lower half of the picture); and one higher
+     * than a third of its width took no letter taller than an eighth of its own height.
+     */
+    fun sizeIn(w: Int, h: Int, side: Int): Size {
+        if (side <= 0) return Size(tallestIn(w, h), h)
+        val band = minOf(h, side * USUAL / 100)
+        return Size(band * 45 / 100, band)
+    }
+    const val USUAL = 31
+
+    fun letters(argb: IntArray, w: Int, h: Int, byColour: Boolean = true, outline: Int = OUTLINE, speck: Int = SPECK, valley: Int = 0, reach: Int = 1, anyRow: Boolean = false, tallest: Int = tallestIn(w, h), band: Int = h): Letters? {
         val n = w * h
         if (w < 16 || h < 16 || argb.size < n) return null
         val lum = ByteArray(n)
@@ -310,7 +327,7 @@ object ClassicViews {
         // hamzas lie just above or below them, marks of the scene further away
         val kept = patches.filter { it.kept }
         if (kept.sumOf { it.size } < MIN_INK) return null
-        val bands = bandsOf(kept.map { intArrayOf(it.top, it.bottom, it.left, it.right) })
+        val bands = bandsOf(kept.map { intArrayOf(it.top, it.bottom, it.left, it.right) }, h, band)
         fun inBand(p: Patch, grow: Float): Boolean = anyRow || bands.any { b ->
             val g = ((b[1] - b[0] + 1) * grow).toInt()
             p.bottom >= b[0] - g && p.top <= b[1] + g
@@ -394,15 +411,28 @@ object ClassicViews {
     }
 
     /** 3.0.25: the letters engine's view of one frame: [letters] (byColour = false) with its own outline; the GPU's equal. */
-    fun engineLetters(argb: IntArray, w: Int, h: Int): IntArray? =
-        letters(argb, w, h, byColour = false, outline = LETTERS_OUTLINE, valley = LETTERS_VALLEY)?.mask
+    fun engineLetters(argb: IntArray, w: Int, h: Int, side: Int = 0): IntArray? = sizeIn(w, h, side).let { s ->
+        letters(argb, w, h, byColour = false, outline = LETTERS_OUTLINE, valley = LETTERS_VALLEY, tallest = s.tallest, band = s.band)?.mask
+    }
 
-    fun bandsOf(shapes: List<IntArray>): List<IntArray> {
+    /** ...3.0.61: in an area [h] high, higher than a subtitle's usual one ([band]): tall is what is so in any usual area it stands in. */
+    fun bandsOf(shapes: List<IntArray>, h: Int = 0, band: Int = 0): List<IntArray> {
         if (shapes.isEmpty()) return emptyList()
         fun ht(s: IntArray) = s[1] - s[0] + 1
         val tallestLetter = shapes.maxOf { ht(it) }
         val spans = ArrayList<IntArray>()
         for (s in shapes) if (ht(s) * 10 >= tallestLetter * 4) spans.add(intArrayOf(s[0], s[1]))
+        if (band in 1 until h) {
+            // the tallest shape that lies wholly in the usual area beginning at each row, clear of its edges
+            val most = IntArray(h - band + 1)
+            fun begins(s: IntArray) = maxOf(0, s[1] - band + 2)..minOf(h - band, s[0] - 1)
+            for (o in shapes) { val t = ht(o); for (a in begins(o)) most[a] = maxOf(most[a], t) }
+            val least = maxOf(6, band / 15)
+            for (s in shapes) {
+                val t = ht(s)
+                if (t * 10 < tallestLetter * 4 && t >= least && begins(s).any { t * 10 >= most[it] * 4 }) spans.add(intArrayOf(s[0], s[1]))
+            }
+        }
         val local = shapes.filter { s ->
             ht(s) * 10 < tallestLetter * 4 && ht(s) >= 6 &&
                 ht(s) * 10 >= shapes.filter { o -> o[1] >= s[0] && o[0] <= s[1] }.maxOf { ht(it) } * 4
@@ -424,8 +454,8 @@ object ClassicViews {
      * 3.0.22: the numbers of [letters]' first stage for a [w]×[h] area, as the GPU takes them (native/letters.comp):
      * outline, fill, speck, tallest, largest, valley, valley cap ([outlineOf]; 3.0.25), 0.
      */
-    fun lettersParams(w: Int, h: Int): IntArray {
-        val tallest = tallestIn(w, h)
+    fun lettersParams(w: Int, h: Int, side: Int = 0): IntArray {
+        val tallest = sizeIn(w, h, side).tallest
         return intArrayOf(LETTERS_OUTLINE, FILL, SPECK, tallest, tallest * tallest * 4, LETTERS_VALLEY, VALLEY_CAP, 0)
     }
 
@@ -434,9 +464,9 @@ object ClassicViews {
      * 4-connected shape of pixels brighter than the outline when that shape is letter-sized, enclosed and
      * light, else -1 (for tests: the scanner compares the GPU with [letters] itself).
      */
-    fun letterRoots(argb: IntArray, w: Int, h: Int): IntArray {
+    fun letterRoots(argb: IntArray, w: Int, h: Int, side: Int = 0): IntArray {
         val n = w * h
-        val prm = lettersParams(w, h)
+        val prm = lettersParams(w, h, side)
         val lum = IntArray(n) { val c = argb[it]; (299 * ((c shr 16) and 255) + 587 * ((c shr 8) and 255) + 114 * (c and 255)) / 1000 }
         val dark = outlineOf(ByteArray(n) { lum[it].toByte() }, w, h, prm[0], prm[5])
         val out = IntArray(n) { -2 }
@@ -469,7 +499,7 @@ object ClassicViews {
      * 3.0.22: the mask of [letters] (byColour = false) from its first stage's [roots] (see [letterRoots]; the GPU
      * makes them): the shapes on the lines of the tallest letters, as [letters] keeps them.
      */
-    fun lettersFromRoots(roots: IntArray, w: Int, h: Int): IntArray? {
+    fun lettersFromRoots(roots: IntArray, w: Int, h: Int, side: Int = 0): IntArray? {
         val n = w * h
         // each shape: its size and rows, indexed by root
         val size = HashMap<Int, IntArray>() // root → size, top, bottom, left, right
@@ -485,7 +515,7 @@ object ClassicViews {
             if (x > s[4]) s[4] = x
         }
         if (size.values.sumOf { it[0] } < MIN_INK) return null
-        val bands = bandsOf(size.values.map { intArrayOf(it[1], it[2], it[3], it[4]) })
+        val bands = bandsOf(size.values.map { intArrayOf(it[1], it[2], it[3], it[4]) }, h, sizeIn(w, h, side).band)
         val inLine = HashSet<Int>()
         var ink = 0
         for ((r, s) in size) {

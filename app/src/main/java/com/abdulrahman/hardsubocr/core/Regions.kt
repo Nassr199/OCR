@@ -9,11 +9,16 @@ object Regions {
     /** As many regions as one video may have. */
     const val MAX = 3
 
-    /** One region's lines; [top]: they stay at the top of the picture ([TOP]). */
-    class Lines(val entries: List<SubEntry>, val top: Boolean)
+    /** One region's lines; [mark]: what is written before each of them ([TOP], [MIDDLE]), or nothing. */
+    class Lines(val entries: List<SubEntry>, val mark: String = "")
 
-    /** SubRip's mark for a line at the top, as Subtitle Edit writes it and players read it. */
+    /** SubRip's mark for a line at the top, as Subtitle Edit writes it and players read it: a further region's, set at the top of the picture. */
     const val TOP = "{\\an8}"
+    /** 3.0.61: ...and the one of the picture's own texts ([SCREEN]): in the middle, where they are neither the dialogue's lines nor those of the top. */
+    const val MIDDLE = "{\\an5}"
+
+    /** Where a line is written to show. */
+    enum class Place { BOTTOM, MIDDLE, TOP }
 
     /** The share of the picture's width at each side where logos stand ([middle]). */
     private const val SIDE = 0.17f
@@ -29,10 +34,10 @@ object Regions {
     /**
      * Whether the lines of region [n] of [all] are written to show at the top: with another region below it; or alone (3.0.52),
      * all of it in the picture's upper half. 3.0.60: a region that is there twice (its light lines, and its dark ones) is one
-     * place; and the picture's own texts ([SCREEN]) are at the top always, where they cover no line of the dialogue.
+     * place. 3.0.61: the picture's own texts ([SCREEN]) have a mark of their own ([MIDDLE]).
      */
     fun atTop(all: List<Span>, n: Int): Boolean {
-        val own = all[n]; if (own == SCREEN) return true
+        val own = all[n]; if (own == SCREEN) return false
         val places = all.filter { it != SCREEN }.distinct(); val mid = own.middle
         if (places.size == 1) return mid < 0.4f && own.bottom <= 0.5f
         return mid < 0.4f && places.any { it != own && it.middle > mid && it.bottom > own.bottom }
@@ -107,6 +112,10 @@ object Regions {
         intArrayOf(x0, y0, x1, y1).takeIf { x1 >= x0 && y1 >= y0 && rows.none { r -> r[5] <= y1 && r[7] >= y0 && r[4] <= x1 && r[6] >= x0 } }
     }
 
+    /** 3.0.61: what lies beyond the [rows] a line of a high area is read by ([LetterTrack.Line.rows]): over them and under them, to be filled in. */
+    fun beyond(w: Int, h: Int, rows: IntArray?): List<IntArray> = if (rows == null) emptyList() else
+        listOf(intArrayOf(0, 0, w - 1, rows[0] - 1), intArrayOf(0, rows[1] + 1, w - 1, h - 1)).filter { it[3] >= it[1] }
+
     /** [argb] ([w] columns) with the boxes [fills] filled in from what is at their sides, row by row: boxes that overlap, as one. */
     fun filled(argb: IntArray, w: Int, fills: List<IntArray>): IntArray {
         if (fills.isEmpty()) return argb
@@ -135,13 +144,15 @@ object Regions {
     fun cleared(argb: IntArray, w: Int, inks: List<IntArray>, keep: IntRange): IntArray = cleared(argb, w, span(argb, w, inks, keep))
     private const val GREY = 0xFF808080.toInt()
 
-    /** A line written for the top of the picture ({\\an7}, {\\an8}, {\\an9}, alone or among other marks). */
-    fun isTop(text: String): Boolean {
-        if (!text.startsWith("{\\")) return false
+    /** Where a line is written to show: at the top of the picture ({\\an7}, {\\an8}, {\\an9}, alone or among other marks), in the middle ({\\an4} to {\\an6}), or at the bottom. */
+    fun placeOf(text: String): Place {
+        if (!text.startsWith("{\\")) return Place.BOTTOM
         val end = text.indexOf('}')
         val at = text.indexOf("\\an")
-        return at in 0 until end && text.getOrNull(at + 3)?.let { it in '7'..'9' } == true
+        return if (at !in 0 until end) Place.BOTTOM else when (text.getOrNull(at + 3)) { in '7'..'9' -> Place.TOP; in '4'..'6' -> Place.MIDDLE; else -> Place.BOTTOM }
     }
+
+    fun isTop(text: String): Boolean = placeOf(text) == Place.TOP
 
     /**
      * All lines in the order they begin (at the same time the first region's first). Where two regions overlap on the
@@ -153,7 +164,7 @@ object Regions {
             val before = out.toList()
             for (e in o.entries) {
                 if (before.any { (_, x) -> same(x, e) }) continue
-                out.add(k to if (o.top && !e.text.startsWith("{\\an")) e.copy(text = TOP + e.text) else e)
+                out.add(k to if (o.mark.isNotEmpty() && !e.text.startsWith("{\\an")) e.copy(text = o.mark + e.text) else e)
             }
         }
         return out.sortedWith(compareBy({ it.second.startMs }, { it.first })).map { it.second }
@@ -163,7 +174,8 @@ object Regions {
     private fun same(a: SubEntry, b: SubEntry): Boolean {
         val both = minOf(a.endMs, b.endMs) - maxOf(a.startMs, b.startMs)
         if (both <= 0 || both * 2 < minOf(a.endMs - a.startMs, b.endMs - b.startMs)) return false
-        val key = Merge.matchKey(b.text.removePrefix(TOP))
-        return key.isNotEmpty() && key == Merge.matchKey(a.text.removePrefix(TOP))
+        fun key(e: SubEntry) = Merge.matchKey(e.text.removePrefix(TOP).removePrefix(MIDDLE))
+        val key = key(b)
+        return key.isNotEmpty() && key == key(a)
     }
 }

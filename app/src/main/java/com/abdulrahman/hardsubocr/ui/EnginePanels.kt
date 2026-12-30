@@ -114,6 +114,7 @@ fun EngineCard(vm: MainViewModel, enabled: Boolean, modifier: Modifier = Modifie
                         CheckLine("اتصال مباشر بخدمة Google Lens، مع قراءة عدة صور في الوقت نفسه")
                         CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
                         PictureChoice(vm, enabled, EngineKind.LENS)
+                        UnreadChoice(vm, enabled, "Google Lens")
                     }
                     EngineKind.VISION -> VisionPanel(vm, enabled)
                     EngineKind.GEMINI -> AiPanel(vm, enabled, gemini = true)
@@ -147,6 +148,17 @@ private fun PictureChoice(vm: MainViewModel, enabled: Boolean, e: EngineKind) {
         },
         Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
     )
+}
+
+/** 3.0.61: what becomes of a picture a classic engine reads nothing in ([com.abdulrahman.hardsubocr.core.Unread]). */
+@Composable
+private fun UnreadChoice(vm: MainViewModel, enabled: Boolean, engine: String) {
+    Spacer(Modifier.height(10.dp))
+    SwitchRow(
+        "إبقاء السطر غير المقروء",
+        "إذا لم يجد $engine نصًا في صورة، يُكتب مكانها سطر «-» بتوقيتها نفسه بدل تجاهلها، لتكتب نصه في المحرر وصورته أمامك. يشمل الحوار والأسطر العليا ونصوص الشاشة.",
+        vm.markUnread, enabled = enabled
+    ) { vm.chooseMarkUnread(it) }
 }
 
 // ============================================================================ Google Vision
@@ -197,6 +209,7 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
     CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
     CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قُرئ من كل صورة")
     PictureChoice(vm, enabled, EngineKind.VISION)
+    UnreadChoice(vm, enabled, "Google Vision")
     Spacer(Modifier.height(6.dp))
     Hint(
         "التسعير من Google: أول 1000 طلب كل شهر بلا تكلفة، ثم 1.50$ لكل 1000 طلب.",

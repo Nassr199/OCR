@@ -29,15 +29,19 @@ class ScreenText(
  */
 internal class ScreenWatch(
     private val frameW: Int, private val frameH: Int, private val left: Int, private val top: Int, frameUs: Long,
-    /** The dialogue's areas on the picture, and how each one's lines are drawn, once known. */
-    areas: List<Pair<Rect, () -> List<IntArray>?>>,
+    /** The dialogue's areas on the picture. */
+    areas: List<Dialogue>,
     private val workers: ExecutorService,
     private val check: ScreenCheck
 ) {
     private val step = if (frameW <= 1280) 1 else (frameW + 1279) / 1280
     private val w = frameW / step; private val h = frameH / step
     private val thin = if (w * h > 500_000) 2 else 1
-    private val texts = ScreenTexts(w, h, frameUs, areas.map { (r, drawn) -> ScreenTexts.Area(intArrayOf((r.left - left) / step, (r.top - top) / step, (r.right - left) / step - 1, (r.bottom - top) / step - 1), drawn) }, thin)
+    private val texts = ScreenTexts(w, h, frameUs, areas.map { a -> a.rect.let { r -> ScreenTexts.Area(intArrayOf((r.left - left) / step, (r.top - top) / step, (r.right - left) / step - 1, (r.bottom - top) / step - 1),
+        { a.rows()?.let { y -> intArrayOf((y[0] - top) / step, (y[1] - top) / step) } }, a.drawn) } }, thin)
+
+    /** An area of the dialogue: how its lines are drawn, once known; and the rows of the picture they stand on (3.0.61), where the area is higher than they need. */
+    class Dialogue(val rect: Rect, val drawn: () -> List<IntArray>?, val rows: () -> IntArray?)
 
     /** A frame as it was taken: the light kept of it, and, of one to be looked at, its look and its picture. */
     class Taken(val us: Long, val light: ByteArray, val look: Future<ScreenTexts.Look>?, internal val whole: RoiFrame?)
@@ -115,7 +119,9 @@ internal class ScreenWatch(
 
     private fun read(f: ScreenTexts.Found) {
         val bytes = (f.shot as? Future<*>)?.get() as? ByteArray ?: return
-        if (!read(f, bytes)) for (q in f.apart()) read(q, bytes)
+        if (read(f, bytes)) return
+        // not as a whole: its parts, and the lines of each, by themselves
+        for (q in f.apart().ifEmpty { f.lines(w) }) if (!read(q, bytes)) for (r in q.lines(w)) read(r, bytes)
     }
 
     /** Whether it is Arabic; then it is kept. */
@@ -133,6 +139,9 @@ internal class ScreenWatch(
             ScreenText(0, 0, part, r.left, r.top, frameW, frameH, ready.picture, ready.inks)))
         return true
     }
+
+    /** 3.0.61: whether the texts in [boxes] ([rowsOf]) are all followed here too, at some time from [fromUs] to [toUs]. On the thread that follows the lines. */
+    fun has(boxes: List<IntArray>, fromUs: Long, toUs: Long) = boxes.isNotEmpty() && boxes.all { texts.has(it, fromUs, toUs) }
 
     /** How many texts still wait to be read. */
     val waits get() = waiting.get()

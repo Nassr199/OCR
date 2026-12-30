@@ -23,6 +23,7 @@ import com.abdulrahman.hardsubocr.core.ReadsPages
 import com.abdulrahman.hardsubocr.core.SeenStore
 import com.abdulrahman.hardsubocr.core.Sheaf
 import com.abdulrahman.hardsubocr.core.VideoLetters
+import com.abdulrahman.hardsubocr.core.Unread
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.core.PipelineListener
 import com.abdulrahman.hardsubocr.core.RetryPolicy
@@ -53,6 +54,7 @@ import com.abdulrahman.hardsubocr.core.ClassicViews
 import com.abdulrahman.hardsubocr.core.LineChains
 import com.abdulrahman.hardsubocr.core.FrameComposite
 import com.abdulrahman.hardsubocr.data.VideoMode
+import com.abdulrahman.hardsubocr.data.Wanted
 import android.graphics.Bitmap
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.CancellationException
@@ -159,7 +161,7 @@ class JobRunner(
             append('\n').append("الفيديو: ").append(req.videoMode).append(" • المعالجة ").append(req.processing.title)
                 .append(" • أطول انقطاع ").append(req.bridgeMs).append(" مللي ث")
             if (req.darkLines) append(" • الأسطر الداكنة")
-            if (req.screenTexts) append(" • نصوص الشاشة")
+            when (req.wanted) { Wanted.TEXTS -> append(" • نصوص الشاشة وحدها"); Wanted.BOTH -> append(" • الحوار ونصوص الشاشة"); Wanted.DIALOGUE -> Unit }
             if (req.deleteImagesAfter) append(" • حذف الصور بعد SRT")
         }
     }
@@ -352,19 +354,51 @@ class JobRunner(
     /** 3.0.60: the folder this unit's files go to, where it has one of its own ([Extraction]). */
     @Volatile private var home: FolderRef? = null
 
+    /** 3.0.61: the lines of this unit written with a dash ([Unread]). */
+    @Volatile private var dashes = 0
+    /** Which group a picture is of: by its tag, the first group's having none. */
+    private fun groupOf(x: OcrItem): Int = x.tag?.removePrefix("r:")?.substringBefore('|')?.toIntOrNull() ?: 0
+
+    /** Whether the pictures Google Lens or Vision read no text in are to be told of ([Unread]). */
+    private val marks = req.markUnread && req.engine.isClassicOcr
+    private fun timesOf(e: Collection<SubEntry>) = e.map { Unread.Time(it.startMs, it.endMs) }
+
+    /**
+     * 3.0.61: a group's [lines], merged, and where the user chose so, a dash at the times of each of its pictures that gave no text:
+     * nothing was read in it ([none]), or no Arabic word ([dropped]). [read]: those that did.
+     */
+    private fun dashed(lines: List<SubEntry>, read: List<Unread.Time>, none: List<OcrItem>, dropped: List<SubEntry>): List<SubEntry> {
+        if (!marks) return lines
+        val gone = timesOf(dropped)
+        return Unread.filled(lines, none.map { Unread.Time(it.startMs, it.endMs) } + gone, read.filter { r -> gone.none { it.startMs == r.startMs && it.endMs == r.endMs } })
+            .also { dashes += it.size - lines.size }
+    }
+
     /** 3.0.60: the texts of the picture ([ScreenTexts]), group [n]: a card's, there together, as one. */
     private fun cards(p: OcrPipeline, n: Int): List<SubEntry> {
-        val read = p.taggedBy("r:$n|").map { (tag, e) -> ScreenList.Read(e, placeOf[tag]?.get(0) ?: 0, placeOf[tag]?.get(1) ?: 0) }
-        val kept = read.map { it.entry }.toMutableList(); dropShapes(kept)
-        return ScreenList.cards(read.filter { r -> kept.any { it === r.entry } })
+        fun at(tag: String?, e: SubEntry) = ScreenList.Read(e, placeOf[tag]?.get(0) ?: 0, placeOf[tag]?.get(1) ?: 0)
+        val read = p.taggedBy("r:$n|"); val kept = read.map { it.second }.toMutableList(); dropShapes(kept)
+        val texts = read.filter { (_, e) -> kept.any { it === e } }.map { (tag, e) -> at(tag, e) }
+        if (!marks) return ScreenList.cards(texts)
+        // 3.0.61: (a card's text that was not read keeps its place among the others)
+        val none = read.filter { (_, e) -> kept.none { it === e } }.map { (tag, e) -> at(tag, SubEntry(e.startMs, e.endMs, Unread.MARK)) } +
+            p.unread.filter { groupOf(it) == n }.map { at(it.tag, SubEntry(it.startMs, it.endMs, Unread.MARK)) }
+        dashes += none.size
+        return ScreenList.cards(texts + none)
     }
 
     /** 3.0.51: the lines of the regions [read] (which of [all], and its lines, merged among their own) in one subtitle; those of the picture's top with their mark. */
     private fun withRegions(all: List<Regions.Span>, read: List<Pair<Int, List<SubEntry>>>): List<SubEntry> {
         if (all.isEmpty()) return read.firstOrNull()?.second.orEmpty()
-        val lines = read.sortedBy { it.first }.map { (n, e) -> Regions.Lines(e, req.topAtTop && Regions.atTop(all, n)) }
-        val top = lines.sumOf { if (it.top) it.entries.size else 0 }
-        if (top > 0) addLog("⬆ ${Words.lines(top)} (أسطر المنطقة العليا ونصوص الشاشة) كُتبت بالرمز \u2066${Regions.TOP}\u2069 لتظهر في أعلى الشاشة")
+        // 3.0.61: the picture's own texts have a mark of their own: the one of the top is for the lines of a region set there
+        val lines = read.sortedBy { it.first }.map { (n, e) -> Regions.Lines(e, when {
+            all.getOrNull(n) == Regions.SCREEN -> if (req.textsInMiddle) Regions.MIDDLE else ""
+            req.topAtTop && Regions.atTop(all, n) -> Regions.TOP
+            else -> ""
+        }) }
+        fun of(mark: String) = lines.sumOf { if (it.mark == mark) it.entries.size else 0 }
+        if (of(Regions.TOP) > 0) addLog("⬆ ${Words.lines(of(Regions.TOP))} من المنطقة العليا كُتبت بالرمز \u2066${Regions.TOP}\u2069 لتظهر في أعلى الشاشة")
+        if (of(Regions.MIDDLE) > 0) addLog("🔤 ${Words.count(of(Regions.MIDDLE), "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة: كُتب الرمز \u2066${Regions.MIDDLE}\u2069 معها لتظهر في وسط الشاشة")
         return Regions.together(lines)
     }
 
@@ -421,7 +455,8 @@ class JobRunner(
                         throw e
                     } catch (e: Throwable) {
                         val name = unitName(unit)
-                        val why = if (e is IllegalStateException || e is java.io.IOException) (e.message ?: describeError(e)) else describeError(e)
+                        val why = if (generateSequence(e) { it.cause }.any { it is OutOfMemoryError }) "ذاكرة التطبيق على هذا الجوال لا تكفي لمنطقة بهذا الحجم. صغّر منطقة الترجمة إلى أسطر الحوار ثم أعد المحاولة"
+                            else if (e is IllegalStateException || e is java.io.IOException) (e.message ?: describeError(e)) else describeError(e)
                         addLog("✖ $name — $why")
                         DiagLog.e("Job", "فشل «$name»", e)
                         val out = partialOutput(name, outputFolderFor(unit), why)
@@ -514,6 +549,7 @@ class JobRunner(
 
     private fun save(folder: FolderRef?, baseName: String, entries: List<SubEntry>): Pair<android.net.Uri?, String?> {
         if (folder == null) return null to null
+        if (dashes > 0) addLog("○ صور لم يقرأ ${readerName()} نصها: $dashes — كُتب مكانها «${Unread.MARK}» بالتوقيت نفسه، لتكملها في المحرر")
         // 3.0.60: beside an extraction's pictures nothing is written over: a second reading of them has the engine's name
         val own = folder.docId == home?.docId
         val name = if (own) Extraction.srtName(baseName, readerName(), Saf.listChildren(context, folder).map { it.name }) else "$baseName.srt"
@@ -557,7 +593,7 @@ class JobRunner(
         unitTotal = total
         unitStartedAt = System.currentTimeMillis()
         discoveredSegments.set(0)
-        regionsAt = emptyList(); placeOf.clear()
+        regionsAt = emptyList(); placeOf.clear(); dashes = 0
         pipeline = p
     }
 
@@ -693,15 +729,20 @@ class JobRunner(
                 val g = if (all == null) n else (o?.region ?: if (at.isEmpty()) 0 else Regions.nearest(all, at[n])).coerceIn(all.indices)
                 read.getOrPut(g) { ArrayList() }.add(e)
             }
+            // 3.0.61: the pictures nothing was read in, each of its group too
+            val gaps = HashMap<Int, MutableList<OcrItem>>()
+            if (!ofTexts) for (x in p.unread) { val n = groupOf(x); if (n == screen) continue
+                gaps.getOrPut(if (all == null) n else (known[x.name]?.region ?: if (at.isEmpty()) 0 else Regions.nearest(all, at[n])).coerceIn(all.indices)) { ArrayList() }.add(x) }
+            for (g in gaps.keys) if (marks) read.getOrPut(g) { ArrayList() }
             val ofLines = nameOf.values.toHashSet()
             for ((name, o) in known) if (name in ofLines) own.getOrPut(if (all == null) 0 else o.region.coerceIn(all.indices)) { ArrayList() }.add(o)
             val lines = read.toSortedMap().map { (g, l) ->
-                val pictures = own[g].orEmpty()
+                val pictures = own[g].orEmpty(); val were = timesOf(l); var dropped = emptyList<SubEntry>()
                 if (pictures.isNotEmpty()) {
                     runCatching { oneLineThroughPieces(l, pictures) }.onFailure { DiagLog.e("Job", "السطر عبر قطعه: " + stackTraceOf(it)) }
-                    dropShapes(l, pictures.filter { it.byLetters }.map { it.startUs / 1000 }.toHashSet())
+                    dropped = dropShapes(l, pictures.filter { it.byLetters }.map { it.startUs / 1000 }.toHashSet())
                 }
-                g to p.merged(l.toList(), req.mergeMode, req.stabilize)
+                g to dashed(p.merged(l.toList(), req.mergeMode, req.stabilize), were, gaps[g].orEmpty(), dropped)
             }
             // where each group stands; the texts of the picture after them all
             val spans = (if (ofTexts) emptyList() else all ?: at).filter { it != Regions.SCREEN }
@@ -710,7 +751,7 @@ class JobRunner(
             val target = home ?: req.output ?: folder; val base = if (home != null) chosen.name ?: folder.name else folder.name
             val (uri, savedIn) = withContext(Dispatchers.IO) { save(target, base, entries) }
             if (uri != null) { forgetFinished(cache, p); if (from != null) withContext(Dispatchers.IO) { Extractions.put(context, from.copy(readers = from.readers + readerName())) } }
-            return JobOutput(base, uri, entries, savedIn, target, p.failures.toList(), noTs, images = listOfNotNull(main.takeIf { !ofTexts }, texts.takeIf { more.isNotEmpty() }).takeIf { uri != null && chosen.home != null }.orEmpty(), imageCount = if (chosen.home != null) items.size else 0)
+            return JobOutput(base, uri, entries, savedIn, target, p.failures.toList(), noTs, unread = dashes, images = listOfNotNull(main.takeIf { !ofTexts }, texts.takeIf { more.isNotEmpty() }).takeIf { uri != null && chosen.home != null }.orEmpty(), imageCount = if (chosen.home != null) items.size else 0)
         } finally {
             cache?.close()
         }
@@ -813,12 +854,13 @@ class JobRunner(
      * takes a word of one shape («لا», «لم»), and a ring or a hook of the scene read as «ه» or «ا» is that; the shortest
      * subtitle word has two («لا»). [of]: the lines it found, by their beginning (null: all of [read]).
      */
-    private fun dropShapes(read: MutableCollection<SubEntry>, of: Set<Long>? = null) {
-        if (req.lang != SubLang.ARABIC) return
+    private fun dropShapes(read: MutableCollection<SubEntry>, of: Set<Long>? = null): List<SubEntry> {
+        if (req.lang != SubLang.ARABIC) return emptyList()
         val out = read.filter { e -> (of == null || e.startMs in of) && e.text.count { it in '\u0621'..'\u064A' || it in '\u066E'..'\u06D3' || it in '\uFB50'..'\uFDFF' || it in '\uFE70'..'\uFEFC' } < 2 }
-        if (out.isEmpty()) return
+        if (out.isEmpty()) return out
         read.removeAll(out.toSet())
         DiagLog.i("Video", "🔤 حُذفت ${out.size} قراءة بلا حرفين عربيين (شعار أو اسم أو شكل من المشهد): " + out.take(8).joinToString(" | ") { it.text.replace('\n', '⏎') })
+        return out
     }
 
     private fun cannotRead(name: String, why: String) =
@@ -853,28 +895,36 @@ class JobRunner(
         if (!imagesOnly) checkEngine(engine)
         phase = "تحليل الفيديو"
         val base = unitName(u); val fileBase = Numbered.fit(base)
+        // 3.0.61: the dialogue, the texts of the picture itself, or both
+        val dialogue = req.wanted.dialogue
         val info = withContext(Dispatchers.IO) { VideoProbe.probe(context, u.uri) }
         val frameDir = File(context.cacheDir, "video-frames/${System.currentTimeMillis()}").apply { mkdirs() }
         // 3.0.60: the extraction's own folder: its subtitle, its pictures, the texts of the picture and its report. Where the film
         // was extracted before, the next number after it: nothing of an earlier one is touched
         val own = if (req.output != null) withContext(Dispatchers.IO) { runCatching { Saf.newFolder(context, req.output, fileBase) }.onFailure { DiagLog.w("Job", "تعذر إنشاء مجلد الاستخراج: $it") }.getOrNull() } else null
         home = own
-        val pictures = if (own != null) withContext(Dispatchers.IO) { runCatching { Saf.subFolder(context, own, "$fileBase${Extraction.PICTURES}") }.getOrNull() } else null
-        if (imagesOnly && pictures == null) throw IllegalStateException("تعذر إنشاء مجلد الصور في: ${req.output?.name}")
+        val pictures = if (own != null && dialogue) withContext(Dispatchers.IO) { runCatching { Saf.subFolder(context, own, "$fileBase${Extraction.PICTURES}") }.getOrNull() } else null
+        if (imagesOnly && (if (dialogue) pictures else own) == null) throw IllegalStateException("تعذر إنشاء مجلد الصور في: ${req.output?.name}")
         var textPictures: FolderRef? = null
         val rois = listOf(u.roi.normalized()) + u.more.map { it.normalized() }
         // what is looked for: the lines of each region, 3.0.60: its dark lines, and the texts of the picture itself: each its own group
         val spans = rois.map { it.span() }; val groups = spans + (if (req.darkLines) spans else emptyList()); val screen = groups.size
-        val sight = if (req.screenTexts) screenCheck() else null
-        val recipe = Extractions.recipe(rois, req.darkLines, sight != null, req.lang)
+        // (3.0.61: the app's reader tells an Arabic text from a foreign one or a shape: of the texts of the picture, and of what is in the area and is no line)
+        val reader = screenCheck(); val sight = reader.takeIf { req.wanted.texts }
+        if (!dialogue && sight == null) throw IllegalStateException("نصوص الشاشة " + (if (req.lang != SubLang.ARABIC) "للعربية فقط" else "تحتاج إلى قارئ التطبيق، وهو غير متاح على هذا الجهاز"))
+        val recipe = Extractions.recipe(rois, req.darkLines, if (sight != null) req.wanted else Wanted.DIALOGUE, req.lang)
         val cache = if (req.resume && !imagesOnly) withContext(Dispatchers.IO) { FileOcrCache.open(context, "video7|${u.uri}|$recipe") } else null
         val maxCrop = if (req.engine.isClassicOcr) LensProtocol.MAX_DIMENSION else 3072
         val saved = AtomicInteger(0); val savedTexts = AtomicInteger(0); val saveErrors = AtomicInteger(0)
         var scan: VideoScanner.Result? = null
         // 3.0.14: a line's picture (start, end, its letters once needed)
         class Picture(val startUs: Long, val endUs: Long, val image: SubImage) {
-            val light by lazy { image.light }
-            val letters by lazy { ClassicViews.letters(light, image.width, image.height)?.mask }
+            // (3.0.61: without the logos beside it and, in a high area, what else is written on the picture: their letters stay while lines change)
+            val light by lazy { Regions.filled(image.light, image.width, image.fills) }
+            val letters by lazy {
+                val s = ClassicViews.sizeIn(image.width, image.height, minOf(image.frameW, image.frameH) * image.width / maxOf(1, image.roiW))
+                ClassicViews.letters(light, image.width, image.height, tallest = s.tallest, band = s.band)?.mask
+            }
         }
         class Pieces {
             // 3.0.19: the pictures a later one may still link to — those that ended less than the hole before it
@@ -966,7 +1016,8 @@ class JobRunner(
                 // only pictures that ended soon before this one (a cut or a few lost frames, not a new line): the one before it,
                 // and (3.0.19) any earlier one in that hole — a scene cut can leave a blurred piece between two that show the same letters
                 val links = ArrayList<SavedPicture.Link>()
-                runCatching {
+                // (3.0.61: a line away from the subtitles' rows is a piece of none of them, though their letters are on its picture)
+                if (!img.away) runCatching {
                     val now = Picture(startUs, endUs, img)
                     for (prev in of.recent.reversed()) {
                         if (startUs - prev.endUs > holeUs) break
@@ -1011,24 +1062,29 @@ class JobRunner(
                                 decodeFraction = f
                                 videoFrames = frames
                                 phase = (if (imagesOnly) "تحليل الفيديو" else "المرحلة 1 من 2 · استخراج الصور") +
-                                    (if (f >= 1f && sight != null) " · فحص نصوص الشاشة" else " ${(f * 100).toInt()}%") + " • $frames إطار • $subs ترجمة"
+                                    (if (f >= 1f && sight != null) " · فحص نصوص الشاشة" else " ${(f * 100).toInt()}%") + " • $frames إطار" + (if (dialogue) " • $subs ترجمة" else "")
                             },
                             onLine = ::line,
                             dark = req.darkLines,
                             blend = blended,
-                            texts = sight,
+                            dialogue = dialogue,
+                            texts = sight != null,
+                            reader = reader,
                             onText = ::screenText
                         ).run(isActive = { isActive })
                         scan = r
                         drawing.shutdown(); runCatching { drawing.awaitTermination(2, java.util.concurrent.TimeUnit.MINUTES) }
                         for (q in pieces) q.recent.clear()
                         videoEndedAt = System.currentTimeMillis()
-                        addLog("🎬 تم تحليل ${Words.count(r.frames, "إطار واحد", "إطارين", "إطارات", "إطارًا", "إطار")} — ${Words.count(r.lines, "ترجمة واحدة", "ترجمتان", "ترجمات", "ترجمة", "ترجمة")}" +
-                            (if (r.texts > 0) "، و${Words.count(r.texts, "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة" else ""))
+                        val found = listOfNotNull(
+                            if (dialogue) Words.count(r.lines, "ترجمة واحدة", "ترجمتان", "ترجمات", "ترجمة", "ترجمة") else null,
+                            if (r.texts > 0) "${Words.count(r.texts, "نص واحد", "نصان", "نصوص", "نصًا", "نص")} على الشاشة" else if (!dialogue) "لا نصوص على الشاشة" else null
+                        )
+                        addLog("🎬 تم تحليل ${Words.count(r.frames, "إطار واحد", "إطارين", "إطارات", "إطارًا", "إطار")} — " + found.joinToString("، و"))
                         // from here on its pictures can be read again, by any engine, without another scan
-                        if (isActive && own != null && pictures != null && saved.get() + savedTexts.get() > 0) withContext(Dispatchers.IO) {
+                        if (isActive && own != null && saved.get() + savedTexts.get() > 0) withContext(Dispatchers.IO) {
                             Extractions.put(context, Extraction(
-                                Extractions.film(context, u.uri, u.name, info.durationUs), base, recipe, own.serialize(), pictures.serialize(), textPictures?.serialize(),
+                                Extractions.film(context, u.uri, u.name, info.durationUs), base, recipe, own.serialize(), pictures?.serialize(), textPictures?.serialize(),
                                 saved.get(), savedTexts.get(), emptyList(), System.currentTimeMillis()))
                         }
                         if (!imagesOnly && isActive) {
@@ -1066,28 +1122,32 @@ class JobRunner(
             }
             if (imagesOnly) {
                 finished = all > 0
+                val folder = pictures ?: textPictures ?: return JobOutput(base, null, emptyList(), null, req.output, info = NO_TEXTS)
                 return JobOutput(
-                    pictures!!.name, null, emptyList(), where, own,
+                    folder.name, null, emptyList(), where, own,
                     info = "تم حفظ ${Words.count(all, "صورة ترجمة واحدة", "صورتي ترجمة", "صور ترجمة", "صورة ترجمة", "صورة ترجمة")} في: $where" +
-                        (if (savedTexts.get() > 0) "\nمنها ${Words.count(savedTexts.get(), "صورة واحدة", "صورتان", "صور", "صورة", "صورة")} لنصوص الشاشة" else "") +
+                        (if (savedTexts.get() > 0 && dialogue) "\nمنها ${Words.count(savedTexts.get(), "صورة واحدة", "صورتان", "صور", "صورة", "صورة")} لنصوص الشاشة" else "") +
                         (if (saveErrors.get() > 0) "\nتعذر حفظ ${Words.ofPictures(saveErrors.get())}" else "") +
                         "\nلاستخراج النص لاحقًا: اختر «مجلد صور» وحدد مجلد الصور داخله.",
-                    imagesSaved = all, savedImages = pictures
+                    imagesSaved = all, savedImages = folder
                 )
             }
+            if (!dialogue && all == 0) return JobOutput(base, null, emptyList(), null, req.output, info = NO_TEXTS)
             phase = "دمج وحفظ"
-            val read = groups.indices.map { n ->
+            val read = (if (dialogue) groups.indices.toList() else emptyList()).map { n ->
                 val lines: MutableCollection<SubEntry> = if (n == 0) p.results else p.entriesTagged("r:$n|").toMutableList<SubEntry>()
+                val were = timesOf(lines)
                 runCatching { oneLineThroughPieces(lines, pieces[n].list()) }.onFailure { DiagLog.e("Video", "السطر عبر قطعه (المجموعة ${n + 1}): " + stackTraceOf(it)) }
                 // what the engine found that is no line ([dropShapes])
-                dropShapes(lines)
-                n to p.merged(lines.toList(), req.mergeMode, req.stabilize)
+                val dropped = dropShapes(lines)
+                n to dashed(p.merged(lines.toList(), req.mergeMode, req.stabilize), were, p.unread.filter { groupOf(it) == n }, dropped)
             } + (if (sight != null) listOf(screen to cards(p, screen)) else emptyList())
             val entries = withRegions(regionsAt, read)
             if (read.size > 1) addLog("🗂 " + read.joinToString("، ") { (n, l) ->
                 (if (n == screen) "نصوص الشاشة" else (if (rois.size > 1) "المنطقة ${n % rois.size + 1}" else "الترجمة") + (if (n >= rois.size) " (الداكنة)" else "")) + ": ${Words.lines(l.size)}"
             })
-            val (uri, savedIn) = withContext(Dispatchers.IO) { save(own ?: req.output, fileBase, entries) }
+            // 3.0.61: the texts by themselves are in a file named for them: the dialogue's is another
+            val (uri, savedIn) = withContext(Dispatchers.IO) { save(own ?: req.output, if (dialogue) fileBase else "$fileBase${Extraction.TEXTS}", entries) }
             if (uri != null) {
                 forgetFinished(cache, p); finished = true
                 if (own != null) withContext(Dispatchers.IO) { Extractions.of(context, own)?.let { Extractions.put(context, it.copy(readers = it.readers + readerName())) } }
@@ -1096,11 +1156,12 @@ class JobRunner(
             // was read; an image that could not be read keeps them all, to read again («مجلد صور»)
             val folders = listOfNotNull(pictures, textPictures)
             var info2 = where?.let { "الملف وصور الترجمة في: \u2068$it\u2069 (${Words.pictures(all)})" }
-            if (req.deleteImagesAfter && pictures != null && where != null && uri != null) {
-                val failed = p.failures.size
+            if (req.deleteImagesAfter && folders.isNotEmpty() && where != null && uri != null) {
+                // (3.0.61: a line with a dash is written by its picture)
+                val failed = maxOf(p.failures.size, dashes)
                 val note = when {
                     failed > 0 -> "لم تُحذف صور الترجمة: ${Words.pictures(failed)} بلا قراءة، فبقيت كلها لإعادة قراءتها في: $where"
-                    withContext(Dispatchers.IO) { folders.all { Saf.deleteFolder(context, it) }.also { if (it) Extractions.withoutPictures(context, pictures) } } ->
+                    withContext(Dispatchers.IO) { folders.all { Saf.deleteFolder(context, it) }.also { if (it) Extractions.withoutPictures(context, folders[0]) } } ->
                         "حُذفت صور الترجمة (${Words.pictures(all)}) بعد حفظ ملف SRT"
                     else -> "تعذر حذف صور الترجمة من: $where"
                 }
@@ -1111,6 +1172,7 @@ class JobRunner(
             val gone = info2?.startsWith("حُذفت") == true
             return JobOutput(
                 base, uri, entries, savedIn?.let { where ?: it }, own ?: req.output, p.failures.toList(),
+                unread = dashes,
                 info = info2,
                 images = if (gone || uri == null) emptyList() else folders,
                 imageCount = all,
@@ -1119,9 +1181,9 @@ class JobRunner(
         } catch (e: OcrError.Fatal) {
             // stage 2 stopped (key, credit, model): every image of stage 1 is saved — say where
             val where = own?.let { "${req.output?.name}/${it.name}" }
-            if (stage == 2 && where != null && saved.get() > 0) {
+            if (stage == 2 && where != null && saved.get() + savedTexts.get() > 0) {
                 throw OcrError.Fatal(
-                    (e.message ?: "توقفت القراءة") + "\nصور الترجمة كلها محفوظة (${Words.pictures(saved.get())}) في: $where" +
+                    (e.message ?: "توقفت القراءة") + "\nصور الترجمة كلها محفوظة (${Words.pictures(saved.get() + savedTexts.get())}) في: $where" +
                         "\nلإكمال القراءة لاحقًا: اختر «مجلد صور» وحدد مجلد الصور داخله."
                 )
             }
@@ -1140,7 +1202,11 @@ class JobRunner(
     private suspend fun screenCheck(): ScreenCheck? = withContext(Dispatchers.IO) {
         LetterNets.load { name -> runCatching { context.assets.open("nets/$name").use { it.readBytes() } }.getOrNull() }
         val check = if (req.lang == SubLang.ARABIC) LetterNets.video(null)?.check else null
-        if (check == null) addLog("🔎 نصوص الشاشة: " + (if (req.lang != SubLang.ARABIC) "للعربية فقط" else "تحتاج إلى قارئ التطبيق، وهو " + (if (LetterNets.slow) "بطيء على هذا الجهاز" else "غير متاح على هذا الجهاز")) + "، فلن يُبحث عنها")
+        if (check == null && req.wanted.texts) addLog("🔎 نصوص الشاشة: " + (if (req.lang != SubLang.ARABIC) "للعربية فقط" else "تحتاج إلى قارئ التطبيق، وهو " + (if (LetterNets.slow) "بطيء على هذا الجهاز" else "غير متاح على هذا الجهاز")) + "، فلن يُبحث عنها")
         check?.let { ScreenCheck(it) }
+    }
+
+    private companion object {
+        const val NO_TEXTS = "لا نص عربيًا على الشاشة في هذا الفيديو غير أسطر الحوار."
     }
 }

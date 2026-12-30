@@ -907,6 +907,42 @@ class ScreenShots {
         model?.let { it.setKey(com.abdulrahman.hardsubocr.core.EngineKind.VISION, ""); it.saveKeys() }
     }
 
+    // ------------------------------------------------------------------ 3.0.61: a picture nothing was read in keeps its time, with a dash
+
+    private fun unreadShot(name: String, engine: com.abdulrahman.hardsubocr.core.EngineKind, on: Boolean, light: Boolean = false) {
+        var model: MainViewModel? = null
+        shot(name, Tab.EXTRACT, look = (if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK) to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE,
+            setup = { vm -> model = vm; vm.chooseEngine(engine); if (engine == com.abdulrahman.hardsubocr.core.EngineKind.VISION) { vm.setKey(engine, "AIza-test-only"); vm.saveKeys() }; vm.chooseMarkUnread(false) }) {
+            if (rule.onAllNodesWithText("معالجة الصورة").fetchSemanticsNodes().isEmpty()) { rule.onNodeWithText("محرك القراءة").performClick(); rule.mainClock.advanceTimeBy(1_500) }
+            rule.onNodeWithText("إبقاء السطر غير المقروء").performScrollTo(); rule.mainClock.advanceTimeBy(800)
+            if (on) { rule.onNodeWithText("إبقاء السطر غير المقروء").performClick(); rule.mainClock.advanceTimeBy(1_200); org.junit.Assert.assertTrue(model!!.markUnread) }
+            // ...and what it says of itself, clear of the bar
+            rule.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.6f), Offset(width * 0.3f, height * 0.36f), 600) }
+            rule.mainClock.advanceTimeBy(1_500)
+        }
+        model?.let { it.chooseMarkUnread(false); if (engine == com.abdulrahman.hardsubocr.core.EngineKind.VISION) { it.setKey(engine, ""); it.saveKeys() } }
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_29e_lens_unread() = unreadShot("phone_29e_lens_unread", com.abdulrahman.hardsubocr.core.EngineKind.LENS, on = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_29f_vision_unread_light() = unreadShot("phone_29f_vision_unread_light", com.abdulrahman.hardsubocr.core.EngineKind.VISION, on = false, light = true)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_29e_lens_unread() = unreadShot("land_29e_lens_unread", com.abdulrahman.hardsubocr.core.EngineKind.LENS, on = true)
+
+    /** The result says how many there are, and keeps their pictures. */
+    private val doneUnread = JobState.Done(
+        outputs = listOf(doneImages.outputs[0].copy(unread = 3)), stopped = false, elapsedSec = 412.0, summary = "اكتمل الاستخراج: 612 ترجمة"
+    )
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_3e_done_unread() = shot("phone_3e_done_unread", Tab.PROCESS, doneUnread)
+
+    /** In the editor they are among the lines to go over, each with its picture beside it: a line said, one of the top, a text of the picture. */
+    private fun openUnread(vm: MainViewModel, select: Int?) {
+        val said = listOf("هوليا هي آخر همي الآن", "أريد أمي", "بخير بخير أجل أنا بخير", "أبي", "هوليا. استيقظي")
+        val lines = said.mapIndexed { k, t -> SubEntry(724_310L + 3_000 * k, 726_120L + 3_000 * k, when (k) { 1 -> "-"; 2 -> "{\\an8}-"; 4 -> "{\\an5}-"; else -> t }) }
+        val pics = lines.mapIndexed { k, e -> val uri = Uri.parse("content://sample/unread/$k"); PictureLoader.fixed[uri] = stripOf(listOf(said[k]), k * 9).asImageBitmap(); EditorPic(e.startMs, e.endMs, uri, com.abdulrahman.hardsubocr.core.Timestamps.vsfName(e.startMs, e.endMs)) }
+        vm.editor.previewForTest("الحلقة 12", lines, pics, select)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_22b_editor_unread() = shot("phone_22b_editor_unread", Tab.EDITOR, setup = { openUnread(it, null) }) {
+        rule.onNodeWithText("للمراجعة 3").performClick(); rule.mainClock.advanceTimeBy(1_000)
+    }
+
     // ------------------------------------------------------------------ 3.0.30: the key step, the key dialog, Thmanyah everywhere
 
     private val visionNoKey: (MainViewModel) -> Unit = { vm -> vm.chooseEngine(com.abdulrahman.hardsubocr.core.EngineKind.VISION) }
@@ -1388,7 +1424,7 @@ class ScreenShots {
                         // (the settings of the test before it stay: its regions go)
                         while (vm.regions.size > 1) vm.removeRegion(1)
                         vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true)
-                        vm.chooseDarkLines(false); vm.chooseScreenTexts(false)
+                        vm.chooseDarkLines(false); vm.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
                         act(vm)
                     }
                     RoiScreen(vm, onBack = {})
@@ -1429,8 +1465,8 @@ class ScreenShots {
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6_region() = roiShot("land_6_region")
     // 3.0.60: what is looked for beside the light lines
-    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11h_region_wanted() = roiShot("phone_11h_region_wanted", scrollTo = "ما يراه المحرك") { it.chooseDarkLines(true); it.chooseScreenTexts(true) }
-    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6d_region_wanted() = roiShot("land_6d_region_wanted", scrollTo = "ما يُستخرج أيضًا") { it.chooseScreenTexts(true) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_11h_region_wanted() = roiShot("phone_11h_region_wanted", scrollTo = "ما يراه المحرك") { it.chooseDarkLines(true); it.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.BOTH) }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6d_region_wanted() = roiShot("land_6d_region_wanted", scrollTo = "نص داكن على خلفية فاتحة") { it.chooseWanted(com.abdulrahman.hardsubocr.data.Wanted.BOTH) }
 
     /** 3.0.55: the time strip held open: a few seconds, a mark for every frame, the frame under the playhead over the picture. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11f_region_time_open() = roiShot("phone_11f_region_time_open", held = 0.2f)
@@ -1456,14 +1492,14 @@ class ScreenShots {
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_6b_regions() =
         roiShot("land_6b_regions", second = true) { it.addRegion() }
 
-    /** 3.0.51: two lines of one moment on the editor's video, each at its place. */
+    /** 3.0.51: two lines of one moment on the editor's video, each at its place; 3.0.61: and a text of the picture itself in the middle. */
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_11e_two_lines_on_video() {
         rule.setContent {
             AppTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     val vm: MainViewModel = viewModel()
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(androidx.compose.ui.graphics.Color(0xFF37474F))) {
-                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟")
+                        SubtitleLayer("نعم، أنا قادمة حالًا.", SubtitleLook(vm.s), editable = false, ghost = null, onTap = {}, rtl = true, top = "{\\an8}هل سمعتم ما قالاه؟", middle = "{\\an5}الحلقة التاسعة")
                     }
                 }
             }
@@ -1507,6 +1543,28 @@ class ScreenShots {
             rule.mainClock.advanceTimeBy(1_000)
         }
     }
+    /** 3.0.61: what is taken from the film: its dialogue, the texts of the picture itself, or both; and those texts' own mark. */
+    private fun wantedShot(name: String, wanted: com.abdulrahman.hardsubocr.data.Wanted, to: String = "المطلوب استخراجه", light: Boolean = false, top: Boolean = false) = shot(
+        name, Tab.EXTRACT, look = (if (light) com.abdulrahman.hardsubocr.ui.theme.ThemeMode.LIGHT else com.abdulrahman.hardsubocr.ui.theme.ThemeMode.DARK) to com.abdulrahman.hardsubocr.ui.theme.Design.GRAPHITE,
+        setup = { vm ->
+            vm.chooseSource(com.abdulrahman.hardsubocr.data.SourceMode.VIDEO); vm.chooseVideoMode(com.abdulrahman.hardsubocr.data.VideoMode.FRAMES_AND_TEXT)
+            vm.showFilmForTest("الحلقة 9.avi", com.abdulrahman.hardsubocr.video.VideoInfo(1_437_000_000L, 704, 528, 0, 29.97f, "ffmpeg/mpeg4"))
+            while (vm.regions.size > 1) vm.removeRegion(1); vm.setRoi(com.abdulrahman.hardsubocr.data.RoiRect.DEFAULT, persist = true); vm.chooseWanted(wanted); vm.chooseTextsInMiddle(true)
+            if (top) vm.addRegion()
+        }
+    ) {
+        if (rule.onAllNodesWithText(to).fetchSemanticsNodes().isEmpty()) { rule.onNodeWithText("المصدر").performClick(); rule.mainClock.advanceTimeBy(1_500) }
+        rule.onNodeWithText("بعد تحليل الفيديو").performScrollTo(); rule.mainClock.advanceTimeBy(1_500)
+        // (and up, clear of the buttons over the page's foot)
+        rule.onRoot().performTouchInput { swipe(Offset(width * 0.3f, height * 0.6f), Offset(width * 0.3f, height * 0.38f), 600) }; rule.mainClock.advanceTimeBy(1_500)
+    }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12b_wanted_dialogue() = wantedShot("phone_12b_wanted_dialogue", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12e_wanted_dialogue_and_top() = wantedShot("phone_12e_wanted_dialogue_and_top", com.abdulrahman.hardsubocr.data.Wanted.DIALOGUE, top = true)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_12c_wanted_texts() = wantedShot("phone_12c_wanted_texts", com.abdulrahman.hardsubocr.data.Wanted.TEXTS)
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_12d_wanted_both() = wantedShot("phone_12d_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH, light = true)
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_12c_wanted_both() = wantedShot("land_12c_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH)
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi") fun tablet_12c_wanted_both() = wantedShot("tablet_12c_wanted_both", com.abdulrahman.hardsubocr.data.Wanted.BOTH)
+
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_2_running() = shot("phone_2_running", Tab.PROCESS, running)
     @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_3_done() = shot("phone_3_done", Tab.PROCESS, done)
     // ------------------------------------------------------------------ 3.0.56: the log in a panel of its own

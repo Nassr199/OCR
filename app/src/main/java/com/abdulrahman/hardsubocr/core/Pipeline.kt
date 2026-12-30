@@ -254,6 +254,11 @@ class OcrPipeline(
     val failures = ConcurrentLinkedQueue<Pair<String, String>>()
     val stats = PipelineStats()
 
+    /** 3.0.61: the items nothing was read in, and those that could not be read, by their tag and name ([Unread]). */
+    private val nothing = java.util.concurrent.ConcurrentHashMap<String, OcrItem>()
+    val unread: List<OcrItem> get() = nothing.values.sortedBy { it.startMs }
+    private fun told(item: OcrItem, read: Boolean) { val k = "${item.tag.orEmpty()}\n${item.name}"; if (read) nothing.remove(k) else nothing[k] = item }
+
     private val cooldownUntil = AtomicLong(0)
     private val consecutiveFailures = AtomicInteger(0)
 
@@ -309,6 +314,7 @@ class OcrPipeline(
                 tagged[it] = cachedText
                 if (cachedText.isNotEmpty()) taggedEntries[it] = SubEntry(item.startMs, item.endMs, cachedText)
             }
+            told(item, cachedText.isNotEmpty())
             if (cachedText.isNotEmpty()) {
                 if (item.tag == null) results.add(SubEntry(item.startMs, item.endMs, cachedText))
                 stats.ok.incrementAndGet()
@@ -387,6 +393,7 @@ class OcrPipeline(
             stats.failed.decrementAndGet()
             stats.secondPassOk.incrementAndGet()
         } else stats.processed.incrementAndGet()
+        told(item, outcome is ItemOutcome.Text)
         when (outcome) {
             is ItemOutcome.Text -> {
                 stats.ok.incrementAndGet()

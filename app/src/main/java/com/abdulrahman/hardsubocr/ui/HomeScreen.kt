@@ -83,8 +83,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.clickable
+import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.data.VideoMode
+import com.abdulrahman.hardsubocr.data.Wanted
 import com.abdulrahman.hardsubocr.core.EngineKind
 import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.data.SourceMode
@@ -140,7 +142,7 @@ fun ExtractTab(
     var keyEntry by remember { mutableStateOf(false) }
     LaunchedEffect(readiness[0]) { if (readiness[0]) keyEntry = false }
     // 3.0.60: what there is of this film from before, as its regions and what is looked for in it are set now
-    LaunchedEffect(vm.sourceMode, vm.videoInfo, vm.output, vm.regions, vm.darkLines, vm.screenTexts, vm.subLang, running) { if (!running) vm.lookBefore() }
+    LaunchedEffect(vm.sourceMode, vm.videoInfo, vm.output, vm.regions, vm.darkLines, vm.wanted, vm.subLang, running) { if (!running) vm.lookBefore() }
     val acts = StepActs(
         openCard = { if (it == 1) sourceOpen = true; if (it != 1 || !chrome.twoPane) deckOpen = it },
         enterKey = { keyEntry = true },
@@ -777,6 +779,27 @@ private fun SourceCard(
                     },
                     Modifier.padding(top = 4.dp)
                 )
+                // 3.0.61: the dialogue and the texts of the picture are two tasks, each with a folder and a file of its own
+                if (vm.subLang == SubLang.ARABIC) {
+                    Spacer(Modifier.height(10.dp))
+                    SectionLabel("المطلوب استخراجه")
+                    Segmented(listOf(Wanted.DIALOGUE to "الحوار", Wanted.TEXTS to "نصوص الشاشة", Wanted.BOTH to "كلاهما"), vm.wanted, enabled) { vm.chooseWanted(it) }
+                    Hint(
+                        when (vm.wanted) {
+                            // (the lines of the top are dialogue too: there once a region is set for them)
+                            Wanted.DIALOGUE -> (if (rs.map { it.span() }.let { q -> q.indices.any { n -> n > 0 && Regions.atTop(q, n) } }) "أسطر المنطقة الأساسية، ومعها الأسطر العليا من المنطقة التي أضفتها في أعلى الصورة."
+                                else "أسطر المنطقة الأساسية، ومعها الأسطر العليا إذا أضفت منطقة في أعلى الصورة.") + " كل سطر من أول إطار ظهر فيه إلى آخر إطار، بلا أسماء الشارة الأجنبية ولا الشعارات."
+                            Wanted.TEXTS -> "عنوان الحلقة وترجمة اللوحات و«يتبع» وما شابهها فقط، من الصورة كلها أينما ظهرت. أسطر الحوار، السفلى والعليا، لا تدخل فيها."
+                            Wanted.BOTH -> "الحوار بأسطره السفلى والعليا من مناطقه، والعناوين واللوحات من الصورة كلها. كل منهما مستقل بتوقيته ومجلد صوره."
+                        },
+                        Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp)
+                    )
+                    if (vm.wanted.texts && vm.videoMode != VideoMode.FRAMES_ONLY) SwitchRow(
+                        "إظهار نصوص الشاشة في وسط الشاشة",
+                        "يُكتب معها الرمز \u2066{\\an5}\u2069 الذي تفهمه أغلب المشغلات. أوقفه إن كان مشغلك يعرضه نصًا.",
+                        vm.textsInMiddle, enabled = enabled
+                    ) { vm.chooseTextsInMiddle(it) }
+                }
                 Spacer(Modifier.height(10.dp))
                 SectionLabel("بعد تحليل الفيديو")
                 Segmented(
@@ -925,6 +948,7 @@ internal fun ResultCard(
                     else if (o.plainText == null && o.entries.isNotEmpty()) add(if (o.partial) "جزئي — غير محفوظ" else "غير محفوظ")
                     else if (o.imagesSaved == 0 && o.entries.isEmpty() && o.plainText == null && o.error == null) add("لم تُكتشف أي ترجمة")
                     if (o.failures.isNotEmpty()) add("لم تُقرأ: ${Words.pictures(o.failures.size)}")
+                    if (o.unread > 0) add("صور لم يُقرأ نصها: ${o.unread}، كُتب مكانها «-» بالتوقيت نفسه")
                     if (o.withoutTimestamp > 0) add("${Words.pictures(o.withoutTimestamp)} بلا توقيت")
                     o.error?.let { add(it) }
                 }
@@ -938,7 +962,7 @@ internal fun ResultCard(
                     for ((name, err) in o.failures.take(3)) Hint("${Words.apart(name)}: $err")
                 }
                 if (offerImages && o.images.isNotEmpty() && o.uri != null) {
-                    ImagesChip(o.imageCount, o.failures.size, deleting = i in deleting) { onDeleteImages(i) }
+                    ImagesChip(o.imageCount, maxOf(o.failures.size, o.unread), deleting = i in deleting) { onDeleteImages(i) }
                 }
                 // 3.0.52: «حفظ الصور فقط»: their text next, without looking for the folder
                 if (o.savedImages != null && o.imagesSaved > 0) {
@@ -1005,7 +1029,7 @@ private fun ImagesChip(count: Int, failures: Int, deleting: Boolean, onDelete: (
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Label("صور الترجمة", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Hint("${Words.pictures(count)} • لم تعد لازمة بعد حفظ الملف")
+                            Hint("${Words.pictures(count)} • " + if (failures > 0) "منها $failures لم تُقرأ" else "لم تعد لازمة بعد حفظ الملف")
                         }
                         Text("حذف", color = danger, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                     }

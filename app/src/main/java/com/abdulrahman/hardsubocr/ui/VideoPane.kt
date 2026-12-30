@@ -412,8 +412,9 @@ internal fun VideoLayer(
                 }
             }
             SubtitleLayer(
-                text = on.filterNot(Regions::isTop).reversed().joinToString("\n").ifEmpty { null },
+                text = on.filter { Regions.placeOf(it) == Regions.Place.BOTTOM }.reversed().joinToString("\n").ifEmpty { null },
                 top = on.filter(Regions::isTop).joinToString("\n").ifEmpty { null },
+                middle = on.filter { Regions.placeOf(it) == Regions.Place.MIDDLE }.joinToString("\n").ifEmpty { null },
                 look = look,
                 editable = player != null && !parked,
                 ghost = ed.selected?.let { ed.cues.getOrNull(it)?.e?.text }?.takeIf { it.isNotBlank() } ?: "نص الترجمة يظهر هنا",

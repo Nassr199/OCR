@@ -253,7 +253,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                     StatTile("أطول انقطاع داخل السطر", "${s.bridgeMs} مللي ثانية", MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(6.dp))
-                Hint("لا يحتاج المحرك إلى إعداد. وخيارا «نص داكن على خلفية فاتحة» و«نصوص الشاشة» في شاشة «منطقة الترجمة».")
+                Hint("لا يحتاج المحرك إلى إعداد. ما يُستخرج من الفيديو (الحوار أو نصوص الشاشة) يُختار في صفحة الاستخراج، وخيار «نص داكن على خلفية فاتحة» في شاشة «منطقة الترجمة».")
             }
             SettingsCard("صور الترجمة بعد «استخراج كامل»") {
                 ChoiceList(

@@ -36,7 +36,7 @@ internal class FrameSight(
             val l = (r.left * bmp.width).toInt().coerceIn(0, bmp.width - 2); val t = (r.top * bmp.height).toInt().coerceIn(0, bmp.height - 2)
             val w = ((r.right * bmp.width).toInt() - l).coerceIn(2, bmp.width - l); val h = ((r.bottom * bmp.height).toInt() - t).coerceIn(2, bmp.height - t)
             val px = IntArray(w * h); bmp.getPixels(px, 0, w, l, t, w, h)
-            fun texts(of: IntArray) = ClassicViews.engineLetters(of, w, h)?.let { ScreenTexts.textsOf(LetterTrack.components(it, w, h), of, w) }.orEmpty()
+            fun texts(of: IntArray) = ClassicViews.engineLetters(of, w, h, minOf(bmp.width, bmp.height))?.let { ScreenTexts.textsOf(LetterTrack.components(it, w, h), of, w) }.orEmpty()
             val light = texts(px)
             // the edges of light letters are no dark ones
             val dim = if (dark) texts(Negative.of(px)).filter { d -> light.none { q -> ScreenTexts.within(d.box, q.box) } } else emptyList()

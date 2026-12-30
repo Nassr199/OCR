@@ -49,13 +49,13 @@ class VulkanClassifier private constructor(private var handle: Long, raw: String
      * 3.0.22: the subtitle area of one frame for the letters engine, on the GPU: its ARGB (as
      * [RoiFrame.toArgb]) and, per pixel, the root of its letter-sized light shape or -1 (as the first stage of
      * [com.abdulrahman.hardsubocr.core.ClassicViews.letters]); [com.abdulrahman.hardsubocr.core.ClassicViews.lettersFromRoots]
-     * makes the letters of it. Thread-safe.
+     * makes the letters of it. [side]: [com.abdulrahman.hardsubocr.core.ClassicViews.sizeIn]'s. Thread-safe.
      */
-    fun letters(y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int): LettersOut {
+    fun letters(y: ByteArray, u: ByteArray, v: ByteArray, w: Int, h: Int, side: Int = 0): LettersOut {
         val n = w * h
         val argb = IntArray(n)
         val roots = IntArray(n)
-        val prm = com.abdulrahman.hardsubocr.core.ClassicViews.lettersParams(w, h)
+        val prm = com.abdulrahman.hardsubocr.core.ClassicViews.lettersParams(w, h, side)
         var nanos = 0L
         val ok = synchronized(lock) {
             val t0 = System.nanoTime()

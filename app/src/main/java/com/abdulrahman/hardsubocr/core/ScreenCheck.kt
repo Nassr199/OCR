@@ -10,14 +10,40 @@ class ScreenCheck(private val check: LetterCheck) {
     class Ready(val picture: Pixels, val inks: List<IntArray>, val page: SubtitlePage.Page, val lean: Double)
 
     /** What the reader makes of it. */
-    class Said(val text: String, val letters: Int, val foreign: Int, val score: Double) {
+    class Said(
+        val text: String, val letters: Int, val foreign: Int, val score: Double,
+        /** 3.0.61: the letters of the rows that are nothing but foreign ones; they are not in [text]. */
+        val strange: Int = 0
+    ) {
         /** Arabic: letters it sees plainly, the fewer of them the plainer, and hardly any foreign ones; bars and rings in a row (ااااا، ههه) are none. */
         val arabic: Boolean get() {
             val own = text.filter { ClassicViews.isArabicLetter(it) }
             if (own.length < 2 || foreign * 5 > letters || own.length * 2 < letters) return false
-            val most = own.groupingBy { it }.eachCount().values.max()
-            if (own.length >= 4 && most * 2 > own.length || own.length == 3 && most == 3) return false
+            fun many(t: List<Char>): Boolean { val most = t.groupingBy { it }.eachCount().values.max(); return t.size >= 4 && most * 2 > t.size || t.size == 3 && most == 3 }
+            if (many(own.toList())) return false
+            // (an alef with its hamza is a bar too: «هاأا ه» was a part of a Japanese name, «أنا اقـ» is seen plainly)
+            if (many(own.map { when (it) { 'أ', 'إ', 'آ', 'ٱ' -> 'ا'; 'ة' -> 'ه'; else -> it } })) return score >= -0.12
             return score >= when (own.length) { 2 -> -0.12; 3 -> -0.25; else -> PLAIN }
+        }
+
+        /** 3.0.61: hardly a letter or a figure is seen: the shortest word has two. */
+        val empty: Boolean get() = text.count { ClassicViews.isArabicLetter(it) || it.isDigit() } < 2
+
+        /** 3.0.61: foreign letters for the most part. */
+        val strangers: Boolean get() = foreign + strange >= maxOf(3, text.count { ClassicViews.isArabicLetter(it) || it.isDigit() })
+
+        /** 3.0.61: no Arabic text, plainly: foreign letters for the most part, or no letters worth the name; the fewer it sees, the plainer they must be. */
+        val none: Boolean get() {
+            val arabic = text.count { ClassicViews.isArabicLetter(it) }; val own = arabic + text.count { it.isDigit() }; val others = foreign + strange
+            return when {
+                strangers -> true
+                // (1190 lines of four films: not one with foreign letters in it but a site's name, which is seen plainly)
+                foreign * 5 > letters && score < MIXED -> true
+                arabic == 0 -> others > 0 || own == 0 || score < FEW
+                own < 2 -> true
+                own < 4 -> score < DIM
+                else -> score < FAINT
+            }
         }
     }
 
@@ -25,13 +51,33 @@ class ScreenCheck(private val check: LetterCheck) {
         val rows = check.rows(r.picture, null, r.page) ?: return null
         val seen = check.see(rows) ?: return null
         val speech = check.speech(listOf(seen)) ?: return null
-        val text = speech.heard.firstOrNull() ?: return null
+        val text = speech.heard.firstOrNull() ?: ""
         val y = check.lettersOf(text)
-        return Said(text, y.size, speech.foreign, if (y.isEmpty()) -99.0 else speech.score(y) / y.size)
+        return Said(text, y.size, speech.foreign, if (y.isEmpty()) -99.0 else speech.score(y) / y.size, speech.strange)
+    }
+
+    /**
+     * 3.0.61: what the reader makes of the text on a picture of the dialogue's area ([argb], its letters light; [letters], each
+     * text's: [LetterTrack.Line.letters]); null: it could not look at it.
+     */
+    fun said(argb: IntArray, w: Int, h: Int, letters: List<List<IntArray>>): Said? {
+        val texts = letters.filter { it.isNotEmpty() }.map { c -> textOf(c, w) }
+        if (texts.isEmpty()) return Said("", 0, 0, -99.0)
+        return ready(Pixels(argb, w, h), 0, 0, 1f, foundOf(texts), w)?.let { said(it) }
     }
 
     companion object {
+        /** A text of its letters' pixels, on a picture [w] wide. */
+        private fun textOf(cells: List<IntArray>, w: Int): ScreenTexts.Text {
+            val b = intArrayOf(cells.minOf { p -> p.minOf { it % w } }, cells.minOf { p -> p.minOf { it / w } }, cells.maxOf { p -> p.maxOf { it % w } }, cells.maxOf { p -> p.maxOf { it / w } })
+            return ScreenTexts.Text(cells, b, intArrayOf(255, 255, 255), cells.maxOf { p -> p.maxOf { it / w } - p.minOf { it / w } + 1 }, false)
+        }
+        private fun foundOf(t: List<ScreenTexts.Text>) = ScreenTexts.Found(0, 0, 0, 0, t, intArrayOf(t.minOf { it.box[0] }, t.minOf { it.box[1] }, t.maxOf { it.box[2] }, t.maxOf { it.box[3] }), null, 0)
+
         private const val PLAIN = -0.6
+        // letters seen no better than this are a shape's: figures alone, two or three letters, more of them
+        private const val FEW = -0.3; private const val DIM = -1.0; private const val FAINT = -2.0
+        private const val MIXED = -0.5     // ...or this, where a fifth of them are foreign
         private const val TALL = 56f       // how high its letters are made to be looked at
         private const val LEANS = 3.5      // less than so many degrees is upright
 

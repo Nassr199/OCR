@@ -53,26 +53,35 @@ class RegionsTest {
     fun linesOfTwoRegionsKeepTheirTimes() {
         val main = listOf(e(1000, 5000, "السطر الأول"), e(6000, 8000, "السطر الثاني"))
         val second = listOf(e(2000, 7000, "شخصية ثانية"))
-        val r = Regions.together(listOf(Regions.Lines(main, false), Regions.Lines(second, true)))
+        val r = Regions.together(listOf(Regions.Lines(main), Regions.Lines(second, Regions.TOP)))
         assertEquals(listOf(e(1000, 5000, "السطر الأول"), e(2000, 7000, "{\\an8}شخصية ثانية"), e(6000, 8000, "السطر الثاني")), r)
         // without the mark when it is off
-        assertEquals("شخصية ثانية", Regions.together(listOf(Regions.Lines(main, false), Regions.Lines(second, false)))[1].text)
+        assertEquals("شخصية ثانية", Regions.together(listOf(Regions.Lines(main), Regions.Lines(second)))[1].text)
     }
 
     @Test
     fun atTheSameTimeTheFirstRegionComesFirst() {
-        val r = Regions.together(listOf(Regions.Lines(listOf(e(1000, 2000, "أسفل")), false), Regions.Lines(listOf(e(1000, 2000, "أعلى")), true)))
+        val r = Regions.together(listOf(Regions.Lines(listOf(e(1000, 2000, "أسفل"))), Regions.Lines(listOf(e(1000, 2000, "أعلى")), Regions.TOP)))
         assertEquals(listOf("أسفل", "{\\an8}أعلى"), r.map { it.text })
     }
 
     @Test
     fun aLineReadInTwoCrossingRegionsIsOne() {
         val main = listOf(e(1000, 5000, "نفس السطر"))
-        val r = Regions.together(listOf(Regions.Lines(main, false), Regions.Lines(listOf(e(1040, 5000, "نفس السطر"), e(9000, 9900, "نفس السطر")), true)))
+        val r = Regions.together(listOf(Regions.Lines(main), Regions.Lines(listOf(e(1040, 5000, "نفس السطر"), e(9000, 9900, "نفس السطر")), Regions.TOP)))
         assertEquals(listOf(e(1000, 5000, "نفس السطر"), e(9000, 9900, "{\\an8}نفس السطر")), r)
         // the same words twice in one region are two lines of it
         val twice = listOf(e(1000, 2000, "لا"), e(1500, 2500, "لا"))
-        assertEquals(twice, Regions.together(listOf(Regions.Lines(twice, false), Regions.Lines(emptyList(), true))))
+        assertEquals(twice, Regions.together(listOf(Regions.Lines(twice), Regions.Lines(emptyList(), Regions.TOP))))
+    }
+
+    /** 3.0.61: each with its own mark: the lines of a region at the top, and the texts of the picture itself. */
+    @Test
+    fun theTextsOfThePictureHaveAMarkOfTheirOwn() {
+        val r = Regions.together(listOf(Regions.Lines(listOf(e(1000, 5000, "حوار"))), Regions.Lines(listOf(e(2000, 7000, "شخصية ثانية")), Regions.TOP), Regions.Lines(listOf(e(2500, 6000, "يتبع"), e(1000, 5000, "حوار")), Regions.MIDDLE)))
+        assertEquals(listOf("حوار", "{\\an8}شخصية ثانية", "{\\an5}يتبع"), r.map { it.text })
+        // three places: none is over another in time at its own
+        assertTrue(r.indices.none { SubEdit.Flag.OVERLAP in SubEdit.flags(r, it) })
     }
 
     @Test
@@ -83,8 +92,10 @@ class RegionsTest {
         assertFalse(Regions.isTop("نص {\\an8}"))
         assertFalse(Regions.isTop("{\\i1}نص {\\an8}"))
         assertFalse(Regions.isTop(""))
+        // 3.0.61: the picture's own texts, in the middle
+        assertFalse(Regions.isTop("{\\an5}نص")); assertEquals(Regions.Place.MIDDLE, Regions.placeOf("{\\an5}نص")); assertEquals(Regions.Place.BOTTOM, Regions.placeOf("نص")); assertEquals(Regions.Place.BOTTOM, Regions.placeOf("{\\an2}نص"))
         // a mark already there is not written twice
-        val r = Regions.together(listOf(Regions.Lines(emptyList(), false), Regions.Lines(listOf(e(0, 1000, "{\\an8}نص")), true)))
+        val r = Regions.together(listOf(Regions.Lines(emptyList()), Regions.Lines(listOf(e(0, 1000, "{\\an8}نص")), Regions.TOP)))
         assertEquals("{\\an8}نص", r[0].text)
     }
 
@@ -162,12 +173,12 @@ class RegionsTest {
         assertTrue(px === got)
     }
 
-    /** 3.0.60: a region whose dark lines are followed too is there twice and is one place; the picture's own texts are at the top always. */
+    /** 3.0.60: a region whose dark lines are followed too is there twice and is one place; 3.0.61: the picture's own texts are at the top never: that is for a region set there. */
     @Test
-    fun a_region_twice_is_one_place_and_the_pictures_texts_are_at_the_top() {
+    fun a_region_twice_is_one_place_and_the_pictures_texts_are_not_at_the_top() {
         val low = Regions.Span(0.7f, 0.98f); val high = Regions.Span(0.02f, 0.28f); val s = Regions.SCREEN
-        assertEquals(listOf(false, false, true), List(3) { Regions.atTop(listOf(low, low, s), it) })
-        assertEquals(listOf(false, true, false, true, true), List(5) { Regions.atTop(listOf(low, high, low, high, s), it) })
+        assertEquals(listOf(false, false, false), List(3) { Regions.atTop(listOf(low, low, s), it) })
+        assertEquals(listOf(false, true, false, true, false), List(5) { Regions.atTop(listOf(low, high, low, high, s), it) })
         // a region in the lower half alone is not at the top because texts are looked for too
         assertEquals(false, Regions.atTop(listOf(low, s), 0)); assertEquals(true, Regions.atTop(listOf(high, s), 0))
     }
