@@ -92,6 +92,8 @@ class FilmSubsOnDeviceTest {
         if (!there) say("not standing still: $t")
         return there
     }
+    /** Nothing on the screen moves any more: the emulator draws a frame in a second or more, and a finger would be ahead of what it goes to. */
+    private fun rests() { var was = photo(); for (k in 0 until 40) { Thread.sleep(1_500); val now = photo(); if (now.sameAs(was)) return; was = now }; say("it does not come to rest") }
     private fun film(name: String): File { Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1"); return File(inst.targetContext.filesDir, name).also { Assume.assumeTrue(it.exists()) } }
     private fun begins(light: Boolean, then: () -> Unit) {
         Thread.sleep(4_000)
@@ -147,11 +149,11 @@ class FilmSubsOnDeviceTest {
             }
             assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
             Thread.sleep(4_000); main { vm.editor.selected = 3 }; still("الوسوم"); Thread.sleep(3_000)
-            tap("الوسوم"); still("إزالة الوسوم"); tap("الألوان"); still("من الفيديو"); Thread.sleep(2_000)
+            rests(); tap("الوسوم"); wait(30_000) { place("الألوان") != null }; rests(); tap("الألوان"); wait(30_000) { place("من الفيديو") != null }; rests()
             val stood = vm.editor.playheadMs; val was = vm.editor.cues[3].e.text
             val r = EditorPlayerUi.placeForTest!!; val x = r.left + r.width * 0.3f; val y = r.top + r.height * 0.35f
             val there = photo().getPixel(x.toInt(), y.toInt())
-            tap("من الفيديو"); Thread.sleep(2_500); shot("dropper_waits")
+            tap("من الفيديو"); assertTrue("a finger on the film is waited for", wait(20_000) { vm.tags.picking }); rests(); shot("dropper_waits")
             val at = SystemClock.uptimeMillis()
             send(MotionEvent.ACTION_DOWN, at, x - 40, y); for (k in 1..10) { Thread.sleep(60); send(MotionEvent.ACTION_MOVE, at, x - 40 + 4 * k, y) }
             Thread.sleep(2_000); shot("dropper_held"); send(MotionEvent.ACTION_UP, at, x, y)
