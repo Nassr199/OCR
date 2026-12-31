@@ -1338,15 +1338,20 @@ class ScreenShots {
     // 3.0.62: the way back from the fonts, frame by frame: to the style's page, and to the tools of the tags
     private fun goesBack() { rule.onAllNodesWithContentDescription("رجوع").onLast().performClick() }
     private fun theFonts() { rule.onNodeWithContentDescription("الخط:", substring = true).performClick() }
-    private fun another() { rule.onAllNodesWithText("\u2068AlHor\u2069").onLast().performClick(); waits(1_200) }
+    /** Another font of those that are seen in the list: which ones there are is this machine's own. */
+    private fun another(vm: MainViewModel) {
+        val now = vm.editor.styles.map { it.font.lowercase() }
+        val it = vm.fonts.phone.filter { f -> f.name.lowercase() !in now }.sortedByDescending { f -> f.arabic }.first { f -> rule.onAllNodesWithText("\u2068${f.name}\u2069").fetchSemanticsNodes().isNotEmpty() }
+        rule.onAllNodesWithText("\u2068${it.name}\u2069").onLast().performClick(); waits(1_200)
+    }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_208_fonts_shut() = assShot("phone_208_fonts_shut", select = null) {
         stylesOpen("أغنية")
         filmstrip("phone_208_strip_a_out", 14, 32) { theFonts() }; rule.mainClock.autoAdvance = false; waits(900)
-        filmstrip("phone_208_strip_b_back", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false; waits(900); theFonts(); waits(1_500); another()
+        filmstrip("phone_208_strip_b_back", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false; waits(900); theFonts(); waits(1_500); another(it)
         filmstrip("phone_208_strip_c_chosen", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false
     }
     @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_209_fonts_back() = assShot("phone_209_fonts_back", text = tagged) {
-        tagsOpen(TagPage.FONT); theFonts(); waits(1_500); another()
+        tagsOpen(TagPage.FONT); theFonts(); waits(1_500); another(it)
         filmstrip("phone_209_strip_back", 14, 32) { goesBack() }; rule.mainClock.autoAdvance = false
     }
 
