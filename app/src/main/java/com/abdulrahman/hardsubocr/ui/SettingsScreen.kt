@@ -243,6 +243,7 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("النهاية", "أول إطار تغيب عنه حروف السطر.")
                 PointLine("التوقيت في الملف", "في منتصف المدة بين الإطار والذي قبله، كما يكتبه Aegisub، فيظهر السطر مع إطاره نفسه في كل مشغل.")
                 PointLine("تمييز الترجمة", "يستنتج المحرك من الفيديو نفسه كيف رُسمت ترجمته: لونها وسماكة حروفها وارتفاعها ومحاذاتها، ليفرّق بينها وبين أسماء الشارة والشعارات وكتابة المشهد.")
+                PointLine("ألوان الترجمة", "تُفحص صور من الفيديو قبل استخراجه. وإذا كانت المتابعة المعتادة لا ترى بعض أسطره كاملة، لأن حدّها فاتح أو رفيع، تابعها المحرك بلون حروفها ولون حدّها.")
                 PointLine("الصور", "صورة واحدة لكل سطر، تضم المنطقة كاملة كما حددتها.")
                 PointLine("الشعارات", "ما يبقى في مكانه بينما تتغير الأسطر شعار: لا يُعدّ سطرًا، ولا يُقرأ مع السطر الذي بجانبه.")
                 PointLine("أكثر من منطقة", "إن ظهرت سطور أخرى في أعلى الفيديو فأضف لها منطقة من شاشة «منطقة الترجمة». لكل منطقة توقيتها المستقل.")
@@ -376,6 +377,8 @@ private fun PageContent(p: SettingsPage, vm: MainViewModel, u: SettingsUi) {
                 PointLine("أدوات التحرير", "تعديل الاتجاه والبحث والاستبدال منقولة عن Subtitle Edit ‏(Nikolaj Olsson).")
                 // 3.0.59: written anew after Aegisub's own source and manual (BSD-3-Clause: NOTICE.md)
                 PointLine("الأنماط والوسوم", "بُنيت على طريقة Aegisub وتسمياته العربية (Aegisub Project، بترخيص BSD). وترسم المعاينة مكتبة libass نفسها التي يرسم بها المشغّل.")
+                // 3.0.63: ua.HYDRA.lua, ported function by function (the Unlicense: NOTICE.md)
+                PointLine("HYDRA", "وظائفها منقولة عن \u2066HYDRA 6.1\u2069 ‏(unanimated)، من سكربتات Aegisub، بترخيص Unlicense.")
                 // 3.0.39: the whole liquid glass is a port of bilalgursen/liquid-glass (MIT)
                 PointLine("تأثير الزجاج", "منقول عن مشروع liquid-glass ‏(Bilal Abdullah Gürşen) حتى إصداره \u20664.0.5\u2069، بترخيص MIT.")
                 if (remember { com.abdulrahman.hardsubocr.ui.theme.AppFonts.family(context) } != null) {

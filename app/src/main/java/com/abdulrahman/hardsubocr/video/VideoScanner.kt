@@ -131,12 +131,14 @@ class VideoScanner(
 
     /**
      * 3.0.63: some of the film's frames are looked at before it is gone through, for how its subtitles are drawn in each area ([FilmColours]): where the
-     * engine finds them whole, which is most often, it goes through the film as it always did.
+     * engine finds them whole, which is most often, it goes through the film as it always did. Every other of these frames first: a slow
+     * phone looks at the rest only where those tell that some lines are not found whole.
      */
     private fun look(stage: FrameStage, pool: java.util.concurrent.ExecutorService, workers: Int, isActive: () -> Boolean, tell: (String) -> Unit): List<FilmColours.Told> {
         val from = System.nanoTime(); val until = info.durationUs.coerceAtLeast(1); val every = FilmColours.every(until)
         val rows = List(rois.size) { ArrayList<Future<List<FilmColours.Row>>>() }; val wide = IntArray(rois.size); val room = Semaphore(workers + 2); var looks: List<ColourLook> = emptyList()
-        val n = VideoDecoder(context, uri).glance(every, until, isActive) { us, img ->
+        var n = 0; val seen = HashSet<Long>()
+        fun half(k: Int) = VideoDecoder(context, uri).glance(k * every, until, 2 * every, seen, isActive) { us, img ->
             val side = img.cropRect.let { minOf(it.width(), it.height()) }; val rects = rois.map { Yuv.roiPixels(img, it) }
             if (looks.isEmpty()) looks = rects.mapIndexed { k, r -> val step = stepOf(r.width()); wide[k] = maxOf(1, r.width() / step); colours!!(wide[k], maxOf(1, r.height() / step)) }
             for ((k, r) in rects.withIndex()) {
@@ -148,9 +150,14 @@ class VideoScanner(
                     looks[k].rows(us, l.argb, mask) { v -> d.seenBy(fr, v); stage.letters(d, step).mask }
                 } finally { room.release() } })
             }
-            onLook((us.toFloat() / until).coerceIn(0f, 1f))
+            onLook(((k + us.toFloat() / until) / 2f).coerceIn(0f, 1f))
         }
-        val told = rows.mapIndexed { k, l -> FilmColours.told(l.flatMap { it.get() }, wide[k]) }
+        n += half(0)
+        // (their rows are asked for in the order of their time, whichever half they are of)
+        fun all(k: Int) = rows[k].flatMap { it.get() }.sortedBy { it.us }
+        // (a row has its words where the engine falls short of it)
+        if (isActive() && (rows.indices.any { k -> all(k).any { it.text != null } } || System.nanoTime() - from < HALF_NS)) n += half(1)
+        val told = rows.indices.map { k -> FilmColours.told(all(k), wide[k]) }
         if (!isActive()) return emptyList()
         val secs = (System.nanoTime() - from) / 1e9; val own = told.count { it.dialogue != null }; val more = told.sumOf { it.others.size }
         tell("🎨 ألوان الترجمة: فُحصت $n صورة من الفيديو في %.0f ثانية، ".format(secs) + when {
@@ -356,6 +363,9 @@ class VideoScanner(
     private companion object {
         /** How much room the frames on their way may take, in bytes. */
         const val IN_FLIGHT = 100_000_000.0
+
+        /** A look at half of a film's frames that took longer than this is enough where nothing is missing. */
+        const val HALF_NS = 20_000_000_000L
 
         /** An area [w] pixels wide is read every so many pixels: pictures up to 1920 wide. */
         fun stepOf(w: Int): Int = maxOf(1, (w + 1919) / 1920)

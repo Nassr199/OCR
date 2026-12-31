@@ -369,20 +369,19 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
     }
 
     /**
-     * 3.0.63: some of the film's whole frames, until [untilUs]: the one at each [everyUs] or right before it, once each. Every one is
-     * decoded by itself, so a film is looked at in the time a small part of it takes. How many there were.
+     * 3.0.63: some of the film's whole frames, from [fromUs] until [untilUs]: the one at each [everyUs] or right before it, but for those
+     * [seen] already. Every one is decoded by itself, so a film is looked at in the time a small part of it takes. How many there were.
      */
-    fun glance(everyUs: Long, untilUs: Long, isActive: () -> Boolean, onFrame: (Long, Picture) -> Unit): Int {
+    fun glance(fromUs: Long, untilUs: Long, everyUs: Long, seen: MutableSet<Long>, isActive: () -> Boolean, onFrame: (Long, Picture) -> Unit): Int {
         if (FilmReader.reads(context, uri)) return FilmReader.open(context, uri).use { film ->
             if (film.facts == null || !film.video(FilmReader.threads)) return 0
-            val picture = FilmPicture(film.width, film.height); var last = NONE; var n = 0; var at = 0L
+            val picture = FilmPicture(film.width, film.height); var n = 0; var at = fromUs
             while (at < untilUs && isActive()) {
                 if (film.go(at) == null) break
                 var pts = film.next(); while (pts == Film.WAIT && isActive()) pts = film.next()
                 at += everyUs
                 if (pts == Film.END || pts == Film.WAIT) break
-                if (pts <= last) continue
-                last = pts
+                if (!seen.add(pts)) continue
                 if (film.take(picture.whole, picture.width, picture.height)) { onFrame(pts, picture); n++ }
             }
             n
@@ -396,11 +395,10 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
             val late = VideoClock.lateUs(context, uri, ex.sampleTime)
             val c = MediaCodec.createDecoderByType(mime); codec = c
             c.configure(format, null, null, 0); c.start()
-            val info = MediaCodec.BufferInfo(); var last = NONE; var begun = false; var warm = false; var at = 0L
+            val info = MediaCodec.BufferInfo(); var begun = false; var warm = false; var at = fromUs
             while (at < untilUs && isActive()) {
                 ex.seekTo(at + late, MediaExtractor.SEEK_TO_PREVIOUS_SYNC); val key = ex.sampleTime; at += everyUs
-                if (key < 0 || key <= last) continue
-                last = key
+                if (key < 0 || !seen.add(key)) continue
                 if (begun) {
                     c.flush()
                     // emptied before anything came out of it, a decoder may have lost what the file says of the video at its head
