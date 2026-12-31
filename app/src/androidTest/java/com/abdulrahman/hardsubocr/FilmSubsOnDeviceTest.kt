@@ -151,8 +151,14 @@ class FilmSubsOnDeviceTest {
             Thread.sleep(4_000); main { vm.editor.selected = 3 }; still("الوسوم"); Thread.sleep(3_000)
             rests(); tap("الوسوم"); wait(30_000) { place("الألوان") != null }; rests(); tap("الألوان"); wait(30_000) { place("من الفيديو") != null }; rests()
             val stood = vm.editor.playheadMs; val was = vm.editor.cues[3].e.text
-            val r = EditorPlayerUi.placeForTest!!; val x = r.left + r.width * 0.3f; val y = r.top + r.height * 0.35f
-            val there = photo().getPixel(x.toInt(), y.toInt())
+            // where the film has the most colour, alike all around
+            val r = EditorPlayerUi.placeForTest!!; val whole = photo(); val hsv = FloatArray(3); var most = -1f; var x = 0f; var y = 0f
+            fun far(a: Int, b: Int) = maxOf(Math.abs(Color.red(a) - Color.red(b)), Math.abs(Color.green(a) - Color.green(b)), Math.abs(Color.blue(a) - Color.blue(b)))
+            for (across in 10..90 step 2) for (down in 14..72 step 2) {
+                val px = (r.left + r.width * across / 100).toInt(); val py = (r.top + r.height * down / 100).toInt(); val c = whole.getPixel(px, py); Color.colorToHSV(c, hsv)
+                if (hsv[1] * hsv[2] > most && listOf(-6 to 0, 6 to 0, 0 to -6, 0 to 6).all { (a, b) -> far(c, whole.getPixel(px + a, py + b)) <= 10 }) { most = hsv[1] * hsv[2]; x = px.toFloat(); y = py.toFloat() }
+            }
+            val there = whole.getPixel(x.toInt(), y.toInt())
             tap("من الفيديو"); assertTrue("a finger on the film is waited for", wait(20_000) { vm.tags.picking }); rests(); shot("dropper_waits")
             val at = SystemClock.uptimeMillis()
             send(MotionEvent.ACTION_DOWN, at, x - 40, y); for (k in 1..10) { Thread.sleep(60); send(MotionEvent.ACTION_MOVE, at, x - 40 + 4 * k, y) }
@@ -161,7 +167,7 @@ class FilmSubsOnDeviceTest {
             Thread.sleep(3_000); shot("dropper_taken")
             val now = vm.editor.cues[3].e.text
             val c = Regex("\\\\1?c&H([0-9A-Fa-f]{6})&").find(now)?.groupValues?.get(1)?.toInt(16) ?: -1
-            val far = maxOf(Math.abs((c and 0xFF) - Color.red(there)), Math.abs((c shr 8 and 0xFF) - Color.green(there)), Math.abs((c shr 16 and 0xFF) - Color.blue(there)))
+            val far = far(Color.rgb(c and 0xFF, c shr 8 and 0xFF, c shr 16 and 0xFF), there)
             say("taken from the film: «$now», the film there ${"%06X".format(there and 0xFFFFFF)}, $far apart; stood at $stood, stands at ${vm.editor.playheadMs}")
             assertTrue("$now, $far", c >= 0 && far <= 12); assertEquals(stood, vm.editor.playheadMs)
             // (and a touch on the film is one on the player again)
