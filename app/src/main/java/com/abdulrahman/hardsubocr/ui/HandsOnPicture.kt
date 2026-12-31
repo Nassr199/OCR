@@ -120,6 +120,7 @@ internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modif
                     OnPicture.TURN -> turns(hands, touch, { tap() }) { view.feel(false) }
                     OnPicture.CLIP -> clips(hands, screen, touch, { tap() }) { view.feel(false) }
                     OnPicture.PICK -> picks(touch, picture) { hands.picks?.invoke(it) }
+                    OnPicture.DRAW -> draws(hands, touch, { tap() }) { view.feel(false) }
                     OnPicture.NOTHING -> {}
                 }
             }
@@ -129,6 +130,7 @@ internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modif
                     OnPicture.TURN -> drawTurn(hands, screen, touch, seen, measurer, now())
                     OnPicture.CLIP -> drawClip(hands, screen, touch, measurer)
                     OnPicture.PICK -> drawPick(touch)
+                    OnPicture.DRAW -> drawStrokes(hands, measurer)
                     OnPicture.NOTHING -> {}
                 }
             }
@@ -151,6 +153,36 @@ private fun LineHands.of(p: Offset, s: Size): AssPoint = ed.playRes.let { (x, y)
 private fun LineHands.neat(d: Double): Double = if (ed.playRes.second >= 480) Math.round(d).toDouble() else Math.round(d * 10) / 10.0
 private fun Rect.on(s: Size) = Rect(left * s.width, top * s.height, right * s.width, bottom * s.height)
 private fun Rect.corners() = listOf(topLeft, topRight, bottomRight, bottomLeft)
+
+// ---------------------------------------------------------------------------- a stroke of the finger (3.0.63)
+
+/** One stroke after another, as many as are asked for; the next one after them begins anew. */
+private suspend fun PointerInputScope.draws(hands: LineHands, touch: Touch, tap: () -> Unit, felt: () -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    val s = Size(size.width.toFloat().coerceAtLeast(1f), size.height.toFloat().coerceAtLeast(1f))
+    val before = hands.drawn.let { if (it.size >= 2 * hands.strokes) emptyList() else it }
+    var began = false
+    try {
+        while (true) {
+            val c = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: break
+            if (!began) { if ((c.position - down.position).getDistance() < viewConfiguration.touchSlop) continue; began = true; touch.down = true; felt() }
+            c.consume()
+            hands.drawn = before + hands.of(down.position, s) + hands.of(c.position, s)
+        }
+    } finally { touch.down = false }
+    if (!began) tap()
+}
+
+private fun DrawScope.drawStrokes(hands: LineHands, measurer: TextMeasurer) {
+    for ((k, q) in hands.drawn.chunked(2).withIndex()) if (q.size == 2) {
+        val a = hands.px(q[0], size); val z = hands.px(q[1], size); val way = z - a; val long = way.getDistance(); if (long < 1f) continue
+        val u = way / long; val tip = 9.dp.toPx(); val end = if (hands.strokes == 1) z - u * tip else z
+        drawLine(Color.Black.copy(alpha = 0.42f), a, end, 4.dp.toPx()); drawLine(AIM, a, end, 2.dp.toPx())
+        held(a)
+        if (hands.strokes == 1) { val side = Offset(-u.y, u.x) * 5.dp.toPx(); drawPath(Path().apply { moveTo(z.x, z.y); lineTo((end + side).x, (end + side).y); lineTo((end - side).x, (end - side).y); close() }, AIM) }
+        else { held(z); said(measurer, "${k + 1}", Offset((a.x + z.x) / 2, (a.y + z.y) / 2 + 8.dp.toPx())) }
+    }
+}
 
 // ---------------------------------------------------------------------------- its place, its size, its turning
 

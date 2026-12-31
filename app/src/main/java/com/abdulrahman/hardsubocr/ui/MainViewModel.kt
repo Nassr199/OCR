@@ -85,8 +85,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var geminiKey by mutableStateOf(s.geminiKey)
     var openRouterKey by mutableStateOf(s.openRouterKey)
     var visionKey by mutableStateOf(s.visionKey)
-    var visionDocument by mutableStateOf(s.visionDocument)
-        private set
 
     /** 3.0.52: what the engine is given to read ([ReadingWay]): one choice for Lens and Vision, one for Gemini and OpenRouter. */
     var readingClassic by mutableStateOf(s.readingClassic)
@@ -98,16 +96,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (classic) { readingClassic = way; s.readingClassic = way } else { readingAi = way; s.readingAi = way }
     }
 
-    fun chooseVisionDocument(v: Boolean) {
-        visionDocument = v; s.visionDocument = v
-    }
-
-    var visionModel by mutableStateOf(s.visionModel)
-        private set
-
-    fun chooseVisionModel(v: String) {
-        visionModel = v; s.visionModel = v
-    }
     var geminiModel by mutableStateOf(s.geminiModel)
     var openRouterModel by mutableStateOf(s.openRouterModel)
     var thinking by mutableStateOf(s.thinking)
@@ -904,8 +892,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             geminiKey = geminiKey.trim(),
             openRouterKey = openRouterKey.trim(),
             visionKey = visionKey.trim(),
-            visionDocument = visionDocument,
-            visionModel = visionModel,
             geminiModel = geminiModel.trim(),
             openRouterModel = openRouterModel.trim(),
             thinking = thinking,

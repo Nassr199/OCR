@@ -235,14 +235,34 @@ internal fun rememberAssScreen(fonts: FontShelf): AssScreen? {
 @Composable
 internal fun WholeScript(ed: SubtitleEditor, screen: AssScreen) {
     LaunchedEffect(screen) {
-        snapshotFlow { Triple(ed.cues.toList(), ed.head, ed.after) }.collect { (cues, head, after) ->
+        snapshotFlow { Triple(ed.trial.let { t -> if (t == null) ed.cues.map { it.e } else ed.cues.flatMap { t[it.id] ?: listOf(it.e) } }, ed.head, ed.after) }.collect { (cues, head, after) ->
             val styles = head?.styles.orEmpty().associateBy { it.name }
             val high = head?.playRes?.second ?: 288
             screen.script(after) { part ->
-                SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.mapNotNull { c -> c.e.takeIf { it.startMs <= part.last && it.endMs >= part.first && drawable(it, styles[it.info?.extra] ?: styles["Default"] ?: AssStyle(), high, styles::get) } }), "")
+                SubFormats.toText(SubDoc(SubFormat.ASSA, head?.toString(), null, cues.mapNotNull { e -> e.takeIf { it.startMs <= part.last && it.endMs >= part.first && drawable(it, styles[it.info?.extra] ?: styles["Default"] ?: AssStyle(), high, styles::get) } }), "")
             }
         }
     }
+}
+
+/**
+ * 3.0.63: where on the script's own picture each of [lines] is drawn, from when it is there whole until it goes: left, top, right and
+ * bottom, its border and its shadow and all; null: nothing of it is seen. Not for the screen's own thread.
+ */
+internal fun boxesOf(fonts: FontShelf, head: com.abdulrahman.hardsubocr.core.AssHead, after: String?, lines: List<SubEntry>): List<IntArray?> {
+    if (lines.isEmpty() || !AssDraw.usable) return lines.map { null }
+    fonts.ready(); fonts.script(after)
+    val d = AssDraw.open(FontShelf.INSTEAD) ?: return lines.map { null }
+    try {
+        for ((n, b) in fonts.own()) d.font(n, b)
+        val (w, h) = head.playRes; d.size(w, h, w, h)
+        return lines.map { e ->
+            if (!drawable(e, head.style(e.info?.extra ?: "Default") ?: AssStyle(), h) { n -> head.styles.lastOrNull { it.name == n } }) return@map null
+            d.script(SubFormats.toText(SubDoc(SubFormat.ASSA, head.toString(), null, listOf(e)), ""), alone = true)
+            val (comes, goes) = AssLine.fade(TagLine.parse(e.text)) ?: (0 to 0); val from = e.startMs + comes.coerceAtLeast(0); val to = (e.endMs - 1 - goes.coerceAtLeast(0)).coerceAtLeast(from)
+            listOf(from, (from + to) / 2, to).distinct().mapNotNull { d.where(it) }.takeIf { it.isNotEmpty() }?.let { b -> intArrayOf(b.minOf { it[0] }, b.minOf { it[1] }, b.maxOf { it[2] }, b.maxOf { it[3] }) }
+        }
+    } finally { d.close() }
 }
 
 /** The lines of the script of [screen] at [time], over the whole of this place. */

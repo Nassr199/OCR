@@ -30,9 +30,9 @@ class DialogueOnly<T>(
     private inner class Kept(val of: T, line: LetterTrack.Line) {
         private val w = wide(of)
         private val argb = if (w > 0) Packed.of(line.argb, w) else null; private val blend = if (argb != null) line.blend?.let { Packed.of(it, w) } else null
-        private val line = if (argb == null) line else line.with(IntArray(0), if (blend == null) line.blend else null)
+        private val line = if (argb == null) line else line.with(IntArray(0), if (blend == null) line.blend else null, line.came)
         val startUs = line.startUs; val endUs = line.endUs
-        fun given() = Given(of, if (argb == null) line else line.with(argb.open(), blend?.open() ?: line.blend))
+        fun given() = Given(of, if (argb == null) line else line.with(argb.open(), blend?.open() ?: line.blend, line.came))
     }
 
     private var arabic = 0; private var tried = 0

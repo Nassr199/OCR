@@ -30,6 +30,7 @@ licence is GPL-3.0-or-later.
 | llama.cpp / ggml (The ggml authors; commit 60b2c97), the local models' runtime (`native/llm`, built in CI) | MIT |
 | KleidiAI (Arm Limited), ggml's ARM kernels, built into its CPU backend | Apache-2.0 |
 | Silero VAD 6.3 (Silero Team), the network that finds speech in a sound (`app/src/main/assets/nets/speech.bin`) | MIT |
+| HYDRA 6.1 (unanimated), the functions of the editor's page of that name, see below | The Unlicense (public domain) |
 | Aegisub (Rodrigo Braz Monteiro and the Aegisub Project), the ways of its styles and tags, see below | BSD-3-Clause |
 | FFmpeg 8.1 public headers (`native/film/ffmpeg`), to call the player's own libraries | LGPL-2.1-or-later |
 
@@ -73,6 +74,12 @@ limitation the rights to use, copy, modify, merge, publish, distribute, sublicen
 to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright
 notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
 PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+3.0.63: the functions of the page «HYDRA» of the editor's tags (`core/Hydra.kt`) are those of HYDRA 6.1 by unanimated, a script of
+Aegisub's automation (`ua.HYDRA.lua`, github.com/unanimated/luaegisub, commit ade40a2), brought over to Kotlin function by function
+with its own patterns (`core/LuaPattern.kt` matches them as Lua's string library does). The script is free and unencumbered software
+released into the public domain (the Unlicense, unlicense.org). What the original itself makes of 560 lines and settings is kept with
+the tests (`app/src/test/resources/hydra`).
 
 3.0.62: the subtitles inside a film are opened in the editor as Subtitle Edit opens them (its Matroska reader: the lines by the
 file's index where its own statistics bear it out, else one pass over the whole file; the looks of MP4's timed text) and as

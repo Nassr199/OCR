@@ -42,8 +42,11 @@ object LetterNets {
     /** What tells the letters from the scene, or null. */
     val eyes: LetterEyes? get() = LetterEyes(finder, closer).takeIf { it.usable }
 
+    /** The app's own reader, with the language of subtitles; or null. */
+    val check: LetterCheck? get() = if (reader == 0L) null else LetterCheck(reader, language = language)
+
     /** The letters of one work, to be filled as it is read; [store]: where what was seen of its lines is kept meanwhile. */
-    fun video(store: SeenStore? = null): VideoLetters? = if (reader == 0L) null else VideoLetters(reader, LetterCheck(reader, language = language), store)
+    fun video(store: SeenStore? = null): VideoLetters? = check?.let { VideoLetters(reader, it, store) }
 }
 
 /** An engine that reads by pages ([PageReader]): what it sees of a video's letters goes to [letters], one for each video or folder. */

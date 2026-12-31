@@ -63,10 +63,11 @@ class LensEngine(
      * Resume-memory identity: readings an older version kept are read again when the way a picture is read changed.
      * ":w2" (2.7.9): words Lens gives twice on one place are left out (LensProtocol.withoutRepeats). ":mv3" (3.0.13): the
      * extra looks. ":P1" (3.0.51): the subtitle's page (it was ":L3", the letters cut out of the frame, since 3.0.15);
-     * ":P2" (3.0.52): two pages, made in two ways, read with other lines' pages; ":P3" (3.0.53): and with the app's own reader.
+     * ":P2" (3.0.52): two pages, made in two ways, read with other lines' pages; ":P3" (3.0.53): and with the app's own reader;
+     * ":P4" (3.0.63): with the subtitle's other lines on them, in whatever colours.
      */
     override val cacheId = "lens:$language:$region:c$CLASSIC_OCR_VERSION:w2" + (if (views != null && multiView) ":mv3" else "") +
-        (if (views != null && page && language == "ar") (if (eyes != null) ":P3" else ":P3s") else "")
+        (if (views != null && page && language == "ar") (if (eyes != null) ":P4" else ":P4s") else "")
 
     /**
      * 3.0.51: the subtitle read by its page and its picture ([PageReader]). A picture whose letters cannot be told from its
@@ -274,7 +275,7 @@ class VisionEngine(
     override val byPages: Boolean get() = sheaf != null
     override fun close() { sheaf?.close() }
     override val cacheId = "vision:$language:${if (document) "doc" else "text"}:${model.ifEmpty { "stable" }}:c$CLASSIC_OCR_VERSION" +
-        (if (views != null && language == "ar") (if (eyes != null) ":P3" else ":P3s") else "")
+        (if (views != null && language == "ar") (if (eyes != null) ":P4" else ":P4s") else "")
 
     /** 3.0.52: how many requests Google has answered: what its bill counts. */
     val answered = java.util.concurrent.atomic.AtomicInteger()
@@ -287,8 +288,8 @@ class VisionEngine(
 
     /** For the report: which model read the pictures. */
     fun modelNote(): String = when {
-        model.isEmpty() -> "المستقر (builtin/stable)"
-        modelRefused.get() -> "الأحدث ($model) غير متاح لحسابك، فاستُعمل المستقر (builtin/stable)"
+        model.isEmpty() -> "المعتاد (builtin/stable)"
+        modelRefused.get() -> "الأحدث ($model) غير متاح لحسابك، فاستُعمل المعتاد (builtin/stable)"
         else -> "الأحدث ($model)"
     }
 

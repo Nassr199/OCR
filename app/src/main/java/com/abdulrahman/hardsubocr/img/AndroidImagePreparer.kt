@@ -36,7 +36,9 @@ class AndroidImagePreparer(
     private val own: Boolean = false,
     /** 3.0.52: an AI engine is to see the subtitle's letters alone too, beside the picture ([PreparedImage.letters]); and what tells them from the scene. */
     private val letters: Boolean = false,
-    private val eyes: com.abdulrahman.hardsubocr.core.LetterEyes? = null
+    private val eyes: com.abdulrahman.hardsubocr.core.LetterEyes? = null,
+    /** 3.0.63: the app's own reader, which tells the subtitle's other lines from what is none ([PageReader.sheets]). */
+    private val check: com.abdulrahman.hardsubocr.core.LetterCheck? = null
 ) : ImagePreparer {
 
     override fun prepare(bytes: ByteArray, nameHint: String, kind: EngineKind): PreparedImage {
@@ -66,7 +68,7 @@ class AndroidImagePreparer(
     private fun lettersOf(bytes: ByteArray, picture: ByteArray, name: String): PreparedImage? = runCatching {
         val r = SavedPicture.of(bytes)
         val px = AndroidResampler.pixels(PreparedImage(r?.jpeg ?: picture, "image/jpeg", 0, 0, name)) ?: return null
-        val page = PageReader.sheets(px, r?.inks ?: emptyList(), eyes).first.firstOrNull()?.page ?: return null
+        val page = PageReader.sheets(px, r?.inks ?: emptyList(), eyes, check).first.firstOrNull()?.page ?: return null
         AndroidResampler.jpeg(SubtitlePage.fitted(Pixels(page.argb, page.w, page.h)), 92, "$name [النص وحده]")
     }.getOrNull()
 

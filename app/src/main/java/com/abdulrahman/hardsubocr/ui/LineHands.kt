@@ -22,15 +22,18 @@ import java.util.Locale
 
 // ============================================================================ what is done to the look of a line (3.0.59)
 
-/** What a finger on the picture does: nothing of this; it places the open line, turns it, clips it, or takes a colour from the film. */
-internal enum class OnPicture { NOTHING, PLACE, TURN, CLIP, PICK }
+/** What a finger on the picture does: nothing of this; it places the open line, turns it, clips it, takes a colour from the film, or (3.0.63) draws a stroke there: which way, how far. */
+internal enum class OnPicture { NOTHING, PLACE, TURN, CLIP, PICK, DRAW }
 
 /**
  * The lines whose tags are being set, and the letters among them: the open line, or the ones picked. The bar under a line's text,
  * the tools of the tags and the finger on the picture all work through this one.
  */
 @Stable
-internal class LineHands private constructor(val ed: SubtitleEditor, /** What the letters of that one come to at the end of its change is what these set. */ private val of: LineHands?) {
+internal class LineHands private constructor(
+    val ed: SubtitleEditor, /** What the letters of that one come to at the end of its change is what these set. */ private val of: LineHands?,
+    /** 3.0.63: what these set goes into no line: it is laid by ([laid]), for HYDRA to put where it is told to. */ private val lays: Boolean = false
+) {
     constructor(ed: SubtitleEditor) : this(ed, null)
 
     /** What both kinds of hands know. */
@@ -42,6 +45,9 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
         var wholes by mutableIntStateOf(0)
         var which by mutableIntStateOf(0)
         var draft by mutableStateOf(NEW)
+        var laid by mutableStateOf<List<AssTag>>(emptyList())
+        var drawn by mutableStateOf<List<AssPoint>>(emptyList())
+        var strokes by mutableIntStateOf(1)
         /** One movement of a finger: all that is changed with it is one step to undo. */
         var hold = Any()
         /** Where each line meant was as the finger came down. */
@@ -66,6 +72,12 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
 
     /** The same hands on what the letters come to at the end of the change [which], rather than on what they are. */
     val end: LineHands by lazy(LazyThreadSafetyMode.NONE) { if (of != null) this else LineHands(ed, this) }
+    /** 3.0.63: the same hands on the tags that are laid by. */
+    val tray: LineHands by lazy(LazyThreadSafetyMode.NONE) { if (lays) this else LineHands(ed, of ?: this, lays = true) }
+    var laid: List<AssTag> by known::laid
+    /** The strokes drawn on the picture, from and to, in the script's own measure; and how many of them there are to be. */
+    var drawn: List<AssPoint> by known::drawn
+    var strokes: Int by known::strokes
     /** The change shown, by its number in the line; the one after the last: one that is not written yet. */
     var which: Int by known::which
     val changes: List<TagLine.Change> by derivedStateOf { line.changes() }
@@ -98,6 +110,7 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
 
     /** How the letters look at the end of the change shown, those before it done; [before]: as it begins. */
     private fun atEnd(l: TagLine, s: AssStyle, before: Boolean = false): Look {
+        if (lays) return withLaid(l, s, before)
         val all = l.changes()
         val look = l.look(all.getOrNull(which)?.place ?: range(l.plain.length).first.coerceAtLeast(0), s, ::named)
         for (k in 0..minOf(which, all.lastIndex)) if (!before || k != which) all[k].what.tags.forEach(look::take)
@@ -120,6 +133,8 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
 
     /** How the first of the letters meant looks. */
     val look: Look by derivedStateOf { if (of != null) atEnd(line, style) else line.look(range(line.plain.length).first.coerceAtLeast(0), style, ::named) }
+    /** How the first letters of a line look with what is laid by. */
+    private fun withLaid(l: TagLine, s: AssStyle, none: Boolean = false): Look = l.look(0, s, ::named).also { if (!none) laid.forEach(it::take) }
     /** How it looks as the film is at [ms] from the line's beginning. */
     fun lookAt(ms: Int?): Look = if (ms == null || changes.isEmpty()) look else first?.let { e -> line.lookAt(range(line.plain.length).first.coerceAtLeast(0), style, ms, (e.endMs - e.startMs).toInt(), ::named) } ?: look
 
@@ -162,8 +177,9 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
         val s = ed.styleOf(e)
         AssLine.inOrder(l, f(l, range(l.plain.length), s), s)
     }
-    fun set(props: List<AssProp>, tags: List<AssTag>, held: Boolean = false) =
-        if (of != null) changed(held) { it.copy(tags = it.tags.with(props, tags)) } else letters(held) { l, r, s -> l.set(r.first, r.last + 1, props, tags, s, ::named) }
+    fun set(props: List<AssProp>, tags: List<AssTag>, held: Boolean = false) {
+        if (lays) laid = laid.with(props, tags) else if (of != null) changed(held) { it.copy(tags = it.tags.with(props, tags)) } else letters(held) { l, r, s -> l.set(r.first, r.last + 1, props, tags, s, ::named) }
+    }
     /** What of a change's tags sets [props] and nothing else, made [now], where the first of it was. */
     private fun List<AssTag>.with(props: List<AssProp>, now: List<AssTag>): List<AssTag> {
         fun mine(t: AssTag) = AssProp.of(t.name).let { it.isNotEmpty() && props.containsAll(it) }
@@ -177,12 +193,13 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
     fun color(k: Int, c: Int, held: Boolean) {
         val color = AssProp.COLORS[k]; val alpha = AssProp.ALPHAS[k]
         val other = over(color).let { it == null || c and 0xFFFFFF != it.toInt() }; val thin = over(alpha).let { it == null || AssColor.alpha(c) != it.toInt() }
-        if (of != null) changed(held) { x ->
-            var t = x.tags
+        fun List<AssTag>.colored(): List<AssTag> {
+            var t = this
             if (other) t = t.with(listOf(color), listOf(TagLine.color(color, c)))
             if (thin) t = t.with(listOf(alpha), listOf(TagLine.alpha(alpha, AssColor.alpha(c))))
-            x.copy(tags = t)
-        } else letters(held) { l, r, s ->
+            return t
+        }
+        if (lays) laid = laid.colored() else if (of != null) changed(held) { x -> x.copy(tags = x.tags.colored()) } else letters(held) { l, r, s ->
             var t = l
             if (other) t = t.set(r.first, r.last + 1, listOf(color), listOf(TagLine.color(color, c)), s, ::named)
             if (thin) t = t.set(r.first, r.last + 1, listOf(alpha), listOf(TagLine.alpha(alpha, AssColor.alpha(c))), s, ::named)
@@ -190,9 +207,11 @@ internal class LineHands private constructor(val ed: SubtitleEditor, /** What th
         }
     }
     /** [props] as the style of each line has them; of a change: not changed. */
-    fun asStyle(props: List<AssProp>) = if (of != null) changed(false) { it.copy(tags = it.tags.with(props, emptyList())) } else letters(false) { l, r, s ->
-        val plain = Look(s)
-        l.set(r.first, r.last + 1, props, props.map { TagLine.write(it, plain) }, s, ::named)
+    fun asStyle(props: List<AssProp>) {
+        if (lays) laid = laid.with(props, emptyList()) else if (of != null) changed(false) { it.copy(tags = it.tags.with(props, emptyList())) } else letters(false) { l, r, s ->
+            val plain = Look(s)
+            l.set(r.first, r.last + 1, props, props.map { TagLine.write(it, plain) }, s, ::named)
+        }
     }
     /** What [p] is without being set: in the style of the first line, or before the change. */
     fun rest(p: AssProp): Double = (if (of != null) atEnd(line, style, before = true) else Look(style))[p]

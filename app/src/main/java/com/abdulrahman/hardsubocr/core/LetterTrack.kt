@@ -69,11 +69,15 @@ class LetterTrack(
          * 3.0.61: in an area higher than the subtitles' usual one, the rows that are this line's to be read by, the first and the last: as many as
          * are usual, where they are; for text away from them, its own and those right over and under it. Other text on the picture is not of it. Null: all.
          */
-        val rows: IntArray? = null
+        val rows: IntArray? = null,
+        /** 3.0.63: where the film is followed as another view shows it ([ColourView]), and [argb] is of that: the frame as it came. */
+        val came: IntArray? = null
     ) {
         /** The same line with its pictures as they are given: while it waits they may be put away ([DialogueOnly]). */
-        internal fun with(argb: IntArray, blend: IntArray?) =
-            Line(startUs, endUs, argb, ink, box, shotUs, beforeUs, lastUs, blend, inks, marks, own, aside, placed, away, letters, rows)
+        internal fun with(argb: IntArray, blend: IntArray?, came: IntArray? = null) =
+            Line(startUs, endUs, argb, ink, box, shotUs, beforeUs, lastUs, blend, inks, marks, own, aside, placed, away, letters, rows, came)
+        /** 3.0.63: the same line, there from where [from] begins until [to] ends: they are it too ([OtherLines]). */
+        internal fun lasting(from: Line, to: Line) = Line(from.startUs, to.endUs, argb, ink, box, shotUs, from.beforeUs, to.lastUs, blend, inks, marks, own, aside, placed, away, letters, rows, came)
     }
 
     /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
@@ -153,11 +157,12 @@ class LetterTrack(
     /** 3.0.61: whether the area is so large that its pictures are put away while they wait ([Packed]). */
     private val large = isLarge(w, h)
 
-    /** The picture of a stretch: a frame, as it came. */
-    private inner class Shot(private var raw: IntArray?) {
-        private var away: Packed? = null
+    /** The picture of a stretch: a frame, as it was followed; and (3.0.63) as it came, where that is another ([Line.came]). */
+    private inner class Shot(private var raw: IntArray?, private var own: IntArray? = null) {
+        private var away: Packed? = null; private var ownAway: Packed? = null
         val argb: IntArray get() = raw ?: away!!.open().also { raw = it; away = null }
-        fun putAway() { raw?.let { r -> Packed.of(r, w)?.let { away = it; raw = null } } }
+        val came: IntArray? get() = own ?: ownAway?.open()?.also { own = it; ownAway = null }
+        fun putAway() { raw?.let { r -> Packed.of(r, w)?.let { away = it; raw = null } }; own?.let { r -> Packed.of(r, w)?.let { ownAway = it; own = null } } }
     }
     private val blendN = Math.round(BLEND_US.toDouble() / frameUs.coerceAtLeast(1)).toInt().coerceAtLeast(1)
     private var sinceBlend = 0
@@ -281,7 +286,7 @@ class LetterTrack(
     }
 
     /** A frame waiting for its lines to be known: they are once no line can begin or end before it any more. */
-    private class Rec(val us: Long, val argb: IntArray, val score: Int, val all: Int)
+    private class Rec(val us: Long, val argb: IntArray, val score: Int, val all: Int, val came: IntArray?)
 
     /** A stretch on its way out: kept a while so the same lines back after a gap make one stretch. */
     private inner class Seg(var startUs: Long, var endUs: Long, var set: List<Track>, var shot: Shot, var score: Int, var shotUs: Long = startUs) {
@@ -417,8 +422,6 @@ class LetterTrack(
         fun teach(c: IntArray, tallest: Int, box: IntArray, letters: List<IntArray>) {
             total++
             seen.add(intArrayOf(c[0], c[1], c[2], tallest, box[0], box[2], box[3])); if (seen.size > LOOK_KEEP) seen.removeAt(0)
-            fun mid(k: Int): Int { val v = seen.map { it[k] }.sorted(); return v[v.size / 2] }
-            r = mid(0); g = mid(1); b = mid(2)
             tall = seen.map { it[3] }.sorted().let { it[(it.size - 1) * 9 / 10] }
             for (t in letters) {
                 val n = t[T_INK]
@@ -426,6 +429,25 @@ class LetterTrack(
                 (if (n * 5 >= tall * tall) bigStd else midStd).add(t[T_STD])
                 pens.add(t[T_PEN]); highs.add(t[T_Y1] - t[T_Y0] + 1)
             }
+            measure()
+        }
+
+        /**
+         * 3.0.63: takes in [o], whose colour has come to be this one's. In a film whose letters are tinged by the scene around them a
+         * line begins a look of its own now and then, and the letters of one line would go to the one and to the other.
+         */
+        fun takeIn(o: Look) {
+            total += o.total; seen.addAll(0, o.seen)
+            for ((l, more) in listOf(bigStd to o.bigStd, midStd to o.midStd, pens to o.pens, highs to o.highs)) l.addAll(0, more)
+            measure()
+        }
+
+        /** All that is told by the lines that taught it. */
+        private fun measure() {
+            while (seen.size > LOOK_KEEP) seen.removeAt(0)
+            fun mid(k: Int): Int { val v = seen.map { it[k] }.sorted(); return v[v.size / 2] }
+            r = mid(0); g = mid(1); b = mid(2)
+            tall = seen.map { it[3] }.sorted().let { it[(it.size - 1) * 9 / 10] }
             for (l in listOf(bigStd, midStd, pens, highs)) while (l.size > LOOK_LETTERS) l.removeAt(0)
             fun at(l: List<Int>, per: Int) = if (l.isEmpty()) 0 else l.sorted()[(l.size - 1) * per / 100]
             flatBig = at(bigStd, 80).let { maxOf(it * 16 / 10, it + 25) }
@@ -537,25 +559,34 @@ class LetterTrack(
      */
     private var fading = false
 
+    /** How even the colour of the letters of [t] is, in the middle; null: too few of them to tell of a look. */
+    private fun flatOf(t: Track): Int? {
+        if (t.traits.size < 4 || t.box[2] - t.box[0] + 1 < 2 * t.tall) return null
+        val big = t.traits.filter { it[T_INK] * 20 >= t.tall * t.tall }; if (big.isEmpty()) return null
+        return big.sortedBy { it[T_STD] }.let { l -> val half = l.sumOf { it[T_INK] } / 2; var a = 0; l.first { a += it[T_INK]; a >= half }[T_STD] }
+    }
+
     /** What a line that is over tells of the subtitles' look. */
     private fun teach(t: Track) {
         if (!looksOn) return
         val b = t.box
-        if (t.traits.size < 4 || b[2] - b[0] + 1 < 2 * t.tall) return
+        val flat = flatOf(t) ?: return
+        if (flat > LOOK_FLAT) return
         val c = colourOf(t.traits)
         val big = t.traits.filter { it[T_INK] * 20 >= t.tall * t.tall }
-        if (big.isEmpty()) return
-        val flat = big.sortedBy { it[T_STD] }.let { l -> val half = l.sumOf { it[T_INK] } / 2; var a = 0; l.first { a += it[T_INK]; a >= half }[T_STD] }
-        if (flat > LOOK_FLAT) return
         if (!t.faded) taught++
         val l = looks.filter { it.fades == t.faded && it.away(c) <= LOOK_SAME }.minByOrNull { it.away(c) } ?: Look(t.faded).also { looks.add(it) }
         l.teach(c, t.tall, b, big)
+        while (true) {
+            val (a, o) = looks.firstNotNullOfOrNull { a -> looks.firstOrNull { o -> o !== a && o.fades == a.fades && o.total <= a.total && a.away(intArrayOf(o.r, o.g, o.b)) <= LOOK_SAME }?.let { a to it } } ?: break
+            debug?.invoke("look $o is $a"); looks.remove(o); a.takeIn(o)
+        }
         looksAt++
         anyLook = looks.any { it.known }
         minInk = if (anyLook) minOf(MIN_INK, maxOf(40, looks.filter { it.known }.minOf { it.tall * it.tall / 10 })) else MIN_INK
         fading = looks.any { it.fades && it.sure } &&
             looks.sumOf { if (it.known && it.fades) it.total else 0 } > 4 * looks.sumOf { if (it.known && !it.fades) it.total else 0 }
-        debug?.invoke("look $l")
+        debug?.invoke("look ${looks.find { it === l } ?: looks.minByOrNull { it.away(c) }}")
     }
 
     /** The colour of a line: the middle one of its patches, each counted by its ink. */
@@ -671,9 +702,10 @@ class LetterTrack(
 
     /**
      * One frame: [mask] from [ClassicViews.letters] (null when it found none); [prep]: [prepare] of the same
-     * frame (null: made here). Returns the subtitles finished so far.
+     * frame (null: made here). [came]: the frame as it came, where [argb] is what another view shows of it. Returns the subtitles
+     * finished so far.
      */
-    fun push(us: Long, argb: IntArray, mask: IntArray?, prep: Prep? = null): List<Line> {
+    fun push(us: Long, argb: IntArray, mask: IntArray?, prep: Prep? = null, came: IntArray? = null): List<Line> {
         pushes++
         if (timesN == times.size) times = times.copyOf(timesN * 2)
         times[timesN++] = us
@@ -800,7 +832,7 @@ class LetterTrack(
         } else cands = ArrayList()
         if (looksOn && pushes % standing.every == 0L) findStanding(places, us)
         if (large) f?.over()
-        pending.addLast(Rec(us, argb, score, scoreAll))
+        pending.addLast(Rec(us, argb, score, scoreAll, came))
         while (pending.size > lagN) settle(pending.removeFirst(), false)
         held.removeAll { us - it.endUs > bridgeUs }
         return drain()
@@ -857,9 +889,20 @@ class LetterTrack(
         return s.set.any { t ->
             if (t === fadedMark || stood(t) || t.traits.size < 3 || edge(t)) return@any false
             val l = ownLook(t)
-            if (l == null && !textAlone(t)) return@any false
+            if (l == null && !textAlone(t)) return@any learning(t)
             t in tracks || now - t.startUs < WAIT_ASIDE_US && (l == null || !l.holds(t.box) && !l.holds(t.rowBox) && l.beside(t.box))
         }
+    }
+
+    /**
+     * 3.0.63: whether [t] is drawn in a look that is being learned, or that it is the first to tell of ([teach]): a song's first line, in
+     * colours of its own, is told by the next ones to be a line as they are, and waits for them.
+     */
+    private fun learning(t: Track): Boolean {
+        if (!looksOn || dark || t.kind != 0 || main()?.let { it.holds(t.box) || it.holds(t.rowBox) } != true) return false
+        if (t.toTeach) return flatOf(t).let { it != null && it <= LOOK_FLAT }
+        val all = t.traits.sumOf { it[T_INK] }
+        return looks.any { l -> !l.known && l.fades == t.faded && t.traits.sumOf { if (l.drew(it)) it[T_INK] else 0 } * 10 >= all * 6 }
     }
 
     /**
@@ -1032,8 +1075,8 @@ class LetterTrack(
         if (on.isNotEmpty()) {
             val now = cur
             val sc = if (on.any { !it.fade || it.own }) r.score else r.all
-            if (now == null) cur = Seg(r.us, r.us, on, Shot(r.argb), sc)
-            else if (sc > now.score) { now.shot = Shot(r.argb); now.score = sc; now.shotUs = r.us }
+            if (now == null) cur = Seg(r.us, r.us, on, Shot(r.argb, r.came), sc)
+            else if (sc > now.score) { now.shot = Shot(r.argb, r.came); now.score = sc; now.shotUs = r.us }
             if (blendOn && ++sinceBlend >= blendN) { sinceBlend = 0; cur!!.let { x -> (x.blend ?: Blend().also { x.blend = it }).add(r.argb) } }
         }
         known.removeAll { t -> (t !in tracks && t.endUs < r.us - bridgeUs && held.none { it === t }).also { if (it) letGo(t) } }
@@ -1270,7 +1313,7 @@ class LetterTrack(
                 s.set.any { it.state == LINE } && s.set.none { t -> t.state == LINE && t.look?.beside(t.box) != true },
                 s.set.none { it.state == LINE } && !s.away && real.ifEmpty { s.text }.any { placed(it) }, s.away,
                 (if (s.set.any { it.state == LINE }) real else s.text.filter { t -> t.startUs <= s.shotUs && (t in tracks || s.shotUs < t.endUs) }).map { it.letters },
-                if (usual >= h || real.isEmpty()) null else rowsAround(box, real.maxOf { it.tall })))
+                if (usual >= h || real.isEmpty()) null else rowsAround(box, real.maxOf { it.tall }), s.shot.came))
         }
     }
 
@@ -1359,7 +1402,9 @@ class LetterTrack(
         if (kind == 2) t.dueUs = now.us + 100_000L
         ownLook(t)
         if (t.own && !t.shown) t.shown = true
-        if (kind != 1) t.fromUs = shownFrom(anchor, start)
+        // (3.0.63: letters there already that came within the frames kept came then: a short word whose outline the film's coding hid for a frame or two)
+        val shown = shownFrom(anchor, start)
+        if (kind != 1 || shown > lumUs.first()) t.fromUs = shown
         if (!t.fade && t.shown) t.row = lineOf(t)
         debug?.invoke("${now.us} begin $start ink ${anchor.ink} box ${bx(anchor.box)} fade ${t.fade} off ${t.off}${if (t.shown) "" else "H"} ramp " + t.ramp.joinToString(" ") { "%.2f".format(it) })
         tracks.add(t); known.add(t)

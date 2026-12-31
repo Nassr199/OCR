@@ -408,8 +408,42 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
             if (now === best) break
             best = now
         }
-        return Verdict(best.text, sum(best) - (texts.values.filter { it !== best }.maxOfOrNull { sum(it) } ?: (sum(best) - 99)))
+        return Verdict(numbered(best.text, looks), sum(best) - (texts.values.filter { it !== best }.maxOfOrNull { sum(it) } ?: (sum(best) - 99)))
     }
+
+    /**
+     * [text] with its numbers as the [looks] have them (3.0.63). The app's reader knows letters, and of figures little: between
+     * «١٢» and «١٣» it is no judge; and a page may show the first figure of a number apart («٦٩ ١»). The networks' page, the closed
+     * shapes' page and the picture have a say each: other figures, as many as there are in the text, need two of them; a number
+     * is whole when as many have it so. No figure is added or left out here.
+     */
+    internal fun numbered(text: String, looks: List<Look>): String {
+        val mine = numbersOf(text); if (mine.isEmpty()) return text
+        val said = looks.groupBy { SOURCE[it.of] }.values.map { g -> g.sortedByDescending { WORTH[it.of] }.map { numbersOf(it.text) }.filter { it.size == mine.size } }.filter { it.isNotEmpty() }
+        val out = StringBuilder(text)
+        for (k in mine.indices.reversed()) {
+            val m = mine[k]
+            fun of(figures: String) = said.count { it[0][k].figures == figures }
+            val by = said.map { it[0][k].figures }.filter { it.length == m.figures.length }.maxByOrNull { of(it) }
+            val figures = if (by != null && of(by) >= 2 && of(by) > of(m.figures)) by else m.figures
+            val whole = said.count { s -> s.any { it[k].figures == figures && it[k].whole } }; val apart = said.count { s -> s.none { it[k].figures == figures && it[k].whole } && s.any { it[k].figures == figures } }
+            if (figures == m.figures && (m.whole || whole == 0 || whole < apart)) continue
+            val shown = said.flatMap { s -> s.map { it[k] } }.filter { it.figures == figures }.let { l -> l.firstOrNull { it.whole } ?: l.first() }
+            out.replace(m.at.first, m.at.last + 1, shown.text)
+        }
+        return out.toString()
+    }
+
+    /** A number of a text: where it stands, its [figures] as they run from the left, and whether they are written [whole] or with a space among them. */
+    private class Number(val at: IntRange, val text: String) {
+        val whole = ' ' !in text
+        val figures = text.split(' ').asReversed().joinToString("") { p -> String(CharArray(p.length) { p[it] }.filter { it.isDigit() }.map { '0' + Character.digit(it, 10) }.toCharArray()) }
+    }
+
+    private fun numbersOf(text: String): List<Number> = NUMBER.findAll(text).map { Number(it.range, it.value) }.toList()
+
+    /** Whether [a] and [b] have the same numbers. */
+    internal fun sameNumbers(a: String, b: String): Boolean = numbersOf(a).map { it.figures } == numbersOf(b).map { it.figures }
 
     /**
      * How well a text explains what was [read] of the line, each word of it by itself: how likely each look's reading of it is, by
@@ -477,6 +511,9 @@ class LetterCheck(private val reader: Long, letters: String = RustNet.letters(re
          * where its dot would be, is on the networks' page more often than on the other.
          */
         @JvmField var WORTH = doubleArrayOf(0.4, 0.25, 0.6, 1.0, 0.5, 0.36, 0.9)
+        /** Whose each kind of look is ([Sheaf]): the networks' page, the closed shapes' page, the picture. */
+        private val SOURCE = intArrayOf(0, 0, 1, 1, 2, 0, 1)
+        private val NUMBER = Regex("[0-9٠-٩۰-۹]+(?:[ .,:/،٫٬]?[0-9٠-٩۰-۹]+)*")
         /** What a look's error costs ([distance]): a dot or a hamza, another letter, letters left out or added and each more of them; the most a look says against a text; and how easily one look is enough. */
         @JvmField var DOT = 2.4; @JvmField var OTHER = 4.6; @JvmField var GAP = 3.6; @JvmField var MORE = 1.0; @JvmField var MOST = 16.0; @JvmField var EASE = 1.6
         private const val IN_QUESTION = 9.0; private const val TOGETHER = 9; private const val ROUNDS = 5
@@ -603,7 +640,8 @@ class VideoLetters(private val reader: Long, internal val check: LetterCheck = L
                 val s = seenOf(l)?.let { check.speech(it, top) } ?: return@mapNotNull null
                 val j = check.decide(l.looks, s) ?: return@mapNotNull null
                 // what was read is not given up for a text that is hardly the better one
-                if (j.by < CLEARLY || check.lettersOf(j.text).contentEquals(check.lettersOf(l.text))) null else Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), l.text)
+                // (nor is a number that was read: the reader learns the work's letters, and of its figures hardly any)
+                if (j.by < CLEARLY || check.lettersOf(j.text).contentEquals(check.lettersOf(l.text)) || !check.sameNumbers(j.text, l.text)) null else Revised(l.key, PageReading.whole(j.text, l.looks.map { it.text }), l.text)
             }
         } finally {
             tops.forEach { RustNet.forget(it) }

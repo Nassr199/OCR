@@ -65,7 +65,6 @@ import com.abdulrahman.hardsubocr.core.OpenRouterEngine
 import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
-import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 import com.abdulrahman.hardsubocr.ui.theme.Label
 import com.abdulrahman.hardsubocr.ui.theme.swashTitle
@@ -179,33 +178,8 @@ private fun VisionPanel(vm: MainViewModel, enabled: Boolean) {
         linkUrl = "https://console.cloud.google.com/apis/library/vision.googleapis.com",
         testable = true
     )
-    Spacer(Modifier.height(12.dp))
-    Label("نوع الكشف", style = MaterialTheme.typography.labelLarge)
-    Spacer(Modifier.height(6.dp))
-    Segmented(
-        listOf(true to "نص كامل", false to "نص متفرق"),
-        vm.visionDocument,
-        enabled = enabled
-    ) { vm.chooseVisionDocument(it) }
-    Hint(
-        if (vm.visionDocument) "DOCUMENT_TEXT_DETECTION: يعطي درجة ثقة لكل كلمة، وهو المناسب للترجمة. السعر نفسه."
-        else "TEXT_DETECTION: مصمَّم للنص القليل داخل الصور، وقد تفوته بعض الأسطر.",
-        Modifier.padding(top = 6.dp, start = 4.dp)
-    )
-    Spacer(Modifier.height(12.dp))
-    Label("نموذج القراءة", style = MaterialTheme.typography.labelLarge)
-    Spacer(Modifier.height(6.dp))
-    Segmented(
-        listOf(VisionEngine.NEWEST to "الأحدث", "" to "المستقر"),
-        vm.visionModel,
-        enabled = enabled
-    ) { vm.chooseVisionModel(it) }
-    Hint(
-        if (vm.visionModel.isEmpty()) "النموذج الذي تستخدمه Google افتراضيًا (builtin/stable)."
-        else "نموذج تحدّثه Google أسبوعيًا (builtin/weekly)، وكان الأدق في القياس. إن لم يتوفر لحسابك أكمل التطبيق بالمستقر وذكر ذلك في التقرير.",
-        Modifier.padding(top = 6.dp, start = 4.dp)
-    )
     Spacer(Modifier.height(10.dp))
+    CheckLine("يقرأ بأحدث نموذج تتيحه Google لقراءة النص، وهو الأدق في القياس. إن لم يتوفر لحسابك أكمل بالنموذج المعتاد وذكر ذلك في التقرير")
     CheckLine("يُبقي النص كما يظهر: الأسطر وشرطات الحوار وعلامات الترقيم والتشكيل")
     CheckLine("يحفظ بجانب ملف الترجمة تقريرًا بما قُرئ من كل صورة")
     PictureChoice(vm, enabled, EngineKind.VISION)

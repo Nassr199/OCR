@@ -94,7 +94,9 @@ jobs:
           ffmpeg -v error -y -stream_loop 3 -i clip.mp4 -t 40 -an -vf "scale=1280:720,subtitles=bench/rust/regions.ass" -c:v libx264 -crf 20 -pix_fmt yuv420p clip_regions.mp4
           # ...and that picture beginning 0.7 s after a sound (its lines are to be timed as players show them)
           ffmpeg -v error -y -itsoffset 0.7 -t 12.5 -i clip_regions.mp4 -f lavfi -t 13 -i sine=frequency=440 -map 0:v -map 1:a -c:v copy -c:a aac clip_late.mp4
-          ls -l clip_subs.mp4 clip_regions.mp4 clip_late.mp4
+          # 3.0.63: ...and in colours of their own, in a small picture (ColoursOnDeviceTest)
+          ffmpeg -v error -y -stream_loop 13 -i clip.mp4 -t 126 -an -vf "scale=640:480,subtitles=bench/rust/colours.ass" -c:v libx264 -crf 24 -g 48 -pix_fmt yuv420p clip_colours.mp4
+          ls -l clip_subs.mp4 clip_regions.mp4 clip_late.mp4 clip_colours.mp4
           for f in clip_regions.mp4 clip_late.mp4; do ffprobe -v error -show_entries stream=codec_type,start_time,has_b_frames -of compact $f; done
 
       - name: A film with speech and a subtitle inside (Tears of Steel, Blender Foundation, CC BY 3.0; SyncOnDeviceTest)
@@ -148,7 +150,7 @@ jobs:
             adb shell "cat /data/local/tmp/clip.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip.mp4'"
             adb push clip_subs.mp4 /data/local/tmp/clip_subs.mp4
             adb shell "cat /data/local/tmp/clip_subs.mp4 | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/clip_subs.mp4'"
-            for f in clip_regions.mp4 clip_late.mp4 bench/rust/regions.ass; do adb push "$f" "/data/local/tmp/$(basename $f)" > /dev/null; adb shell "cat /data/local/tmp/$(basename $f) | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/$(basename $f)'"; done
+            for f in clip_regions.mp4 clip_late.mp4 bench/rust/regions.ass clip_colours.mp4 bench/rust/colours.ass; do adb push "$f" "/data/local/tmp/$(basename $f)" > /dev/null; adb shell "cat /data/local/tmp/$(basename $f) | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/$(basename $f)'"; done
             adb shell "run-as com.abdulrahman.hardsubocr ls -l files"
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
@@ -156,7 +158,7 @@ jobs:
             [ "$LOCAL_ONLY$REGIONS_ONLY" != 00 ] || timeout 1200 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.SyncOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
             [ "$LOCAL_ONLY$REGIONS_ONLY$SYNC_ONLY" != 000 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.MpvSmokeTest,com.abdulrahman.hardsubocr.UiOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             [ "$LOCAL_ONLY$REGIONS_ONLY$SYNC_ONLY" != 000 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.RustOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
-            [ "$LOCAL_ONLY$SYNC_ONLY" != 00 ] || timeout 900 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.LettersOnDeviceTest,com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
+            [ "$LOCAL_ONLY$SYNC_ONLY" != 00 ] || timeout 1500 adb shell am instrument -w -e class com.abdulrahman.hardsubocr.ColoursOnDeviceTest,com.abdulrahman.hardsubocr.LettersOnDeviceTest,com.abdulrahman.hardsubocr.RegionsOnDeviceTest com.abdulrahman.hardsubocr.test/androidx.test.runner.AndroidJUnitRunner >> instrument.txt 2>&1 || true
             # 3.0.46 (each line of this script runs alone): the model's two files into the app's files, then the local model test
             [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || adb shell "run-as com.abdulrahman.hardsubocr mkdir -p files/nuqta"
             [ "$REGIONS_ONLY$SYNC_ONLY" != 00 ] || for f in nuqta-ocr-0.8b-Q4_K_M.gguf nuqta-ocr-0.8b-mmproj-f16.gguf; do adb push "nuqta/$f" "/data/local/tmp/$f" > /dev/null && adb shell "cat /data/local/tmp/$f | run-as com.abdulrahman.hardsubocr sh -c 'cat > files/nuqta/$f'"; adb shell rm -f "/data/local/tmp/$f"; done

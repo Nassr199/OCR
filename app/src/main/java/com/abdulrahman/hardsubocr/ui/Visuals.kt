@@ -36,6 +36,12 @@ object AppIcons {
         return b.build()
     }
 
+    /** 3.0.63: one neck and three heads. */
+    val Hydra: ImageVector = ImageVector.Builder("hydra", 24.dp, 24.dp, 24f, 24f).apply {
+        for (d in arrayOf("M12,21.2V7", "M12,17.4C12,13.2 5,14.6 5,9", "M12,17.4C12,13.2 19,14.6 19,9")) addPath(addPathNodes(d), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = androidx.compose.ui.graphics.StrokeCap.Round)
+        for ((x, y) in listOf(5f to 6.7f, 12f to 4.7f, 19f to 6.7f)) addPath(addPathNodes("M${x - 2.5f},${y}a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0z"), fill = SolidColor(Color.Black))
+    }.build()
+
     // 3.0.59: styles and tags (Material shapes)
 
     val Styles: ImageVector = icon("styles", "M2.53,19.65l1.34,0.56v-9.03l-2.43,5.86c-0.41,1.02 0.08,2.19 1.09,2.61zM22.03,15.95L17.07,3.98c-0.31,-0.75 -1.04,-1.21 -1.81,-1.23 -0.26,0 -0.53,0.04 -0.79,0.15L7.1,5.95c-0.75,0.31 -1.21,1.03 -1.23,1.8 -0.01,0.27 0.04,0.54 0.15,0.8l4.96,11.97c0.31,0.76 1.05,1.22 1.83,1.23 0.26,0 0.52,-0.05 0.77,-0.15l7.36,-3.05c1.02,-0.42 1.51,-1.59 1.09,-2.6zM7.88,8.75c-0.55,0 -1,-0.45 -1,-1s0.45,-1 1,-1 1,0.45 1,1 -0.45,1 -1,1zM5.88,19.75c0,1.1 0.9,2 2,2h1.45l-3.45,-8.34v6.34z")

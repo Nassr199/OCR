@@ -1335,6 +1335,34 @@ class ScreenShots {
     @Test @Config(qualifiers = "w360dp-h640dp-port-notnight-xhdpi") fun phone_207_marked_tags_small() = assShot("phone_207_marked_tags_small", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
     @Test @Config(qualifiers = "w800dp-h1280dp-port-notnight-xhdpi") fun tablet_78_marked_tags() = assShot("tablet_78_marked_tags", select = null, set = { ed -> ed.startMarking(283); ed.toggleMark(285) }) { tagsOpen() }
 
+    // 3.0.63: HYDRA in the tags' panel
+    private val hydraC = com.abdulrahman.hardsubocr.core.AssColor
+    private fun laid(vararg t: String) = t.flatMap { com.abdulrahman.hardsubocr.core.AssTag.list(it) }
+    /** HYDRA's page with what is chosen on it, and what comes of it on the film. */
+    private fun hydra(vm: MainViewModel, way: HydraWay, vararg tags: String, page: Any? = null, set: (HydraDesk) -> Unit = {}) {
+        tagsOpen(TagPage.HYDRA)
+        val desk = vm.tags.hydra
+        rule.runOnUiThread { desk.way = way; desk.hands.laid = laid(*tags); set(desk) }; waits(700)
+        if (page != null) { rule.runOnUiThread { if (page is InTray) { vm.tags.page = page.page; vm.tags.tray = true } else vm.tags.page = page as TagPage }; waits(1_200) }
+        rule.runOnUiThread { desk.makeForTest(vm.fonts) }; waits(500)
+    }
+    private val asked = "هل رأيت إلى أين ذهب؟"
+    private val red = "\\c" + "&H3A5CFF&"; private val blue = "\\c" + "&HFFB347&"
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_230_hydra() = assShot("phone_230_hydra", text = asked) { vm -> hydra(vm, HydraWay.TAGS, "\\blur3\\bord6\\3c&H5A2A10&") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_231_hydra_gradient() = assShot("phone_231_hydra_gradient", text = "{\\fs104}" + asked) { vm -> hydra(vm, HydraWay.GRADIENT, red + "\\bord7") }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_232_hydra_change() = assShot("phone_232_hydra_change", text = asked) { vm -> hydra(vm, HydraWay.CHANGE, "\\blur4\\fscx130\\fscy130") { it.ask = it.ask.copy(t1 = 600.0, t2 = 1900.0, accel = 1.6) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_233_hydra_special() = assShot("phone_233_hydra_special", text = "{\\fs104\\shad12\\4c&H7A3A20&}" + asked) { vm -> hydra(vm, HydraWay.SPECIAL) { it.special = com.abdulrahman.hardsubocr.core.Hydra.Special.DEPTH } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_234_hydra_place() = assShot("phone_234_hydra_place", text = asked) { vm -> hydra(vm, HydraWay.TAGS, red, page = TagPage.HYDRA_PLACE) { it.ask = it.ask.copy(place = com.abdulrahman.hardsubocr.core.Hydra.Place.SECTION, at = "إلى أين") } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_235_hydra_line() = assShot("phone_235_hydra_line", text = asked) { vm -> hydra(vm, HydraWay.TAGS, page = TagPage.HYDRA_LINE) { it.ask = it.ask.copy(tags = com.abdulrahman.hardsubocr.core.Hydra.Tags(flags = setOf('b'), align = 8, fade = 200.0 to 300.0)) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_236_hydra_only() = assShot("phone_236_hydra_only", select = null, set = { ed -> ed.startMarking(283); for (k in 284..292) ed.toggleMark(k) }) { vm -> hydra(vm, HydraWay.TAGS, "\\blur3", page = TagPage.HYDRA_ONLY) { it.ask = it.ask.copy(only = com.abdulrahman.hardsubocr.core.Hydra.Only(style = "أغنية")) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_237_hydra_vertical() = assShot("phone_237_hydra_vertical", text = "{\\fs120\\bord0\\shad0}" + asked) { vm -> hydra(vm, HydraWay.GRADIENT, blue) { it.ask = it.ask.copy(gradient = com.abdulrahman.hardsubocr.core.Hydra.Gradient.VERTICAL, stripe = 3.0) } }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_238_hydra_no_film() = assShot("phone_238_hydra_no_film", text = "{\\fs104}" + asked, film = false) { vm -> hydra(vm, HydraWay.GRADIENT, blue) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-notnight-xxhdpi") fun phone_239_hydra_color() = assShot("phone_239_hydra_color", text = asked) { vm -> hydra(vm, HydraWay.GRADIENT, red, page = InTray(TagPage.COLORS)) }
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xxhdpi") fun phone_240_hydra_stroke() = assShot("phone_240_hydra_stroke", text = "{\\fs104\\shad12\\4c&H7A3A20&}" + asked) { vm -> hydra(vm, HydraWay.SPECIAL) {
+        it.special = com.abdulrahman.hardsubocr.core.Hydra.Special.SHADOW_FROM_CLIP; it.hands.drawn = listOf(com.abdulrahman.hardsubocr.core.AssPoint(1080.0, 420.0), com.abdulrahman.hardsubocr.core.AssPoint(840.0, 560.0)) } }
+    @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi") fun land_82_hydra() = assShot("land_82_hydra", text = "{\\fs104}" + asked) { vm -> hydra(vm, HydraWay.GRADIENT, red + "\\bord7") }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi") fun tablet_82_hydra() = assShot("tablet_82_hydra", text = "{\\fs104\\shad12\\4c&H7A3A20&}" + asked) { vm -> hydra(vm, HydraWay.SPECIAL) { it.special = com.abdulrahman.hardsubocr.core.Hydra.Special.DEPTH } }
+
     // 3.0.62: the way back from the fonts, frame by frame: to the style's page, and to the tools of the tags
     private fun goesBack() { rule.onAllNodesWithContentDescription("رجوع").onLast().performClick() }
     private fun theFonts() { rule.onNodeWithContentDescription("الخط:", substring = true).performClick() }

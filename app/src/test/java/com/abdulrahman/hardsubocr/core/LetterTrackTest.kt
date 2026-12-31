@@ -468,4 +468,42 @@ class LetterTrackTest {
         assertTrue(lines(false).size > 1)
     }
     private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    /**
+     * 3.0.63: in a poor picture the scene tinges the letters, and a line of a few tones more or less began a look of its own; when the two
+     * had come to nearly one colour, the letters of one line went to the one and to the other, and it was seen in halves or not at all.
+     */
+    @Test
+    fun letters_tinged_by_the_scene_are_of_one_look() {
+        fun tone(r: Int) = (0xFF shl 24) or (r shl 16) or (0xCA shl 8) or 0xDE
+        val frames = ArrayList<IntArray>()
+        for ((k, r) in listOf(0xEA, 0xEA, 0xEA, 0xEA, 0xF6, 0xF6, 0xF6, 0xF1, 0xF1, 0xF1, 0xF1, 0xF1, 0xEA, 0xEA).withIndex()) { val n = 6 + k * 5 % 11; repeat(16) { frames += scene(0).also { px -> say(px, n, colour = tone(r)) } }; frames += empty(4) }
+        val t0 = frames.size * f; val n = 12; val hs = List(n) { k -> intArrayOf(30, 14, 22)[k % 3] }; val x0 = 320 - (n * 12 - 8) / 2
+        // every other letter of this one is a tone further
+        repeat(20) { frames += scene(0).also { px -> for ((k, h0) in hs.withIndex()) write(px, x0 + 12 * k, 90, listOf(h0), tone(if (k % 2 == 0) 0xEA else 0xF6)) } }
+        val l = run(frames).single { it.startUs >= t0 }
+        assertEquals(t0 to frames.size * f, l.startUs to l.endUs); assertEquals(1, l.inks.size); assertEquals(n, l.letters.sumOf { it.size }); assertTrue(l.own)
+    }
+
+    /** 3.0.63: a short word whose outline the film's coding hides for a few frames, right after it came, is a line from its first frame on. */
+    @Test
+    fun a_word_read_late_begins_where_it_came() {
+        val frames = spoken + empty(6) + List(30) { scene(0).also { say(it, 3) } } + empty(6); val t0 = spoken.size
+        val t = LetterTrack(w, h, 440_000L, f); val out = ArrayList<LetterTrack.Line>()
+        for ((n, px) in frames.withIndex()) out += t.push(n * f, px, ClassicViews.engineLetters(if (n - t0 in 8 until 12) scene(0) else px, w, h))
+        out += t.finish(frames.size * f)
+        assertEquals(listOf(6L to 36L), out.filter { it.startUs >= t0 * f }.map { it.startUs / f - t0 to it.endUs / f - t0 })
+    }
+
+    /** 3.0.63: the first line of a song, in letters of another look that are not even, waits for the next ones: they tell that it is a line as they are. */
+    @Test
+    fun the_first_line_of_another_look_is_told_by_the_next() {
+        val rose = rgb(0xE0, 0x88, 0xB8)
+        fun uneven(n: Int) = List(20) { scene(0).also { px -> say(px, n, colour = rose); for (i in px.indices) if (px[i] == rose) { val d = i / w % 4 * 18; px[i] = rgb(0xE0 - d, 0x88 - d, 0xB8 - d) } } } + empty(4)
+        val many = spoken + spoken + spoken; val t0 = many.size
+        fun lines(frames: List<IntArray>) = run(many + frames).filter { it.startUs >= t0 * f }.map { it.startUs / f - t0 to it.endUs / f - t0 }
+        assertEquals(listOf(4L to 24L, 28L to 48L, 52L to 72L), lines(empty(4) + uneven(9) + uneven(7) + uneven(11)))
+        // by itself it may be anything
+        assertEquals(emptyList<Pair<Long, Long>>(), lines(empty(4) + uneven(9)))
+    }
 }

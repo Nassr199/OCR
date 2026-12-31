@@ -3,7 +3,12 @@ package com.abdulrahman.hardsubocr.video
 import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
+import com.abdulrahman.hardsubocr.core.ColourLook
+import com.abdulrahman.hardsubocr.core.ColourView
+import com.abdulrahman.hardsubocr.core.DiagLog
+import com.abdulrahman.hardsubocr.core.FilmColours
 import com.abdulrahman.hardsubocr.core.LetterTrack
+import com.abdulrahman.hardsubocr.core.OtherLines
 import com.abdulrahman.hardsubocr.core.Negative
 import com.abdulrahman.hardsubocr.core.Processing
 import com.abdulrahman.hardsubocr.core.Regions
@@ -42,12 +47,16 @@ class SubImage(
     /** 3.0.60: where the logos the engine found stand beside it ([Regions.fills] of [LetterTrack.Line.marks]). */
     val fills: List<IntArray> = emptyList(),
     /** 3.0.61: a line away from the subtitles' own rows ([LetterTrack.Line.away]): one of them may be on the picture too, at the same time. */
-    val away: Boolean = false
+    val away: Boolean = false,
+    /** 3.0.63: a line in other colours than the engine finds: the picture as they show it ([ColourView]), its letters light. */
+    val seen: IntArray? = null,
+    /** 3.0.63: it comes when the film is over, after lines that begin later ([OtherLines]). */
+    val late: Boolean = false
 ) {
     /** [argb] for an engine that reads the picture as it is: grey beyond [keep], and without the logos. */
     val plain: IntArray get() = Regions.cleared(Regions.filled(argb, width, fills), width, keep)
     /** The picture on which its letters are the light ones. */
-    val light: IntArray get() = if (dark) Negative.of(argb) else argb
+    val light: IntArray get() = seen ?: if (dark) Negative.of(argb) else argb
 }
 
 /**
@@ -83,7 +92,11 @@ class VideoScanner(
     /** Tells which texts are Arabic: of the picture's own, and (3.0.61) of the areas' pictures that show no line of the subtitles' own look. */
     private val reader: ScreenCheck? = null,
     /** Called with each of them, in the order they begin, once the film is over. */
-    private val onText: (ScreenText) -> Unit = {}
+    private val onText: (ScreenText) -> Unit = {},
+    /** 3.0.63: what tells the colours the film's subtitles are drawn in, before it is gone through ([FilmColours]); null: they are not asked for. */
+    private val colours: ((w: Int, h: Int) -> ColourLook)? = null,
+    /** How far that is, 0 to 1. */
+    private val onLook: (Float) -> Unit = {}
 ) {
     class Result(val frames: Int, val lines: Int, val texts: Int, val report: String,
         /** 3.0.61: the times of what was left out of the lines: credits, names of sites, shapes of the scene. */
@@ -103,9 +116,50 @@ class VideoScanner(
         var lines = 0; var darkLines = 0
         val names = HashSet<Long>()
         val frames = ConcurrentLinkedDeque<RoiFrame>(); val negatives = ConcurrentLinkedDeque<RoiFrame>()
+        /** 3.0.63: the dialogue's own colours, where the engine needs them to see all of it; and the lines in others. */
+        var own: ColourView? = null; var others: OtherLines? = null
+        /** Frames as a line's colours show them. */
+        val views = ConcurrentLinkedDeque<RoiFrame>()
+        fun tellOf(told: FilmColours.Told, ask: (LetterTrack.Line) -> Future<ScreenCheck.Said?>) {
+            own = told.dialogue; others = if (told.others.isEmpty()) null else OtherLines(told.others, told.letters, w, { tracker() }, ask)
+        }
     }
 
     private class Letters(val argb: IntArray, val mask: IntArray?, val prep: LetterTrack.Prep)
+    /** A frame of an area on its way: its picture, that of its negative, and what is made of each, and of it as other colours show it. */
+    private class Work(val frame: RoiFrame, val dim: RoiFrame?, val light: Future<Letters>, val dark: Future<Letters>?, val others: List<Future<Letters>?>)
+
+    /**
+     * 3.0.63: some of the film's frames are looked at before it is gone through, for how its subtitles are drawn in each area ([FilmColours]): where the
+     * engine finds them whole, which is most often, it goes through the film as it always did.
+     */
+    private fun look(stage: FrameStage, pool: java.util.concurrent.ExecutorService, workers: Int, isActive: () -> Boolean, tell: (String) -> Unit): List<FilmColours.Told> {
+        val from = System.nanoTime(); val until = info.durationUs.coerceAtLeast(1); val every = FilmColours.every(until)
+        val rows = List(rois.size) { ArrayList<Future<List<FilmColours.Row>>>() }; val wide = IntArray(rois.size); val room = Semaphore(workers + 2); var looks: List<ColourLook> = emptyList()
+        val n = VideoDecoder(context, uri).glance(every, until, isActive) { us, img ->
+            val side = img.cropRect.let { minOf(it.width(), it.height()) }; val rects = rois.map { Yuv.roiPixels(img, it) }
+            if (looks.isEmpty()) looks = rects.mapIndexed { k, r -> val step = stepOf(r.width()); wide[k] = maxOf(1, r.width() / step); colours!!(wide[k], maxOf(1, r.height() / step)) }
+            for ((k, r) in rects.withIndex()) {
+                val step = stepOf(r.width()); room.acquire(); val fr = RoiFrame(r.width(), r.height(), side); fr.fill(img, r); fr.ptsUs = us
+                rows[k].add(pool.submit<List<FilmColours.Row>> { try {
+                    val l = stage.letters(fr, step); val d = RoiFrame(fr.w, fr.h, fr.side)
+                    // (dark lines have a way of their own, where they are asked for)
+                    val mask = if (!dark) l.mask else { d.negativeOf(fr); ColourView.both(l.mask, stage.letters(d, step).mask) }
+                    looks[k].rows(us, l.argb, mask) { v -> d.seenBy(fr, v); stage.letters(d, step).mask }
+                } finally { room.release() } })
+            }
+            onLook((us.toFloat() / until).coerceIn(0f, 1f))
+        }
+        val told = rows.mapIndexed { k, l -> FilmColours.told(l.flatMap { it.get() }, wide[k]) }
+        if (!isActive()) return emptyList()
+        val secs = (System.nanoTime() - from) / 1e9; val own = told.count { it.dialogue != null }; val more = told.sumOf { it.others.size }
+        tell("🎨 ألوان الترجمة: فُحصت $n صورة من الفيديو في %.0f ثانية، ".format(secs) + when {
+            own == 0 && more == 0 -> "والمتابعة المعتادة ترى أسطرها كاملة"
+            else -> listOfNotNull(if (own > 0) "ويُتابع الحوار بلون حروفه ولون حدّها" else null, if (more > 0) (if (own > 0) "و" else "وتُتابع ") + (when (more) { 1 -> "لون آخر"; 2 -> "لونان آخران"; else -> "$more ألوان أخرى" }) + " في وقته" else null).joinToString("، ")
+        })
+        for ((k, q) in told.withIndex()) if (!q.nothing) DiagLog.i("Video", "ألوان المنطقة ${k + 1}: الحوار ${q.dialogue ?: "كما هو"}؛ غيره " + q.others.joinToString(" ") { o -> "${o.view} " + o.spans.joinToString(",") { "${it[0] / 1_000_000}–${it[1] / 1_000_000}" } })
+        return told
+    }
 
     fun run(isActive: () -> Boolean): Result {
         val workers = (Runtime.getRuntime().availableProcessors() - 1).coerceIn(1, 7)
@@ -129,13 +183,13 @@ class VideoScanner(
         val readNs = java.util.concurrent.atomic.AtomicLong()
         fun boxes(a: Area, l: LetterTrack.Line) = l.letters.filter { it.isNotEmpty() }.map { c -> intArrayOf(0, 0, 0, 0, c.minOf { p -> p.minOf { it % a.w } }, c.minOf { p -> p.minOf { it / a.w } }, c.maxOf { p -> p.maxOf { it % a.w } }, c.maxOf { p -> p.maxOf { it / a.w } }) }
         val only = reader?.takeIf { dialogue }?.let { r -> DialogueOnly<Pair<Area, Boolean>>({ (a, _) -> a.w }, { (a, _), l -> watch?.let { it.has(it.rowsOf(boxes(a, l), a.rect, a.step), l.startUs, l.endUs) } == true }) { (a, _), l ->
-            pool.submit<ScreenCheck.Said?> { val t = System.nanoTime(); try { r.said(l.argb, a.w, a.h, l.letters) } finally { readNs.addAndGet(System.nanoTime() - t) } } } }
+            pool.submit<ScreenCheck.Said?> { val t = System.nanoTime(); try { r.said(l, a.w, a.h) } finally { readNs.addAndGet(System.nanoTime() - t) } } } }
 
         /**
          * A line: 3.0.51: its times are half-way between its first and last frames and the ones beside them, as Aegisub writes
          * them: on a frame's own time a rounded clock may already be past it or not there yet.
          */
-        fun save(a: Area, l: LetterTrack.Line, isDark: Boolean) {
+        fun save(a: Area, l: LetterTrack.Line, isDark: Boolean, late: Boolean = false) {
             val r = a.rect
             // (a sign in the area is no line said: where the texts alone are wanted, it is one of them)
             if (dialogue || l.own) watch?.let { spoken.add(ScreenList.Spoken(l.startUs, l.endUs, it.rowsOf(l.inks, r, a.step))) }
@@ -155,20 +209,34 @@ class VideoScanner(
             var read = Regions.filled(l.blend ?: l.argb, a.w, fills)
             a.middle?.let { m -> read = if (l.blend == null) Regions.cleared(read, a.w, keep) else Regions.cleared(read, a.w, l.inks, m) }
             onLine(from, to, SubImage(
-                if (isDark) Negative.of(l.argb) else l.argb, a.w, a.h, r.left, r.top, r.width(), r.height(), frameW, frameH,
-                read.takeIf { isDark || it !== l.argb }, l.inks, keep, isDark, fills, l.away
+                l.came ?: if (isDark) Negative.of(l.argb) else l.argb, a.w, a.h, r.left, r.top, r.width(), r.height(), frameW, frameH,
+                read.takeIf { isDark || l.came != null || it !== l.argb }, l.inks, keep, isDark, fills, l.away, if (l.came != null) l.argb else null, late
             ), if (isDark) rois.size + a.n else a.n)
             saveNs += System.nanoTime() - s0
         }
-        fun give(a: Area, l: LetterTrack.Line, isDark: Boolean) { if (only == null) save(a, l, isDark) else for (g in only.push(a to isDark, l)) save(g.of.first, g.line, g.of.second) }
+        // (3.0.63: while lines in other colours are followed, those of the area wait to meet them)
+        fun settled(a: Area, l: LetterTrack.Line, isDark: Boolean) { if (isDark || a.others?.holds(l) != true) save(a, l, isDark) }
+        fun give(a: Area, l: LetterTrack.Line, isDark: Boolean) { if (only == null) settled(a, l, isDark) else for (g in only.push(a to isDark, l)) settled(g.of.first, g.line, g.of.second) }
 
-        fun lettersOf(a: Area, fr: RoiFrame): Letters {
-            val l = stage.letters(fr, a.step)
-            val mask = if (a.middle == null) l.mask else Regions.only(l.mask, a.w, a.middle)
+        /** What the engine finds in [fr] as [view] shows it; [keep]: what is made of that frame before it is let go. */
+        fun <T> seenBy(a: Area, fr: RoiFrame, view: ColourView, keep: (RoiFrame, IntArray?) -> T): T {
+            val d = a.views.pollFirst() ?: RoiFrame(fr.w, fr.h, fr.side)
+            try { d.seenBy(fr, view); return keep(d, stage.letters(d, a.step).mask) } finally { a.views.addLast(d) }
+        }
+        fun lettersOf(a: Area, fr: RoiFrame, isDark: Boolean = false): Letters {
+            val l = stage.letters(fr, a.step); val found = a.own.takeIf { !isDark }?.let { v -> ColourView.rows(seenBy(a, fr, v) { _, m -> m }, l.mask, a.w) } ?: l.mask
+            val mask = if (a.middle == null) found else Regions.only(found, a.w, a.middle)
             return Letters(l.argb, mask, LetterTrack.prepare(l.argb, mask, a.w, a.h))
+        }
+        fun lettersBy(a: Area, fr: RoiFrame, view: ColourView): Letters = seenBy(a, fr, view) { d, m ->
+            val argb = view.picture(d.y, d.w, d.h, a.step); val mask = if (a.middle == null) m else Regions.only(m, a.w, a.middle)
+            Letters(argb, mask, LetterTrack.prepare(argb, mask, a.w, a.h))
         }
 
         var report = ""; var kept = 0
+        var told: List<FilmColours.Told> = emptyList()
+        if (colours != null && dialogue) runCatching { told = look(stage, pool, workers, isActive) { line -> onLog(line); report += "== $line\n" } }
+            .onFailure { if (it is InterruptedException) throw it; DiagLog.w("Video", "ألوان الترجمة لم تُفحص: $it") }
         val startedAt = System.nanoTime()
         try {
             VideoDecoder(context, uri).apply {
@@ -193,6 +261,7 @@ class VideoScanner(
                     if (areas.isEmpty()) {
                         val c = img.cropRect; frameW = c.width(); frameH = c.height()
                         areas = rois.mapIndexed { n, roi -> Area(n, Yuv.roiPixels(img, roi), minOf(frameW, frameH)) }
+                        for ((a, q) in areas.zip(told)) a.tellOf(q) { l -> pool.submit<ScreenCheck.Said?> { reader?.said(l, a.w, a.h) } }
                         reader?.takeIf { texts }?.let { check ->
                             fun of(a: Area, t: LetterTrack) = ScreenWatch.Dialogue(a.rect, { t.drawn() }) { t.rows()?.let { y -> intArrayOf(a.rect.top + y[0] * a.step, a.rect.top + y[1] * a.step) } }
                             val drawn = areas.flatMap { a -> listOfNotNull(of(a, a.light), a.negative?.let { of(a, it) }) }
@@ -208,7 +277,8 @@ class VideoScanner(
                         val fr = a.frames.pollFirst() ?: RoiFrame(a.rect.width(), a.rect.height(), a.side)
                         fr.fill(img, a.rect); fr.ptsUs = t
                         val dim = if (a.negative == null) null else a.negatives.pollFirst() ?: RoiFrame(fr.w, fr.h, fr.side)
-                        Triple(fr to dim, pool.submit<Letters> { lettersOf(a, fr) }, dim?.let { d -> pool.submit<Letters> { d.negativeOf(fr); lettersOf(a, d) } })
+                        Work(fr, dim, pool.submit<Letters> { lettersOf(a, fr) }, dim?.let { d -> pool.submit<Letters> { d.negativeOf(fr); lettersOf(a, d, true) } },
+                            a.others?.lanes?.map { q -> if (q.sees(t)) pool.submit<Letters> { lettersBy(a, fr, q.view) } else null }.orEmpty())
                     }
                     val taken = watch?.take(img, t)
                     copyNs += System.nanoTime() - c0
@@ -218,13 +288,14 @@ class VideoScanner(
                         try {
                             // waited for even when the scan stops: the frames' buffers are the workers' until then
                             val w0 = System.nanoTime()
-                            val done = work.map { (_, light, dim) -> light.get() to dim?.get() }
+                            val done = work.map { q -> Triple(q.light.get(), q.dark?.get(), q.others.map { it?.get() }) }
                             val p0 = System.nanoTime(); waitNs += p0 - w0
                             if (failed.get() == null && isActive()) {
                                 for ((k, a) in areas.withIndex()) {
-                                    val (l, d) = done[k]
+                                    val (l, d, o) = done[k]
                                     for (x in a.light.push(t, l.argb, l.mask, l.prep)) give(a, x, false)
                                     if (d != null) for (x in a.negative!!.push(t, d.argb, d.mask, d.prep)) give(a, x, true)
+                                    a.others?.let { s -> for ((q, y) in s.lanes.zip(o)) s.push(q, t, y?.argb, y?.mask, y?.prep, l.argb) }
                                 }
                                 if (taken != null) watch!!.push(taken)
                                 val at = System.currentTimeMillis()
@@ -234,7 +305,7 @@ class VideoScanner(
                         } catch (e: Throwable) {
                             failed.compareAndSet(null, e)
                         } finally {
-                            for ((k, w) in work.withIndex()) { areas[k].frames.addLast(w.first.first); w.first.second?.let { areas[k].negatives.addLast(it) } }
+                            for ((k, w) in work.withIndex()) { areas[k].frames.addLast(w.frame); w.dim?.let { areas[k].negatives.addLast(it) } }
                             slots.release()
                         }
                     }
@@ -247,7 +318,8 @@ class VideoScanner(
             if (isActive()) {
                 val endUs = lastUs + info.frameUs
                 for (a in areas) { for (l in a.light.finish(endUs)) give(a, l, false); a.negative?.let { t -> for (l in t.finish(endUs)) give(a, l, true) } }
-                only?.finish()?.forEach { g -> save(g.of.first, g.line, g.of.second) }
+                only?.finish()?.forEach { g -> settled(g.of.first, g.line, g.of.second) }
+                for (a in areas) a.others?.finish(endUs)?.forEach { l -> save(a, l, false, late = true) }
                 val secs = (System.nanoTime() - startedAt) / 1e9
                 onLog("⏱ حُلّل %d إطارًا في %.0f ثانية — %.0f إطار/ث (فك الترميز والتحليل معًا)".format(frames, secs, frames / secs.coerceAtLeast(0.001)))
                 val each = areas.joinToString("، ") { a -> (if (areas.size > 1) "المنطقة ${a.n + 1}: " else "") + a.lines + (if (dark) " فاتحة و${a.darkLines} داكنة" else "") }
