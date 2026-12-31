@@ -1,6 +1,7 @@
 package com.abdulrahman.hardsubocr.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -34,6 +35,19 @@ class SubEditTest {
         assertEquals(1, SubEdit.bestOverlap(400, 1500, pics))
         assertEquals(2, SubEdit.bestOverlap(2000, 3000, pics))
         assertEquals(-1, SubEdit.bestOverlap(4000, 5000, pics))
+    }
+
+    /** 3.0.62: a line without Arabic letters is one to look at in an Arabic subtitle; in an English one every line is so. */
+    @Test fun a_subtitle_of_another_language_is_no_mistake() {
+        fun of(vararg t: String) = t.mapIndexed { k, x -> SubEntry(k * 2_000L, k * 2_000L + 1_500, x) }
+        val ar = of("هل رأيت إلى أين ذهب؟", "Kurbanoğlu", "أعرف ذلك", "12:30", "{\\i1}سأعود{\\i0} قبل أن تغيب الشمس"); assertTrue(SubEdit.arabic(ar))
+        assertTrue(SubEdit.Flag.NOT_ARABIC in SubEdit.flags(ar, 1, SubEdit.arabic(ar)))
+        val en = of("Did you see where he went?", "I know that", "…", "- Yes\n- No"); assertFalse(SubEdit.arabic(en)); assertTrue(en.indices.all { SubEdit.flags(en, it, SubEdit.arabic(en)).isEmpty() })
+        // (what else is to be looked at still is)
+        assertEquals(setOf(SubEdit.Flag.EMPTY), SubEdit.flags(en + SubEntry(20_000, 21_000, ""), 4, false))
+        // a long one is looked at here and there, and a few lines in another language do not make it one
+        val long = List(3_000) { k -> SubEntry(k * 1_000L, k * 1_000L + 900, if (k % 5 == 0) "One more sign" else "سطر رقم $k من الفيلم") }; assertTrue(SubEdit.arabic(long)); assertFalse(SubEdit.arabic(long.map { it.copy(text = "One more sign") }))
+        assertTrue(SubEdit.arabic(emptyList())); assertTrue(SubEdit.arabic(of("…", "12")))
     }
 
     @Test

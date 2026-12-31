@@ -923,7 +923,8 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     /** What each cue may need a look at (no text, no Arabic, very short, overlapping, more than two lines). */
     private val allFlags by androidx.compose.runtime.derivedStateOf {
         val l = cues.map { it.e }
-        l.indices.map { SubEdit.flags(l, it) }
+        val arabic = SubEdit.arabic(l)
+        l.indices.map { SubEdit.flags(l, it, arabic) }
     }
 
     fun flags(i: Int): Set<SubEdit.Flag> = allFlags.getOrElse(i) { emptySet() }

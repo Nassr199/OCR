@@ -284,7 +284,9 @@ class PanelOnDeviceTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             editor(); watch(thread)
             main { Appearance.mode = ThemeMode.LIGHT; vm.editor.convertTo(com.abdulrahman.hardsubocr.core.SubFormat.ASSA); vm.editor.selected = null }; vm.fonts.ready(); Thread.sleep(2_500)
-            val own = "\u2068${vm.editor.styles.first().name}\u2069"
+            // (a style no line is in: the lines behind the page have the names of theirs)
+            main { val s = vm.editor.styles.first(); vm.editor.restyle(listOf(s, s.copy(name = "أغنية"))) }; fun style() = vm.editor.styles.last()
+            val own = "\u2068أغنية\u2069"
             go("الأدوات", "الأنماط"); go("الأنماط", own); go(own, row)
             val at = place(row)
             measured("the fonts' list opens and shuts", 8, 300) { k -> if (k % 2 == 0) go(row, search) else { tap("رجوع"); wait(20_000) { place(search) == null }; rests() } }
@@ -292,10 +294,10 @@ class PanelOnDeviceTest {
             strip("fonts_shut", 20, 0.30f, 10) { tap("رجوع") }; rests()
             // another font first
             go(row, search)
-            val now = vm.editor.styles.first().font; val other = vm.fonts.phone.filter { !it.name.equals(now, true) }.firstOrNull { place("\u2068${it.name}\u2069") != null }
+            val now = style().font; val other = vm.fonts.phone.filter { !it.name.equals(now, true) }.firstOrNull { place("\u2068${it.name}\u2069") != null }
             if (other == null) say("no other font is seen") else { tap("\u2068${other.name}\u2069"); rests() }
             strip("fonts_shut_chosen", 20, 0.30f, 10) { tap("رجوع") }; rests()
-            say("chosen: ${other?.name}, in the style ${vm.editor.styles.first().font}; the row where it was: ${place(row) == at}")
+            say("chosen: ${other?.name}, in the style ${style().font}; the row where it was: ${place(row) == at}")
             // while it is written in
             go(row, search); tap(search); rests(); shot("fonts_typing")
             strip("fonts_shut_typing", 24, 0.30f, 12) { tap("رجوع") }; rests(); shot("fonts_after")
