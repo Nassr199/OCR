@@ -91,7 +91,8 @@ data class AssStyle(
             return AssStyle(
                 name = name, font = at["fontname"]?.ifEmpty { null } ?: d.font, size = num("fontsize", d.size),
                 primary = color(d.primary, "primarycolour", "primarycolor"), secondary = color(d.secondary, "secondarycolour", "secondarycolor"),
-                outline = color(d.outline, "outlinecolour", "outlinecolor", "tertiarycolour"), shadow = color(d.shadow, "backcolour", "backcolor"),
+                // (the older format has the colour of the border in its back colour; its third one nobody reads: Aegisub, libass)
+                outline = if (ssa) color(d.outline, "backcolour", "backcolor") else color(d.outline, "outlinecolour", "outlinecolor"), shadow = color(d.shadow, "backcolour", "backcolor"),
                 bold = flag("bold"), italic = flag("italic"), underline = flag("underline"), strikeout = flag("strikeout"),
                 scaleX = num("scalex", 100.0), scaleY = num("scaley", 100.0), spacing = num("spacing", 0.0), angle = num("angle", 0.0),
                 border = int("borderstyle", OUTLINE), outlineWidth = num("outline", d.outlineWidth), shadowDepth = num("shadow", d.shadowDepth),
@@ -299,10 +300,11 @@ class AssHead private constructor(private val lines: List<Line>) {
             )
         }
 
+        const val COPY = " - نسخة"
         /** A name no style has yet: [name], or «name - نسخة», «name - نسخة (2)»… */
         fun free(name: String, taken: (String) -> Boolean): String {
             if (!taken(name)) return name
-            val copy = "$name - نسخة"
+            val copy = "$name$COPY"
             if (!taken(copy)) return copy
             var k = 2
             while (taken("$copy ($k)")) k++
@@ -352,8 +354,8 @@ fun AssStyle.scaled(rx: Double, ry: Double): AssStyle = if (rx == 1.0 && ry == 1
     marginL = (marginL * rx).roundToInt(), marginR = (marginR * rx).roundToInt(), marginV = (marginV * ry).roundToInt()
 )
 
-/** The styles of any file that has some: a script (of either version), or a list of styles as Aegisub keeps them (.sty). */
-class AssStylesFile(val styles: List<AssStyle>, /** The measure they are in; null: the file does not say. */ val high: Int?) {
+/** The styles of any file that has some: a script (of either version), or a storage of styles as Aegisub keeps them (.sty). */
+class AssStylesFile(val styles: List<AssStyle>, /** The measure they are in, how high the picture is; null: the file does not say. */ val high: Int?) {
     companion object {
         fun parse(text: String): AssStylesFile {
             val clean = text.trimStart('\uFEFF')
@@ -363,14 +365,61 @@ class AssStylesFile(val styles: List<AssStyle>, /** The measure they are in; nul
             for (l in clean.lineSequence()) {
                 val t = l.trim()
                 when {
-                    t.startsWith('[') -> { old = t.equals("[V4 Styles]", true); fields = null }
+                    t.startsWith('[') -> { old = t.equals("[V4 Styles]", true); fields = if (old) SSA else null }
                     t.startsWith("format:", true) -> AssStyle.fields(t)?.takeIf { "fontname" in it }?.let { fields = it }
                     else -> AssStyle.parse(t, fields, old)?.let(out::add)
                 }
             }
-            val script = clean.contains("[Script Info]", true)
             // (of two of one name the players take the last)
-            return AssStylesFile(out.reversed().distinctBy { it.name }.reversed(), if (script) AssHead.parse(clean).playRes.second else null)
+            return AssStylesFile(
+                out.reversed().distinctBy { it.name }.reversed(),
+                if (clean.contains("[Script Info]", true)) AssHead.parse(clean).playRes.second else SAID.find(clean)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+            )
+        }
+        private val SSA = "name fontname fontsize primarycolour secondarycolour tertiarycolour backcolour bold italic borderstyle outline shadow alignment marginl marginr marginv alphalevel encoding".split(' ')
+
+        // ---------------------------------------------------------------- 3.0.62: storages taken in and given out
+        //
+        // Aegisub's storage (src/ass_style_storage.cpp) is a file of «Style:» lines, and nothing in it says what picture they were
+        // measured on: their numbers go into any script as they are. A line that is no style it passes over, and so does Subtitle Edit: a
+        // storage of this app says its measure in one.
+
+        private val SAID = Regex("^\\s*;\\s*PlayResY:\\s*(\\d{1,5})\\s*$", RegexOption.MULTILINE)
+        /** A storage as Aegisub has it in its catalog, of styles measured on a picture [high] points high. */
+        fun sty(styles: List<AssStyle>, high: Int): String = "; PlayResY: $high\n" + styles.joinToString("") { "$it\n" }
+        /** A script of these styles and no lines: what Aegisub's «Import from script» and Subtitle Edit take styles from. */
+        fun script(title: String, styles: List<AssStyle>, w: Int, h: Int): String = AssHead.fresh(title, w, h, styles.first()).withStyles(styles).toString() + "\n"
+
+        /** The heights films are worked on at, and that of a script that does not say its own. */
+        private val USUAL = intArrayOf(288, 480, 720, 1080)
+        /** A line's letters by the height of the picture: from small to large, and about the middle of what people take. */
+        private val SEEN = 0.035..0.11
+        private const val MIDDLE = 0.065
+        /**
+         * How high the picture is that styles were measured on, where their file does not say: as high as that of the script that is open
+         * ([own]: the numbers stay as they are, as in Aegisub), where letters of their size are of a usual size on it; else the usual
+         * height on which they are nearest to one.
+         */
+        fun madeFor(styles: List<AssStyle>, own: Int): Int {
+            val size = styles.map { it.size * it.scaleY / 100 }.filter { it > 0 }.sorted().let { it.getOrNull(it.size / 2) } ?: return own
+            if (size / own in SEEN) return own
+            return USUAL.minByOrNull { kotlin.math.abs(kotlin.math.ln(size / it / MIDDLE)) }!!
+        }
+
+        /**
+         * [more] beside those of [all]: one that is there as it is already is not put there twice; another of a name that is taken comes in
+         * the place of the one that has it ([instead]), or under a name of its own. Two of [more] of one name stay two.
+         */
+        fun joined(all: List<AssStyle>, more: List<AssStyle>, instead: Boolean): List<AssStyle> {
+            val had = all.mapTo(HashSet()) { it.name }
+            val l = all.toMutableList()
+            for (s in more) {
+                if (l.any { it.copy(name = s.name) == s && (it.name == s.name || !instead && it.name.startsWith(s.name + AssHead.COPY)) }) continue
+                val at = l.indexOfLast { it.name == s.name }
+                if (at >= 0 && instead && had.remove(s.name)) l[at] = s
+                else l.add(s.copy(name = AssHead.free(s.name) { n -> l.any { it.name == n } }))
+            }
+            return l
         }
     }
 }

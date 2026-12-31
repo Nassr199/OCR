@@ -299,6 +299,7 @@ private fun ScopeStripCard(
 /** Compact live Before -> After timing preview card showing first and last affected cues. */
 @Composable
 private fun LiveTimingPreview(
+    ed: SubtitleEditor,
     before: List<SubEntry>,
     after: List<SubEntry>,
     indices: List<Int>,
@@ -354,7 +355,7 @@ private fun LiveTimingPreview(
                     )
                 } else {
                     Text(
-                        "\u2066${Timestamps.srt(b.startMs)}  →  ${Timestamps.srt(a.startMs)}\u2069",
+                        "\u2066${ed.time(b.startMs)}  →  ${ed.time(a.startMs)}\u2069",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -498,7 +499,7 @@ private fun AdjustTimesCard(
             }
             Spacer(Modifier.height(8.dp))
         }
-        LiveTimingPreview(entries, previewLater, targetIdx)
+        LiveTimingPreview(ed, entries, previewLater, targetIdx)
     }
 }
 
@@ -544,7 +545,7 @@ private fun PointSyncOverviewCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("\u2066${Timestamps.srt(e.startMs)} → ${Timestamps.srt(p.videoMs)}\u2069", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        Text("\u2066${ed.time(e.startMs)} → ${ed.time(p.videoMs)}\u2069", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         Text(
                             CueTextEdit.toEditable(e.text).replace('\n', ' '),
                             style = MaterialTheme.typography.bodySmall,
@@ -611,8 +612,8 @@ private fun TwoPointQuickCard(
     val scheme = MaterialTheme.colorScheme
     val firstIdx = 0
     val lastIdx = entries.lastIndex
-    var firstText by remember(entries.size, entries.first().startMs) { mutableStateOf(Timestamps.srt(entries[firstIdx].startMs)) }
-    var lastText by remember(entries.size, entries.last().startMs) { mutableStateOf(Timestamps.srt(entries[lastIdx].startMs)) }
+    var firstText by remember(entries.size, entries.first().startMs) { mutableStateOf(ed.time(entries[firstIdx].startMs)) }
+    var lastText by remember(entries.size, entries.last().startMs) { mutableStateOf(ed.time(entries[lastIdx].startMs)) }
     val firstMs = SyncTools.parseTimecode(firstText)
     val lastMs = SyncTools.parseTimecode(lastText)
     val visual = remember(entries, firstMs, lastMs) {
@@ -640,7 +641,7 @@ private fun TwoPointQuickCard(
                 Text("معامل الضبط: \u2066$info\u2069", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = scheme.primary)
                 Spacer(Modifier.height(6.dp))
             }
-            LiveTimingPreview(entries, visual.lines, listOf(firstIdx, lastIdx))
+            LiveTimingPreview(ed, entries, visual.lines, listOf(firstIdx, lastIdx))
             Spacer(Modifier.height(10.dp))
             LiquidButton(
                 onClick = { onApply(visual.lines, info.ifEmpty { "×1.000" }) },
@@ -746,7 +747,7 @@ private fun SpeedChangeCard(
         Hint("القيم الأكبر من 100% تُسرّع الترجمة وتقصّر أوقاتها، والقيم الأصغر تُبطئها وتطيل أوقاتها.")
         Spacer(Modifier.height(8.dp))
         if (original.size == current.size) {
-            LiveTimingPreview(current, preview, targetIdx)
+            LiveTimingPreview(ed, current, preview, targetIdx)
         } else {
             Hint("تغيّر عدد الأسطر منذ فتح الصفحة؛ أغلقها وأعد فتحها لتطبيق تغيير السرعة.")
         }
@@ -802,7 +803,7 @@ private fun FrameRateCard(
         Spacer(Modifier.height(6.dp))
         Hint("معدلات 23.976 و29.97 و59.94 تُحسب بقيمها القياسية الدقيقة (‎24000÷1001‎ …) — معامل التحويل: \u2066×${String.format(Locale.ROOT, "%.5f", ratio)}\u2069.")
         Spacer(Modifier.height(8.dp))
-        LiveTimingPreview(entries, preview, entries.indices.toList())
+        LiveTimingPreview(ed, entries, preview, entries.indices.toList())
         Spacer(Modifier.height(10.dp))
         LiquidButton(
             onClick = {
@@ -1045,7 +1046,7 @@ private fun AdjustDurationCard(
         }
 
         Spacer(Modifier.height(10.dp))
-        LiveTimingPreview(entries, preview, targetIdx, showDuration = true)
+        LiveTimingPreview(ed, entries, preview, targetIdx, showDuration = true)
         Spacer(Modifier.height(10.dp))
         LiquidButton(
             onClick = {

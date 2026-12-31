@@ -34,7 +34,7 @@ if [ "${REGION:-0}" = 1 ]; then
   for c in ${REGION_TESTS:-RegionTimeOnDeviceTest RegionOpensOnDeviceTest}; do
     alive $c; adb logcat -c; adb shell am force-stop $P
     # at a phone's full size
-    case $c in GridOnDeviceTest|PanelOnDeviceTest|ScriptOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
+    case $c in GridOnDeviceTest|PanelOnDeviceTest|ScriptOnDeviceTest|FilmSubsOnDeviceTest) adb shell wm size reset; adb shell wm density reset; sleep 12;; esac
     of="$c${ONLY:+#$ONLY}"; [ $c != PlayerOnDeviceTest ] || of="$c#alone_it_goes_on_after_a_pause $c#goes_on_after_a_pause"
     lasts=900; case $c in PanelOnDeviceTest|ScriptOnDeviceTest|ScreenTextsOnDeviceTest) lasts=1500;; esac
     for t in $of; do timeout $lasts "$ADB" shell am instrument -w -e region 1 -e player 1 ${ONLY:+-e alone 1} -e ways "${WAYS:-0}" -e class $P.$t $P.test/androidx.test.runner.AndroidJUnitRunner; done > frames/instrument_$c.txt 2>&1

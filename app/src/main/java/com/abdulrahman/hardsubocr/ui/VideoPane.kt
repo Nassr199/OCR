@@ -436,7 +436,8 @@ internal fun VideoLayer(
                     HeldTold(vm, player, hand)
                     // 3.0.57: the whole screen is the picture's own matter, not the time's: its button is at the picture's corner
                     // (where the way back is on the whole screen), and out of the way while a finger goes over the film
-                    AnimatedVisibility(player.loaded && !hand.held && !hand.fine, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+                    // (nor while a colour is taken from the picture: all of it is there to take one from)
+                    AnimatedVisibility(player.loaded && !hand.held && !hand.fine && hands?.on != OnPicture.PICK, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
                         FilmButton(AppIcons.Fullscreen, "ملء الشاشة", Modifier.padding(5.dp), size = 34.dp, glyph = 19.dp) { ui.controls = true; ed.fullscreen = true }
                     }
                 }

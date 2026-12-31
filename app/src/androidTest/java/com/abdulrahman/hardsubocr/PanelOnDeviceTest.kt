@@ -264,6 +264,49 @@ class PanelOnDeviceTest {
         }
     }
 
+    /** Nothing on the screen moves any more: an emulator that draws a frame a second is far behind a finger. */
+    private fun rests() {
+        fun now() = (0 until 8).firstNotNullOf { k -> if (k > 0) Thread.sleep(400); auto.takeScreenshot() }.copy(Bitmap.Config.ARGB_8888, false)
+        // (glass over a whole screen takes it seconds a picture: four of them alike, two seconds and more apart)
+        var was = now(); var same = 0
+        repeat(40) { Thread.sleep(2_200); val n = now(); if (n.sameAs(was)) { if (++same == 3) return } else same = 0; was = n }
+        say("it does not come to rest")
+    }
+
+    /** 3.0.62: the list of the fonts back into the row it came out of: as it was opened, after another font was chosen, and with the keyboard over it. */
+    @Test fun the_fonts_list_shuts() {
+        Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
+        Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
+        /** A touch on [t], once it is there and all is still; and what comes of it, [then], still too. */
+        fun go(t: String, then: String) { if (!wait(30_000) { place(t) != null }) say("not there: $t"); rests(); tap(t); if (!wait(30_000) { place(then) != null }) say("after $t not there: $then"); rests() }
+        val row = "الخط: "; val search = "البحث في الخطوط"
+        val thread = HandlerThread("frames").apply { start() }
+        auto.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            editor(); watch(thread)
+            main { Appearance.mode = ThemeMode.LIGHT; vm.editor.convertTo(com.abdulrahman.hardsubocr.core.SubFormat.ASSA); vm.editor.selected = null }; vm.fonts.ready(); Thread.sleep(2_500)
+            // (a style no line is in: the lines behind the page have the names of theirs)
+            main { val s = vm.editor.styles.first(); vm.editor.restyle(listOf(s, s.copy(name = "أغنية"))) }; fun style() = vm.editor.styles.last()
+            val own = "\u2068أغنية\u2069"
+            go("الأدوات", "الأنماط"); go("الأنماط", own); go(own, row)
+            val at = place(row)
+            measured("the fonts' list opens and shuts", 6, 300) { k -> if (k % 2 == 0) go(row, search) else { tap("رجوع"); wait(20_000) { place(search) == null }; rests() } }
+            strip("fonts_open", 20, 0.30f, 10) { tap(row) }; rests(); shot("fonts")
+            strip("fonts_shut", 20, 0.30f, 10) { tap("رجوع") }; rests()
+            // another font first
+            go(row, search)
+            val now = style().font; val other = vm.fonts.phone.filter { !it.name.equals(now, true) }.firstOrNull { place("\u2068${it.name}\u2069") != null }
+            if (other == null) say("no other font is seen") else { tap("\u2068${other.name}\u2069"); rests() }
+            strip("fonts_shut_chosen", 20, 0.30f, 10) { tap("رجوع") }; rests()
+            say("chosen: ${other?.name}, in the style ${style().font}; the row where it was: ${place(row) == at}")
+            // while it is written in
+            go(row, search); tap(search); rests(); shot("fonts_typing")
+            strip("fonts_shut_typing", 24, 0.30f, 12) { tap("رجوع") }; rests(); shot("fonts_after")
+            main { Appearance.mode = ThemeMode.SYSTEM }; say("✓ the fonts' list")
+        }
+        thread.quitSafely()
+    }
+
     @Test fun first_frame_to_last() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
         Assume.assumeTrue("a phone's screen", inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
@@ -318,7 +361,7 @@ class PanelOnDeviceTest {
             turn(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
             watch(thread); main { vm.editor.selected = 4 }; Thread.sleep(3_000)
             shot("side_line_light")
-            measured("on its side: the tools", 6, 2_500) { tap("الأدوات"); Thread.sleep(2_000); back() }
+            measured("on its side: the tools", 6, 2_500) { if (wait(20_000) { place("الأدوات") != null } && tap("الأدوات")) { tools(true); if (place("فتح ترجمة") != null) back(); tools(false) } }
             measured("on its side: the next line", 10, 700) { tap("السطر التالي") }
             strip("side_open", 24, 0.32f, 6) { tap("الأدوات") }
             Thread.sleep(1_500); shot("side_menu_light"); back(); tools(false)

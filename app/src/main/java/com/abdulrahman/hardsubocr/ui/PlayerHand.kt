@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.abdulrahman.hardsubocr.core.AssTime
 import com.abdulrahman.hardsubocr.video.FrameReel
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import kotlin.math.roundToInt
@@ -57,6 +58,8 @@ import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
 
 // ============================================================================ the hand on a player's time
@@ -125,6 +128,7 @@ internal fun rememberEditorHand(vm: MainViewModel, slot: PlayerSlot): TimeHand {
  * film to it. The frames in memory, and the decoder they come from, are let go while the film plays, when nobody has gone over
  * them for a while, and when the page has gone.
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Composable
 internal fun EditorHandEffects(vm: MainViewModel, slot: PlayerSlot, hand: TimeHand) {
     val ctx = LocalContext.current
@@ -141,8 +145,12 @@ internal fun EditorHandEffects(vm: MainViewModel, slot: PlayerSlot, hand: TimeHa
     LaunchedEffect(hand) { snapshotFlow { hand.depth > 0 }.collect { if (it) vm.s.knowsDepth = true } }
     LaunchedEffect(hand, ed.video) {
         val uri = ed.video ?: return@LaunchedEffect
-        val us = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri).frameUs }.getOrNull() }
-        if (us != null && us > 0) hand.frame = us
+        val film = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() } ?: return@LaunchedEffect
+        if (film.frameUs > 0) hand.frame = film.frameUs
+        // 3.0.62: and when they are shown, where they come evenly: the place of one the film stands on, once it stands there
+        val every = film.rate?.takeIf { it.steady }?.us ?: return@LaunchedEffect
+        val at = snapshotFlow { if (player.loaded && player.paused && player.settled && !hand.busy) player.position else -1.0 }.mapLatest { if (it >= 0) delay(300); it }.first { it >= 0 }
+        ed.framesAre(AssTime.Frames(at * 1000, every / 1000))
     }
     // 3.0.51: the nearest millisecond, as a subtitle file's own times are written (cut down, a frame at 65.0657 s was
     // still before a line that starts on it at 65,066: the line showed a frame late)

@@ -18,7 +18,7 @@ class AssCutTest {
         for (t in listOf("أنا طبيب هناك طعنة", "سطر أول\nوسطر ثان", "كلمة")) for (at in listOf(null, 4)) {
             val was = SubEdit.split(listOf(e(t)), 0, at)
             val now = AssCut.split(e(t), at, s, by)
-            if (was.size == 1) assertNull(now) else assertEquals(was, now!!.toList())
+            if (was.size == 1) assertNull(now) else assertEquals(was.map { it.copy(startMs = AssTime.near(it.startMs), endMs = AssTime.near(it.endMs)) }, now!!.toList())
         }
     }
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,7 +62,6 @@ import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.SubEdit
 import com.abdulrahman.hardsubocr.core.SubEntry
 import com.abdulrahman.hardsubocr.core.TagLine
-import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.OneOf
 import com.abdulrahman.hardsubocr.ui.theme.ink
@@ -203,7 +203,7 @@ private fun LineWords(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Fl
     val marked by remember(i, cue.id) { derivedStateOf { if (ed.marking) ed.isMarked(i) else null } }
     val now by remember(i) { derivedStateOf { ed.playing == i } }
     Column(Modifier.fillMaxWidth()) {
-        LineMeta(i, cue.e, flags, mark = marked, now = now) { AssMarks(ed, cue.e) }
+        LineMeta(ed, i, cue.e, flags, mark = marked, now = now) { AssMarks(ed, cue.e) }
         Spacer(Modifier.height(4.dp))
         ScriptText(ed, cue.e, opens = opens)
     }
@@ -270,7 +270,7 @@ private fun LineRow(vm: MainViewModel, i: Int, cue: Cue, flags: Set<SubEdit.Flag
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            LineMeta(i, cue.e, flags, mark = marked, now = now, short = short) { AssMarks(ed, cue.e) }
+            LineMeta(ed, i, cue.e, flags, mark = marked, now = now, short = short) { AssMarks(ed, cue.e) }
             ScriptText(ed, cue.e, maxLines = 2)
         }
         ed.picFor(cue.e)?.let { pic ->
@@ -353,7 +353,7 @@ private class LinePlate {
 // ============================================================================ what is said of a line
 
 @Composable
-private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null, now: Boolean = false, short: Boolean = false, more: (@Composable () -> List<LineMark>)? = null) {
+private fun LineMeta(ed: SubtitleEditor, i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolean? = null, now: Boolean = false, short: Boolean = false, more: (@Composable () -> List<LineMark>)? = null) {
     val scheme = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (mark != null) {
@@ -377,9 +377,9 @@ private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolea
         Spacer(Modifier.width(8.dp))
         // times read left to right, as the file has them
         OneOf(
-            remember(e.startMs, e.endMs, short) {
-                val whole = Words.ltr("${Timestamps.srt(e.startMs)} → ${Timestamps.srt(e.endMs)}")
-                if (short) listOf(Words.clock(e.startMs, tenths = true)) else listOf(whole, Words.ltr(Timestamps.srt(e.startMs)), Words.clock(e.startMs, tenths = true))
+            remember(e.startMs, e.endMs, short, ed.format) {
+                val whole = Words.ltr("${ed.time(e.startMs)} → ${ed.time(e.endMs)}")
+                if (short) listOf(Words.clock(e.startMs, tenths = true)) else listOf(whole, Words.ltr(ed.time(e.startMs)), Words.clock(e.startMs, tenths = true))
             },
             Modifier.weight(1f), MaterialTheme.typography.labelMedium, scheme.onSurfaceVariant
         )
@@ -387,25 +387,28 @@ private fun LineMeta(i: Int, e: SubEntry, flags: Set<SubEdit.Flag>, mark: Boolea
             Icon(Icons.Filled.Warning, flags.first().label, Modifier.size(13.dp), tint = Amber.ink)
             Spacer(Modifier.width(6.dp))
         }
+        // (in a short row there is no line under its times: its style stands beside them)
+        if (short) more?.invoke()?.firstOrNull { it.style != null }?.let { MarkChip(it, Modifier.widthIn(max = 116.dp), low = true); Spacer(Modifier.width(8.dp)) }
         Text(Words.seconds(e.endMs - e.startMs), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
     }
     if (!short) LineFlags(flags, more?.invoke() ?: emptyList())
 }
 
-/** 3.0.59: what a script says of a line beside its words: a style that is not the one most lines have ([style]), tags, that it is a note. */
+/** 3.0.59: what a script says of a line beside its words: its style ([style]), tags, that it is a note. */
 private class LineMark(val icon: androidx.compose.ui.graphics.vector.ImageVector?, val text: String, val style: com.abdulrahman.hardsubocr.core.AssStyle? = null)
 
 @Composable
 private fun AssMarks(ed: SubtitleEditor, e: SubEntry): List<LineMark> {
     if (ed.head == null) return emptyList()
+    // (3.0.62: every line's, as Aegisub's list has it for all of them; until then the one most lines have went without saying)
     val name = ed.styleName(e)
-    val style = if (name == ed.mainStyle) null else ed.styleOf(e)
+    val style = ed.styleOf(e)
     val tags = !ed.rawTags && remember(e.text) { '{' in e.text && TagLine.parse(e.text).hasTags }
     val note = e.info?.isComment == true
     return remember(style, name, tags, note) {
         listOfNotNull(
             if (note) LineMark(AppIcons.EditNote, "تعليق") else null,
-            style?.let { LineMark(null, name, it) },
+            LineMark(null, name, style),
             if (tags) LineMark(AppIcons.Tags, "وسوم") else null
         )
     }
@@ -430,7 +433,6 @@ internal fun readsByItself(ed: SubtitleEditor, e: SubEntry): Boolean {
 @Composable
 private fun LineFlags(flags: Set<SubEdit.Flag>, marks: List<LineMark>, modifier: Modifier = Modifier) {
     if (flags.isEmpty() && marks.isEmpty()) return
-    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         flags.take(2).forEach { f ->
             Row(
@@ -442,15 +444,21 @@ private fun LineFlags(flags: Set<SubEdit.Flag>, marks: List<LineMark>, modifier:
                 Text(f.label, color = Amber.ink, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
-        for (m in marks) Row(
-            Modifier.background(quiet.copy(alpha = 0.1f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp).then(if (m.style != null) Modifier.weight(1f, fill = false) else Modifier),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (m.style != null) Box(Modifier.size(11.dp).drawBehind { styleDot(m.style, center, size.width / 2f, quiet) })
-            else if (m.icon != null) Icon(m.icon, null, Modifier.size(12.dp), tint = quiet)
-            Spacer(Modifier.width(4.dp))
-            Text(if (m.style != null) Words.apart(m.text) else m.text, color = quiet, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        for (m in marks) MarkChip(m, if (m.style != null) Modifier.weight(1f, fill = false) else Modifier)
+    }
+}
+
+@Composable
+private fun MarkChip(m: LineMark, modifier: Modifier = Modifier, low: Boolean = false) {
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.background(quiet.copy(alpha = 0.1f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = if (low) 0.5.dp else 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (m.style != null) Box(Modifier.size(11.dp).drawBehind { styleDot(m.style, center, size.width / 2f, quiet) })
+        else if (m.icon != null) Icon(m.icon, null, Modifier.size(12.dp), tint = quiet)
+        Spacer(Modifier.width(4.dp))
+        Text(if (m.style != null) Words.apart(m.text) else m.text, color = quiet, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

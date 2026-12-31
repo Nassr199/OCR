@@ -261,6 +261,19 @@ object SubEdit {
         LONG("أكثر من سطرين")
     }
 
+    /**
+     * 3.0.62: whether the subtitle is an Arabic one (or of another script of its kind): of its lines that have letters, one in ten at the
+     * least. One in another language, as films have them inside, is not to be looked at again line by line for that alone.
+     */
+    fun arabic(list: List<SubEntry>): Boolean {
+        var all = 0; var of = 0
+        for (k in list.indices step maxOf(1, list.size / 400)) {
+            val t = list[k].text
+            if (t.count { Rtl.isRtlLetter(it) } >= 2) { all++; of++ } else if (t.count(Char::isLetter) >= 2) all++
+        }
+        return of * 10 >= all
+    }
+
     fun flags(list: List<SubEntry>, i: Int, arabic: Boolean = true): Set<Flag> {
         val e = list[i]
         // (in the order they are written in, always)

@@ -124,6 +124,16 @@ private object Grow {
     const val CONTENT_ZOOM = 0.22f; const val CONTENT_ZOOM_FROM = 0.45f
     const val CLOSE_FADE = 0.12f
     /**
+     * 3.0.62: out of a row of the page and back into it. The row stays where it is: the glass comes over it in the first moments and is
+     * whole long before it has its size; on the way back what lies on it goes with the way, and then the glass itself, so that the row
+     * and what is round it are seen before it lies on them. (Until then a white pill lay on the row to the last, and the row was there
+     * with all its words from one frame to the next.) Shares of the way; the least time either takes from end to end, s.
+     */
+    const val ROW_OPENS = 0.09f
+    const val ROW_FROM = 0.03f; const val ROW_TO = 0.42f
+    const val ROW_COMES = 0.05f; const val ROW_GOES = 0.07f
+    const val ROW_CONTENT_FROM = 0.26f; const val ROW_CONTENT_TO = 0.78f
+    /**
      * How much of its lag the edge by the button keeps. The kit's menu lies beside its button and is thrown clear of it; these lie
      * over theirs, and the glass stays on the button as it is drawn out of it: the far edge runs as it does there.
      */
@@ -158,6 +168,10 @@ internal class PopupMotion {
         private set
     /** How much of what lies on the glass is seen. */
     private var seen = 0f
+    /** How much of the glass itself: all of it, but where it comes out of a row of the page ([rows]). */
+    private var glass = 1f
+    /** What opens here is a row of the page and stays in its place: the glass gives way to it as it comes to lie on it, and it is not there all at once. */
+    var rows = false
     /** How long it has been on its way out, s of its own time. */
     private var since = 0f
     /** Still coming out of its button: a finger that comes down there now is the second touch of two on the button. */
@@ -171,6 +185,7 @@ internal class PopupMotion {
     /** How far open, 0 to 1 and a little past it. */
     val t: Float get() { tick; return pace.x }
     val content: Float get() { tick; return seen }
+    val opaque: Float get() { tick; return if (rows) glass else 1f }
     val width: Float get() { tick; return wide.x }
     val height: Float get() { tick; return high.x }
     val depth: Float get() { tick; return level.x }
@@ -181,7 +196,7 @@ internal class PopupMotion {
     fun go(to: Float) {
         if (goal == to) return
         goal = to
-        if (to > 0f) { up = true; since = 0f }
+        if (to > 0f) { if (!up) glass = 0f; up = true; since = 0f }
         wakes++
     }
 
@@ -216,8 +231,10 @@ internal class PopupMotion {
         if (wide.by(wideTo, 0.36f, 0.06f, dt)) moves = true
         if (high.by(highTo, 0.36f, 0.06f, dt)) moves = true
         if (level.by(levelTo, 0.36f, 0.06f, dt)) moves = true
-        val follows = smoothstep(Grow.CONTENT_FROM, Grow.CONTENT_TO, pace.x.coerceIn(0f, 1f))
-        seen = if (open) follows else min(follows, max(0f, seen - dt / Grow.CLOSE_FADE))
+        val way = pace.x.coerceIn(0f, 1f)
+        val follows = smoothstep(Grow.CONTENT_FROM, Grow.CONTENT_TO, way)
+        seen = if (open) follows else if (rows) min(seen, smoothstep(Grow.ROW_CONTENT_FROM, Grow.ROW_CONTENT_TO, way)) else min(follows, max(0f, seen - dt / Grow.CLOSE_FADE))
+        if (rows) glass += ((if (open) smoothstep(0f, Grow.ROW_OPENS, way) else smoothstep(Grow.ROW_FROM, Grow.ROW_TO, way)) - glass).coerceIn(-dt / Grow.ROW_GOES, dt / Grow.ROW_COMES)
         // back on the button, as good as still
         if (!open && pace.x <= 0.012f && abs(pace.v) <= 0.2f) {
             for (s in arrayOf(pace, edgeA, sizeA, edgeX, sizeX)) s.snap(0f)
@@ -229,8 +246,8 @@ internal class PopupMotion {
         return moves
     }
 
-    /** The glass between the button [a] and what it opens, [c], whose corners are [corner]. */
-    fun shape(a: Rect, c: Rect, corner: Float): Grown {
+    /** The glass between the button [a] and what it opens, [c], whose corners are [corner]; [own]: those of a row it opens out of, which it is never rounder than. */
+    fun shape(a: Rect, c: Rect, corner: Float, own: Float? = null): Grown {
         tick
         val apartY = c.top >= a.bottom - 0.5f || c.bottom <= a.top + 0.5f
         val apartX = c.left >= a.right - 0.5f || c.right <= a.left + 0.5f
@@ -242,10 +259,12 @@ internal class PopupMotion {
         val hx = x.y; val hy = y.y
         val far = pace.x.coerceIn(0f, 1f)
         val half = min(hx, hy)
-        val own = lerpF(min(a.width, a.height) / 2f, min(corner, half), far)
-        val round = min(half, max(own, half))
-        val r = min(half, lerpF(own, round, 1f - smoothstep(Grow.ROUND_FROM, Grow.ROUND_UNTIL, far)))
-        return Grown(Rect(x.x - hx, y.x - hy, x.x + hx, y.x + hy), r)
+        val at = Rect(x.x - hx, y.x - hy, x.x + hx, y.x + hy)
+        if (own != null) return Grown(at, min(half, lerpF(own, corner, far)))
+        val corners = lerpF(min(a.width, a.height) / 2f, min(corner, half), far)
+        val round = min(half, max(corners, half))
+        val r = min(half, lerpF(corners, round, 1f - smoothstep(Grow.ROUND_FROM, Grow.ROUND_UNTIL, far)))
+        return Grown(at, r)
     }
 
     /** One axis: the edge on the surface's side goes by [e] and the size by [s]; (middle, half). */
@@ -327,6 +346,9 @@ class PopupAnchor {
     internal var pull by mutableStateOf(Offset.Zero)
     internal var face: PopupFace? = null
     internal val rows = PopupRows()
+    /** 3.0.62: no round button, but a row of the page: how round its corners are. */
+    internal var row: Dp? = null
+        set(v) { field = v; motion.rows = v != null }
     /** What it opened is held by its right side, by its top: as it lies now. */
     internal var byRight by mutableStateOf(false)
     internal var byTop by mutableStateOf(true)
@@ -690,7 +712,7 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
     fun glass(): Grown? {
         val a = anchor.now(density.density)?.translate(-origin) ?: return null
         if (m.width < 1f) return null
-        return m.shape(a, spot(m.width, m.height), corner)
+        return m.shape(a, spot(m.width, m.height), corner, anchor.row?.let { with(density) { it.toPx() } })
     }
 
     val page = if (look.onFilm) Color.Black else scheme.background
@@ -775,9 +797,9 @@ private fun PopupSurface(anchor: PopupAnchor, look: PopupLook, there: State<Bool
                     drawKitGlass(
                         parts, g.rect.center, Size(g.rect.width / 2f, g.rect.height / 2f), unit,
                         popupGlass(dark, pane, g.radius / unit, blur).copy(shadow = look1.shadow * smoothstep(0f, 0.6f, t)),
-                        page, dark, touch = if (touch.active) touch else anchor.touch, room = all, roomOptics = look1
+                        page, dark, alpha = m.opaque, touch = if (touch.active) touch else anchor.touch, room = all, roomOptics = look1
                     ) { if (backdrop != null) backdrop.drawAt(this, origin + Offset(under?.shift ?: 0f, 0f)) else drawRect(page) }
-                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, ink, anchor.rows.Seen(laid(m.width, m.height, g))) } }
+                    anchor.face?.let { with(it) { draw(g, a, anchor.touch.press, t, m.opaque.let { o -> if (o >= 1f) ink else ink.copy(alpha = ink.alpha * o) }, anchor.rows.Seen(laid(m.width, m.height, g))) } }
                 },
             content = {
                 // (all about what stays to be touched, a touch shuts this)

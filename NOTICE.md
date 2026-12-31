@@ -74,6 +74,11 @@ to permit persons to whom the Software is furnished to do so, subject to the fol
 notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
 PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
+3.0.62: the subtitles inside a film are opened in the editor as Subtitle Edit opens them (its Matroska reader: the lines by the
+file's index where its own statistics bear it out, else one pass over the whole file; the looks of MP4's timed text) and as
+Aegisub's «Open Subtitles from Video» does (the lines in the order they were written in). Both sources were read; the reader is
+the app's own, written after Matroska's specification (`core/Matroska.kt`, `core/Film.kt`).
+
 3.0.59: the styles and the override tags of Advanced Sub Station Alpha follow Aegisub (github.com/TypesettingTools/Aegisub):
 what its style editor and manager, its toolbar, its visual tools, its karaoke and its transforms do and how they write a line
 was learnt from its source and its manual, and the Arabic names are those of its own Arabic translation wherever it has one.

@@ -237,7 +237,8 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     LaunchedEffect(tab, running) { bar.open() }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.start() }
-    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/x-subrip")) { uri ->
+    // (3.0.62: in the format it is in: an ASS script was given a name that ends in .srt)
+    val saveAs = rememberLauncherForActivityResult(NewSubtitle()) { uri ->
         if (uri != null) vm.editor.saveAs(uri, onSaved = { u, e -> vm.editorSaved(u, e) }, onError = { vm.message = it })
     }
     val openSubtitle = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -249,7 +250,7 @@ fun Shell(vm: MainViewModel, tab: Tab, onTab: (Tab) -> Unit, onOpenRoi: () -> Un
     val barAction = barActionFor(tab, running, vm.editor.open, vm.editor.open && vm.editor.dirty)
     val action: () -> Unit = {
         when (barAction) {
-            BarAction.SAVE, BarAction.SAVED -> if (!vm.saveEditor()) saveAs.launch("${vm.editor.name}.srt")
+            BarAction.SAVE, BarAction.SAVED -> if (!vm.saveEditor()) saveAs.launch(vm.editor)
             BarAction.OPEN -> openSubtitle.launch(SUBTITLE_TYPES)
             BarAction.STOP -> vm.stop()
             BarAction.START -> {

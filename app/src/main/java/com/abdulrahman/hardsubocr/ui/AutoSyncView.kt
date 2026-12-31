@@ -70,7 +70,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.AutoSync
 import com.abdulrahman.hardsubocr.core.SubEntry
-import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Bad
 import com.abdulrahman.hardsubocr.ui.theme.Good
@@ -507,9 +506,9 @@ private fun MatchedLine(m: AutoSyncModel, r: AutoSync.Result, i: Int, beside: Bo
                 modifier = Modifier.background(scheme.primary.copy(alpha = 0.14f), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 1.dp)
             )
             Spacer(Modifier.width(8.dp))
-            Text(Words.ltr(Timestamps.srt(after.startMs)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (after.startMs < 0) Amber.ink else scheme.onSurface, maxLines = 1)
+            Text(Words.ltr(m.time(after.startMs)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = if (after.startMs < 0) Amber.ink else scheme.onSurface, maxLines = 1)
             Spacer(Modifier.width(8.dp))
-            if (after.startMs != e.startMs) Text(Words.ltr(Timestamps.srt(e.startMs)), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant.copy(alpha = 0.75f), maxLines = 1, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+            if (after.startMs != e.startMs) Text(Words.ltr(m.time(e.startMs)), style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant.copy(alpha = 0.75f), maxLines = 1, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
             Spacer(Modifier.weight(1f))
             if (with < 0) Text(
                 if (r.bySound) "بلا كلام" else "بلا نظير", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Amber.ink,

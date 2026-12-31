@@ -68,7 +68,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdulrahman.hardsubocr.core.Timestamps
 import com.abdulrahman.hardsubocr.ui.theme.Amber
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.Label
@@ -164,7 +163,7 @@ internal fun PlayerDeck(
             DeckButton(AppIcons.Insert, "سطر جديد هنا", m, ink, player.loaded) {
                 val at = hereMs(player, hand)
                 ed.insertAt(at)
-                vm.message = "سطر جديد عند ${Timestamps.srt(at)}"
+                vm.message = "سطر جديد عند ${Words.ltr(ed.time(ed.onFrame(at)))}"
             }
         }
         Column(Modifier.fillMaxWidth()) {
@@ -373,7 +372,7 @@ private fun OpenLine(vm: MainViewModel, player: MpvPlayer, hand: TimeHand, m: De
     }
     val acts: @Composable (Cue, Int) -> Unit = { c, k ->
         row(Modifier) {
-            fun said(at: Long) = Words.ltr(Timestamps.srt(at))
+            fun said(at: Long) = Words.ltr(ed.time(ed.onFrame(at)))
             LineAct(AppIcons.SetStart, names[0], labels, tight, ink, accent, player.loaded && k >= 0) { val at = hereMs(player, hand); ed.setStartAt(k, at); vm.message = "بداية السطر ${k + 1} عند ${said(at)}" }
             Between(ink)
             LineAct(

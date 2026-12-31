@@ -33,11 +33,12 @@ class Film private constructor(private var h: Long) : Closeable {
     fun lines(track: Int, packets: Int, into: MutableList<SubEntry>): Boolean {
         val b = (if (h == 0L) null else runCatching { nativeLines(h, track, packets) }.getOrNull()) ?: return false
         val q = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
+        val timed = tracks.any { it.index == track && it.codec == "mov_text" }
         while (q.remaining() >= 12) {
             val from = q.int; val to = q.int; val n = q.int
             if (n < 0 || n > q.remaining()) break
             val t = ByteArray(n); q.get(t)
-            into.add(SubEntry(from.toLong(), to.toLong(), String(t, Charsets.UTF_8).replace("\r\n", "\n").replace('\r', '\n').replace("\\N", "\n").replace("\\n", "\n").trim('\n')))
+            into.add(SubEntry(from.toLong(), to.toLong(), (if (timed && n > 0) TimedText.read(t) else String(t, Charsets.UTF_8)).replace("\r\n", "\n").replace('\r', '\n').replace("\\N", "\n").replace("\\n", "\n").trim('\n')))
         }
         return true
     }
@@ -138,5 +139,54 @@ class Film private constructor(private var h: Long) : Closeable {
         @JvmStatic external fun nativeGo(h: Long, us: Long): Int
         @JvmStatic external fun nativeSize(h: Long): Long
         @JvmStatic external fun nativeTake(h: Long, to: ByteBuffer, wide: Int, high: Int, small: Boolean, past: Boolean): Boolean
+    }
+}
+
+/**
+ * 3.0.62: a line of an MP4 (3GPP timed text, «tx3g»): how long its words are, its words, then boxes with the looks of some of them. Bold,
+ * italic, underlined and coloured letters come out in SubRip's marks, as Subtitle Edit has them (Mp4TextSampleHelper).
+ */
+internal object TimedText {
+    private data class Look(val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val color: Int? = null)
+
+    fun read(b: ByteArray): String {
+        fun u16(k: Int) = (b[k].toInt() and 0xFF) shl 8 or (b[k + 1].toInt() and 0xFF)
+        if (b.size < 2) return ""
+        val n = u16(0)
+        if (n == 0 || n > b.size - 2) return ""
+        val t = when {
+            n >= 2 && u16(2) == 0xFEFF -> String(b, 4, n - 2, Charsets.UTF_16BE)
+            n >= 2 && u16(2) == 0xFFFE -> String(b, 4, n - 2, Charsets.UTF_16LE)
+            else -> String(b, 2, n, Charsets.UTF_8).removePrefix("\uFEFF")
+        }
+        val looks = arrayOfNulls<Look>(t.length)
+        var k = 2 + n
+        while (k + 8 <= b.size) {
+            val size = u16(k) shl 16 or u16(k + 2)
+            if (size < 8 || size > b.size - k) break
+            if (String(b, k + 4, 4, Charsets.ISO_8859_1) == "styl" && size >= 10) {
+                val count = u16(k + 8)
+                // (QuickTime's own box of that name has other records)
+                if (10 + count * 12 == size) for (r in 0 until count) {
+                    val at = k + 10 + r * 12
+                    val face = b[at + 6].toInt(); val rgb = u16(at + 8) shl 8 or (b[at + 10].toInt() and 0xFF)
+                    val color = rgb.takeIf { b[at + 11].toInt() != 0 && rgb != 0xFFFFFF }
+                    if (face and 7 == 0 && color == null) continue
+                    for (c in u16(at) until minOf(u16(at + 2), t.length)) (looks[c] ?: Look()).let { looks[c] = Look(it.bold || face and 1 != 0, it.italic || face and 2 != 0, it.underline || face and 4 != 0, it.color ?: color) }
+                }
+            }
+            k += size
+        }
+        if (looks.all { it == null }) return t
+        val out = StringBuilder()
+        var now: Look? = null
+        fun shut() = now?.let { if (it.underline) out.append("</u>"); if (it.italic) out.append("</i>"); if (it.bold) out.append("</b>"); if (it.color != null) out.append("</font>") }
+        for (c in t.indices) {
+            val l = looks[c]
+            if (l != now) { shut(); now = l; l?.let { if (it.color != null) out.append("<font color=\"#%06x\">".format(it.color)); if (it.bold) out.append("<b>"); if (it.italic) out.append("<i>"); if (it.underline) out.append("<u>") } }
+            out.append(t[c])
+        }
+        shut()
+        return out.toString()
     }
 }

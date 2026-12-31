@@ -35,6 +35,17 @@ object FontNames {
         }
     }.getOrDefault(emptyList())
 
+    /** The font that lies in [src] from [start] on, [long] bytes of it: only what says what it is, is read. */
+    fun of(src: com.abdulrahman.hardsubocr.core.Bytes, start: Long, long: Long): List<FontFace> = read(object : Bytes {
+        override val size = long
+        override fun at(from: Long, n: Int): ByteArray? {
+            if (from < 0 || n < 0 || from + n > size) return null
+            val b = ByteArray(n); var k = 0
+            while (k < n) { val r = src.read(start + from + k, b, k, n - k); if (r <= 0) return null; k += r }
+            return b
+        }
+    })
+
     private fun ByteArray.u16(k: Int) = (this[k].toInt() and 0xFF shl 8) or (this[k + 1].toInt() and 0xFF)
     private fun ByteArray.u32(k: Int) = (u16(k).toLong() shl 16) or u16(k + 2).toLong()
 

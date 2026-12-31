@@ -123,7 +123,7 @@ import kotlin.math.sqrt
 enum class ToolOpens { NOTHING, PANEL, PAGE }
 
 /** The small tools of the panel. */
-enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE, TAGS }
+enum class PanelTool { MENU, SHIFT, DIRECTION, ENCODING, ENCODINGS, SAVE, TAGS, FILM_SUBS }
 
 /**
  * One tool: its icon and its whole name; [value] what it is set to now (shown at its end); [primary] the step that comes next here
@@ -291,6 +291,13 @@ private fun ToolsPopup(
                 PanelTool.ENCODINGS -> ToolPage("كل الترميزات", back, scrolls = false) { EncodingList(vm.editor.saveEnc, includeUtf8 = false, high = if (wide) 150.dp else 300.dp) { vm.editor.saveIn(it); onPage(PanelTool.ENCODING) } }
                 PanelTool.SAVE -> ToolPage("حفظ باسم", back) { SaveTool(vm) { onOpen(false); onSaveIn(it) } }
                 PanelTool.TAGS -> ToolPage("الوسوم", back) { FileTags(vm) }
+                PanelTool.FILM_SUBS -> ToolPage("الترجمات المضمّنة", back) {
+                    FilmSubRows(vm)
+                    // (the one that was chosen is open: the lines are to be seen)
+                    val now = vm.editor.filmTrack
+                    val was = remember { arrayOf(now) }
+                    LaunchedEffect(now, vm.editor.document) { if (now != null && now != was[0]) onOpen(false); was[0] = now }
+                }
             }
         }
         // shut, it is as new: the menu from its top, and its tools made again when they are asked for
