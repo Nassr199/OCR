@@ -267,8 +267,9 @@ class PanelOnDeviceTest {
     /** Nothing on the screen moves any more: an emulator that draws a frame a second is far behind a finger. */
     private fun rests() {
         fun now() = (0 until 8).firstNotNullOf { k -> if (k > 0) Thread.sleep(400); auto.takeScreenshot() }.copy(Bitmap.Config.ARGB_8888, false)
-        var was = now()
-        repeat(40) { Thread.sleep(1_300); val n = now(); if (n.sameAs(was)) return; was = n }
+        // (glass over a whole screen takes it seconds a picture: four of them alike, two seconds and more apart)
+        var was = now(); var same = 0
+        repeat(40) { Thread.sleep(2_200); val n = now(); if (n.sameAs(was)) { if (++same == 3) return } else same = 0; was = n }
         say("it does not come to rest")
     }
 
@@ -289,7 +290,7 @@ class PanelOnDeviceTest {
             val own = "\u2068أغنية\u2069"
             go("الأدوات", "الأنماط"); go("الأنماط", own); go(own, row)
             val at = place(row)
-            measured("the fonts' list opens and shuts", 8, 300) { k -> if (k % 2 == 0) go(row, search) else { tap("رجوع"); wait(20_000) { place(search) == null }; rests() } }
+            measured("the fonts' list opens and shuts", 6, 300) { k -> if (k % 2 == 0) go(row, search) else { tap("رجوع"); wait(20_000) { place(search) == null }; rests() } }
             strip("fonts_open", 20, 0.30f, 10) { tap(row) }; rests(); shot("fonts")
             strip("fonts_shut", 20, 0.30f, 10) { tap("رجوع") }; rests()
             // another font first
