@@ -304,6 +304,13 @@ class ScriptOnDeviceTest {
         }
     }
 
+    /** Nothing on the screen moves any more: a glass that grows takes this emulator a frame a second and more. */
+    private fun rests() {
+        fun now() = (0 until 8).firstNotNullOf { k -> if (k > 0) Thread.sleep(400); auto.takeScreenshot() }.copy(Bitmap.Config.ARGB_8888, false)
+        var was = now(); var same = 0
+        repeat(30) { Thread.sleep(2_000); val n = now(); if (n.sameAs(was)) { if (++same == 2) return } else same = 0; was = n }
+        say("it does not come to rest")
+    }
     /** The film as it is on the screen, its lower half: where the lines are. */
     private fun shown(): IntArray {
         val r = EditorPlayerUi.placeForTest!!
@@ -404,7 +411,7 @@ class ScriptOnDeviceTest {
                 val before = rested(); val t0 = SystemClock.uptimeMillis()
                 main { desk.hands.laid = AssTag.list(tags); ask() }; then()
                 var n = 0; val came = wait(40_000) { n = apart(before, shown()); n > 60 }; val took = SystemClock.uptimeMillis() - t0
-                val trial = rested(); shot("hydra_$name"); val m = desk.made
+                val trial = rested(); rests(); shot("hydra_$name"); val m = desk.made
                 say("HYDRA, $name: ${if (came) "seen after $took ms" else "NOT SEEN"}, $n pixels others; ${m?.changed} line, ${m?.count} in its place; ${m?.why ?: ""}")
                 assertTrue(name, came); assertEquals(name, was, ed.cues[3].e.text); assertEquals(name, lines, ed.cues.size)
                 still("تطبيق"); tap("تطبيق"); assertTrue("$name is done", wait(20_000) { desk.isDone })
@@ -414,21 +421,21 @@ class ScriptOnDeviceTest {
                 main { vm.tags.shut() }; Thread.sleep(3_500); main { ed.endMarking(); ed.selected = null }; Thread.sleep(1_500)
                 assertTrue("$name: $off pixels from what was shown", off < 900)
             }
-            val plain = "هل رأيت إلى أين ذهب؟"
+            val plain = "{\\fs96}هل رأيت إلى أين ذهب؟"
             tried("tags", plain, "\\c&H4DC9FF&\\bord7\\blur5") { desk.way = HydraWay.TAGS }
             tried("change", plain, "\\fscx150\\fscy150\\c&H4DC9FF&") { desk.way = HydraWay.CHANGE }
             tried("letters", plain, "\\c&H3C3CFF&") { desk.way = HydraWay.GRADIENT; desk.ask = desk.ask.copy(gradient = Hydra.Gradient.LETTERS) }
             tried("stripes", plain, "\\c&H3C3CFF&") { desk.ask = desk.ask.copy(gradient = Hydra.Gradient.VERTICAL) }
-            tried("depth", "{\\shad14}$plain", "") { desk.way = HydraWay.SPECIAL; desk.special = Hydra.Special.DEPTH }
-            tried("shadow", "{\\shad14}$plain", "", then = {
+            tried("depth", "{\\fs96\\shad14}هل رأيت إلى أين ذهب؟", "") { desk.way = HydraWay.SPECIAL; desk.special = Hydra.Special.DEPTH }
+            tried("shadow", "{\\fs96\\shad14}هل رأيت إلى أين ذهب؟", "", then = {
                 // drawn on the film by a finger
                 Thread.sleep(3_000); val r = EditorPlayerUi.placeForTest!!; val at = SystemClock.uptimeMillis(); val x = r.center.x; val y = r.center.y; val d = r.height * 0.02f
                 send(MotionEvent.ACTION_DOWN, at, x, y); for (k in 1..16) { Thread.sleep(30); send(MotionEvent.ACTION_MOVE, at, x - k * d, y - k * d) }; Thread.sleep(200); send(MotionEvent.ACTION_UP, at, x - 16 * d, y - 16 * d)
             }) { desk.special = Hydra.Special.SHADOW_FROM_CLIP }
             // its pages, light and dark
-            main { ed.selected = 3 }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); tap("HYDRA"); still("تدرّج"); rested()
-            main { desk.way = HydraWay.TAGS; desk.hands.laid = AssTag.list("\\c&H4DC9FF&\\blur5") }; still("موضع الوسوم"); tap("موضع الوسوم"); still("بداية السطر"); Thread.sleep(2_500); shot("hydra_place")
-            main { Appearance.mode = ThemeMode.LIGHT }; Thread.sleep(3_500); shot("hydra_place_light"); main { vm.tags.shut(); Appearance.mode = ThemeMode.SYSTEM }
+            main { ed.selected = 3 }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); rests(); tap("HYDRA"); still("تدرّج"); rests()
+            main { desk.way = HydraWay.TAGS; desk.hands.laid = AssTag.list("\\c&H4DC9FF&\\blur5") }; still("موضع الوسوم"); rests(); tap("موضع الوسوم"); still("بداية السطر"); rests(); shot("hydra_place")
+            main { Appearance.mode = ThemeMode.LIGHT }; rests(); shot("hydra_place_light"); main { vm.tags.shut(); Appearance.mode = ThemeMode.SYSTEM }
             say("✓ HYDRA")
         }
     }
