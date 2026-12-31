@@ -5,7 +5,11 @@ package com.abdulrahman.hardsubocr.core
  * light on dark, where they are dark — and whether it is Arabic. The titles and names of a film's own language, its credits
  * and the shapes of its scene that look like letters are not: the app's reader ([LetterCheck]) finds no Arabic letters in them.
  */
-class ScreenCheck(private val check: LetterCheck) {
+class ScreenCheck(
+    private val check: LetterCheck,
+    /** 3.0.63: the networks that find letters in whatever colours, where they are here: the second look at a line's picture ([look]). */
+    private val eyes: LetterEyes? = null
+) {
     /** [picture]: upright, the letters light; [inks]: how each part of it is drawn there ([LetterTrack.Line.inks]); [page]: its letters alone, black on white; [lean]: what it leaned by, in degrees. */
     class Ready(val picture: Pixels, val inks: List<IntArray>, val page: SubtitlePage.Page, val lean: Double)
 
@@ -13,7 +17,9 @@ class ScreenCheck(private val check: LetterCheck) {
     class Said(
         val text: String, val letters: Int, val foreign: Int, val score: Double,
         /** 3.0.61: the letters of the rows that are nothing but foreign ones; they are not in [text]. */
-        val strange: Int = 0
+        val strange: Int = 0,
+        /** 3.0.63: read of the whole row, not of the line's own letters, of which the engine holds few. */
+        val whole: Boolean = false
     ) {
         /** Arabic: letters it sees plainly, the fewer of them the plainer, and hardly any foreign ones; bars and rings in a row (ااااا، ههه) are none. */
         val arabic: Boolean get() {
@@ -66,6 +72,17 @@ class ScreenCheck(private val check: LetterCheck) {
         return ready(Pixels(argb, w, h), 0, 0, 1f, foundOf(texts), w)?.let { said(it) }
     }
 
+    /**
+     * 3.0.63: what the reader makes of a line of an area [w]×[h]; and where that is no Arabic text, of what the networks see on its rows, whole: the
+     * engine may hold no more than a letter or two of it («لاااا!» before fair hair). Of the rows there, the one read best.
+     */
+    fun said(l: LetterTrack.Line, w: Int, h: Int): Said? {
+        val first = said(l.argb, w, h, l.letters); if (first?.arabic == true || eyes == null) return first
+        val own = Pixels(l.came ?: l.argb, w, h); val f = eyes.first(own) ?: return first
+        return eyes.texts(f, FEW_LETTERS).filter { t -> t.box[1] <= l.box[3] + t.tall / 2 && t.box[3] >= l.box[1] - t.tall / 2 }.mapNotNull { t -> eyes.read(own, t, check) }
+            .filter { it.arabic || !it.empty && it.foreign == 0 && it.score >= SURE }.maxByOrNull { it.score }?.let { Said(it.text, it.letters, it.foreign, it.score, it.strange, true) } ?: first
+    }
+
     companion object {
         /** A text of its letters' pixels, on a picture [w] wide. */
         private fun textOf(cells: List<IntArray>, w: Int): ScreenTexts.Text {
@@ -78,6 +95,8 @@ class ScreenCheck(private val check: LetterCheck) {
         // letters seen no better than this are a shape's: figures alone, two or three letters, more of them
         private const val FEW = -0.3; private const val DIM = -1.0; private const val FAINT = -2.0
         private const val MIXED = -0.5     // ...or this, where a fifth of them are foreign
+        private const val FEW_LETTERS = 0.3f   // a word of two letters is looked for too ([LetterEyes.texts])
+        private const val SURE = -0.12     // letters seen as plainly as this are letters, one of them repeated or not
         private const val TALL = 56f       // how high its letters are made to be looked at
         private const val LEANS = 3.5      // less than so many degrees is upright
 

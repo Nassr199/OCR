@@ -93,8 +93,8 @@ class JobRunner(
     private val byPage = req.engine.isClassicOcr && byLetters
     /** 3.0.52: «عزل النص» for an AI engine: it sees the letters alone too, beside the picture. */
     private val aiLetters = byLetters && !req.engine.isClassicOcr
-    private val imagePreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = true, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null) }
-    private val videoPreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = false, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null) }
+    private val imagePreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = true, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null, check = if (aiLetters) LetterNets.check else null) }
+    private val videoPreparer by lazy { AndroidImagePreparer(enhance = req.enhance, cropBand = false, own = byPage, letters = aiLetters, eyes = if (aiLetters) eyes() else null, check = if (aiLetters) LetterNets.check else null) }
 
     // live unit state for the progress ticker
     @Volatile private var pipeline: OcrPipeline? = null
@@ -137,8 +137,7 @@ class JobRunner(
             EngineKind.OPENROUTER -> append(" • ").append(req.openRouterModel).append(" • تفكير ").append(req.thinking)
                 .append(" • دقة الصورة ").append(if (req.mediaHigh) "عالية" else "افتراضية")
             EngineKind.LENS -> append(" • منطقة ").append(req.lensRegion)
-            EngineKind.VISION -> append(if (req.visionDocument) " • DOCUMENT_TEXT_DETECTION" else " • TEXT_DETECTION")
-                .append(" • نموذج ").append(req.visionModel.ifEmpty { "builtin/stable" })
+            EngineKind.VISION -> append(" • نموذج ").append(VisionEngine.NEWEST)
             EngineKind.LOCAL -> req.localModel.let { m ->
                 append(" • ").append(m?.name ?: "—").append(" (").append(m?.arch).append(' ').append(m?.quant).append(')')
                     .append(" • ").append(if (req.localRuntime == LocalRuntime.DEVICE) "على الجوال" else "خادم ${req.localServerUrl}")
@@ -188,8 +187,10 @@ class JobRunner(
         )
         EngineKind.VISION -> VisionEngine(
             Net.transport, req.visionKey, req.lang.code,
-            document = req.visionDocument,
-            model = req.visionModel,
+            // 3.0.63: one way for all. Measured again: the newest model reads what the usual one and «latest» do not (they are the same but for a stop), and
+            // it reads the same whichever of Google's two kinds of request it is asked by (this one gives a confidence for each word)
+            document = true,
+            model = VisionEngine.NEWEST,
             // «الصورة الأصلية»: one request, the picture as it is
             cropper = if (byPage || req.lang != SubLang.ARABIC) AndroidImageCropper else null,
             trace = { visionTraces.add(it) },
@@ -224,7 +225,7 @@ class JobRunner(
      */
     private val keySuffix: String =
         (if (!req.engine.isClassicOcr && req.enhance != (req.profile?.enhanceImages ?: false)) "|enh=${req.enhance}" else "") +
-            (if (!req.engine.isClassicOcr && byLetters) "|letters" else "")
+            (if (!req.engine.isClassicOcr && byLetters) "|letters2" else "")
 
     /** Before reading: say plainly how many readings come back from the resume memory. */
     private fun announceMemory(cache: FileOcrCache?, p: OcrPipeline) {
@@ -569,9 +570,9 @@ class JobRunner(
         if (req.engine != EngineKind.VISION || visionTraces.isEmpty()) return
         addLog("📨 أُرسل إلى Google Vision ${Words.count(visionRequests(), "طلب واحد", "طلبان", "طلبات", "طلبًا", "طلب")} لقراءة ${Words.ofPictures(visionTraces.size)}")
         val text = VisionReport.build(
-            baseName, req.visionDocument, req.lang.code, visionTraces.toList(),
+            baseName, true, req.lang.code, visionTraces.toList(),
             pipeline?.stats?.cached?.get() ?: 0,
-            visionEngine?.modelNote() ?: req.visionModel.ifEmpty { "builtin/stable" },
+            visionEngine?.modelNote() ?: VisionEngine.NEWEST,
             requests = visionRequests()
         )
         val ok = runCatching {
@@ -929,6 +930,8 @@ class JobRunner(
         class Pieces {
             // 3.0.19: the pictures a later one may still link to — those that ended less than the hole before it
             val recent = ArrayDeque<Picture>()
+            // 3.0.63: ...and those of the lines that come when the film is over
+            val late = ArrayDeque<Picture>()
             // 3.0.15: every picture, in the order they came — the line through them (LineChains)
             val all = java.util.Collections.synchronizedList(ArrayList<SavedPicture.Origin>())
             fun list(): List<SavedPicture.Origin> = synchronized(all) { all.toList() }
@@ -1017,16 +1020,17 @@ class JobRunner(
                 // and (3.0.19) any earlier one in that hole — a scene cut can leave a blurred piece between two that show the same letters
                 val links = ArrayList<SavedPicture.Link>()
                 // (3.0.61: a line away from the subtitles' rows is a piece of none of them, though their letters are on its picture)
+                val recent = if (img.late) of.late else of.recent
                 if (!img.away) runCatching {
                     val now = Picture(startUs, endUs, img)
-                    for (prev in of.recent.reversed()) {
+                    for (prev in recent.reversed()) {
                         if (startUs - prev.endUs > holeUs) break
                         if (prev.image.width != img.width || prev.image.height != img.height) continue
                         if (!ClassicViews.stillOnScreen(prev.light, prev.letters, now.light, now.letters, img.width, img.height)) continue
                         links.add(SavedPicture.Link(prev.startUs, ClassicViews.sameLetters(prev.light, prev.letters, now.light, now.letters, img.width, img.height)))
                     }
-                    of.recent.addLast(now)
-                    while (of.recent.size > 1 && startUs - of.recent.first().endUs > holeUs) of.recent.removeFirst()
+                    recent.addLast(now)
+                    while (recent.size > 1 && startUs - recent.first().endUs > holeUs) recent.removeFirst()
                 }
                 // 3.0.52: what the steps after the reading need of it, kept, and saved with its picture: a folder is read as its video is
                 val origin = SavedPicture.Origin(true, group, regionsAt, startUs, endUs, links, img.keep, img.fills)
@@ -1070,11 +1074,13 @@ class JobRunner(
                             dialogue = dialogue,
                             texts = sight != null,
                             reader = reader,
-                            onText = ::screenText
+                            onText = ::screenText,
+                            colours = colourLook(),
+                            onLook = { f -> phase = (if (imagesOnly) "" else "المرحلة 1 من 2 · ") + "ألوان الترجمة ${(f * 100).toInt()}%" }
                         ).run(isActive = { isActive })
                         scan = r
                         drawing.shutdown(); runCatching { drawing.awaitTermination(2, java.util.concurrent.TimeUnit.MINUTES) }
-                        for (q in pieces) q.recent.clear()
+                        for (q in pieces) { q.recent.clear(); q.late.clear() }
                         videoEndedAt = System.currentTimeMillis()
                         val found = listOfNotNull(
                             if (dialogue) Words.count(r.lines, "ترجمة واحدة", "ترجمتان", "ترجمات", "ترجمة", "ترجمة") else null,
@@ -1201,9 +1207,15 @@ class JobRunner(
     /** 3.0.60: what tells which texts of the picture are Arabic; null, and said so, where the app's reader is not there. */
     private suspend fun screenCheck(): ScreenCheck? = withContext(Dispatchers.IO) {
         LetterNets.load { name -> runCatching { context.assets.open("nets/$name").use { it.readBytes() } }.getOrNull() }
-        val check = if (req.lang == SubLang.ARABIC) LetterNets.video(null)?.check else null
+        val check = if (req.lang == SubLang.ARABIC) LetterNets.check else null
         if (check == null && req.wanted.texts) addLog("🔎 نصوص الشاشة: " + (if (req.lang != SubLang.ARABIC) "للعربية فقط" else "تحتاج إلى قارئ التطبيق، وهو " + (if (LetterNets.slow) "بطيء على هذا الجهاز" else "غير متاح على هذا الجهاز")) + "، فلن يُبحث عنها")
-        check?.let { ScreenCheck(it) }
+        check?.let { ScreenCheck(it, LetterNets.eyes) }
+    }
+
+    /** 3.0.63: what tells the colours a film's subtitles are drawn in; null where the networks are not there ([screenCheck] has loaded them). */
+    private fun colourLook(): ((Int, Int) -> com.abdulrahman.hardsubocr.core.ColourLook)? {
+        val eyes = if (req.lang == SubLang.ARABIC) LetterNets.eyes else null; val check = LetterNets.check
+        return if (eyes == null || check == null) null else { w, h -> com.abdulrahman.hardsubocr.core.ColourLook(eyes, check, w, h) }
     }
 
     private companion object {

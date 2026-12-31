@@ -445,7 +445,7 @@ internal fun PanelLine() {
 // ---------------------------------------------------------------------------- a small tool
 
 @Composable
-internal fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, end: (@Composable () -> Unit)? = null, /** Of what it is, where the same tool serves two things. */ of: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true, end: (@Composable () -> Unit)? = null, /** Of what it is, where the same tool serves two things. */ of: String? = null, /** Under it, always in sight. */ foot: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val src = remember { MutableInteractionSource() }
     // (its measures are told to [PanelPage.head])
     Column(Modifier.fillMaxWidth().padding(8.dp)) {
@@ -459,6 +459,7 @@ internal fun ToolPage(title: String, onBack: () -> Unit, scrolls: Boolean = true
             if (end != null) Box(Modifier.toolComes()) { end() }
         }
         Column((if (scrolls) Modifier.weight(1f, fill = false).toolComes().verticalScroll(rememberScrollState()) else Modifier.toolComes()).fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        if (foot != null) Box(Modifier.toolComes()) { foot() }
     }
 }
 

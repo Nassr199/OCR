@@ -48,7 +48,7 @@ internal class FrameSight(
         /** The Arabic texts of the whole frame, as [ScreenTexts] and [ScreenCheck] find them; a second or two of work. */
         fun texts(context: Context, bmp: Bitmap): List<FloatArray> {
             LetterNets.load { name -> runCatching { context.assets.open("nets/$name").use { it.readBytes() } }.getOrNull() }
-            val check = LetterNets.video(null)?.check ?: return emptyList()
+            val check = LetterNets.check ?: return emptyList()
             val small = if (bmp.width <= MOST) bmp else Bitmap.createScaledBitmap(bmp, MOST, Math.round(bmp.height * MOST.toFloat() / bmp.width), true)
             val w = small.width; val h = small.height; val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h); if (small !== bmp) small.recycle()
             val whole = Pixels(px, w, h); val c = ScreenCheck(check)

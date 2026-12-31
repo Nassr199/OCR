@@ -50,15 +50,15 @@ class PageReader(
     /**
      * What is asked of a line, held while its answers come: its pages, cut to their letters; the rows of the picture around
      * them, and from which of how many; how much larger each is than the picture that came; its rows, cut out for the app's reader; the
-     * colour of its letters; whether the closed shapes' page has nothing where the networks' has letters; and whether the
-     * video's engine [found] a line there, or it is a picture nobody knows.
+     * colour of its letters; whether the closed shapes' page has nothing where the networks' has letters; whether the
+     * video's engine [found] a line there, or it is a picture nobody knows; and how [tall] its letters are in that picture.
      */
-    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val rows: ByteArray?, val colour: IntArray?, val shapesLack: Boolean, val found: Boolean)
+    private class Made(val net: SubtitlePage.Page?, val shapes: SubtitlePage.Page?, val netBy: Float, val shapesBy: Float, val picture: Pixels, val pictureBy: Float, val pictureFrom: Int, val pictureOf: Int, val rows: ByteArray?, val colour: IntArray?, val shapesLack: Boolean, val found: Boolean, val tall: Int)
 
     private fun made(image: PreparedImage): Made? {
         val own = runCatching { views.pixels(image) }.getOrNull() ?: return null
         original = if (maxOf(own.w, own.h) <= LensProtocol.MAX_DIMENSION) image else views.jpeg(SubtitlePage.fitted(own), 92, image.name)
-        val (sheets, plain) = sheets(own, image.inks, eyes)
+        val (sheets, plain) = sheets(own, image.inks, eyes, letters?.check)
         if (sheets.isEmpty()) { enlarged = if (plain === own) original else views.jpeg(SubtitlePage.fitted(plain), 92, image.name); return null }
         val net = sheets.firstOrNull { it.byEyes }; val shapes = sheets.firstOrNull { !it.byEyes }
         val cut = letters?.let { l -> runCatching { l.check.rows((net ?: shapes)!!.picture, net?.page, shapes?.page) }.getOrNull() }
@@ -69,7 +69,7 @@ class PageReader(
         val y0 = maxOf(0, (rows.minOfOrNull { it[0] } ?: 0) - m); val y1 = minOf(big.h, (rows.maxOfOrNull { it[1] } ?: big.h) + 1 + m)
         val part = if (y0 == 0 && y1 == big.h) big else Pixels(big.argb.copyOfRange(y0 * big.w, y1 * big.w), big.w, y1 - y0)
         val colour = image.inks.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3) ?: sheets[0].colour
-        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, cut, colour, net != null && shapes != null && PageReading.lacks(shapes.page, net.page), image.inks.isNotEmpty())
+        return Made(net?.page?.cropped(AROUND), shapes?.page?.cropped(AROUND), net?.let { it.page.w.toFloat() / own.w } ?: 1f, shapes?.let { it.page.w.toFloat() / own.w } ?: 1f, part, by, y0, big.h, cut, colour, net != null && shapes != null && PageReading.lacks(shapes.page, net.page), image.inks.isNotEmpty(), m)
     }
 
     /** Null when the subtitle's letters cannot be told from the scene ([enlarged] is then the picture to read), or here. */
@@ -131,12 +131,18 @@ class PageReader(
             speech = check.speech(eye)
             picture?.let { p ->
                 // where the picture has words the pages drew nothing of
-                fun on(page: SubtitlePage.Page, by: Float) = p.arabicWordBoxes(m.picture.w, m.picture.h).map { q ->
+                val boxes = p.arabicWordBoxes(m.picture.w, m.picture.h)
+                fun on(page: SubtitlePage.Page, by: Float, of: List<IntArray> = boxes) = of.map { q ->
                     fun x(v: Int) = Math.round(v / m.pictureBy * by) - page.x0
                     fun y(v: Int) = Math.round((v + m.pictureFrom) / m.pictureBy * by) - page.y0
                     intArrayOf(x(q[0]), y(q[1]), x(q[2]), y(q[3]), q[4])
                 }
                 lost = (n == null || PageReading.lost(on(n, m.netBy), n)) && (c == null || PageReading.lost(on(c, m.shapesBy), c))
+                // 3.0.63: a reader makes words of a scene now and then: they are there where the first look sees letters
+                if (lost) eyes?.let { e -> sheaf.making.withPermit { runCatching { e.first(m.picture, listOf(intArrayOf(0, 0, 0, m.tall))) }.getOrNull() } }?.let { f ->
+                    val seen = boxes.filter { q -> eyes.lettered(f, q) >= LETTERED }
+                    lost = (n == null || PageReading.lost(on(n, m.netBy, seen), n)) && (c == null || PageReading.lost(on(c, m.shapesBy, seen), c))
+                }
             }
         }
         val got = if (same) LetterCheck.Verdict(first, SURE) else try { check.decide(all, speech) } catch (e: RuntimeException) { DiagLog.e(tag, "$name decide", e); LetterCheck.Verdict(first, 0.0) }
@@ -201,13 +207,15 @@ class PageReader(
         private val NO_CHECK = LetterCheck(0L, "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىيپچڤگ0123456789٠١٢٣٤٥٦٧٨٩ .,،؛:؟!-\"()«»…~*/%L")
         /** The app's reader sees a text plainly: a letter of it costs no more than this (natural logarithm). */
         private const val PLAIN = -0.3
+        /** A word that is there: this much of its box is letters to the first look ([LetterEyes.lettered]). */
+        private const val LETTERED = 0.06f
         /** Nothing else comes near a text for which this much more speaks. */
         private const val SURE = 1.5
         /** How much of its page is kept around a line, in the height of its letters. */
         private const val AROUND = 0.75f
 
-        /** The pages of [own] (its lines' colours known, [inks], or not), the networks' first; and the picture enlarged. */
-        fun sheets(own: Pixels, inks: List<IntArray>, eyes: LetterEyes?): Pair<List<Sheet>, Pixels> {
+        /** The pages of [own] (its lines' colours known, [inks], or not), the networks' first; and the picture enlarged. [check]: the app's own reader, where it is here ([others]). */
+        fun sheets(own: Pixels, inks: List<IntArray>, eyes: LetterEyes?, check: LetterCheck? = null): Pair<List<Sheet>, Pixels> {
             // a line of a video comes cut and enlarged ([SubtitlePage.shown]); a picture alone is enlarged here, and stays whole:
             // what is found of its line, with nothing learned before it, may be another text
             var plain = own; var big = own; var of = inks
@@ -221,9 +229,10 @@ class PageReader(
                 ?.let { Sheet(it, big, false, inks.maxByOrNull { q -> (q[6] - q[4]) * q[3] }?.copyOf(3)) }
             var shapes = drawn(of)
             var colours: List<IntArray> = emptyList()
+            val first = if (inks.isEmpty()) null else eyes?.let { e -> runCatching { e.first(own, inks) }.getOrNull() }
             val seen = eyes?.let { e ->
                 runCatching {
-                    e.look(own, SubtitlePage.scaled(of, own.h.toFloat() / big.h), inks.isNotEmpty())?.let { q ->
+                    e.look(own, SubtitlePage.scaled(of, own.h.toFloat() / big.h), inks.isNotEmpty(), first)?.let { q ->
                         val k = q.p.h.toFloat() / own.h; colours = q.drawn
                         e.page(q, inks.map { intArrayOf(Math.round(it[5] * k), Math.round(it[7] * k)) })?.let { Sheet(it, q.p, true, q.inks.maxByOrNull { i -> i.n }?.letters) }
                     }
@@ -232,7 +241,62 @@ class PageReader(
             // letters the networks see and the closed shapes' page has not — a word in another colour —: drawn again in the colours the networks found
             if (seen != null && (shapes?.let { PageReading.lacks(it.page, seen.page) } != false))
                 drawn(SubtitlePage.scaled(colours, big.h.toFloat() / own.h))?.let { again -> if (shapes == null || !PageReading.lacks(again.page, seen.page)) shapes = again }
-            return listOfNotNull(seen, shapes) to plain
+            val all = if (eyes == null || check?.usable != true || seen == null && shapes == null) null else runCatching {
+                // (a picture nobody knows is looked at again where its two pages differ alone)
+                val tall = inks.maxOfOrNull { it[3] } ?: colours.maxOfOrNull { it[3] } ?: 0; val c = shapes
+                val f = first ?: if (tall > 0 && seen != null && c != null && PageReading.lacks(c.page, seen.page)) eyes.first(own, colours) else null
+                f?.let { others(own, inks, tall, eyes, it, check, seen, c) }
+            }.getOrNull()
+            return (all ?: listOfNotNull(seen, shapes)) to plain
+        }
+
+        /**
+         * 3.0.63: the pages of a line ([net], [shapes]) with the subtitle's other lines on them. What another person says at the same time
+         * is often drawn in another colour, or in another outline, and the video's engine knows it by its own line alone ([inks]): a row of
+         * letters right over that line or right under it, about as large as its letters are, and set as it is — in the middle, or from
+         * the same edge. (What stands elsewhere, a site's name in the corner, is none.) And a row that is on the networks' page, drawn
+         * in an outline the closed shapes are not seen by. Each is looked at by itself, by its own two colours, and is the subtitle's
+         * when the app's own reader reads it plainly, in Arabic. Null: there are none, and the pages stay as they are.
+         */
+        private fun others(own: Pixels, inks: List<IntArray>, tall: Int, eyes: LetterEyes, first: LetterEyes.First, check: LetterCheck, net: Sheet?, shapes: Sheet?): List<Sheet>? {
+            val rows = eyes.rows(first, tall); if (rows.isEmpty()) return null
+            val more = if (inks.isEmpty()) emptyList() else rows.filter { beside(it, inks, tall, own.w) }
+            val bare = if (net == null || shapes == null) emptyList() else rows.filter { q -> q !in more && inkOn(net.page, q, own.w).let { n -> n * 10 >= tall * tall * 6 && inkOn(shapes.page, q, own.w) * 5 < n } }
+            if (more.isEmpty() && bare.isEmpty()) return null
+            val by = net?.let { it.picture.w.toFloat() / own.w } ?: eyes.scaleOf(own, tall.toFloat()); val big = net?.picture ?: LetterEyes.resized(own, by)
+            var n = net?.page; var s = shapes?.page; var any = false; val k = shapes?.let { it.picture.w.toFloat() / own.w } ?: 1f
+            for (q in more + bare) {
+                val r = eyes.alone(q, first, big, by) ?: continue; val part = r.seen.p
+                val page = eyes.page(r.seen, listOf(intArrayOf(Math.round(q[5] * by) - r.top, Math.round(q[7] * by) - r.top))) ?: continue
+                // its closed shapes: letters and outline in shades of grey, whatever they are drawn in
+                val from = shapes?.picture ?: own; val top = Math.round(r.top / by * k); val end = minOf(from.h, Math.round((r.top + part.h) / by * k)); if (end - top < 16) continue
+                val grey = LetterEyes.grey(Pixels(from.argb.copyOfRange(top * from.w, end * from.w), from.w, end - top), r.ink)
+                val at = SubtitlePage.scaled(listOf(q), k)[0]
+                val closed = SubtitlePage.draw(grey.argb, grey.w, grey.h, listOf(intArrayOf(255, 255, 255, at[3], at[4], at[5] - top, at[6], at[7] - top)))?.takeIf { !PageReading.lacks(it, page) }
+                val cut = check.rows(part, page, closed) ?: continue; val speech = check.speech(listOfNotNull(check.see(cut))) ?: continue
+                val y = speech.heard.firstOrNull()?.let { check.lettersOf(it) } ?: continue
+                if (y.size < 2 || speech.foreign > 0 || speech.strange > 0 || speech.score(y) / y.size < PLAIN) continue
+                if (q in more) n = n?.let { SubtitlePage.joined(it, page, r.top) }
+                s = s?.let { SubtitlePage.joined(it, closed ?: SubtitlePage.sized(page, k / by), top) }; any = true
+            }
+            return if (!any) null else listOfNotNull(n?.let { Sheet(it, net!!.picture, true, net.colour) }, s?.let { Sheet(it, shapes!!.picture, false, shapes.colour) })
+        }
+
+        /** Whether the row [q] stands beside the line the video's engine knows ([inks], its letters [tall] high) as another line of the subtitle does, in a picture [w] wide. */
+        internal fun beside(q: IntArray, inks: List<IntArray>, tall: Int, w: Int): Boolean {
+            if (inks.any { m -> (minOf(m[7], q[7]) - maxOf(m[5], q[5]) + 1) * 2 >= q[7] - q[5] + 1 }) return false
+            if (inks.minOf { m -> maxOf(q[5] - m[7], m[5] - q[7]) } * 10 > tall * 18) return false
+            val left = inks.minOf { it[4] }; val right = inks.maxOf { it[6] }
+            // from the middle, the line's or the picture's; and from the edge
+            val off = minOf(Math.abs(q[4] + q[6] - left - right), Math.abs(q[4] + q[6] + 1 - w)) / 2f; val edge = minOf(Math.abs(q[4] - left), Math.abs(q[6] - right))
+            return off <= maxOf(1.5f * tall, w * 0.06f) || edge * 2 <= tall
+        }
+
+        /** How much is drawn on the rows of [q] on a page, in the pixels of the picture that came, [w] wide. */
+        private fun inkOn(p: SubtitlePage.Page, q: IntArray, w: Int): Float {
+            val k = p.w.toFloat() / w; var n = 0
+            for (y in maxOf(0, Math.round(q[5] * k))..minOf(p.h - 1, Math.round(q[7] * k))) for (x in 0 until p.w) if ((p.argb[y * p.w + x] and 255) < 128) n++
+            return n / (k * k)
         }
     }
 }

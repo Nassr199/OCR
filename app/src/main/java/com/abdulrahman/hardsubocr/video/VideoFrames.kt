@@ -369,6 +369,74 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
     }
 
     /**
+     * 3.0.63: some of the film's whole frames, from [fromUs] until [untilUs]: the one at each [everyUs] or right before it, but for those
+     * [seen] already. Every one is decoded by itself, so a film is looked at in the time a small part of it takes. How many there were.
+     */
+    fun glance(fromUs: Long, untilUs: Long, everyUs: Long, seen: MutableSet<Long>, isActive: () -> Boolean, onFrame: (Long, Picture) -> Unit): Int {
+        if (FilmReader.reads(context, uri)) return FilmReader.open(context, uri).use { film ->
+            if (film.facts == null || !film.video(FilmReader.threads)) return 0
+            val picture = FilmPicture(film.width, film.height); var n = 0; var at = fromUs
+            while (at < untilUs && isActive()) {
+                if (film.go(at) == null) break
+                var pts = film.next(); while (pts == Film.WAIT && isActive()) pts = film.next()
+                at += everyUs
+                if (pts == Film.END || pts == Film.WAIT) break
+                if (!seen.add(pts)) continue
+                if (film.take(picture.whole, picture.width, picture.height)) { onFrame(pts, picture); n++ }
+            }
+            n
+        }
+        val ex = MediaExtractor(); var codec: MediaCodec? = null; var n = 0
+        try {
+            ex.setDataSource(context, uri, null)
+            val track = VideoProbe.findVideoTrack(ex) ?: return 0; ex.selectTrack(track)
+            val format = ex.getTrackFormat(track); val mime = format.getString(MediaFormat.KEY_MIME) ?: return 0
+            format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+            val late = VideoClock.lateUs(context, uri, ex.sampleTime)
+            val c = MediaCodec.createDecoderByType(mime); codec = c
+            c.configure(format, null, null, 0); c.start()
+            val info = MediaCodec.BufferInfo(); var begun = false; var warm = false; var at = fromUs
+            while (at < untilUs && isActive()) {
+                ex.seekTo(at + late, MediaExtractor.SEEK_TO_PREVIOUS_SYNC); val key = ex.sampleTime; at += everyUs
+                if (key < 0 || !seen.add(key)) continue
+                if (begun) {
+                    c.flush()
+                    // emptied before anything came out of it, a decoder may have lost what the file says of the video at its head
+                    if (!warm) for (k in 0..2) format.getByteBuffer("csd-$k")?.let { said ->
+                        val i = c.dequeueInputBuffer(200_000)
+                        if (i >= 0) { val b = said.duplicate().apply { rewind() }; val size = b.remaining(); c.getInputBuffer(i)!!.put(b); c.queueInputBuffer(i, 0, size, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG) }
+                    }
+                }
+                // the key frame, and as many after it as the decoder asks for before it gives it
+                var fed = false; var idle = 0; var got = false
+                while (!got && isActive()) {
+                    if (!fed) {
+                        val i = c.dequeueInputBuffer(2_000)
+                        if (i >= 0) {
+                            begun = true; val size = ex.readSampleData(c.getInputBuffer(i)!!, 0)
+                            if (size < 0) { c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); fed = true }
+                            else { c.queueInputBuffer(i, 0, size, ex.sampleTime, 0); ex.advance() }
+                        }
+                    }
+                    val o = c.dequeueOutputBuffer(info, 2_000)
+                    if (o < 0) { if (o != MediaCodec.INFO_TRY_AGAIN_LATER) warm = true else if (++idle > 1500) throw IOException("مفكك الفيديو توقف عن الاستجابة"); continue }
+                    idle = 0; warm = true
+                    if (info.presentationTimeUs >= key && info.size > 0) {
+                        c.getOutputImage(o)?.let { img -> try { onFrame(info.presentationTimeUs - late, Picture.of(img)); n++ } finally { img.close() } }
+                        got = true
+                    }
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) got = true
+                    c.releaseOutputBuffer(o, false)
+                }
+            }
+            return n
+        } finally {
+            codec?.let { runCatching { it.stop() }; runCatching { it.release() } }
+            ex.release()
+        }
+    }
+
+    /**
      * The film's frames through FFmpeg, those shown after [after]. A picture that stays longer than one of the film's steps is given
      * again at each of them, as it is seen and as another file of the same film has it: an encoder that leaves out the frames that are
      * as good as the one before (WMV, RealVideo, «the same again» of an AVI) leaves a line that stands on a still picture two or three

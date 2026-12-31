@@ -7,6 +7,9 @@ import android.util.Log
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.abdulrahman.hardsubocr.core.ColourLook
+import com.abdulrahman.hardsubocr.core.LetterNets
+import com.abdulrahman.hardsubocr.core.ScreenCheck
 import com.abdulrahman.hardsubocr.data.RoiRect
 import com.abdulrahman.hardsubocr.video.FilmReader
 import com.abdulrahman.hardsubocr.video.FramePreview
@@ -15,13 +18,13 @@ import com.abdulrahman.hardsubocr.video.Picture
 import com.abdulrahman.hardsubocr.video.VideoDecoder
 import com.abdulrahman.hardsubocr.video.VideoProbe
 import com.abdulrahman.hardsubocr.video.VideoScanner
+import java.io.File
+import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Random
 
 /**
  * 3.0.58: the films the phone itself does not read, on Android (.github/workflows/frames.yml, "[old]"; the films: tools/oldfilms.sh).
@@ -118,13 +121,17 @@ class OldFilmsOnDeviceTest {
         val uri = Uri.fromFile(file(name))
         val info = VideoProbe.probe(ctx, uri)
         val s = (ctx.applicationContext as App).settings
-        val out = ArrayList<Seg>(); var with = ""
+        val out = ArrayList<Seg>(); var with = ""; var looked = ""
+        // (3.0.63: some of its frames are looked at first, as in the app)
+        LetterNets.load { n -> runCatching { ctx.assets.open("nets/$n").use { it.readBytes() } }.getOrNull() }; val eyes = LetterNets.eyes; val check = LetterNets.check
         val t0 = SystemClock.elapsedRealtime()
         VideoScanner(
             ctx, uri, info, listOf(RoiRect.DEFAULT), s.bridgeMs, com.abdulrahman.hardsubocr.core.Processing.RUST,
-            onLog = { if ("🎞" in it) with = it }, onProgress = { _, _, _ -> },
-            onLine = { a, b, img, _ -> synchronized(out) { out.add(Seg(a, b, img.argb.contentHashCode())) } }, blend = true
+            onLog = { if ("🎞" in it) with = it; if ("🎨" in it) looked = it }, onProgress = { _, _, _ -> },
+            onLine = { a, b, img, _ -> synchronized(out) { out.add(Seg(a, b, img.argb.contentHashCode())) } }, blend = true,
+            reader = check?.let { ScreenCheck(it, eyes) }, colours = if (eyes == null || check == null) null else { w, h -> ColourLook(eyes, check, w, h) }
         ).run { true }
+        if (eyes != null) say("    $looked")
         say("%-22s %s • %s | %s | %d lines in %d ms".format(name, info.label, info.codec, with, out.size, SystemClock.elapsedRealtime() - t0))
         return out.sortedBy { it.from }
     }

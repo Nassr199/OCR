@@ -140,6 +140,23 @@ object SubtitlePage {
         return out
     }
 
+    /** 3.0.63: the page [a] with what [b], a page of some of its rows — from [top] on, as wide —, has drawn. */
+    fun joined(a: Page, b: Page, top: Int): Page {
+        fun with(x: IntArray, y: IntArray) = x.copyOf().also { o ->
+            for (v in maxOf(0, -top) until minOf(b.h, a.h - top)) for (u in 0 until minOf(a.w, b.w)) { val i = (v + top) * a.w + u; val c = y[v * b.w + u]; if ((c and 255) < (o[i] and 255)) o[i] = c }
+        }
+        val all = with(a.argb, b.argb)
+        return Page(all, a.w, a.h, a.tall, a.patches + b.patches.map { intArrayOf(it[0], it[1] + top, it[2], it[3] + top, it[4]) }, if (a.bare === a.argb && b.bare === b.argb) all else with(a.bare, b.bare), a.faint)
+    }
+
+    /** The page [p] at [f] of its size. */
+    fun sized(p: Page, f: Float): Page {
+        if (f == 1f) return p
+        val all = LetterEyes.resized(Pixels(p.argb, p.w, p.h), f)
+        return Page(all.argb, all.w, all.h, maxOf(1, Math.round(p.tall * f)), p.patches.map { q -> IntArray(5) { if (it < 4) Math.round(q[it] * f) else Math.round(q[it] * f * f) } },
+            if (p.bare === p.argb) all.argb else LetterEyes.resized(Pixels(p.bare, p.w, p.h), f).argb, p.faint)
+    }
+
     /** The two views one above the other, a white band of [GAP] between them: one request reads both. */
     fun stack(page: Page, picture: Pixels): Pixels {
         val w = picture.w; val h = page.h + GAP + picture.h

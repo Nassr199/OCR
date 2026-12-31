@@ -27,10 +27,6 @@ data class JobRequest(
     val geminiKey: String,
     val openRouterKey: String,
     val visionKey: String,
-    /** Google Vision: DOCUMENT_TEXT_DETECTION (true) or TEXT_DETECTION. */
-    val visionDocument: Boolean = true,
-    /** Google Vision OCR model ("" = builtin/stable). */
-    val visionModel: String = "",
     val geminiModel: String,
     val openRouterModel: String,
     val thinking: ThinkingLevel,

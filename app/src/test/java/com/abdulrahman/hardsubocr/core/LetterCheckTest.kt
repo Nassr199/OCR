@@ -176,4 +176,28 @@ class LetterCheckTest {
         val c = listOf(intArrayOf(240, 240, 240), null, intArrayOf(230, 120, 140), intArrayOf(235, 238, 241), intArrayOf(222, 131, 150))
         assertEquals(listOf(0, -1, 1, 0, 1), VideoLetters.byColour(c).toList())
     }
+
+    // ------------------------------------------------------------------ numbers (3.0.63)
+
+    @Test fun figures_are_as_most_of_the_pages_and_the_picture_have_them() {
+        val one = "الوقت الأقصى هو ١٢ دقيقة"; val other = "الوقت الأقصى هو ١٣ دقيقة"
+        assertEquals("two pages against the picture", one, check.numbered(other, listOf(net(one), shapes(one), picture(other))))
+        assertEquals("one page against two", other, check.numbered(other, listOf(net(one), shapes(other), picture(other))))
+        assertEquals("a page read twice is one page", other, check.numbered(other, listOf(shapes(one), Look(one, Sheaf.SHAPES), picture(other))))
+    }
+
+    @Test fun a_number_that_came_apart_is_whole_again() {
+        val whole = "بعد تخطي ١٦٩ سنتيمتر"; val apart = "بعد تخطي ٦٩ ١ سنتيمتر"
+        assertEquals(whole, check.numbered(apart, listOf(shapes(apart), net(whole), picture(whole))))
+        // two numbers beside one another are two
+        val two = "من ٣ ٥ دقائق"; assertEquals(two, check.numbered(two, listOf(shapes(two), net(two), picture(two))))
+    }
+
+    @Test fun no_figure_is_added_or_left_out() {
+        val t = "وضعتها إلى ١٦٤ سنتيمتر"; val less = "وضعتها إلى ٦٤ سنتيمتر"; val none = "وضعتها إلى سنتيمتر"
+        assertEquals(t, check.numbered(t, listOf(shapes(less), net(less), picture(t))))
+        assertEquals(less, check.numbered(less, listOf(shapes(t), net(t), picture(less))))
+        assertEquals(none, check.numbered(none, listOf(shapes(t), net(t))))
+        assertTrue(check.sameNumbers("علامة ١٦٤", "العلامة ١٦٤")); assertTrue(check.sameNumbers("٦٩ ١", "١٦٩")); assertFalse(check.sameNumbers("علامة الـ ١٦٤", "علامة الك"))
+    }
 }

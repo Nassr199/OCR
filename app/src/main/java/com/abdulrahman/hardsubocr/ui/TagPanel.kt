@@ -96,7 +96,11 @@ import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 /** The tools of the tags, each a small page of one panel. */
 internal enum class TagPage(val title: String) {
     ALL("الوسوم"), FONT("الخط"), FONTS("اختيار الخط"), COLORS("الألوان"), EDGES("الحد والظل"), PLACE("الموضع"), TURN("الدوران"), FADE("التلاشي"), CLIP("الاقتصاص"),
-    CHANGE("التحوّل"), KARAOKE("كاريوكي"), LINE("خصائص السطر"), RAW("نص الوسوم");
+    CHANGE("التحوّل"), KARAOKE("كاريوكي"), LINE("خصائص السطر"), RAW("نص الوسوم"),
+    HYDRA("HYDRA"), HYDRA_PLACE("موضع الوسوم"), HYDRA_LINE("السطر"), HYDRA_ONLY("الأسطر المقصودة");
+
+    /** One of HYDRA's own (3.0.63). */
+    val hydra: Boolean get() = this >= HYDRA
 
     companion object {
         /** The tool a tag is set with. */
@@ -128,6 +132,9 @@ internal class TagPanel(val hands: LineHands) {
     var picking by mutableStateOf(false)
     /** The tool sets what the letters come to at the end of a change. */
     var ends by mutableStateOf(false)
+    /** 3.0.63: the tool sets what HYDRA is to put into the lines. */
+    var tray by mutableStateOf(false)
+    val hydra = HydraDesk(hands)
     /** The hands it works with. */
     val now: LineHands get() = if (ends) hands.end else hands
 
@@ -135,14 +142,15 @@ internal class TagPanel(val hands: LineHands) {
     fun show(to: TagPage, at: Rect?, face: PopupFace?) {
         if (at != null) anchor.at = at
         anchor.face = face
-        root = to; page = to; picking = false; ends = false
+        root = to; page = to; picking = false; ends = false; tray = false
         hands.startsChange(0)
         open = true
     }
     fun shut() { open = false; picking = false }
 
     /** What a finger on the film does now. */
-    val on: OnPicture get() = if (!open) OnPicture.NOTHING else when (page) {
+    val on: OnPicture get() = if (!open) OnPicture.NOTHING else if (tray) (if (page == TagPage.COLORS && picking) OnPicture.PICK else OnPicture.NOTHING) else when (page) {
+        TagPage.HYDRA -> if (hydra.way == HydraWay.SPECIAL && hydra.special?.strokes != null) OnPicture.DRAW else OnPicture.NOTHING
         TagPage.PLACE -> OnPicture.PLACE
         TagPage.TURN -> OnPicture.TURN
         TagPage.CLIP -> OnPicture.CLIP
@@ -188,12 +196,15 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
     val across = if (chrome.wide && !chrome.short) 372.dp else 348.dp
     val back = {
         if (panel.ends) { panel.ends = false; panel.picking = false; panel.page = TagPage.CHANGE }
+        else if (panel.tray || panel.page.hydra && panel.page != TagPage.HYDRA) { panel.tray = false; panel.picking = false; panel.page = TagPage.HYDRA }
         else if (panel.page == panel.root) panel.shut()
         else { panel.picking = false; panel.page = if (panel.page == TagPage.FONTS && panel.root != TagPage.FONT) TagPage.FONT else panel.root }
     }
-    val path = remember(panel.page, panel.root, panel.ends) {
+    val path = remember(panel.page, panel.root, panel.ends, panel.tray) {
         when {
             panel.ends -> listOf(panel.root, TagPage.CHANGE, AtEnd(panel.page)).distinct()
+            panel.tray -> listOf(panel.root, TagPage.HYDRA, InTray(panel.page)).distinct()
+            panel.page.hydra -> listOf(panel.root, TagPage.HYDRA, panel.page).distinct()
             panel.page == panel.root -> listOf(panel.root)
             panel.page == TagPage.FONTS && panel.root != TagPage.FONT -> listOf(panel.root, TagPage.FONT, TagPage.FONTS)
             else -> listOf(panel.root, panel.page)
@@ -203,6 +214,7 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
     // nothing of it, and a touch there played the film)
     val on = panel.on
     SideEffect { hands.on = on }
+    HydraWorks(vm, panel.hydra, panel.open && (panel.tray || panel.page.hydra))
     // nothing to set any more: the line is shut, its format is another
     LaunchedEffect(panel) { androidx.compose.runtime.snapshotFlow { hands.lines.isEmpty() || ed.head == null }.collect { if (it) panel.shut() } }
     // what is worked on is there to be seen: the film goes to where the line is
@@ -228,27 +240,32 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
         visible = panel.open, anchor = panel.anchor, onDismiss = panel::shut,
         look = remember(film != null, ui, chrome.start, across) { PopupLook(title = "الوسوم", dims = if (film == null) 0.16f else 0f, through = if (film == null) null else { { ui.kept() } }, clear = chrome.start) { room -> across.coerceAtMost(room.width) } }
     ) {
-        BackHandler(enabled = panel.open && (panel.page != panel.root || panel.ends)) { back() }
+        BackHandler(enabled = panel.open && (panel.page != panel.root || panel.ends || panel.tray)) { back() }
         val scroll = rememberScrollState()
         Column {
         // with no film the line is seen on the panel itself, and the tools work on it there
         if (film == null) LineStage(vm, panel, panel.open, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp))
         PanelPages(trail, path, { across }) { p ->
             val ends = p is AtEnd
-            val page = if (p is AtEnd) p.page else p as TagPage
-            val with = if (ends) hands.end else hands
+            val tray = p is InTray
+            val page = when (p) { is AtEnd -> p.page; is InTray -> p.page; else -> p as TagPage }
+            val with = if (ends) hands.end else if (tray) hands.tray else hands
             val go: (TagPage) -> Unit = { to -> trail.leave(p, to); panel.page = to }
             val end: @Composable () -> Unit = { ToolEnds(ed, film, i, plays = page == TagPage.PLACE || page == TagPage.FADE || page == TagPage.CHANGE || page == TagPage.KARAOKE) }
             when (page) {
                 TagPage.ALL -> AllTags(panel, scroll, film, i, go)
                 TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, with.font, ed.styles.map { it.font }, shown = panel.open && panel.page == TagPage.FONTS, seen = { trail.sees(p) }, onAddFont) { with.font(it) } }
-                else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else null) {
+                else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else if (tray || page.hydra && page != TagPage.HYDRA) TagPage.HYDRA.title else null, foot = if (tray || page.hydra) { { HydraFoot(vm, panel.hydra) } } else null) {
                     when (page) {
-                        TagPage.FONT -> FontTags(with, if (ends) null else vm.fonts, vm::attachFont) { go(TagPage.FONTS) }
+                        TagPage.HYDRA -> HydraPage(panel.hydra, film) { to -> trail.leave(p, to); if (to is InTray) { panel.page = to.page; panel.tray = true } else panel.page = to as TagPage }
+                        TagPage.HYDRA_PLACE -> HydraPlacePage(panel.hydra)
+                        TagPage.HYDRA_LINE -> HydraLinePage(panel.hydra)
+                        TagPage.HYDRA_ONLY -> HydraOnlyPage(panel.hydra)
+                        TagPage.FONT -> FontTags(with, if (ends || tray) null else vm.fonts, vm::attachFont) { go(TagPage.FONTS) }
                         TagPage.COLORS -> ColorTags(vm, panel, with, film)
-                        TagPage.EDGES -> EdgeTags(with)
+                        TagPage.EDGES -> EdgeTags(with, apart = tray)
                         TagPage.PLACE -> PlaceTags(hands, film)
-                        TagPage.TURN -> TurnTags(with, center = !ends)
+                        TagPage.TURN -> TurnTags(with, center = !ends && !tray)
                         TagPage.CHANGE -> ChangeTags(hands, film) { to -> trail.leave(p, AtEnd(to)); panel.page = to; panel.ends = true }
                         TagPage.KARAOKE -> KaraokeTags(hands, film, i)
                         TagPage.FADE -> FadeTags(hands, film)
@@ -285,9 +302,11 @@ private fun LineStage(vm: MainViewModel, panel: TagPanel, shown: Boolean, modifi
     // (still, it is seen whole: neither coming nor going)
     val fade = AssLine.fade(hands.line) ?: (0 to 0)
     val rest = if (panel.ends) stillSeen(hands, long, hands.change.t2) else (fade.first + minOf(300, long / 2)).coerceIn(0, maxOf(0, long - 1))
-    if (screen != null) LaunchedEffect(screen, e, ed.head) {
+    // (what HYDRA would make of it, while its pages are open)
+    val those = ed.trial?.let { t -> hands.lines.firstOrNull()?.let { ed.cues.getOrNull(it)?.id }?.let(t::get) } ?: listOfNotNull(e)
+    if (screen != null) LaunchedEffect(screen, those, ed.head) {
         val head = ed.head
-        screen.script(ed.after) { com.abdulrahman.hardsubocr.core.SubFormats.toText(com.abdulrahman.hardsubocr.core.SubDoc(com.abdulrahman.hardsubocr.core.SubFormat.ASSA, head?.toString(), null, listOfNotNull(e?.takeIf { drawable(it, hands.style, ry, hands::named) })), "") }
+        screen.script(ed.after) { com.abdulrahman.hardsubocr.core.SubFormats.toText(com.abdulrahman.hardsubocr.core.SubDoc(com.abdulrahman.hardsubocr.core.SubFormat.ASSA, head?.toString(), null, those.filter { drawable(it, hands.style, ry, hands::named) }), "") }
     }
     LaunchedEffect(plays, shown) {
         if (!shown) plays = false
@@ -335,7 +354,7 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
     val scheme = MaterialTheme.colorScheme
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     // (under a film, on a small phone, there may be less room than they would take: they come closer first, all of them seen at once)
-    val each = ((maxHeight - 72.dp) / TOOLS.size).coerceIn(46.dp, TOOL_HIGH)
+    val each = ((maxHeight - 120.dp) / TOOLS.size).coerceIn(46.dp, TOOL_HIGH)
     Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(8.dp)) {
         // what they work on
         Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -361,6 +380,8 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
                 }
             }
         }
+        Spacer(Modifier.height(4.dp))
+        PanelRow(EditorTool(AppIcons.Hydra, TagPage.HYDRA.title, value = "تدرّج وتحوّل ووظائف للوحات", opens = ToolOpens.PANEL, panel = TagPage.HYDRA)) { onGo(TagPage.HYDRA) }
     }
     }
 }
@@ -445,7 +466,17 @@ private fun ColorTags(vm: MainViewModel, panel: TagPanel, hands: LineHands, film
 }
 
 @Composable
-private fun EdgeTags(hands: LineHands) {
+private fun EdgeTags(hands: LineHands, /** A border and a shadow of two measures may be wished for here. */ apart: Boolean = false) {
+    var two by remember { mutableStateOf(hands.laid.any { it.name in setOf("xbord", "ybord", "xshad", "yshad") }) }
+    if (apart) Segmented(listOf(false to "بُعد واحد", true to "أفقي ورأسي"), two, small = true) { two = it }
+    if (apart && two) {
+        val sides = rememberLabels(remember { listOf("الحد أفقيًا", "الحد رأسيًا", "الظل أفقيًا", "الظل رأسيًا") }, 13.sp, FontWeight.Medium)
+        Column(Modifier.fillMaxWidth()) {
+            PropRow(hands, AssProp.BORDER_X, "الحد أفقيًا", sides, 0.1, 0.0..200.0, wide = 96.dp); PropRow(hands, AssProp.BORDER_Y, "الحد رأسيًا", sides, 0.1, 0.0..200.0, wide = 96.dp)
+            PropRow(hands, AssProp.SHADOW_X, "الظل أفقيًا", sides, 0.1, -200.0..200.0, wide = 96.dp); PropRow(hands, AssProp.SHADOW_Y, "الظل رأسيًا", sides, 0.1, -200.0..200.0, wide = 96.dp)
+        }
+        return
+    }
     val names = rememberLabels(remember { listOf("الحد", "الظل", "التمويه", "تنعيم الحواف") }, 13.sp, FontWeight.Medium)
     Column(Modifier.fillMaxWidth()) {
         fun both(p: List<AssProp>, tag: String): (Double) -> Unit = { hands.set(p, listOf(TagLine.tag(tag, it)), held = true) }

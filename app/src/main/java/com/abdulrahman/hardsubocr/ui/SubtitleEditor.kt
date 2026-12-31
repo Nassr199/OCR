@@ -887,6 +887,23 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         for ((k, i) in next) cues[k] = cues[k].let { it.copy(e = it.e.copy(info = i)) }
     }
 
+    /** 3.0.63: what HYDRA would make of some lines, by the line's id: it is seen on the film, and written nowhere yet. */
+    var trial by mutableStateOf<Map<Long, List<SubEntry>>?>(null)
+
+    /** 3.0.63: in place of each of these lines, by its id, what was made of it, as one step. The first keeps the line's place among those picked; where there are more lines than there were, all that came of them are the ones picked. */
+    fun remake(by: Map<Long, List<SubEntry>>) {
+        if (cues.none { it.id in by }) return
+        push(); typing = null; dirty = true
+        val open = selected?.let { cues.getOrNull(it)?.id }
+        if (by.values.all { it.size == 1 }) { for (k in cues.indices) by[cues[k].id]?.let { cues[k] = cues[k].copy(e = it[0]).fit() }; return }
+        val made = ArrayList<Long>(); val out = ArrayList<Cue>(cues.size + by.values.sumOf { it.size })
+        for (c in cues) by[c.id].let { n -> if (n == null) out += c else n.forEachIndexed { k, e -> out += (if (k == 0) c.copy(e = e) else Cue(nextId++, e)).fit().also { made += it.id } } }
+        cues.clear(); cues.addAll(out)
+        if (marking) marked.addAll(made.filter { it !in marked })
+        else if (made.size > 1) { marked.clear(); marked.addAll(made); marking = true; selected = null }
+        else selected = open?.let { id -> cues.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
+    }
+
     /** 3.0.60: [lines] put at [n] of the number pad (null: where their styles have them), as one step: the tag, and how far from the edge it is ([marginAt]). */
     fun align(lines: List<Int>, n: Int?) {
         val key = Any()

@@ -26,19 +26,28 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
 
     val usable: Boolean get() = finder != 0L && closer != 0L
 
+    /** The first look at a picture, seen at [by] of its size ([p]): where letters are ([shares]). */
+    class First(val p: Pixels, val shares: RustNet.Shares, val by: Float)
+
+    /** The first look at [own], at a width at which a subtitle's letters are 12 to 31 pixels high; [hints]: its line, as the video's engine knows it. */
+    fun first(own: Pixels, hints: List<IntArray> = emptyList()): First? {
+        if (!usable || own.w < 32 || own.h < 16) return null
+        val told = hints.maxOfOrNull { it[3] } ?: 0
+        val f = if (told > 0) (FIND_WANT / told).coerceIn(LEAST, MOST) else minOf(1f, FIND_W.toFloat() / own.w)
+        val p = resized(own, f); return RustNet.shares(finder, p.argb, p.w, p.h)?.let { First(p, it, f) }
+    }
+
     /**
      * The letters of [own], a picture as it came, enlarged or made smaller as the second look needs it. Null: no letters.
      *
      * [hints]: how its lines may be drawn — colour, height, box, as [PreparedImage.inks], in [own]'s pixels. [known]: the video
      * engine followed the line and they are its own; otherwise they are what closed shapes say of the one picture, and count
-     * where the first look bears them out, or sees nothing.
+     * where the first look bears them out, or sees nothing. [from]: the first look, where it was taken already.
      */
-    fun look(own: Pixels, hints: List<IntArray> = emptyList(), known: Boolean = false): Seen? {
+    fun look(own: Pixels, hints: List<IntArray> = emptyList(), known: Boolean = false, from: First? = null): Seen? {
         if (!usable || own.w < 32 || own.h < 16) return null
-        // the first look: at a width at which a subtitle's letters are 12 to 31 pixels high
-        val told = if (known) hints.maxOfOrNull { it[3] } ?: 0 else 0
-        var f = if (told > 0) (FIND_WANT / told).coerceIn(LEAST, MOST) else minOf(1f, FIND_W.toFloat() / own.w)
-        var small = resized(own, f); var first = RustNet.shares(finder, small.argb, small.w, small.h) ?: return null
+        val at = from ?: first(own, if (known) hints else emptyList()) ?: return null
+        var f = at.by; var small = at.p; var first = at.shares
         var got = inksOf(small, first, SubtitlePage.scaled(hints, f), known)
         if (!known && got.tall in 1 until FIND_MIN && f < MOST) {
             val g = minOf(MOST, f * FIND_WANT / got.tall)
@@ -50,7 +59,7 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
         // the second, at the size it was taught with
         val tall = if (got.told > 0) got.told / f else maxOf(got.tall / f, tallOf(own, got, f, small.w, small.h))
         if (tall < 4f) return null
-        val scale = (WANT / tall).coerceIn(LEAST, MOST).let { s -> minOf(s, Math.sqrt(MOST_PIXELS / (own.w.toDouble() * own.h)).toFloat()) }
+        val scale = scaleOf(own, tall)
         val big = resized(own, scale)
         val sum = RustNet.Shares(ByteArray(big.w * big.h), ByteArray(big.w * big.h), ByteArray(big.w * big.h), big.w, big.h); var any = false
         for (ink in got.inks.take(MOST_INKS)) {
@@ -67,6 +76,95 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
             inks.add(o); drawn.add(intArrayOf(o.letters[0], o.letters[1], o.letters[2], Math.round(tall), Math.round(o.box[0] / scale), Math.round(o.box[1] / scale), Math.round(o.box[2] / scale), Math.round(o.box[3] / scale)))
         }
         return Seen(big, sum, inks, Math.round(tall * scale), drawn)
+    }
+
+    /**
+     * The rows of letters the first look sees, whatever they are drawn in, each as [PreparedImage.inks] has it, in the pixels of the
+     * picture that came; [tall]: how high the line's letters are there. What is no letter of a row — a stroke, a spot — is left out;
+     * whether a row says anything is for a reader to tell.
+     */
+    fun rows(first: First, tall: Int): List<IntArray> {
+        val s = first.shares; val p = first.p; val w = p.w; val h = p.h; val f = first.by; val high = tall * f; if (high < 4) return emptyList()
+        val t = IntArray(w * h) { minOf(255, (s.letters[it].toInt() and 255) + (s.marks[it].toInt() and 255)) }
+        class Part(val p: IntArray, val x0: Int, val y0: Int, val x1: Int, val y1: Int) { val high get() = y1 - y0 + 1 }
+        class Line(var y0: Int, var y1: Int) { val of = ArrayList<Part>(); val ink get() = of.sumOf { it.p.size } }
+        val lines = ArrayList<Line>()
+        for (q in LetterTrack.components(IntArray(w * h) { if (t[it] > 140) 0xFF000000.toInt() else -1 }, w, h).filter { q -> q.size >= 12 && q.size * 20 >= high * high && q.sumOf { t[it].toLong() } >= 165L * q.size }.sortedByDescending { it.size }) {
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0; for (i in q) { val x = i % w; val y = i / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            if (y1 - y0 + 1 > 2.4f * high) continue
+            val r = lines.maxByOrNull { minOf(it.y1, y1) - maxOf(it.y0, y0) }; val part = Part(q, x0, y0, x1, y1)
+            if (r != null && (minOf(r.y1, y1) - maxOf(r.y0, y0) + 1) * 2 >= minOf(y1 - y0 + 1, r.y1 - r.y0 + 1)) { r.of.add(part); r.y0 = minOf(r.y0, maxOf(y0, r.y0 - (high / 4).toInt())); r.y1 = maxOf(r.y1, minOf(y1, r.y1 + (high / 4).toInt())) }
+            else lines.add(Line(y0, y1).also { it.of.add(part) })
+        }
+        return lines.mapNotNull { r ->
+            var part = r.ink / 4; var most = 0; for (q in r.of.sortedByDescending { it.high }) { most = q.high; part -= q.p.size; if (part <= 0) break }
+            if (most < 0.6f * high || most > 1.6f * high || r.ink < 0.6f * high * high) return@mapNotNull null
+            val c = middle(p.argb, r.of.flatMap { q -> q.p.filter { t[it] > 215 } }.ifEmpty { r.of.flatMap { it.p.asList() } })
+            intArrayOf(c[0], c[1], c[2], Math.round(most / f), Math.round(r.of.minOf { it.x0 } / f), Math.round(r.y0 / f), Math.round(r.of.maxOf { it.x1 } / f), Math.round(r.y1 / f))
+        }.sortedBy { it[5] }
+    }
+
+    /** A row of letters on a picture nothing is known of: how it is drawn, how high its letters are, its box (x0, y0, x1, y1), all in the pixels of the picture that came; [on]: its letters' pixels, in those of the look. */
+    class Text(val letters: IntArray, val outline: IntArray, val tall: Int, val box: IntArray, internal val on: BooleanArray)
+
+    /** 3.0.63: every row of letters the first look sees, each by itself: those with as many pixels at least as [least] times the square of a letter's height (two letters have a third of it). */
+    fun texts(first: First, least: Float = 0.8f): List<Text> {
+        val s = first.shares; val p = first.p; val w = p.w; val h = p.h; val f = first.by
+        val t = IntArray(w * h) { minOf(255, (s.letters[it].toInt() and 255) + (s.marks[it].toInt() and 255)) }
+        class Part(val p: IntArray, val x0: Int, val y0: Int, val x1: Int, val y1: Int) { val high get() = y1 - y0 + 1 }
+        class Line(var y0: Int, var y1: Int) { val of = ArrayList<Part>(); val ink get() = of.sumOf { it.p.size } }
+        val lines = ArrayList<Line>()
+        for (q in LetterTrack.components(IntArray(w * h) { if (t[it] > 140) 0xFF000000.toInt() else -1 }, w, h).filter { q -> q.size >= 12 && q.sumOf { t[it].toLong() } >= 165L * q.size }.sortedByDescending { it.size }) {
+            var x0 = w; var y0 = h; var x1 = 0; var y1 = 0; for (i in q) { val x = i % w; val y = i / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+            if (y1 - y0 + 1 > MOST_TALL) continue
+            val r = lines.maxByOrNull { minOf(it.y1, y1) - maxOf(it.y0, y0) }; val part = Part(q, x0, y0, x1, y1)
+            if (r != null && (minOf(r.y1, y1) - maxOf(r.y0, y0) + 1) * 2 >= minOf(y1 - y0 + 1, r.y1 - r.y0 + 1)) r.of.add(part) else lines.add(Line(y0, y1).also { it.of.add(part) })
+        }
+        return lines.mapNotNull { r ->
+            var part = r.ink / 4; var high = 0; for (q in r.of.sortedByDescending { it.high }) { high = q.high; part -= q.p.size; if (part <= 0) break }
+            if (high < LEAST_TALL || r.ink < high * high * least) return@mapNotNull null
+            val mine = ByteArray(w * h); for (q in r.of) for (i in q.p) mine[i] = 1
+            val near = around(mine, w, h, 4); var ring = (0 until w * h).filter { near[it] && (s.outline[it].toInt() and 255) > 150 }; if (ring.size < 40) ring = (0 until w * h).filter { near[it] && t[it] < 40 }; if (ring.size < 10) return@mapNotNull null
+            val c = middle(p.argb, r.of.flatMap { q -> q.p.filter { t[it] > 215 } }.ifEmpty { r.of.flatMap { it.p.asList() } })
+            Text(c, middle(p.argb, ring), Math.round(high / f), intArrayOf(Math.round(r.of.minOf { it.x0 } / f), Math.round(r.of.minOf { it.y0 } / f), Math.round(r.of.maxOf { it.x1 } / f), Math.round(r.of.maxOf { it.y1 } / f)), BooleanArray(w * h) { mine[it] == 1.toByte() })
+        }.sortedBy { it.box[1] }
+    }
+
+    /** What the app's reader ([check]) makes of the row [t] of the picture [own], looked at by itself. Null: no letters. */
+    fun read(own: Pixels, t: Text, check: LetterCheck): ScreenCheck.Said? {
+        val q = intArrayOf(t.letters[0], t.letters[1], t.letters[2], t.tall, t.box[0], t.box[1], t.box[2], t.box[3]); val by = scaleOf(own, t.tall.toFloat())
+        val r = alone(q, first(own, listOf(q)) ?: return null, resized(own, by), by) ?: return null
+        val page = page(r.seen, listOf(intArrayOf(Math.round(q[5] * by) - r.top, Math.round(q[7] * by) - r.top))) ?: return null
+        val rows = check.rows(r.seen.p, page, null) ?: return null; val s = check.speech(listOfNotNull(check.see(rows))) ?: return null
+        val text = s.heard.firstOrNull() ?: ""; val y = check.lettersOf(text)
+        return ScreenCheck.Said(text, y.size, s.foreign, if (y.isEmpty()) -99.0 else s.score(y) / y.size, s.strange)
+    }
+
+    /** How much of the box (x0, y0, x1, y1, in the pixels of the picture that came) the first look takes for letters: 0 to 1. A word's letters fill a tenth of it and more. */
+    fun lettered(first: First, box: IntArray): Float {
+        val s = first.shares; val f = first.by; val x0 = maxOf(0, Math.round(box[0] * f)); val y0 = maxOf(0, Math.round(box[1] * f)); val x1 = minOf(s.w - 1, Math.round(box[2] * f)); val y1 = minOf(s.h - 1, Math.round(box[3] * f))
+        if (x1 < x0 || y1 < y0) return 0f
+        var n = 0; for (y in y0..y1) for (x in x0..x1) { val i = y * s.w + x; if ((s.letters[i].toInt() and 255) + (s.marks[i].toInt() and 255) > 140) n++ }
+        return n / ((x1 - x0 + 1f) * (y1 - y0 + 1))
+    }
+
+    /** How much larger or smaller than it came the second look sees a picture whose letters are [tall]. */
+    internal fun scaleOf(own: Pixels, tall: Float): Float = (WANT / tall).coerceIn(LEAST, MOST).let { s -> minOf(s, Math.sqrt(MOST_PIXELS / (own.w.toDouble() * own.h)).toFloat()) }
+
+    /** What was seen of one row of a picture alone ([alone]): of its rows from [top] on; and how it is drawn, its letters' colour and its outline's own. */
+    class Row(val top: Int, val seen: Seen, val ink: Ink)
+
+    /**
+     * 3.0.63: the row [q] ([rows]) looked at by the colours of its own letters and outline, on [big], the picture at [by] of its size.
+     * [first]: the first look at it. Null: no letters.
+     */
+    fun alone(q: IntArray, first: First, big: Pixels, by: Float): Row? {
+        val inks = inksOf(first.p, first.shares, SubtitlePage.scaled(listOf(q), first.by), true).inks.take(MOST_INKS); if (inks.isEmpty()) return null
+        val tall = q[3] * by; val top = maxOf(0, Math.round(q[5] * by - tall)); val end = minOf(big.h, Math.round(q[7] * by + tall) + 1); if (end - top < 16) return null
+        val part = Pixels(big.argb.copyOfRange(top * big.w, end * big.w), big.w, end - top); val n = part.w * part.h
+        val sum = RustNet.Shares(ByteArray(n), ByteArray(n), ByteArray(n), part.w, part.h); var any = false
+        for (ink in inks) { val s = RustNet.shares(closer, seenBy(part.argb, ink), part.w, part.h) ?: continue; any = true; most(sum.letters, s.letters); most(sum.marks, s.marks); most(sum.outline, s.outline) }
+        return if (any) Row(top, Seen(part, sum, inks, Math.round(tall)), inks[0]) else null
     }
 
     /**
@@ -245,7 +343,14 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
         val inks = ArrayList<Ink>()
         for (g in groups.sortedByDescending { if (it.hint && known) Int.MAX_VALUE else it.n }) {
             if (!g.hint && g.n * 3 < tall * tall) continue
-            if (rows.isNotEmpty() && !g.hint && g.of.sumOf { q -> q.p.count { i -> rows.any { r -> i / w in r[0]..r[1] } } } * 2 < g.n) continue
+            if (rows.isNotEmpty() && !g.hint) {
+                fun on(q: Part) = q.p.count { i -> rows.any { r -> i / w in r[0]..r[1] } }
+                if (g.of.sumOf { on(it) } * 2 < g.n) {
+                    // (3.0.63) in the line's own colour, and more of it elsewhere — another line of the subtitle, a light of the scene —: what is on the line's rows is the line's
+                    if (hints.none { q -> (0..2).all { Math.abs(g.c[it] - q[it]) < SAME } }) continue
+                    g.of.retainAll { on(it) * 2 >= it.p.size }; if (g.n * 3 < tall * tall) continue
+                }
+            }
             val mine = ByteArray(n); for (q in g.of) for (i in q.p) mine[i] = 1
             val sure = g.of.flatMap { q -> q.p.filter { t[it] > 215 } }.ifEmpty { g.of.flatMap { it.p.toList() } }
             val near = around(mine, w, h, 4)
@@ -334,6 +439,7 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
         private const val MOST_PIXELS = 1_200_000.0
         private const val MOST_INKS = 4
         private const val SAME = 30          // two shapes' colours this near are one
+        private const val LEAST_TALL = 9; private const val MOST_TALL = 48   // a text nothing is known of ([texts]): so high are its letters to the first look
         private const val NEAR = 40; private const val BORNE_OUT = 60    // a hint's pixels: this near its colour, this much of a letter in the mean
         private const val HALF = 128; private const val ASIDE = 40     // half the way from outline to letters, and this near that way: a letter's colour
         // another colour's word ([others]): the outline's side of that way; the least a colour is off the outline's, and how near two shapes' are; how much of a letter its shapes are
@@ -347,6 +453,15 @@ class LetterEyes(private val finder: Long, private val closer: Long) {
             f > 1f -> SubtitlePage.scaled(p, f)
             f < 1f -> SubtitlePage.fitted(p, Math.round(maxOf(p.w, p.h) * f))
             else -> p
+        }
+
+        /** [p] by the two colours of [ink] in shades of grey: its letters white, its outline black, and so is what is neither of them nor between them. */
+        internal fun grey(p: Pixels, ink: Ink): Pixels {
+            val s = seenBy(p.argb, ink)
+            return Pixels(IntArray(s.size) { i ->
+                val c = s[i]; val on = (((c shr 16) and 255) - 85) * 3; val a = Math.abs(((c shr 8) and 255) - 128); val b = Math.abs((c and 255) - 128)
+                val v = (minOf(on, 255) - 3 * maxOf(0, maxOf(a, b) - ASIDE)).coerceIn(0, 255); (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+            }, p.w, p.h)
         }
 
         /**

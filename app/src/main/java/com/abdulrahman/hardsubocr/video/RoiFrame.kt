@@ -60,6 +60,12 @@ class RoiFrame(
         ptsUs = of.ptsUs
     }
 
+    /** 3.0.63: becomes [of], a frame of the same size, as [view] shows it. */
+    fun seenBy(of: RoiFrame, view: com.abdulrahman.hardsubocr.core.ColourView) {
+        view.light(of.y, of.u, of.v, w, h, y); u.fill(-128); v.fill(-128)
+        ptsUs = of.ptsUs
+    }
+
     /** BT.601 limited-range → ARGB, every [step] pixels (same math as [Yuv.toArgb]; the code is [YuvArgb]). */
     fun toArgb(step: Int): IntArray = YuvArgb.argb(y, u, v, w, h, step)
 

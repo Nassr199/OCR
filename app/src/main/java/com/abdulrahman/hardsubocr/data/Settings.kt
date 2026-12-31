@@ -17,7 +17,6 @@ import com.abdulrahman.hardsubocr.core.ReadingWay
 import com.abdulrahman.hardsubocr.core.Regions
 import com.abdulrahman.hardsubocr.core.SubLang
 import com.abdulrahman.hardsubocr.core.ThinkingLevel
-import com.abdulrahman.hardsubocr.core.VisionEngine
 import com.abdulrahman.hardsubocr.core.isClassicOcr
 
 enum class SourceMode { IMAGE, FOLDER, MULTI, VIDEO }
@@ -109,11 +108,6 @@ class Settings(context: Context) {
         get() = SecureStore.decrypt(sp.getString("vision_key", null))
         set(v) = put("vision_key", SecureStore.encrypt(v.trim()))
 
-    /** Google Vision reading: DOCUMENT_TEXT_DETECTION (true, default) or TEXT_DETECTION. */
-    var visionDocument: Boolean
-        get() = sp.getBoolean("vision_document", true)
-        set(v) = putBool("vision_document", v)
-
     /**
      * 3.0.52: what the engine is given: the subtitle's letters told from the scene first, or the picture as it is. One choice
      * for Google Lens and Vision (their reading gains by it), one for the AI engines (the picture, unless chosen).
@@ -137,14 +131,6 @@ class Settings(context: Context) {
     var classicOneLine: Boolean
         get() = false
         @Suppress("UNUSED_PARAMETER") set(v) = Unit
-
-    /**
-     * Google Vision OCR model: "" = Google's default (builtin/stable), or "builtin/weekly" — 3.0.52: the first choice, for
-     * whoever has not chosen (795 lines of two episodes: 775 read letter for letter, 768 by the default; 7 stops missed, not 26).
-     */
-    var visionModel: String
-        get() = str("vision_model", VisionEngine.NEWEST)
-        set(v) = put("vision_model", v.trim())
 
     // 3.0.46: local models (core/LocalModels.kt) — the models brought in (their files are in the app's models
     // folder, LocalModelStore), the one chosen, and where it runs
