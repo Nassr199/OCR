@@ -100,6 +100,8 @@ class MpvPlayer private constructor(private val ctx: Context) {
                     "video-params/rotate" -> rotate = value
                     "video-params/w" -> fw = value
                     "video-params/h" -> fh = value
+                    // (3.0.64: how many frames it has not shown)
+                    "frame-drop-count" -> { frames.leftOut(value); return@post }
                     else -> return@post
                 }
                 val lies = rotate % 180L == 90L
@@ -135,8 +137,9 @@ class MpvPlayer private constructor(private val ctx: Context) {
             main.post {
                 when (property) {
                     "time-pos" -> {
-                        // on the way to a place asked for, mpv tells of others: the playhead stays where it was put
-                        if (sent != null) return@post
+                        // on the way to a place asked for, mpv tells of others: the playhead stays where it was put. (From where it has turned to
+                        // that place on its frames are counted, and their pictures)
+                        if (sent != null) { if (onIt && !paused) frames.told(value, told, speed); return@post }
                         if (paused) at(value) else plays(value, told)
                         stopAt?.let { end ->
                             if (value < end) return@let
@@ -155,7 +158,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
                     MPVLib.MpvEvent.MPV_EVENT_FILE_LOADED -> { loaded = true; error = null; evenly() }
                     MPVLib.MpvEvent.MPV_EVENT_END_FILE -> if (!loaded) error = "تعذّر فتح الفيديو"
                     MPVLib.MpvEvent.MPV_EVENT_SEEK -> {
-                        onIt = true
+                        onIt = true; frames.breaks()
                         // the picture is on its way again, in its right colours: that one is waited for
                         if (tinted) { tinted = false; reached = false; main.removeCallbacks(settle) }
                     }
@@ -178,7 +181,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         main.removeCallbacks(rests); main.postDelayed(rests, 240)
     }
     /** A new picture of mpv's has come to the view, and is drawn in the next turn of the screen. */
-    fun pictured() { frames.came(System.nanoTime()).let { if (!it.isNaN()) shown(it) } }
+    fun pictured() { frames.came(System.nanoTime()).let { if (!it.isNaN() && sent == null) shown(it) } }
 
     // ------------------------------------------------------------------ its colours
 
@@ -253,6 +256,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         mpv.init()
         mpv.addObserver(observer)
         mpv.observeProperty("time-pos", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
+        mpv.observeProperty("frame-drop-count", MPVLib.MpvFormat.MPV_FORMAT_INT64)
         mpv.observeProperty("duration", MPVLib.MpvFormat.MPV_FORMAT_DOUBLE)
         mpv.observeProperty("pause", MPVLib.MpvFormat.MPV_FORMAT_FLAG)
         mpv.observeProperty("eof-reached", MPVLib.MpvFormat.MPV_FORMAT_FLAG)

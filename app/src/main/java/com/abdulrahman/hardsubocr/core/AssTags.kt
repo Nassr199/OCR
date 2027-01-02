@@ -749,7 +749,7 @@ object AssLine {
 /**
  * 3.0.64: a syllable that fills ({\\kf}) does so from its left side to its right one, whichever way its words are read; but of a line turned by more
  * than a quarter round ({\\frz} between 90 and 270) from its right to its left, so that one written upwards fills from its beginning
- * (libass, ass_parse.c, ass_process_karaoke_effects, «Fill from right to left»; VSFilter has it so, and libass from there). Half a turn about each
+ * (libass, ass_parse.c, ass_process_karaoke_effects, «Fill from right to left»; a player that has no such way fills it from the left, as it would without this). Half a turn about each
  * of the three axes together leaves every letter as it was: {\\frx180\\fry180\\frz180}, and an Arabic line fills as it is sung. With a turn of the
  * line's own, [a], [b] and [c] about them, it is 180 - a, 180 + b and 180 + c.
  */
