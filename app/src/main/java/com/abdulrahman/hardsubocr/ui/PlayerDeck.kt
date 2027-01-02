@@ -293,7 +293,7 @@ private fun fmt(s: Double): String = if (s == s.toLong().toDouble()) s.toLong().
  * the lens, which may be slid over the others; one is chosen, and it goes back into the button with it.
  */
 @Composable
-private fun SpeedButton(player: MpvPlayer, anchor: PopupAnchor, m: DeckMetrics, light: Boolean, across: Dp, enabled: Boolean, onOpen: (Boolean) -> Unit) {
+internal fun SpeedButton(player: MpvPlayer, anchor: PopupAnchor, m: DeckMetrics, light: Boolean, across: Dp, enabled: Boolean, onOpen: (Boolean) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }

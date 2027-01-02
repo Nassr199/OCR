@@ -89,7 +89,7 @@ private class Turned(rx: Double, ry: Double, rz: Double, val at: Offset, val far
 
 /** What the tool in use shows and does over the picture; [still]: the film's picture as it is now, to take a colour from. */
 @Composable
-internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modifier = Modifier, /** A touch that moves nothing. */ onTap: () -> Unit, /** Where the film is, ms from the open line's beginning. */ time: () -> Int?, still: () -> Bitmap?) {
+internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modifier = Modifier, /** A touch that moves nothing. */ onTap: () -> Unit, /** Where the film is, ms from the open line's beginning. */ time: () -> Int?, /** 3.0.64: it plays; null: it is the line that is looked at, and its frame is there only for a finger. */ plays: Boolean? = null, still: () -> Bitmap?) {
     val ed = hands.ed
     val on = hands.on
     val follows = on == OnPicture.PLACE || on == OnPicture.TURN || on == OnPicture.CLIP
@@ -111,6 +111,10 @@ internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modif
     val now by rememberUpdatedState(time)
     val touch = remember { Touch() }
     val seen by animateFloatAsState(if (touch.down) 1f else 0f, label = "handsDown")
+    // (on a page that shows what a line looks like: there as it opens and while a finger is on it, and for a moment after)
+    var there by remember { mutableStateOf(true) }
+    if (plays != null) LaunchedEffect(touch.down, plays) { if (plays) there = false else if (touch.down) there = true else if (there) { kotlinx.coroutines.delay(1_500); there = false } }
+    val frame by animateFloatAsState(if (plays == null || there || touch.down) 1f else 0f, label = "handsFrame")
     Box(
         modifier
             .clipToBounds()
@@ -126,7 +130,12 @@ internal fun HandsOnPicture(screen: AssScreen, hands: LineHands, modifier: Modif
             }
             .drawBehind {
                 when (on) {
-                    OnPicture.PLACE -> drawPlace(hands, screen, touch, seen, measurer, now())
+                    OnPicture.PLACE -> if (frame > 0.004f) {
+                        val all = Rect(Offset.Zero, size)
+                        if (frame < 1f) drawContext.canvas.saveLayer(all, androidx.compose.ui.graphics.Paint().also { it.alpha = frame })
+                        drawPlace(hands, screen, touch, seen, measurer, now())
+                        if (frame < 1f) drawContext.canvas.restore()
+                    }
                     OnPicture.TURN -> drawTurn(hands, screen, touch, seen, measurer, now())
                     OnPicture.CLIP -> drawClip(hands, screen, touch, measurer)
                     OnPicture.PICK -> drawPick(touch)

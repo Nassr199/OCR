@@ -88,7 +88,9 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
         /** The change: from [t1] until [t2] ms ([fromEnd]: before the line's end), how it goes, and how much later each line, or each block of tags, begins. */
         val t1: Double = 0.0, val t2: Double = 0.0, val fromEnd: Boolean = false, val accel: Double = 1.0, val mode: Mode = Mode.NORMAL, val shift: Double = 0.0, val relative: Boolean = false,
         /** The gradient: how high a stripe is; the chosen look in the middle; colours by their hue; the shorter way round; the end from the last line's own tags; how many letters go together; after how many of them its middle is. */
-        val gradient: Gradient = Gradient.LETTERS, val stripe: Double = 2.0, val centred: Boolean = false, val hue: Boolean = false, val shorter: Boolean = false, val last: Boolean = false, val letters: Int = 1, val middle: Int? = null
+        val gradient: Gradient = Gradient.LETTERS, val stripe: Double = 2.0, val centred: Boolean = false, val hue: Boolean = false, val shorter: Boolean = false, val last: Boolean = false, val letters: Int = 1, val middle: Int? = null,
+        /** 3.0.64: a gradient across begins at the right; null: at the side the line's words begin at. */
+        val fromRight: Boolean? = null
     )
 
     /** Why a line stays as it was. */
@@ -119,7 +121,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
             // (an asterisk of the line itself is none of ours)
             val inside = ask.place != Place.START && !(ask.place == Place.MARK && '*' in visible)
             val tags = if (ask.add != 0.0) byLine(ortags, ask.add * z0) else ortags
-            text = if (trans) transformed(text, tags, e, z0, ask, inside) else regular(text, tags, visible, style, z, all.size, ask, inside, whys)
+            text = if (trans) transformed(text, tags, e, z0, ask, inside) else regular(text, tags, visible, style, z, all.size, z0, ask, inside, whys)
             text = text.lsub("\\HYDRA", "").lsub("\\t%([^\\%)]-%)", "").lsub("{}", "")
             if (text == e.text) { if (whys.isEmpty()) whys += Why.ALREADY } else changed++
             Out(z, e.copy(text = text))
@@ -153,7 +155,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
         return text.lsub("\\t%(0,0,1,", "\\t(").lsub("\\t(%b())") { "\\t" + duplikill(it[0]) }.lsub(ATAG) { cleantr(it[0]) }
     }
 
-    private fun regular(text0: String, tags0: String, visible: String, style: AssStyle, z: Int, of: Int, ask: Ask, inside: Boolean, whys: MutableSet<Why>): String {
+    private fun regular(text0: String, tags0: String, visible: String, style: AssStyle, z: Int, of: Int, /** Among the lines meant. */ z0: Int, ask: Ask, inside: Boolean, whys: MutableSet<Why>): String {
         // transforms are out of the way for now
         var text = text0.lsub(ATAG) { duplikill(it[0]) }.lsub("\\t(%b())") { "\\tra" + it[0].replace('\\', '/') }
         val flags = ask.tags.flags
@@ -162,7 +164,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
             val drawing = text.lmatch("\\p1") != null
             if (inside && drawing) whys += Why.DRAWING
             if (inside && visible.isEmpty()) whys += Why.NO_TEXT
-            if (inside && !drawing && visible.isNotEmpty()) text = placed(text, tags, z, ask, whys)
+            if (inside && !drawing && visible.isNotEmpty()) text = placed(text, tags, z0, ask, whys)
             else if (!inside) {
                 for (t in tags.lall("\\%d?%a[^\\]*")) text = addtag3(t.first, text)
                 text = text.lsub(STAG) { (b) -> var a = b; while (true) { val (n, r) = a.lsubn("(\\[1234]a%b&&)(.-)(\\alpha%b&&)", "%2%3%1"); a = n; if (r == 0) break }; a }
@@ -238,7 +240,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
                 if (n < k.size) text = initags + textmod(orig, k.take(n).joinToString("") + block + k.drop(n).joinToString("")) else whys += Why.SHORT
             }
             Place.BELL, Place.WAVE -> {
-                val mark = if (ask.place == Place.BELL) "{•}" else "{~}"
+                val mark = if (ask.place == Place.BELL) BELL else WAVE
                 while (true) { val (t, r) = text.lsubn("$mark({[^}]*})", "%1$mark"); text = t; if (r == 0) break }
                 if (mark !in text) whys += Why.NO_MARK else text = text.replace(mark, block)
             }
@@ -299,7 +301,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
         val text = held(e.text); val style = styles(e); var initags = text.lmatch(STAG) ?: ""
         val c = initags.lgroups("clip%(([%d%.%-]+),([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)")?.map { it.toDoubleOrNull() ?: 0.0 } ?: throw Stop(Why.NO_CLIP, z)
         val x1 = floor(c[0]); val y1 = floor(c[1]); val x2 = ceil(c[2]); val y2 = ceil(c[3]); val down = ask.gradient == Gradient.VERTICAL
-        val total = ceil((if (down) y2 - y1 else x2 - x1) / ask.stripe).toInt()
+        val total = ceil((if (down) y2 - y1 else x2 - x1) / ask.stripe).toInt(); val back = ask.fromRight ?: TagLine.parse(e.text).fromRight
         if (total < 2) throw Stop(Why.SHORT, z)
         if (total > MOST) throw Stop(Why.TOO_LONG, z)
         if (initags.lmatch("\\pos") == null && initags.lmatch("\\move") == null) initags = getpos(e, style, initags)
@@ -311,7 +313,7 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
                 stags = addtag3(tg + vc, stags)
                 stags = stags.lsub("clip%(([%d%.%-]+),([%d%.%-]+),([%d%.%-]+),([%d%.%-]+)") {
                     if (down) { val b = y1 + k * ask.stripe; "clip(${number(x1)},${number(b)},${number(x2)},${number(b + ask.stripe)}" }
-                    else { val a = x1 + k * ask.stripe; "clip(${number(a)},${number(y1)},${number(a + ask.stripe)},${number(y2)}" }
+                    else { val a = if (back) x2 - (k + 1) * ask.stripe else x1 + k * ask.stripe; "clip(${number(a)},${number(y1)},${number(a + ask.stripe)},${number(y2)}" }
                 }
                 text2 = text2.lsub("(.)($ATAG)") { (a, block) -> block.lmatch("^{[^}]-$tg([%d%-&][^\\}]*)")?.let { own -> step(tg, own, v2, count, ln, ask)?.let { vc = it } }; a + addtag3(tg + vc, block) }
             }
@@ -589,6 +591,20 @@ class Hydra(private val styles: (SubEntry) -> AssStyle, /** The script's picture
     companion object {
         /** The tags with a number, in the order HYDRA writes them. */
         val VALUES = listOf("blur", "be", "bord", "shad", "fs", "fsp", "fscx", "fscy", "xbord", "ybord", "xshad", "yshad", "frz", "frx", "fry", "fax", "fay")
+        /** The marks of the places {•} and {~}, which HYDRA's two shifters take along a line. */
+        const val BELL = "{•}"
+        const val WAVE = "{~}"
+        /** How many of the letters [nobrea] gives are before [mark]; null: it is not in [text]. */
+        fun markAt(text: String, mark: String): Int? = text.indexOf(mark).takeIf { it >= 0 }?.let { nobrea(text.substring(0, it)).length }
+        /** [text] with [mark] before its letter [k] and after the tags there, and nowhere else. */
+        fun marked(text: String, mark: String, k: Int): String {
+            val t = text.replace(mark, ""); var i = 0; var n = 0
+            while (i < t.length) {
+                val end = if (t[i] == '{') t.indexOf('}', i) else -1
+                if (end > 0) i = end + 1 else { if (n >= k) break; n++; i++ }
+            }
+            return t.substring(0, i) + mark + t.substring(i)
+        }
         private val NEVER_LESS = setOf("bord", "shad", "xbord", "ybord", "fs", "blur", "be", "fscx", "fscy")
         private const val ORDER = "\\r\\fad\\fade\\an\\q\\blur\\be\\bord\\xbord\\ybord\\shad\\xshad\\yshad\\fn\\fs\\fsp\\fscx\\fscy\\frx\\fry\\frz\\fax\\fay\\c\\2c\\3c\\4c\\alpha\\1a\\2a\\3a\\4a\\pos\\move\\org\\clip\\iclip\\b\\i\\u\\s\\p"
         private const val ATAG = "{[*>]?\\[^}]-}"

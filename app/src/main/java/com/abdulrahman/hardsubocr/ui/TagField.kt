@@ -172,15 +172,14 @@ private fun OpensPanel(panel: TagPanel, icon: ImageVector, name: String, to: Tag
  * chosen of them, or all of them.
  */
 @Composable
-internal fun LookBar(vm: MainViewModel, live: Boolean, modifier: Modifier = Modifier) {
-    val panel = vm.tags
-    val hands = vm.hands
+internal fun LookBar(vm: MainViewModel, live: Boolean, modifier: Modifier = Modifier, panel: TagPanel = vm.tags, picker: StylePicker = vm.stylePicker) {
+    val hands = panel.hands
     val focus = LocalFocusManager.current
     val scheme = MaterialTheme.colorScheme
     // (the marks of the choice go with the keyboard: the letters that were chosen stay chosen, and lit)
     val leaves = { focus.clearFocus() }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        StyleButton(vm, live, Modifier.weight(1f))
+        StyleButton(hands, picker, live, Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         GlassPlate {
             val bold = hands.over(com.abdulrahman.hardsubocr.core.AssProp.BOLD).let { it != null && it != 0.0 }
@@ -199,11 +198,9 @@ internal fun LookBar(vm: MainViewModel, live: Boolean, modifier: Modifier = Modi
 
 /** The style of the line, a word of it in its own look, and the way to the others. */
 @Composable
-private fun StyleButton(vm: MainViewModel, live: Boolean, modifier: Modifier) {
-    val hands = vm.hands
-    val ed = vm.editor
+private fun StyleButton(hands: LineHands, picker: StylePicker, live: Boolean, modifier: Modifier) {
+    val ed = hands.ed
     val scheme = MaterialTheme.colorScheme
-    val picker = vm.stylePicker
     // (two lines are there for a moment, the one that shuts and the one that opens: the glass is of the one that is open)
     val mine = remember { PopupAnchor() }
     val name = hands.first?.let(ed::styleName) ?: ""
@@ -250,8 +247,8 @@ internal fun DrawScope.styleDot(s: AssStyle, at: Offset, r: Float, ring: Color, 
  * of it; its cross takes it away.
  */
 @Composable
-internal fun TagChips(vm: MainViewModel, i: Int, text: String, modifier: Modifier = Modifier) {
-    val ed = vm.editor
+internal fun TagChips(vm: MainViewModel, i: Int, text: String, modifier: Modifier = Modifier, panel: TagPanel = vm.tags) {
+    val ed = panel.hands.ed
     val chips = remember(text) {
         val l = TagLine.parse(text)
         l.groups(0).flatMapIndexed { g, x -> x.tags.orEmpty().mapIndexedNotNull { k, t -> if (t.name.isEmpty()) null else Triple(g, k, t) } }
@@ -260,7 +257,7 @@ internal fun TagChips(vm: MainViewModel, i: Int, text: String, modifier: Modifie
     if (chips.isNotEmpty()) last = chips
     AnimatedVisibility(chips.isNotEmpty(), modifier, enter = Motion.expandIn(), exit = Motion.collapseOut()) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((g, k, t) in last) TagChip(vm.tags, t) { ed.retag(listOf(i)) { _, l, _ -> l.swap(0, g, k, null) } }
+            for ((g, k, t) in last) TagChip(panel, t) { ed.retag(listOf(i)) { _, l, _ -> l.swap(0, g, k, null) } }
         }
     }
 }

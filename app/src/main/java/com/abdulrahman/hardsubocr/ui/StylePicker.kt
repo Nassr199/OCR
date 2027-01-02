@@ -116,10 +116,8 @@ private fun LettersOf(s: AssStyle, fonts: FontShelf, modifier: Modifier, words: 
 
 /** All the styles of the file, out of the button of the line's own: one is given to the line, or to all the lines picked. */
 @Composable
-internal fun StylesPopup(vm: MainViewModel, ui: EditorPlayerUi, hasFilm: Boolean, onManage: () -> Unit) {
-    val picker = vm.stylePicker
-    val hands = vm.hands
-    val ed = vm.editor
+internal fun StylesPopup(vm: MainViewModel, ui: EditorPlayerUi, hasFilm: Boolean, picker: StylePicker = vm.stylePicker, hands: LineHands = vm.hands, /** Null: an example, whose styles are the file's. */ onManage: (() -> Unit)?) {
+    val ed = hands.ed
     LaunchedEffect(picker) { androidx.compose.runtime.snapshotFlow { hands.lines.isEmpty() || ed.head == null }.collect { if (it) picker.shut() } }
     GlassPopup(
         visible = picker.open, anchor = picker.anchor, onDismiss = picker::shut,
@@ -152,8 +150,7 @@ internal fun StylesPopup(vm: MainViewModel, ui: EditorPlayerUi, hasFilm: Boolean
                     }
                 }
             }
-            PanelLine()
-            PanelRow(EditorTool(AppIcons.Styles, "إدارة الأنماط", opens = ToolOpens.PAGE)) { picker.shut(); onManage() }
+            if (onManage != null) { PanelLine(); PanelRow(EditorTool(AppIcons.Styles, "إدارة الأنماط", opens = ToolOpens.PAGE)) { picker.shut(); onManage() } }
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -98,6 +99,16 @@ internal fun WritingEndsWithTheKeyboard() {
     }
 }
 
+/**
+ * 3.0.64: how far the page of a [SlideStack] is from its place, for what lies over the stack ([SlideStack]'s «over»): [away] 0, it stands there; 1,
+ * it is away. [dims]: how dark the page under is by now, where that is the one it goes with. Read as things are drawn.
+ */
+@Stable
+class SlideWay internal constructor(private val at: () -> Float, private val dark: () -> Float) {
+    val away: Float get() = at()
+    val dims: Float get() = dark()
+}
+
 /** Material 3's emphasized deceleration: what comes in arrives fast and settles slowly. */
 private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 
@@ -123,6 +134,11 @@ fun <T : Any> SlideStack(
     modifier: Modifier = Modifier,
     swipe: Boolean = true,
     ahead: List<T> = emptyList(),
+    /**
+     * 3.0.64: what lies over the page under and goes with it, as if it were on it; over a page that takes it ([taken]: the film of the editor, which has
+     * one view for both) it lies above that one as well, and goes its own way from its place in the one to its place in the other.
+     */
+    over: (@Composable (SlideWay) -> Unit)? = null, taken: (T) -> Boolean = { false },
     base: @Composable () -> Unit,
     content: @Composable (T) -> Unit
 ) {
@@ -204,6 +220,26 @@ fun <T : Any> SlideStack(
         ) {
             // covered, the page under is not the one shown (its back, its bar folding stay out of it)
             CompositionLocalProvider(LocalEarly provides under, LocalUnderPage provides lower) { Covered(shown != null, page == null, lower, base) }
+        }
+
+        if (over != null) {
+            val own = shown.let { it != null && taken(it) }
+            val mine by rememberUpdatedState(own)
+            val dim by rememberUpdatedState(underDims(dark))
+            val way = remember { SlideWay({ if (mine) away.value else 1f }) { if (mine || shown == null) 0f else dim * (1f - away.value) } }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .zIndex(if (own) 2f else 0.5f)
+                    .graphicsLayer {
+                        val p = if (shown == null || own) 0f else 1f - away.value
+                        translationX = -from * UNDER_SHIFT * width * p
+                        alpha = if (shown != null && !own && away.value == 0f && !held) 0f else 1f
+                    }
+                    .then(UnsaidElement(shown != null && !own))
+            ) {
+                CompositionLocalProvider(LocalEarly provides under, LocalUnderPage provides lower, LocalTabShown provides (LocalTabShown.current && (shown == null || own))) { over(way) }
+            }
         }
 
         for (p in made.toList()) key(p) {

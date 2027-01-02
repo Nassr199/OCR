@@ -111,7 +111,55 @@ class HydraDeskTest {
 
     /** Every function has its words, and each its own; none of them is told twice. */
     @Test fun `all of its functions are there`() {
-        val all = HydraWords.SPECIAL.flatMap { it.second }; assertEquals(Hydra.Special.entries.toSet(), all.toSet()); assertEquals(all.size, all.toSet().size)
+        val all = HydraWords.SPECIAL.flatMap { it.third }; assertEquals(Hydra.Special.entries.toSet(), all.toSet()); assertEquals(all.size, all.toSet().size)
         assertEquals(all.size, all.map { HydraWords.say(it).title }.toSet().size); assertEquals(Hydra.Place.entries.size, Hydra.Place.entries.map { HydraWords.place(it).title }.toSet().size)
+    }
+
+    // ------------------------------------------------------------------ 3.0.64: its page
+
+    /** What its tools are set to is there the next time the app is opened, and what was put into a line is put into the next with one touch. */
+    @Test fun `its settings are kept, and what was done last is done again`() {
+        lay("\\blur3\\c&H1020FF&\\frz-7.5"); desk.way = HydraWay.CHANGE
+        desk.ask = Hydra.Ask(tags = Hydra.Tags(flags = setOf('b', 's'), align = 8, fade = 150.0 to 250.0, fadeAll = true, oneRow = true, more = "\\org(640,360)"), place = Hydra.Place.POSITION, at = "3+2", add = 1.5, t1 = 200.0, t2 = 900.0, fromEnd = true, accel = 0.6,
+            mode = Hydra.Mode.ALL, shift = 40.0, relative = true, gradient = Hydra.Gradient.HORIZONTAL, stripe = 3.5, centred = true, hue = true, shorter = true, last = true, letters = 3, fromRight = false)
+        desk.turn = 320.0; desk.first = 210.0; desk.last = 130.0; now()
+        val kept = desk.kept(); val other = HydraDesk(LineHands(ed)); other.restores(kept); now()
+        assertEquals(desk.ask, other.ask); assertEquals(desk.way, other.way); assertEquals(hands.laid.joinToString(""), other.hands.laid.joinToString("")); assertEquals(listOf(320.0, 210.0, 130.0), listOf(other.turn, other.first, other.last)); assertEquals(kept, other.kept())
+        desk.fresh(); now(); assertTrue(desk.isFresh); other.restores("{broken"); other.restores(""); assertEquals(kept, other.kept())
+        // done again, in another line, whatever the tools were set to meanwhile
+        assertFalse(desk.repeats); desk.way = HydraWay.TAGS; lay("\\blur3"); make(); desk.grant(); now(); assertTrue(desk.repeats)
+        desk.fresh(); ed.selected = 1; now()
+        assertNotNull(kotlinx.coroutines.runBlocking { desk.repeat(null) }); now()
+        assertEquals("{\\blur3}", text(1).substringBefore('}') + "}"); ed.undo(); now(); assertEquals("نعم", text(1).substringAfter('}'))
+    }
+
+    /** An example is in no file: its steps are its own, what is set on it is there for the file's lines, and it goes into the file as a line of its own. */
+    @Test fun `an example is tried on apart from the file`() {
+        val s = Settings(ctx); s.hydraLast = ""; s.hydraWords = ""; val panel = TagPanel(hands); val work = HydraWork(ctx, CoroutineScope(Dispatchers.Unconfined), s, panel)
+        val before = ed.cues.map { it.e }
+        work.opens(1_500); assertFalse(work.tries); assertEquals(hands, work.hands)
+        work.desk.way = HydraWay.GRADIENT; work.hands.laid = AssTag.list("\\bord7"); work.tries(true, 1_500); now()
+        assertTrue(work.tries); assertTrue(work.hands !== hands); assertEquals(HydraWay.GRADIENT, work.desk.way); assertEquals("\\bord7", work.hands.laid.joinToString(""))
+        val own = work.ed; val e = own.cues.single().e
+        assertEquals("هل رأيت إلى أين ذهب؟", com.abdulrahman.hardsubocr.core.TagLine.plain(e.text)); assertEquals(1_500L, e.startMs); assertEquals(ed.styles, own.styles); assertEquals(ed.playRes, own.playRes); assertEquals(listOf(0), work.hands.lines)
+        own.setText(0, "{\\fs90}أهلًا بكم"); now(); work.desk.way = HydraWay.TAGS; work.desk.makeForTest(null); now(); assertNotNull(own.trial); assertNull(ed.trial)
+        work.desk.grant(); now(); assertEquals("{\\fs90\\bord7}أهلًا بكم", own.cues[0].e.text); assertEquals(before, ed.cues.map { it.e }); assertFalse(ed.canUndo); assertTrue(own.canUndo)
+        // the film has gone elsewhere: the example comes with it; a style that is no more is another
+        work.tries(false, 1_500); now(); assertEquals(HydraWay.TAGS, work.desk.way); work.tries(true, 60_000); now(); assertEquals(60_000L, own.cues[0].e.startMs); assertEquals("{\\fs90\\bord7}أهلًا بكم", own.cues[0].e.text)
+        work.leaves(); assertEquals("أهلًا بكم", s.hydraWords)
+        ed.takeIn(own.cues.map { it.e }); now(); assertEquals(4, ed.cues.size); assertEquals(3, ed.selected); assertEquals("{\\fs90\\bord7}أهلًا بكم", text(3)); ed.undo(); now(); assertEquals(before, ed.cues.map { it.e })
+    }
+
+    @Test fun `with no line open it takes the one the film is at`() {
+        val work = HydraWork(ctx, CoroutineScope(Dispatchers.Unconfined), Settings(ctx).also { it.hydraLast = "" }, TagPanel(hands))
+        ed.selected = null; now(); work.opens(4_600); now(); assertEquals(1, ed.selected); ed.selected = null; now(); work.opens(99_000); now(); assertEquals(2, ed.selected)
+    }
+
+    /** The marks HYDRA's shifters take along a line go to where the line is touched, and the tags come in their place in each. */
+    @Test fun `a mark is put before a letter, after the tags there`() {
+        assertEquals("{\\b1}{•}هل رأيت", Hydra.marked("{\\b1}هل رأيت", Hydra.BELL, 0)); assertEquals("{\\b1}هل {\\i1}{•}رأيت", Hydra.marked("{\\b1}هل {\\i1}رأيت", Hydra.BELL, 3))
+        assertEquals("هل رأيت{~}", Hydra.marked("هل{~} رأيت", Hydra.WAVE, 99)); assertEquals(3, Hydra.markAt("{\\b1}هل {•}رأيت", Hydra.BELL)); assertNull(Hydra.markAt("هل رأيت", Hydra.BELL))
+        ed.setText(0, Hydra.marked(text(0), Hydra.BELL, 3)); ed.setText(2, Hydra.marked(text(2), Hydra.BELL, 2)); ed.markOnly(listOf(0, 2)); lay("\\c&H0000FF&"); desk.way = HydraWay.TAGS; desk.ask = desk.ask.copy(place = Hydra.Place.BELL); make(); desk.grant(); now()
+        assertEquals("هل {\\c&H0000FF&}رأيت إلى أين ذهب؟", text(0).replace("{\\fe-1}", "")); assertTrue(text(2), "لا{\\c&H0000FF&} أعرف" in text(2))
     }
 }

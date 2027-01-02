@@ -19,11 +19,15 @@ class FramesShown {
     private var gapNs = 0.0
     private var more = 0
     private var fewer = 0
+    /** When a picture came that no word was there for; 0: none. */
+    private var alone = 0L
+    /** The last picture had its word before it. */
+    private var met = false
     /** No picture comes: there is no view, or it is not seen. The places are gone by alone then. */
     private var blind = true
 
     /** The film stands, or goes on from another place. */
-    fun breaks() { places.clear(); at.clear(); last = Double.NaN; gapNs = 0.0; more = 0; fewer = 0 }
+    fun breaks() { places.clear(); at.clear(); last = Double.NaN; gapNs = 0.0; more = 0; fewer = 0; alone = 0L; met = false }
     /** The view has gone. */
     fun gone() { breaks(); blind = true }
 
@@ -33,6 +37,9 @@ class FramesShown {
         last = place
         if (gap > 0 && gap < 600e6) gapNs = gap
         if (blind) return place
+        // (its picture was sooner than the word of it)
+        if (alone != 0L && now - alone < gapNs * 0.6) { alone = 0L; return place }
+        alone = 0L
         places.addLast(place); at.addLast(now)
         if (places.size <= MOST) return Double.NaN
         breaks(); blind = true
@@ -42,16 +49,18 @@ class FramesShown {
     /** A new picture is there, at [now]: the place of its frame. */
     fun came(now: Long): Double {
         blind = false
-        if (places.isEmpty()) return Double.NaN
-        // (the next one was taken up longer ago than it can be before this one is shown: this one was left out)
-        while (places.size > 1 && gapNs > 0 && now - at[1] > AHEAD - gapNs + LATE) leave()
+        if (places.isEmpty()) { alone = if (met) now else 0L; met = false; return Double.NaN }
+        // the next one was taken up so long ago that it is its turn: this one was left out. (A frame is taken up at most 50 ms before it is to be
+        // shown, and not before the last but one has been: between the two cases, half-way)
+        val fast = 2 * gapNs < AHEAD
+        while (places.size > 1 && gapNs > 0 && now - at[1] > if (fast) gapNs * 1.6 + 2e6 else maxOf(AHEAD / 2, AHEAD - gapNs + 12e6)) leave()
         // of a fast film the next one is always taken up as this one is being drawn, and no other: two more or none for a while, and the count is out
-        if (gapNs > 0 && 2 * gapNs < AHEAD) {
+        if (gapNs > 0 && fast) {
             val left = places.size - 1
             more = if (left > 1) more + 1 else 0; fewer = if (left < 1) fewer + 1 else 0
             if (more >= FOR) { more = 0; leave() } else if (fewer >= FOR) { fewer = 0; return Double.NaN }
         }
-        at.removeFirst()
+        met = true; at.removeFirst()
         return places.removeFirst()
     }
     private fun leave() { places.removeFirst(); at.removeFirst() }
@@ -62,7 +71,6 @@ class FramesShown {
     companion object {
         /** mpv's «video-timing-offset»: a frame is taken up no sooner than this before it is to be shown. */
         private const val AHEAD = 50e6
-        private const val LATE = 4e6
         private const val FOR = 4
         private const val MOST = 6
     }

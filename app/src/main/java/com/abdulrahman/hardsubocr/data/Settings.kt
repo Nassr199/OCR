@@ -289,6 +289,16 @@ class Settings(context: Context) {
     var stylePreviewText: String
         get() = sp.getString("style_preview_text", null) ?: ""
         set(v) = sp.edit().putString("style_preview_text", v).apply()
+    /** 3.0.64: HYDRA's page: what its tools were set to last; the words of the example (empty: those of a line of the file); a line is played over and over. */
+    var hydraLast: String
+        get() = sp.getString("hydra_last", null) ?: ""
+        set(v) = sp.edit().putString("hydra_last", v).apply()
+    var hydraWords: String
+        get() = sp.getString("hydra_words", null) ?: ""
+        set(v) = sp.edit().putString("hydra_words", v).apply()
+    var hydraAgain: Boolean
+        get() = sp.getBoolean("hydra_again", false)
+        set(v) = putBool("hydra_again", v)
     var stylePreviewFilm: Boolean
         get() = sp.getBoolean("style_preview_film", true)
         set(v) = putBool("style_preview_film", v)

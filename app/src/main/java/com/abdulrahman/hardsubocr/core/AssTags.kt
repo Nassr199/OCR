@@ -226,7 +226,14 @@ class Look(private val own: AssStyle, private val styles: (String) -> AssStyle? 
  * A line's text and its tags apart: [plain], the words with nothing in braces among them, and what is in braces, by the place in
  * the words it stands before. As a text it is what it was made of, but for what has been changed.
  */
-class TagLine private constructor(val plain: String, private val at: TreeMap<Int, List<Group>>) {
+class TagLine private constructor(
+    val plain: String, private val at: TreeMap<Int, List<Group>>,
+    /**
+     * 3.0.64: its syllables fill from their right, as an Arabic line is read. What players have to be told for it ([FillFromRight]) is in the text it is
+     * written as, and nowhere else: whoever asks after its tags and its angles has them as they are seen.
+     */
+    val fillsFromRight: Boolean = false
+) {
     /** What is between two braces: tags, or a comment ([tags] null) as it is. */
     class Group(val tags: List<AssTag>?, val note: String = "") {
         override fun toString(): String = if (tags == null) "{$note}" else tags.joinToString("", "{", "}")
@@ -237,7 +244,13 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
     val places: List<Int> get() = at.keys.toList()
     val hasTags: Boolean get() = at.values.any { g -> g.any { !it.tags.isNullOrEmpty() } }
 
-    override fun toString(): String {
+    /** Syllables that fill, among its tags. */
+    val fills: Boolean get() = count("kf", "K") > 0
+    /** The same line, its syllables filled from the right, or from the left as players do. */
+    fun filled(fromRight: Boolean): TagLine = if (fromRight == fillsFromRight) this else TagLine(plain, at, fromRight)
+
+    override fun toString(): String = if (fillsFromRight && fills) written(FillFromRight.told(at)) else written(at)
+    private fun written(at: Map<Int, List<Group>>): String {
         if (at.isEmpty()) return plain
         val sb = StringBuilder(plain.length + 64)
         var from = 0
@@ -296,7 +309,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         t.change()
         // a group left with nothing in it goes; a comment stays
         for (k in t.keys.toList()) t[k]!!.filter { it.tags == null || it.tags.isNotEmpty() }.let { if (it.isEmpty()) t.remove(k) else t[k] = it }
-        return TagLine(plain, t)
+        return TagLine(plain, t, fillsFromRight)
     }
 
     private fun TreeMap<Int, List<Group>>.map(range: IntRange, f: (AssTag) -> List<AssTag>) {
@@ -357,7 +370,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
     fun part(from: Int, to: Int): TagLine {
         val t = TreeMap<Int, List<Group>>()
         for ((k, g) in at) if (k in from until to || k == to && to == plain.length) t[k - from] = g
-        return TagLine(plain.substring(from, to), t)
+        return TagLine(plain.substring(from, to), t, fillsFromRight)
     }
     /** [tags] before everything else of it. */
     fun begun(tags: List<AssTag>): TagLine = if (tags.isEmpty()) this else with { prepend(0, tags) }
@@ -366,7 +379,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         val t = TreeMap(at)
         val n = plain.length + between.length
         for ((k, g) in next.at) t[k + n] = t[k + n].orEmpty() + g
-        return TagLine(plain + between + next.plain, t)
+        return TagLine(plain + between + next.plain, t, fillsFromRight || next.fillsFromRight)
     }
     /** The same words, spaced and broken into lines as [now] has them. */
     fun spaced(now: String): TagLine {
@@ -382,7 +395,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
             val to = if (k > 0 && !blank(plain[k - 1]) && (k == plain.length || blank(plain[k]))) letters[n - 1] + 1 else letters.getOrElse(n) { now.length }
             t[to] = t[to].orEmpty() + g
         }
-        return TagLine(now, t)
+        return TagLine(now, t, fillsFromRight)
     }
     /**
      * The words made [now], by whatever knows nothing of tags: a letter that is still there keeps what stands before it; what stood
@@ -390,7 +403,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
      */
     fun reworded(now: String): TagLine {
         if (now == plain) return this
-        if (at.isEmpty()) return TagLine(now, at)
+        if (at.isEmpty()) return TagLine(now, at, fillsFromRight)
         // the letters that stayed, by the longest run of them common to both
         var a = 0; while (a < plain.length && a < now.length && plain[a] == now[a]) a++
         var z = 0; while (z < plain.length - a && z < now.length - a && plain[plain.length - 1 - z] == now[now.length - 1 - z]) z++
@@ -411,7 +424,7 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
         }
         val t = TreeMap<Int, List<Group>>()
         for ((k, g) in at) { val p = place(k); t[p] = t[p].orEmpty() + g }
-        return TagLine(now, t)
+        return TagLine(now, t, fillsFromRight)
     }
     /** What the tags before the letter [place], but for its own, have made of the letters that follow, and what they are on their way to: as few tags as say it. */
     fun said(place: Int, style: AssStyle, styles: (String) -> AssStyle? = { null }): List<AssTag> {
@@ -564,7 +577,10 @@ class TagLine private constructor(val plain: String, private val at: TreeMap<Int
                 }
                 sb.append(raw[i]); i++
             }
-            return TagLine(sb.toString(), at)
+            val l = TagLine(sb.toString(), at)
+            // (only what says the very same again is taken for it)
+            if (FillFromRight.HALF in raw && l.fills) FillFromRight.seen(at)?.let { q -> val n = TagLine(l.plain, q, true); if (n.toString() == raw) return n }
+            return l
         }
 
         /** How many letters of the words are before the place [at] of the text as it is written. */
@@ -624,6 +640,9 @@ object AssLine {
         now.inner -> if (now.count("fe") == 0) now.whole(AssTag("fe", "${AssStyle.AUTO_DIRECTION}")) else now
         else -> if (now.first("fe")?.num(0) == AssStyle.AUTO_DIRECTION.toDouble()) now.without("fe") else now
     }
+    /** 3.0.64: with its syllables filled from the right, or from the left. (A line turned by its style is turned by itself then: players are told the two together.) */
+    fun filled(l: TagLine, fromRight: Boolean, style: AssStyle): TagLine =
+        (if (fromRight && style.angle != 0.0 && l.count("frz", "fr") == 0) l.whole(AssTag("frz", AssStyle.short(style.angle, 3))) else l).filled(fromRight)
     /** Read by its own letters, whatever way its style has it. */
     fun auto(l: TagLine, style: AssStyle): Boolean = (l.last("fe")?.let { it.num(0)?.toInt() ?: style.encoding } ?: style.encoding) == AssStyle.AUTO_DIRECTION
 
@@ -723,4 +742,59 @@ object AssLine {
     }
     /** Where it is held: where it was told to be, or where it lies by itself. */
     fun anchor(l: TagLine, style: AssStyle, info: CueInfo?, res: Pair<Int, Int>): AssPoint = pos(l) ?: move(l)?.from ?: usual(l, style, info, res)
+}
+
+// ---------------------------------------------------------------------------- filled from the right
+
+/**
+ * 3.0.64: a syllable that fills ({\\kf}) does so from its left side to its right one, whichever way its words are read; but of a line turned by more
+ * than a quarter round ({\\frz} between 90 and 270) from its right to its left, so that one written upwards fills from its beginning
+ * (libass, ass_parse.c, ass_process_karaoke_effects, «Fill from right to left»; VSFilter has it so, and libass from there). Half a turn about each
+ * of the three axes together leaves every letter as it was: {\\frx180\\fry180\\frz180}, and an Arabic line fills as it is sung. With a turn of the
+ * line's own, [a], [b] and [c] about them, it is 180 - a, 180 + b and 180 + c.
+ */
+internal object FillFromRight {
+    const val HALF = "\\frx180\\fry180\\frz180"
+    private val half = AssTag.list(HALF)
+
+    /** The tags as players are told them. */
+    fun told(at: Map<Int, List<TagLine.Group>>): Map<Int, List<TagLine.Group>> {
+        val t = TreeMap<Int, List<TagLine.Group>>()
+        for ((k, g) in at) t[k] = g.map { x -> if (x.tags == null) x else TagLine.Group(x.tags.flatMap { turned(it, true) }) }
+        val g = t[0].orEmpty(); val k = g.indexOfFirst { it.tags != null }
+        t[0] = if (k < 0) listOf(TagLine.Group(half)) + g else g.toMutableList().also { it[k] = TagLine.Group(half + it[k].tags!!) }
+        return t
+    }
+
+    /** Those of a line that was told so, as they are seen; null: it was not. */
+    fun seen(at: Map<Int, List<TagLine.Group>>): TreeMap<Int, List<TagLine.Group>>? {
+        val g = at[0].orEmpty(); val k = g.indexOfFirst { it.tags != null }
+        if (k < 0 || g[k].tags!!.take(3) != half) return null
+        val t = TreeMap<Int, List<TagLine.Group>>()
+        for ((n, l) in at) {
+            val now = l.mapIndexedNotNull { i, x ->
+                if (x.tags == null) return@mapIndexedNotNull x
+                val own = if (n == 0 && i == k) x.tags.drop(3) else x.tags; val out = ArrayList<AssTag>(); var j = 0
+                while (j < own.size) { out += turned(own[j], false); j += if (own[j].name == "r" && own.subList(j + 1, own.size).take(3) == half) 4 else 1 }
+                if (own.isEmpty()) null else TagLine.Group(out)
+            }
+            if (now.isNotEmpty()) t[n] = now
+        }
+        return t
+    }
+
+    private fun turned(t: AssTag, to: Boolean): List<AssTag> = when (t.name) {
+        "frz", "fr", "fry" -> listOf(AssTag(t.name, by(t.body) { if (to) it + H else it - H }))
+        "frx" -> listOf(AssTag(t.name, by(t.body) { H - it }))
+        // (its own look anew: turned anew as well)
+        "r" -> if (to) listOf(t) + half else listOf(t)
+        "t" -> t.body.indexOf('\\').let { i -> if (i < 0) listOf(t) else {
+            val end = if (t.body.endsWith(')')) t.body.length - 1 else t.body.length
+            listOf(AssTag("t", t.body.substring(0, i) + AssTag.list(t.body.substring(i, end)).flatMap { turned(it, to) }.joinToString("") + t.body.substring(end)))
+        } }
+        else -> listOf(t)
+    }
+    private val H = java.math.BigDecimal(180)
+    private fun by(body: String, f: (java.math.BigDecimal) -> java.math.BigDecimal): String =
+        f(body.trim().toBigDecimalOrNull() ?: java.math.BigDecimal(AssTag.number(body) ?: 0.0)).let { if (it.signum() == 0) "0" else it.stripTrailingZeros().toPlainString() }
 }

@@ -60,6 +60,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -93,14 +95,17 @@ import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 // stays as it is beside it, seen and touched: a tool that works on the place of the letters is used on the picture itself, and its
 // numbers here say what the finger has made of them.
 
+/** Its name, as its author and all who use it write it. */
+internal const val HYDRA = "HYDRA"
+
 /** The tools of the tags, each a small page of one panel. */
 internal enum class TagPage(val title: String) {
     ALL("الوسوم"), FONT("الخط"), FONTS("اختيار الخط"), COLORS("الألوان"), EDGES("الحد والظل"), PLACE("الموضع"), TURN("الدوران"), FADE("التلاشي"), CLIP("الاقتصاص"),
     CHANGE("التحوّل"), KARAOKE("كاريوكي"), LINE("خصائص السطر"), RAW("نص الوسوم"),
-    HYDRA("HYDRA"), HYDRA_PLACE("موضع الوسوم"), HYDRA_LINE("السطر"), HYDRA_ONLY("الأسطر المقصودة");
+    HYDRA_PLACE("موضع الوسوم"), HYDRA_LINE("السطر"), HYDRA_ONLY("الأسطر المقصودة");
 
-    /** One of HYDRA's own (3.0.63). */
-    val hydra: Boolean get() = this >= HYDRA
+    /** One of HYDRA's own (3.0.63): out of its page ([HydraSection]). */
+    val hydra: Boolean get() = this >= HYDRA_PLACE
 
     companion object {
         /** The tool a tag is set with. */
@@ -120,7 +125,7 @@ internal enum class TagPage(val title: String) {
 }
 
 @Stable
-internal class TagPanel(val hands: LineHands) {
+internal class TagPanel(val hands: LineHands, example: Boolean = false) {
     val anchor = PopupAnchor()
     var open by mutableStateOf(false); private set
     var page by mutableStateOf(TagPage.ALL)
@@ -134,29 +139,33 @@ internal class TagPanel(val hands: LineHands) {
     var ends by mutableStateOf(false)
     /** 3.0.63: the tool sets what HYDRA is to put into the lines. */
     var tray by mutableStateOf(false)
-    val hydra = HydraDesk(hands)
+    val hydra = HydraDesk(hands, example)
+    /** 3.0.64: HYDRA's page is open, and these are its tools: with none of them open a finger on the film moves the line. */
+    var stage by mutableStateOf(false)
     /** The hands it works with. */
     val now: LineHands get() = if (ends) hands.end else hands
 
-    /** Out of what lies at [at] in the window, with what is drawn on it. */
-    fun show(to: TagPage, at: Rect?, face: PopupFace?) {
+    /** Out of what lies at [at] in the window, with what is drawn on it; [row]: a row rather than a round button. [tray]: the tool lays by what it sets, for HYDRA. */
+    fun show(to: TagPage, at: Rect?, face: PopupFace?, row: Boolean = false, tray: Boolean = false) {
         if (at != null) anchor.at = at
-        anchor.face = face
-        root = to; page = to; picking = false; ends = false; tray = false
+        anchor.face = face; anchor.row = if (row) ROW_CORNER else null
+        root = to; page = to; picking = false; ends = false; this.tray = tray
         hands.startsChange(0)
         open = true
     }
     fun shut() { open = false; picking = false }
 
     /** What a finger on the film does now. */
-    val on: OnPicture get() = if (!open) OnPicture.NOTHING else if (tray) (if (page == TagPage.COLORS && picking) OnPicture.PICK else OnPicture.NOTHING) else when (page) {
-        TagPage.HYDRA -> if (hydra.way == HydraWay.SPECIAL && hydra.special?.strokes != null) OnPicture.DRAW else OnPicture.NOTHING
+    val on: OnPicture get() = if (!open || page.hydra) rest else if (tray) (if (page == TagPage.COLORS && picking) OnPicture.PICK else rest) else when (page) {
         TagPage.PLACE -> OnPicture.PLACE
         TagPage.TURN -> OnPicture.TURN
         TagPage.CLIP -> OnPicture.CLIP
         TagPage.COLORS -> if (picking) OnPicture.PICK else OnPicture.NOTHING
         else -> OnPicture.NOTHING
     }
+
+    /** And while no tool has the film to itself. */
+    private val rest: OnPicture get() = if (!stage) OnPicture.NOTHING else if (hydra.way == HydraWay.SPECIAL && hydra.special?.strokes != null) OnPicture.DRAW else OnPicture.PLACE
 
     /** The tools that have set something in the lines meant. */
     val marks: Set<TagPage> by derivedStateOf {
@@ -188,23 +197,23 @@ internal class ToolFilm(val player: MpvPlayer, val hand: TimeHand) {
     fun play(ed: SubtitleEditor, i: Int) { val e = ed.cues.getOrNull(i)?.e ?: return; hand.plays(); player.playSpan(e.startMs, e.endMs) }
 }
 
+/** [onHydra]: to HYDRA's page; null: this is open on that page, which shows the line itself. */
 @Composable
-internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, film: ToolFilm?, onAddFont: () -> Unit) {
+internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, film: ToolFilm?, onHydra: (() -> Unit)?, onAddFont: () -> Unit) {
     val hands = panel.hands
-    val ed = vm.editor
+    val ed = hands.ed
+    val seen = film != null || onHydra == null
     val chrome = LocalChrome.current
     val across = if (chrome.wide && !chrome.short) 372.dp else 348.dp
     val back = {
         if (panel.ends) { panel.ends = false; panel.picking = false; panel.page = TagPage.CHANGE }
-        else if (panel.tray || panel.page.hydra && panel.page != TagPage.HYDRA) { panel.tray = false; panel.picking = false; panel.page = TagPage.HYDRA }
         else if (panel.page == panel.root) panel.shut()
         else { panel.picking = false; panel.page = if (panel.page == TagPage.FONTS && panel.root != TagPage.FONT) TagPage.FONT else panel.root }
     }
     val path = remember(panel.page, panel.root, panel.ends, panel.tray) {
         when {
             panel.ends -> listOf(panel.root, TagPage.CHANGE, AtEnd(panel.page)).distinct()
-            panel.tray -> listOf(panel.root, TagPage.HYDRA, InTray(panel.page)).distinct()
-            panel.page.hydra -> listOf(panel.root, TagPage.HYDRA, panel.page).distinct()
+            panel.tray -> listOf(InTray(panel.root), InTray(panel.page)).distinct()
             panel.page == panel.root -> listOf(panel.root)
             panel.page == TagPage.FONTS && panel.root != TagPage.FONT -> listOf(panel.root, TagPage.FONT, TagPage.FONTS)
             else -> listOf(panel.root, panel.page)
@@ -214,7 +223,6 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
     // nothing of it, and a touch there played the film)
     val on = panel.on
     SideEffect { hands.on = on }
-    HydraWorks(vm, panel.hydra, panel.open && (panel.tray || panel.page.hydra))
     // nothing to set any more: the line is shut, its format is another
     LaunchedEffect(panel) { androidx.compose.runtime.snapshotFlow { hands.lines.isEmpty() || ed.head == null }.collect { if (it) panel.shut() } }
     // what is worked on is there to be seen: the film goes to where the line is
@@ -238,13 +246,13 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
     val trail = remember(panel) { PanelTrail(panel.anchor) }
     GlassPopup(
         visible = panel.open, anchor = panel.anchor, onDismiss = panel::shut,
-        look = remember(film != null, ui, chrome.start, across) { PopupLook(title = "الوسوم", dims = if (film == null) 0.16f else 0f, through = if (film == null) null else { { ui.kept() } }, clear = chrome.start) { room -> across.coerceAtMost(room.width) } }
+        look = remember(seen, ui, chrome.start, across) { PopupLook(title = "الوسوم", dims = if (!seen) 0.16f else 0f, through = if (!seen) null else { { ui.kept() } }, clear = chrome.start) { room -> across.coerceAtMost(room.width) } }
     ) {
-        BackHandler(enabled = panel.open && (panel.page != panel.root || panel.ends || panel.tray)) { back() }
+        BackHandler(enabled = panel.open && (panel.page != panel.root || panel.ends)) { back() }
         val scroll = rememberScrollState()
         Column {
         // with no film the line is seen on the panel itself, and the tools work on it there
-        if (film == null) LineStage(vm, panel, panel.open, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp))
+        if (!seen) LineStage(vm, panel, panel.open, Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp))
         PanelPages(trail, path, { across }) { p ->
             val ends = p is AtEnd
             val tray = p is InTray
@@ -253,11 +261,10 @@ internal fun TagsPopup(vm: MainViewModel, panel: TagPanel, ui: EditorPlayerUi, f
             val go: (TagPage) -> Unit = { to -> trail.leave(p, to); panel.page = to }
             val end: @Composable () -> Unit = { ToolEnds(ed, film, i, plays = page == TagPage.PLACE || page == TagPage.FADE || page == TagPage.CHANGE || page == TagPage.KARAOKE) }
             when (page) {
-                TagPage.ALL -> AllTags(panel, scroll, film, i, go)
+                TagPage.ALL -> AllTags(panel, scroll, film, i, onHydra?.let { h -> { panel.shut(); h() } }, go)
                 TagPage.FONTS -> ToolPage(page.title, back, scrolls = false) { FontList(vm.fonts, with.font, ed.styles.map { it.font }, shown = panel.open && panel.page == TagPage.FONTS, seen = { trail.sees(p) }, onAddFont) { with.font(it) } }
-                else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else if (tray || page.hydra && page != TagPage.HYDRA) TagPage.HYDRA.title else null, foot = if (tray || page.hydra) { { HydraFoot(vm, panel.hydra) } } else null) {
+                else -> ToolPage(page.title, back, end = end, of = if (ends) "في نهاية التحوّل" else if (tray || page.hydra) HYDRA else null, foot = if (tray || page.hydra) { { HydraFoot(vm, panel.hydra) } } else null) {
                     when (page) {
-                        TagPage.HYDRA -> HydraPage(panel.hydra, film) { to -> trail.leave(p, to); if (to is InTray) { panel.page = to.page; panel.tray = true } else panel.page = to as TagPage }
                         TagPage.HYDRA_PLACE -> HydraPlacePage(panel.hydra)
                         TagPage.HYDRA_LINE -> HydraLinePage(panel.hydra)
                         TagPage.HYDRA_ONLY -> HydraOnlyPage(panel.hydra)
@@ -330,8 +337,8 @@ private fun LineStage(vm: MainViewModel, panel: TagPanel, shown: Boolean, modifi
 
 /** The film with its controls: seen whole while a panel is open, and its controls too where there is room for both. */
 internal fun EditorPlayerUi.kept(): Kept? {
-    val film = spot ?: return null
-    val deck = place.deck?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) }
+    val film = lies ?: return null
+    val deck = (if (onStage) stageDeck else place.deck)?.takeIf { it.isAttached }?.let { Rect(it.localToRoot(Offset.Zero), Size(it.size.width.toFloat(), it.size.height.toFloat())) }
     val all = if (deck == null) film else Rect(minOf(film.left, deck.left), minOf(film.top, deck.top), maxOf(film.right, deck.right), maxOf(film.bottom, deck.bottom))
     return Kept(film, all)
 }
@@ -348,7 +355,7 @@ private fun ToolEnds(ed: SubtitleEditor, film: ToolFilm?, i: Int?, plays: Boolea
 // ---------------------------------------------------------------------------- all of them
 
 @Composable
-private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: Int?, onGo: (TagPage) -> Unit) {
+private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: Int?, onHydra: (() -> Unit)?, onGo: (TagPage) -> Unit) {
     val hands = panel.hands
     val ed = hands.ed
     val scheme = MaterialTheme.colorScheme
@@ -380,8 +387,7 @@ private fun AllTags(panel: TagPanel, scroll: ScrollState, film: ToolFilm?, i: In
                 }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        PanelRow(EditorTool(AppIcons.Hydra, TagPage.HYDRA.title, value = "تدرّج وتحوّل ووظائف للوحات", opens = ToolOpens.PANEL, panel = TagPage.HYDRA)) { onGo(TagPage.HYDRA) }
+        if (onHydra != null) { Spacer(Modifier.height(4.dp)); PanelRow(EditorTool(AppIcons.Hydra, HYDRA, value = "تدرّج وتحوّل ووظائف للوحات", opens = ToolOpens.PAGE)) { onHydra() } }
     }
     }
 }
@@ -396,7 +402,10 @@ private val TOOLS: List<List<Triple<ImageVector, String, Any?>>> = listOf(
 
 /** A tool of the tags: its icon over its name; [on]: what is set at a touch is set; [marked]: something of it is in the line. */
 @Composable
-internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, on: Boolean?, marked: Boolean = false, enabled: Boolean = true, to: Any? = null, high: Dp = TOOL_HIGH, onClick: () -> Unit) {
+internal fun RowScope.TagTool(
+    icon: ImageVector, name: String, names: LabelSet, on: Boolean?, marked: Boolean = false, enabled: Boolean = true, to: Any? = null, high: Dp = TOOL_HIGH,
+    /** Where it is in the window, for what opens out of it. */ onPlace: ((Rect) -> Unit)? = null, onClick: () -> Unit
+) {
     val scheme = MaterialTheme.colorScheme
     val src = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
@@ -408,6 +417,7 @@ internal fun RowScope.TagTool(icon: ImageVector, name: String, names: LabelSet, 
     Column(
         Modifier
             .weight(1f)
+            .then(if (onPlace == null) Modifier else Modifier.onGloballyPositioned { if (it.isAttached) onPlace(it.boundsInRoot()) })
             .pressScale(src)
             .drawBehind { if (lit > 0f) drawRoundRect(scheme.primary.copy(alpha = 0.17f * lit), cornerRadius = CornerRadius(17.dp.toPx())) }
             .panelPress(src, 17.dp, rest = 0.055f)

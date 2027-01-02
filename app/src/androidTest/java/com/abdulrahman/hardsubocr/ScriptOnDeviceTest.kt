@@ -43,6 +43,7 @@ import com.abdulrahman.hardsubocr.ui.MainViewModel
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
@@ -381,9 +382,13 @@ class ScriptOnDeviceTest {
         }
     }
 
+    /** The views a film is shown in, in [v]. */
+    private fun films(v: View): List<android.view.TextureView> = if (v is android.view.TextureView) listOf(v) else (v as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { films(g.getChildAt(it)) } } ?: emptyList()
+
     /**
-     * 3.0.63: HYDRA's page over a film that stands: what is chosen is seen on it while no line has it yet, a touch puts it into the line
-     * as it was shown, and one step back takes it out. How long each kind takes to be seen is written down. (By itself: «[ass] [hydra]».)
+     * 3.0.63, and its own page 3.0.64: the film goes to it as it is, one view and one player's surface; what is chosen is seen on it while no line has
+     * it yet, a touch puts it into the line as it was shown, and one step back takes it out. The line is played from its beginning to its end and over
+     * and over; an example is tried on apart from the file, and put into it. How long each kind takes to be seen is written down. (By itself: «[ass] [hydra]».)
      */
     @Test fun hydra() {
         asked()
@@ -394,48 +399,80 @@ class ScriptOnDeviceTest {
             val a = act
             main {
                 vm = ViewModelProvider(a)[MainViewModel::class.java]
-                vm.closeSetup(); vm.setBackgroundCardForTest(true)
+                vm.closeSetup(); vm.setBackgroundCardForTest(true); vm.s.hydraLast = ""; vm.s.hydraWords = ""; vm.s.hydraAgain = false
                 Appearance.mode = ThemeMode.DARK
                 vm.editor.previewForTest("الحلقة 12", talk, emptyList(), null); vm.editor.convertTo(SubFormat.ASSA)
                 vm.editor.linkVideo(Uri.fromFile(film), "الحلقة 12.mp4")
             }
             wait(60_000) { (place("الأدوات") != null).also { if (!it) { press("التحرير"); Thread.sleep(3_000) } } }
             assertTrue("the film opened", wait(60_000) { vm.editor.playheadMs != null })
-            val ed = vm.editor; val desk = vm.tags.hydra
+            val ed = vm.editor
             main { ed.selected = 3 }; still("الوسوم"); Thread.sleep(4_000); main { vm.editorHandForTest?.goTo(9_300_000) }; Thread.sleep(5_000)
-            /** [ask], tried from the line's own card to the step back; [then]: what a finger does on the film first. */
+            fun view(): android.view.TextureView { var v: android.view.TextureView? = null; main { v = films(a.window.decorView).single() }; return v!! }
+            val one = view(); val texture = one.surfaceTexture; val opened = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened; val stood = EditorPlayerUi.placeForTest!!
+            tap("الأدوات"); still("HYDRA"); rests()
+            strip("hydra_way", 24, 0.3f, 12) { tap("HYDRA") }
+            still("التشغيل من بداية السطر"); val there = EditorPlayerUi.placeForTest!!
+            say("HYDRA's page: the film ${stood.top.toInt()}–${stood.bottom.toInt()} → ${there.top.toInt()}–${there.bottom.toInt()}, ${there.width.toInt()} by ${there.height.toInt()}; the same view ${one === view()}, its texture ${texture === view().surfaceTexture}, films opened ${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - opened}")
+            assertTrue("one view for both pages", one === view() && texture === view().surfaceTexture); assertEquals(opened, com.abdulrahman.hardsubocr.ui.MpvPlayer.opened)
+            rests(); shot("hydra_page")
+            val work = vm.hydra; val desk = work.desk
+            /** [ask], tried until the step back; [then]: what a finger does on the film first. */
             fun tried(name: String, text: String, tags: String, then: () -> Unit = {}, ask: () -> Unit) {
                 inst.sendStatus(0, android.os.Bundle().apply { putString("stream", "\n$name") })
-                line(3, text); val was = ed.cues[3].e.text; val lines = ed.cues.size
-                main { ed.selected = 3 }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); still("HYDRA"); tap("HYDRA"); still("تدرّج")
+                main { desk.fresh() }; line(3, text); val was = ed.cues[3].e.text; val lines = ed.cues.size; Thread.sleep(2_500)
                 val before = rested(); val t0 = SystemClock.uptimeMillis()
                 main { desk.hands.laid = AssTag.list(tags); ask() }; then()
                 var n = 0; val came = wait(40_000) { n = apart(before, shown()); n > 60 }; val took = SystemClock.uptimeMillis() - t0
-                val trial = rested(); rests(); shot("hydra_$name"); val m = desk.made
+                Thread.sleep(2_500); val trial = rested(); rests(); shot("hydra_$name"); val m = desk.made
                 say("HYDRA, $name: ${if (came) "seen after $took ms" else "NOT SEEN"}, $n pixels others; ${m?.changed} line, ${m?.count} in its place; ${m?.why ?: ""}")
                 assertTrue(name, came); assertEquals(name, was, ed.cues[3].e.text); assertEquals(name, lines, ed.cues.size)
                 still("تطبيق"); tap("تطبيق"); assertTrue("$name is done", wait(20_000) { desk.isDone })
-                val done = rested(); val off = apart(trial, done); val now = ed.cues.size - lines + 1
+                Thread.sleep(1_500); val done = rested(); val off = apart(trial, done); val now = ed.cues.size - lines + 1
                 say("  in the file: $now lines, «${ed.cues[3].e.text.take(150)}»; $off pixels of the film from what was shown"); assertEquals(name, m?.count, now)
-                main { ed.undo() }; assertEquals("$name undone", was, ed.cues[3].e.text); assertEquals(lines, ed.cues.size)
-                main { vm.tags.shut() }; Thread.sleep(3_500); main { ed.endMarking(); ed.selected = null }; Thread.sleep(1_500)
+                main { ed.undo(); ed.endMarking(); ed.selected = 3 }; assertEquals("$name undone", was, ed.cues[3].e.text); assertEquals(lines, ed.cues.size); Thread.sleep(1_500)
                 assertTrue("$name: $off pixels from what was shown", off < 900)
             }
             val plain = "{\\fs96}هل رأيت إلى أين ذهب؟"
             tried("tags", plain, "\\c&H4DC9FF&\\bord7\\blur5") { desk.way = HydraWay.TAGS }
-            tried("change", plain, "\\fscx150\\fscy150\\c&H4DC9FF&") { desk.way = HydraWay.CHANGE }
+            tried("change", plain, "\\fscx150\\fscy150\\c&H4DC9FF&") { desk.way = HydraWay.CHANGE; desk.ask = desk.ask.copy(t1 = 0.0, t2 = 1.0) }
             tried("letters", plain, "\\c&H3C3CFF&") { desk.way = HydraWay.GRADIENT; desk.ask = desk.ask.copy(gradient = Hydra.Gradient.LETTERS) }
-            tried("stripes", plain, "\\c&H3C3CFF&") { desk.ask = desk.ask.copy(gradient = Hydra.Gradient.VERTICAL) }
+            tried("stripes", plain, "\\c&H3C3CFF&") { desk.way = HydraWay.GRADIENT; desk.ask = desk.ask.copy(gradient = Hydra.Gradient.VERTICAL) }
             tried("depth", "{\\fs96\\shad14}هل رأيت إلى أين ذهب؟", "") { desk.way = HydraWay.SPECIAL; desk.special = Hydra.Special.DEPTH }
             tried("shadow", "{\\fs96\\shad14}هل رأيت إلى أين ذهب؟", "", then = {
                 // drawn on the film by a finger
                 Thread.sleep(3_000); val r = EditorPlayerUi.placeForTest!!; val at = SystemClock.uptimeMillis(); val x = r.center.x; val y = r.center.y; val d = r.height * 0.02f
                 send(MotionEvent.ACTION_DOWN, at, x, y); for (k in 1..16) { Thread.sleep(30); send(MotionEvent.ACTION_MOVE, at, x - k * d, y - k * d) }; Thread.sleep(200); send(MotionEvent.ACTION_UP, at, x - 16 * d, y - 16 * d)
-            }) { desk.special = Hydra.Special.SHADOW_FROM_CLIP }
-            // its pages, light and dark
-            main { ed.selected = 3 }; still("الوسوم"); tap("الوسوم"); still("إزالة الوسوم"); rests(); tap("HYDRA"); still("تدرّج"); rests()
-            main { desk.way = HydraWay.TAGS; desk.hands.laid = AssTag.list("\\c&H4DC9FF&\\blur5") }; still("موضع الوسوم"); rests(); tap("موضع الوسوم"); still("بداية السطر"); rests(); shot("hydra_place")
-            main { Appearance.mode = ThemeMode.LIGHT }; rests(); shot("hydra_place_light"); main { vm.tags.shut(); Appearance.mode = ThemeMode.SYSTEM }
+            }) { desk.way = HydraWay.SPECIAL; desk.special = Hydra.Special.SHADOW_FROM_CLIP }
+
+            // played: from its beginning to its end, and the film comes back to where it stood; over and over, until it is stopped
+            main { desk.fresh(); desk.way = HydraWay.CHANGE; desk.hands.laid = AssTag.list("\\fscx150\\fscy150\\c&H4DC9FF&") }; rests()
+            val e = ed.cues[3].e
+            fun watched(ms: Long): List<Long> { val out = ArrayList<Long>(); val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { main { ed.playheadMs?.let { p -> if (out.lastOrNull() != p) out += p } }; Thread.sleep(25) }; return out }
+            val at = ed.playheadMs!!; tap("التشغيل من بداية السطر"); val once = watched(e.endMs - e.startMs + 9_000)
+            say("played once: ${once.size} places, from ${once.minOrNull()} to ${once.maxOrNull()} (the line ${e.startMs}–${e.endMs}); it stood at $at and is at ${ed.playheadMs}")
+            assertTrue("from its beginning", once.any { it in e.startMs - 60 until e.startMs + 400 }); assertTrue("to its end", once.max() in e.endMs - 300..e.endMs + 500); assertTrue("and back", kotlin.math.abs(ed.playheadMs!! - at) < 60)
+            tap("تكرار السطر"); still("إيقاف التكرار"); tap("التشغيل من بداية السطر"); val over = watched((e.endMs - e.startMs) * 3 + 12_000); val times = over.zipWithNext().count { (x, y) -> y < x - 500 }
+            say("over and over: $times times from its end to its beginning, within ${over.minOrNull()}–${over.maxOrNull()}"); assertTrue("$times", times >= 2); assertTrue(over.max() <= e.endMs + 500)
+            tap("إيقاف مؤقت"); assertTrue("stopped", still("تشغيل السطر")); tap("إيقاف التكرار"); still("تكرار السطر")
+            shot("hydra_played")
+
+            // an example: in no file until it is put there
+            val before = ed.cues.map { it.e }; val film0 = rested()
+            tap("مثال"); still("إدراج المثال في الملف"); main { work.desk.fresh(); work.ed.setText(0, "{\\fs130\\an5}أهلًا وسهلًا"); work.desk.way = HydraWay.GRADIENT; work.desk.hands.laid = AssTag.list("\\c&H2FD5FF&\\bord7"); work.desk.ask = work.desk.ask.copy(gradient = Hydra.Gradient.HORIZONTAL, stripe = 6.0) }
+            assertTrue("the example is on the film", wait(40_000) { apart(film0, shown()) > 200 }); Thread.sleep(3_000); rests(); shot("hydra_example"); assertEquals(before, ed.cues.map { it.e })
+            // moved by a finger
+            val r = EditorPlayerUi.placeForTest!!; val t0 = SystemClock.uptimeMillis(); val text = work.ed.cues[0].e.text
+            send(MotionEvent.ACTION_DOWN, t0, r.center.x, r.center.y); for (k in 1..14) { Thread.sleep(40); send(MotionEvent.ACTION_MOVE, t0, r.center.x + k * r.width * 0.012f, r.center.y - k * r.height * 0.015f) }; Thread.sleep(300); shot("hydra_example_moved"); send(MotionEvent.ACTION_UP, t0, r.center.x + 14 * r.width * 0.012f, r.center.y - 14 * r.height * 0.015f); Thread.sleep(1_500)
+            say("the example moved: «${work.ed.cues[0].e.text.take(90)}», the page ${if (place("تكرار السطر") != null) "where it was" else "GONE"}"); assertTrue("\\pos" in work.ed.cues[0].e.text && work.ed.cues[0].e.text != text); assertNotNull(place("تكرار السطر"))
+            still("تطبيق"); tap("تطبيق"); assertTrue(wait(20_000) { work.desk.isDone }); val made = work.ed.cues.size; tap("إدراج المثال في الملف"); assertTrue("put into the file", wait(20_000) { ed.cues.size == before.size + made }); say("the example, $made lines, is in the file"); main { ed.undo(); ed.endMarking(); ed.selected = 3 }; assertEquals(before, ed.cues.map { it.e })
+
+            // its tools, light and dark; and back, the film with it
+            rests(); main { desk.fresh(); desk.way = HydraWay.TAGS; desk.hands.laid = AssTag.list("\\c&H4DC9FF&\\blur5") }; rests(); tap("الألوان"); still("من الفيديو"); rests(); shot("hydra_colors"); main { Appearance.mode = ThemeMode.LIGHT }; rests(); shot("hydra_colors_light"); main { work.panel.shut() }; Thread.sleep(3_000); shot("hydra_light")
+            strip("hydra_back", 24, 0.3f, 12) { inst.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK) }
+            still("الوسوم"); val back = EditorPlayerUi.placeForTest!!
+            say("back: the film at ${back.top.toInt()}–${back.bottom.toInt()}; the same view ${one === view()}, its texture ${texture === view().surfaceTexture}"); assertTrue(one === view() && texture === view().surfaceTexture); shot("hydra_left")
+            main { Appearance.mode = ThemeMode.SYSTEM }
             say("✓ HYDRA")
         }
     }

@@ -338,6 +338,9 @@ object AppIcons {
     val LineNext: ImageVector = icon("lineNext", "M6,18l8.5,-6L6,6v12zM16,6v12h2V6h-2z")
     val FrameBack: ImageVector = icon("frameBack", "M15.41,16.59L10.83,12l4.58,-4.59L14,6l-6,6 6,6 1.41,-1.41z")
     val FrameNext: ImageVector = icon("frameNext", "M8.59,16.59L13.17,12 8.59,7.41 10,6l6,6 -6,6 -1.41,-1.41z")
+    /** 3.0.64: a line played from its beginning; over and over. */
+    val Replay: ImageVector = icon("replay", "M12,5V1L7,6l5,5V7c3.31,0 6,2.69 6,6s-2.69,6 -6,6 -6,-2.69 -6,-6H4c0,4.42 3.58,8 8,8s8,-3.58 8,-8 -3.58,-8 -8,-8z")
+    val Repeat: ImageVector = icon("repeat", "M7,7h10v3l4,-4 -4,-4v3H5v6h2V7zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2v4z")
     val Fullscreen: ImageVector = icon("fullscreen", "M7,14H5v5h5v-2H7v-3zM5,10h2V7h3V5H5v5zM17,17h-3v2h5v-5h-2v3zM14,5v2h3v3h2V5h-5z")
     val FullscreenExit: ImageVector = icon("fullscreenExit", "M5,16h3v3h2v-5H5v2zM8,8H5v2h5V5H8v3zM14,19h2v-3h3v-2h-5v5zM16,5v3h3v2h-5V5h2z")
     /** A line's start and end set at the video's place: an edge with an arrow into it. */

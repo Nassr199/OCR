@@ -117,6 +117,27 @@ class AssDrawTest {
         }
     }
 
+    /** 3.0.64: what [FillFromRight] tells players: the letters are where they were and as they were, and the colour comes over them from the right. */
+    @Test fun `an Arabic line fills from the right, and nothing else of it changes`() = drawn {
+        val look = AssStyle(size = 120.0, outlineWidth = 3.0, shadowDepth = 2.0, primary = 0xFFFFFF, secondary = 0x0000FF)
+        class Seen(val box: List<Int>, val px: ByteArray)
+        fun seen(text: String, at: Long): Seen { script(of(text, style = look)); frame(500); frame(at); val b = ByteBuffer.allocateDirect(room); take(b); return Seen(listOf(left, top, width, height), ByteArray(room) { b.get(it) }) }
+        // of the letters alone: white (they are filled) or red, left and right of the middle of the picture
+        fun sides(x: Seen): IntArray { val n = IntArray(4); val w = x.box[2]; for (i in 0 until x.px.size step 4) { val r = x.px[i].toInt() and 255; val g = x.px[i + 1].toInt() and 255; if (r < 250) continue; val right = i / 4 % w * 2 > w; if (g > 250) n[if (right) 1 else 0]++ else if (g < 5) n[if (right) 3 else 2]++ }; return n }
+        for (line in listOf("{\\kf200}ساسكي", "{\\fe-1\\pos(640,300)\\kf200\\blur1}يا ساسكي", "{\\kf200\\frz12\\frx20\\fry-15}ساسكي", "{\\fe-1\\fad(0,0)\\kf100}يا {\\kf100\\t(0,1000,\\frz8)}ساسكي")) {
+            val l = TagLine.parse(line); assertTrue(l.fromRight); val left = l.filled(false); val right = l.filled(true)
+            assertEquals(line, left.toString()); assertNotEquals(line, right.toString())
+            // (with syllables that turn to their colour at once in place of those that fill:) the two are one picture
+            fun still(t: String) = t.replace("\\kf", "\\k")
+            for (at in listOf(1_000L, 1_990L, 2_999L)) {
+                val a = seen(still(left.toString()), at); val b = seen(still(right.toString()), at); assertEquals(line, a.box, b.box)
+                var far = 0; var many = 0; for (i in a.px.indices) { val d = kotlin.math.abs((a.px[i].toInt() and 255) - (b.px[i].toInt() and 255)); far = maxOf(far, d); if (d > 2) many++ }
+                assertTrue("$line at $at: $far, $many of ${a.px.size}", far <= 8 && many * 1000 < a.px.size)
+            }
+            if (l.count("kf") == 1) { val a = sides(seen(left.toString(), 2_000)); val b = sides(seen(right.toString(), 2_000)); assertTrue("$line: ${a.toList()} ${b.toList()}", a[0] > 8 * a[1] && a[3] > 8 * a[2] && b[1] > 8 * b[0] && b[2] > 8 * b[3]) }
+        }
+    }
+
     @Test fun `an Arabic word cut into syllables keeps its letters joined, in a line read by its own letters`() = drawn {
         fun picture(line: String): Pair<List<Int>, Long> { script(of(line)); frame(500); frame(2900); val b = ByteBuffer.allocateDirect(room); take(b); return listOf(left, top, width, height) to (0 until room).sumOf { (b.get(it).toInt() and 0xFF).toLong() } }
         val whole = picture("{\\fe-1}يا ساسكي"); val cut = picture("{\\fe-1\\k10}يا {\\k10}سا{\\k10}سكي")

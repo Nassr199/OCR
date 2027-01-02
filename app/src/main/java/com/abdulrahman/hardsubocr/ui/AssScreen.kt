@@ -234,7 +234,7 @@ internal fun rememberAssScreen(fonts: FontShelf): AssScreen? {
 /** All of the open script on [screen], as it is written now. */
 @Composable
 internal fun WholeScript(ed: SubtitleEditor, screen: AssScreen) {
-    LaunchedEffect(screen) {
+    LaunchedEffect(screen, ed) {
         snapshotFlow { Triple(ed.trial.let { t -> if (t == null) ed.cues.map { it.e } else ed.cues.flatMap { t[it.id] ?: listOf(it.e) } }, ed.head, ed.after) }.collect { (cues, head, after) ->
             val styles = head?.styles.orEmpty().associateBy { it.name }
             val high = head?.playRes?.second ?: 288

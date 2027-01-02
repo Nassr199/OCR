@@ -83,6 +83,11 @@ class LetterTrack(
     /** 3.0.51: whether lines come with their frames laid over one another ([Line.blend]). */
     var blendOn = false
 
+    /** 3.0.64: it follows one colour's lines, in the film as that colour shows it ([ColourView.picture]): their letters are of this light, all of them; -1: no such thing is known. */
+    var light = -1
+    /** How much of the ink of letters of [traits] is of that light and even, in tenths. */
+    private fun ofLight(traits: List<IntArray>): Int { var all = 0; var of = 0; for (x in traits) { all += x[T_INK]; if (Math.abs(x[0] - light) <= LOOK_NEAR && x[T_STD] <= TEXT_FLAT) of += x[T_INK] }; return of * 10 / maxOf(1, all) }
+
     /**
      * 3.0.51: a further region of the video: a second character's few lines, and the scene behind them all the time. Until
      * the look of its lines is known, only what is text by itself ([textItself]) is a line there.
@@ -534,23 +539,29 @@ class LetterTrack(
     /** The look most of a line's ink is drawn in, and that comes as it came, or null. */
     private fun ownLook(t: Track): Look? {
         if (t.lookAt == looksAt) return t.look
-        t.lookAt = looksAt; t.look = null
+        t.lookAt = looksAt; t.look = lookOf(t.traits, t.tall, t.faded)
+        return t.look
+    }
+
+    /** The look most of the ink of letters of [traits] is drawn in, the tallest of them [tall], or null. */
+    private fun lookOf(traits: List<IntArray>, tall: Int, faded: Boolean): Look? {
         if (!anyLook) return null
         // its letters decide, not its dots: a dot is too small to tell one white from another, and a line that is mostly dots
         // is of smaller letters than the look's (a cast's names above a song, in the dialogue's white)
         var whole = 0; var all = 0
         val ink = HashMap<Look, Int>()
-        for (x in t.traits) {
+        for (x in traits) {
             all += x[T_INK]
             // a line that came at once may be of a look whose lines fade in (it came with a cut); one that faded in is never of
             // a look whose lines come at once: it is a credit
-            val l = looks.filter { it.known && (it.fades || !t.faded) && it.drew(x) }.minWithOrNull(compareBy({ it.fades != fading }, { it.away(x) }))
+            val l = looks.filter { it.known && (it.fades || !faded) && it.drew(x) }.minWithOrNull(compareBy({ it.fades != fading }, { it.away(x) }))
             if (l != null && x[T_INK] * 20 >= l.tall * l.tall) ink[l] = (ink[l] ?: 0) + x[T_INK]
         }
         val smallest = looks.filter { it.known }.minOf { it.tall }
-        for (x in t.traits) if (x[T_INK] * 20 >= smallest * smallest) whole += x[T_INK]
-        for ((l, n) in ink) if (n > (ink[t.look] ?: 0) && n * 10 >= whole * 6 && n * 2 >= all && t.tall * 2 >= l.high) t.look = l
-        return t.look
+        for (x in traits) if (x[T_INK] * 20 >= smallest * smallest) whole += x[T_INK]
+        var look: Look? = null
+        for ((l, n) in ink) if (n > (ink[look] ?: 0) && n * 10 >= whole * 6 && n * 2 >= all && tall * 2 >= l.high) look = l
+        return look
     }
 
     /**
@@ -1353,7 +1364,11 @@ class LetterTrack(
         // blurred): one line, all of it
         if (looksOn) {
             val mate = tracks.firstOrNull { o -> o.born != 0L && start - o.startUs in 0..JOIN_US && o.kind != 1 && oneLine(o, anchor, now) }
-            if (mate != null) {
+            // (3.0.64: a line in the subtitles' look, or in the one colour followed here, stays what it is: shapes of a scene that changed just as it came
+            // are not its letters)
+            val more = if (mate == null) emptyList() else anchor.patches.map { traitsOf(it, now.argb, w) }
+            if (mate != null && (ownLook(mate) != null && lookOf(mate.traits + more, maxOf(mate.tall, tallOf(anchor)), mate.faded) == null || light >= 0 && ofLight(mate.traits) >= 9 && ofLight(more) < 7)) debug?.invoke("${now.us} kept apart ${mate.startUs} from $start box ${bx(anchor.box)}")
+            else if (mate != null) {
                 mate.anchor = Group(now, mate.anchor.kept(now, mate.last) + anchor.patches).keepLetters(); mate.last = now; mate.endUs = now.us; mate.lost = 0
                 mate.box = mate.anchor.box; mate.ink = mate.anchor.ink; mate.tall = tallOf(mate.anchor); mate.rowBox = rowOf(mate.anchor)
                 mate.traits = mate.anchor.patches.map { traitsOf(it, now.argb, w) }; mate.lookAt = -1; ownLook(mate)

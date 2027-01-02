@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import androidx.compose.runtime.DisposableEffect
 import com.abdulrahman.hardsubocr.ui.theme.fieldStyle
 import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -243,6 +244,9 @@ private fun HowLine(n: String, text: String) {
 
 // ============================================================================ a subtitle open
 
+/** HYDRA's place among the editor's pages. */
+private const val PAGE_HYDRA = 7
+
 @Composable
 private fun EditorWorkspace(vm: MainViewModel) {
     val ed = vm.editor
@@ -258,7 +262,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     // opening another subtitle asks about unsaved changes first
     var confirmOther by remember { mutableStateOf(false) }
-    // 1 = Multiple Replace, 2 = Sync, 3 = Encoding, 4 = Point Sync, 5 = Point Sync via Other Subtitle, 6 = Styles (3.0.59)
+    // 1 = Multiple Replace, 2 = Sync, 3 = Encoding, 4 = Point Sync, 5 = Point Sync via Other Subtitle, 6 = Styles (3.0.59), 7 = HYDRA (3.0.64)
     var page by rememberSaveable { mutableStateOf(0) }
     var syncTab by rememberSaveable { mutableStateOf(SyncTab.AUTO) }
     // 3.0.54: opened from the start page to be put in step at once
@@ -308,6 +312,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
     // the film's picture as it is now: the styles are seen on it
     var still by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val goStyles: () -> Unit = { still = ui.still(); page = 6 }
+    val goHydra: () -> Unit = { if (ed.head != null) { vm.hydra.opens(ed.playheadMs ?: 0L); page = PAGE_HYDRA } }
     val goSync: (Int, Int) -> Unit = { to, tab -> pointSyncFromSync = false; syncTab = tab; page = to }
     val menu: () -> EditorMenu = {
         val hasLines = ed.cues.isNotEmpty()
@@ -340,7 +345,8 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 // 3.0.59: a script's: the other formats have none, and nothing is said of it there
                 if (ed.head == null) null else EditorToolGroup("التنسيق", listOf(
                     EditorTool(AppIcons.Styles, "الأنماط", value = Words.num(ed.styles.size), opens = ToolOpens.PAGE) { goStyles() },
-                    EditorTool(AppIcons.Tags, "الوسوم", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.TAGS)
+                    EditorTool(AppIcons.Tags, "الوسوم", enabled = hasLines, opens = ToolOpens.PANEL, panel = PanelTool.TAGS),
+                    EditorTool(AppIcons.Hydra, HYDRA, opens = ToolOpens.PAGE) { goHydra() }
                 )),
                 EditorToolGroup("الفيديو والصور", listOfNotNull(
                     if (hasVideo) EditorTool(AppIcons.Movie, "الفيديو", value = ed.videoName?.let { Words.file(it) }, named = true, undoName = "إغلاق الفيديو", undo = { ed.unlinkVideo() }) { pickVideo.launch(VIDEO_TYPES) }
@@ -384,7 +390,13 @@ private fun EditorWorkspace(vm: MainViewModel) {
     }
     // 3.0.59: the lines of an ASS script over the film, drawn as players draw them
     val ass = if (slot != null && ed.format == SubFormat.ASSA) rememberAssScreen(vm.fonts) else null
-    if (ass != null) WholeScript(ed, ass)
+    val hydra = vm.hydra
+    if (ass != null) WholeScript(if (page == PAGE_HYDRA) hydra.ed else ed, ass)
+    val film = slot?.player?.let { p -> hand?.let { h -> remember(p, h) { ToolFilm(p, h) } } }
+    val play = remember(hydra, film) { LinePlay(hydra, film) }
+    // (its format is another, or the page was there when the phone took the app away: a line is found for it)
+    LaunchedEffect(page, ed.head == null) { if (page == PAGE_HYDRA) { if (ed.head == null) page = 0 else if (hydra.hands.lines.isEmpty()) hydra.opens(ed.playheadMs ?: 0L) } }
+    DisposableEffect(page) { val it = page; onDispose { if (it == PAGE_HYDRA) hydra.leaves() } }
     // (the fonts inside it, whether there is a film to draw it on or not)
     if (ed.format == SubFormat.ASSA) LaunchedEffect(ed.after) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { vm.fonts.script(ed.after) } }
     val full = page == 0 && slot != null && ed.fullscreen
@@ -428,6 +440,15 @@ private fun EditorWorkspace(vm: MainViewModel) {
     SlideStack(
         page = page.takeIf { it != 0 },
         onBack = { closeSubpage() },
+        // 3.0.64: the film is over the lines, and over HYDRA's page, which it goes to with it: one view, one player's surface for both
+        over = if (slot == null || hand == null) null else { way ->
+            Box(Modifier.fillMaxSize().onGloballyPositioned { if (it.isAttached) ui.above = it.positionInRoot() }) {
+                val on = page == PAGE_HYDRA
+                VideoLayer(vm, slot, hand, look, ui, full, parked = page != 0 && !on, ass = ass, hands = if (on) hydra.panel.now else vm.tags.now, way = way, onTap = if (on) ({ play.toggle() }) else null)
+                if (full) FullscreenControls(vm, slot, hand, ui)
+            }
+        },
+        taken = { it == PAGE_HYDRA },
         base = {
             // back: marks -> find -> open cue -> close file (automatically paused by SlideStack's Covered when a tool is open)
             TabBackHandler {
@@ -593,14 +614,10 @@ private fun EditorWorkspace(vm: MainViewModel) {
                     }
                 }
                 // 3.0.59: the tools of the tags and the file's styles, out of the open line; the film beside them stays in use
-                if (ed.head != null) {
-                    val film = slot?.player?.let { p -> hand?.let { h -> remember(p, h) { ToolFilm(p, h) } } }
-                    TagsPopup(vm, vm.tags, ui, film) { openFont.launch(FONT_TYPES) }
-                    StylesPopup(vm, ui, film != null) { goStyles() }
-                }
-                if (slot != null && hand != null) {
-                    VideoLayer(vm, slot, hand, look, ui, full, parked = page != 0, ass = ass, hands = vm.tags.now)
-                    if (full) FullscreenControls(vm, slot, hand, ui)
+                // (on HYDRA's page they are out of what is there)
+                if (ed.head != null && page != PAGE_HYDRA) {
+                    TagsPopup(vm, vm.tags, ui, film, onHydra = goHydra) { openFont.launch(FONT_TYPES) }
+                    StylesPopup(vm, ui, film != null, onManage = goStyles)
                 }
             }
         }
@@ -615,6 +632,7 @@ private fun EditorWorkspace(vm: MainViewModel) {
                 onClose = { closeSubpage() }
             )
             3 -> EncodingPage(vm, handleBack = false, onClose = { closeSubpage() })
+            PAGE_HYDRA -> HydraSection(vm, hydra, slot, film, play, ui, onAddFont = { openFont.launch(FONT_TYPES) }) { closeSubpage() }
             6 -> StylesPage(vm, still, onLines = { toolsMenu = false; closeSubpage() }, onAddFont = { openFont.launch(FONT_TYPES) }, onClose = { closeSubpage() })
             // (its times applied, the lines are to be seen: the tools it was opened from are shut under it)
             4, 5 -> PointSyncPage(vm, slot, initialViaOther = p == 5, handleBack = false, onDone = { toolsMenu = false; closeSubpage() }, onClose = { closeSubpage() })

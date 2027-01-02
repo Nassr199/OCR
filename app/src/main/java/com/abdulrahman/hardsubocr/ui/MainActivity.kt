@@ -707,6 +707,19 @@ internal class HiddenNode(var hidden: Boolean) : Modifier.Node(),
     override fun onCancelPointerInput() {}
 }
 
+/** 3.0.64: and what lies over a whole page with most of it empty: hidden it says nothing either; a touch beside what is on it is not its own, hidden or not. */
+internal class UnsaidElement(val hidden: Boolean) : androidx.compose.ui.node.ModifierNodeElement<UnsaidNode>() {
+    override fun create() = UnsaidNode(hidden)
+    override fun update(node: UnsaidNode) { if (node.hidden != hidden) { node.hidden = hidden; node.invalidateSemantics() } }
+    override fun equals(other: Any?) = other is UnsaidElement && other.hidden == hidden
+    override fun hashCode() = hidden.hashCode()
+}
+
+internal class UnsaidNode(var hidden: Boolean) : Modifier.Node(), androidx.compose.ui.node.SemanticsModifierNode {
+    override val shouldClearDescendantSemantics: Boolean get() = hidden
+    override fun androidx.compose.ui.semantics.SemanticsPropertyReceiver.applySemantics() {}
+}
+
 /**
  * 3.0.33: back for this tab, only while it is the tab shown. It reads which tab is shown by itself, so
  * that a change of tab recomposes this alone and not the screen around it (the editor, say).

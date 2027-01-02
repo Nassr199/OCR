@@ -82,20 +82,28 @@ internal fun KaraokeTags(hands: LineHands, film: ToolFilm?, i: Int?) {
     val whole = long(e.startMs, e.endMs)
     Segmented(KINDS, if (KINDS.any { it.first == kind }) kind else "k", small = true) { to ->
         hands.holds()
-        hands.whole { x, y -> AssLine.inOrder(x, AssKaraoke.written(x, to, AssKaraoke.parts(x).ifEmpty { AssKaraoke.even(x.plain, AssKaraoke.words(x.plain), long(y.startMs, y.endMs)) }), ed.styleOf(y)) }
+        hands.whole { x, y ->
+            val s = ed.styleOf(y)
+            val n = AssLine.inOrder(x, AssKaraoke.written(x, to, AssKaraoke.parts(x).ifEmpty { AssKaraoke.even(x.plain, AssKaraoke.words(x.plain), long(y.startMs, y.endMs)) }), s)
+            // (3.0.64: as the line is read: an Arabic one from the right)
+            if (to == "kf" && !x.fills) AssLine.filled(n, n.fromRight, s) else n
+        }
     }
     if (kind == null) { ToolNote("يُقسم السطر إلى مقاطع تتلوّن واحدًا بعد آخر مع الغناء، من اللون الثانوي إلى الأساسي."); return }
+    // the way the syllables fill: from where the line begins, or the other
+    if (kind == "kf") Segmented(listOf(true to "من اليمين", false to "من اليسار"), l.fillsFromRight, small = true) { right -> hands.holds(); hands.whole { x, y -> AssLine.filled(x, right, ed.styleOf(y)) } }
     if (hands.lines.size == 1 && i != null) {
+        val rtl = l.fromRight
         fun put(p: List<AssKaraoke.Part>, held: Boolean) = ed.retag(listOf(i), if (held) hands.key else null) { _, x, y -> AssLine.inOrder(x, AssKaraoke.written(x, kind, p), ed.styleOf(y)) }
         var picked by remember { mutableIntStateOf(-1) }
         val said: (Int) -> String = { k -> parts.getOrNull(k)?.let { l.plain.substring(it.at.coerceAtMost(l.plain.length), (parts.getOrNull(k + 1)?.at ?: l.plain.length).coerceIn(it.at, l.plain.length)) }?.trim() ?: "" }
-        SyllableStrip(parts, whole, said, picked, { picked = if (it == picked) -1 else it }, { hands.holds() }, { put(it, true) }) { film?.let { ((ed.playheadMs ?: 0L) - e.startMs).toInt() } }
+        SyllableStrip(rtl, parts, whole, said, picked, { picked = if (it == picked) -1 else it }, { hands.holds() }, { put(it, true) }) { film?.let { ((ed.playheadMs ?: 0L) - e.startMs).toInt() } }
         val k = picked.takeIf { it in parts.indices && said(it).isNotEmpty() }
         if (k != null) {
             val t = AssKaraoke.times(parts)
             val range = 0.0..(whole * 10.0)
-            // (as the strip above them has them: the beginning at the left)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            // (as the strip above them has them: the beginning where the line begins)
+            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth().height(36.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Named("البداية", t[k] * 10, range) { ms -> hands.holds(); put(border(parts, k, (ms / 10.0).roundToInt(), whole), true) }
                     Spacer(Modifier.weight(1f))
@@ -109,7 +117,7 @@ internal fun KaraokeTags(hands: LineHands, film: ToolFilm?, i: Int?) {
             if (film != null) TapToTime(hands, film, i, whole, parts, said) { put(it, true) }
             ToolNote(
                 when (kind) {
-                    "kf" -> "يمتلئ المقطع باللون الأساسي تدريجيًا خلال مدته" + if (l.fromRight) "، ويجري ذلك في المشغلات من اليسار إلى اليمين." else "."
+                    "kf" -> "يمتلئ المقطع باللون الأساسي تدريجيًا خلال مدته."
                     "ko" -> "يتحوّل المقطع إلى اللون الأساسي عند بدايته، ولا يظهر حدّه قبلها."
                     else -> "يتحوّل المقطع إلى اللون الأساسي دفعة واحدة عند بدايته."
                 }
@@ -132,10 +140,10 @@ private fun border(parts: List<AssKaraoke.Part>, k: Int, at: Int, whole: Int): L
     return AssKaraoke.timed(p, t).let { if (it[0].cs == 0) it.drop(1) else it }
 }
 
-/** The syllables on the line's time, from its beginning at the left as the film's own strips have it; a border under a finger goes with it. */
+/** The syllables on the line's time, which goes the way the line is read (3.0.64: that of an Arabic one from the right); a border under a finger goes with it. */
 @Composable
 private fun SyllableStrip(
-    parts: List<AssKaraoke.Part>, whole: Int, said: (Int) -> String, picked: Int, onPick: (Int) -> Unit, onHold: () -> Unit, onParts: (List<AssKaraoke.Part>) -> Unit, film: () -> Int?
+    rtl: Boolean, parts: List<AssKaraoke.Part>, whole: Int, said: (Int) -> String, picked: Int, onPick: (Int) -> Unit, onHold: () -> Unit, onParts: (List<AssKaraoke.Part>) -> Unit, film: () -> Int?
 ) {
     val scheme = MaterialTheme.colorScheme
     val ink = LocalContentColor.current
@@ -147,6 +155,7 @@ private fun SyllableStrip(
     val holds by rememberUpdatedState(onHold)
     val act by rememberUpdatedState(onParts)
     val words by rememberUpdatedState(said)
+    val back by rememberUpdatedState(rtl)
     var held by remember { mutableIntStateOf(-1) }
     val lit by animateFloatAsState(if (held >= 0) 1f else 0f, Motion.quick(), label = "syllable")
     val text = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
@@ -163,7 +172,8 @@ private fun SyllableStrip(
                         val t = AssKaraoke.times(was)
                         val room = size.width - 2 * pad
                         val total = all
-                        fun x(cs: Int) = pad + room * cs / total
+                        val rtl = back
+                        fun x(cs: Int) = if (rtl) pad + room - room * cs / total else pad + room * cs / total
                         val near = t.indices.filter { it > 0 || was.size < 2 || was[0].at != was[1].at }.minBy { abs(x(t[it]) - d.position.x) }
                         val takes = abs(x(t[near]) - d.position.x) < 20.dp.toPx()
                         var dx = 0f; var dy = 0f
@@ -175,7 +185,7 @@ private fun SyllableStrip(
                                 if (!c.pressed) {
                                     if (!began && abs(dx) < viewConfiguration.touchSlop && abs(dy) < viewConfiguration.touchSlop) {
                                         c.consume()
-                                        val k = t.indexOfLast { x(it) <= d.position.x }
+                                        val k = t.indexOfLast { if (rtl) x(it) >= d.position.x else x(it) <= d.position.x }
                                         if (k in was.indices && words(k).isNotEmpty()) { view.feel(false); pick(k) }
                                     }
                                     break
@@ -190,7 +200,7 @@ private fun SyllableStrip(
                                     holds(); view.feel(false)
                                 }
                                 c.consume()
-                                val to = (t[near] + dx / room * total).roundToInt()
+                                val to = (t[near] + (if (rtl) -dx else dx) / room * total).roundToInt()
                                 if (to != last) { last = to; act(border(was, near, to, total)) }
                             }
                         } finally { held = -1 }
@@ -200,7 +210,8 @@ private fun SyllableStrip(
                     val pad = SIDE.toPx()
                     val box = Rect(pad, 7.dp.toPx(), size.width - pad, size.height - 15.dp.toPx())
                     val t = AssKaraoke.times(now)
-                    fun x(cs: Int) = box.left + box.width * cs / all
+                    fun x(cs: Float) = if (rtl) box.right - box.width * cs / all else box.left + box.width * cs / all
+                    fun x(cs: Int) = x(cs.toFloat())
                     drawRoundRect(ink.copy(alpha = 0.055f), Offset(pad - 8.dp.toPx(), 0f), Size(size.width - 2 * pad + 16.dp.toPx(), size.height), CornerRadius(13.dp.toPx()))
                     val per = listOf(10, 25, 50, 100, 200, 500, 1000).firstOrNull { box.width * it / all >= 9.dp.toPx() } ?: 3_000
                     var s = per
@@ -208,7 +219,7 @@ private fun SyllableStrip(
                     val gap = 1.dp.toPx()
                     val round = CornerRadius(9.dp.toPx())
                     for (k in now.indices) {
-                        val a = x(t[k]) + gap; val b = x(t[k + 1]) - gap
+                        val a = minOf(x(t[k]), x(t[k + 1])) + gap; val b = maxOf(x(t[k]), x(t[k + 1])) - gap
                         if (b - a < 1f) continue
                         val word = words(k)
                         if (word.isEmpty()) { drawRoundRect(ink.copy(alpha = 0.16f), Offset(a, box.top), Size(b - a, box.height), round, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))); continue }
@@ -226,7 +237,7 @@ private fun SyllableStrip(
                         drawLine(scheme.primary.copy(alpha = if (on) 1f else 0.75f), Offset(x(t[k]), box.top), Offset(x(t[k]), box.bottom + 2.dp.toPx()), w)
                         drawCircle(scheme.primary, (if (on) 4f + 1.6f * lit else 3.4f).dp.toPx(), Offset(x(t[k]), box.bottom + 4.dp.toPx()))
                     }
-                    film()?.let { it / 10f }?.takeIf { it in 0f..all.toFloat() }?.let { f -> val at = box.left + box.width * f / all; drawLine(ink.copy(alpha = 0.6f), Offset(at, 2.dp.toPx()), Offset(at, size.height - 2.dp.toPx()), 1.4.dp.toPx()) }
+                    film()?.let { it / 10f }?.takeIf { it in 0f..all.toFloat() }?.let { f -> val at = x(f); drawLine(ink.copy(alpha = 0.6f), Offset(at, 2.dp.toPx()), Offset(at, size.height - 2.dp.toPx()), 1.4.dp.toPx()) }
                 }
         )
     }

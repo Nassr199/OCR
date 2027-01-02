@@ -183,7 +183,7 @@ internal fun StyleEditor(
     val tabs: @Composable () -> Unit = { Segmented(parts.map { it to it.title }, part, small = true) { p -> asked = p; scope.launch { scroll.animateScrollTo((tops[p.ordinal] - 1).coerceAtLeast(0), Motion.soft()) } } }
     val fields: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (p in parts) PartCard(p, Modifier.onPlaced { tops[p.ordinal] = it.positionInParent().y.roundToInt() }) {
+            for (p in parts) PageCard(p.icon, p.title, Modifier.onPlaced { tops[p.ordinal] = it.positionInParent().y.roundToInt() }) {
                 when (p) {
                     StylePart.FONT -> {
                         val at = remember { arrayOfNulls<Rect>(1) }
@@ -289,14 +289,14 @@ internal fun StyleEditor(
     }
 }
 
-/** A part of the style: what it is, and all that is in it. */
+/** A part of a page of the editor's: what it is, where that needs saying, and all that is in it. */
 @Composable
-private fun PartCard(p: StylePart, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun PageCard(icon: androidx.compose.ui.graphics.vector.ImageVector?, title: String?, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().glassCard(RoundedCornerShape(22.dp), refract = false).padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(p.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        if (icon != null && title != null) Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(8.dp))
-            Label(p.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Label(title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         content()
     }

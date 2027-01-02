@@ -43,7 +43,7 @@ class OtherLines(
     /** The next frame: [seen], what [lane] shows of it and what the engine finds there, or null: it does not look then; [came]: the frame as it came. */
     fun push(lane: Lane, us: Long, seen: IntArray?, mask: IntArray?, prep: LetterTrack.Prep?, came: IntArray?) {
         if (seen == null) { lane.track?.let { t -> lane.track = null; take(lane, t.finish(us)) }; return }
-        take(lane, (lane.track ?: tracker().also { lane.track = it }).push(us, seen, mask, prep, came))
+        take(lane, (lane.track ?: tracker().also { it.light = ColourView.LIGHT.toInt(); lane.track = it }).push(us, seen, mask, prep, came))
     }
     private fun take(lane: Lane, lines: List<LetterTrack.Line>) { for (l in lines) if (l.inks.isNotEmpty()) found.add(Kept(l, ask(l), strange(l, lane))) }
 
@@ -85,11 +85,15 @@ class OtherLines(
     private fun time(k: Kept) = longArrayOf(k.line.startUs, k.line.endUs)
     private fun text(k: Kept) = runCatching { k.said.get() }.getOrNull()?.text ?: ""
 
-    /** [kept] with the parts of one line as one: a line that comes slowly, or that a cut of the scene behind it broke, says the same on. Its picture is the longest part's. */
+    /**
+     * [kept] with the parts of one line as one: a line that comes slowly, or that a cut of the scene behind it broke, says the same on. Its picture
+     * is the longest part's. 3.0.64: or what is seen of one is a part of the other, letters and words, where it was: a line that fades shows fewer of
+     * its letters from frame to frame, and the song of an episode had four of its lines in two and three parts for it.
+     */
     private fun whole(kept: List<Kept>): List<LetterTrack.Line> {
         val out = ArrayList<LetterTrack.Line>(); val l = kept.sortedBy { it.line.startUs }; var i = 0
         while (i < l.size) {
-            var j = i; while (j + 1 < l.size && l[j + 1].line.startUs - l[j].line.endUs in -STEP_US..STEP_US && (i..j).any { alike(text(l[it]), text(l[j + 1])) }) j++
+            var j = i; while (j + 1 < l.size && l[j + 1].line.startUs - l[j].line.endUs in -STEP_US..STEP_US && (i..j).any { alike(text(l[it]), text(l[j + 1])) || partOf(l[it].line, text(l[it]), l[j + 1].line, text(l[j + 1]), w) }) j++
             val best = (i..j).maxByOrNull { l[it].line.endUs - l[it].line.startUs }!!
             out += l[best].whole().let { if (i == j) it else it.lasting(l[i].line, l[j].line) }; i = j + 1
         }
@@ -109,6 +113,36 @@ class OtherLines(
         /** So near one another two pictures of a line are one after the other: a few frames that show it badly lie between them. */
         private const val STEP_US = 160_000L
         private const val LONGER_US = 300_000L
+        /** A line comes, or goes, in no more than this; and a part of it has so much ink at least, pixels. */
+        private const val FADE_US = 500_000L
+        private const val LEAST_INK = 40
+
+        /**
+         * 3.0.64: whether what is seen of one line is a part of the other, or as good as all of it: the letters of the one with fewer of them lie on the
+         * other's (a point more or less, as the film's coding has them), and what was read of it is a stretch of the other's words, or nearly. The
+         * letters alone do not tell: of two short words in thick letters, one after the other in one place, nine tenths of the ink may do so; nor do the
+         * words, of a few pale letters. Of a part that is there for long all of its ink counts: a line that goes on with other words is another line.
+         */
+        internal fun partOf(a: LetterTrack.Line, said: String, b: LetterTrack.Line, heard: String, w: Int): Boolean {
+            fun ink(l: LetterTrack.Line) = l.letters.sumOf { row -> row.sumOf { it.size } }
+            val (few, many) = if (ink(a) <= ink(b)) a to b else b to a
+            val n = ink(few); if (n < LEAST_INK || few.endUs - few.startUs > FADE_US && n * 3 < ink(many) * 2) return false
+            val on = HashSet<Int>(ink(many) * 4)
+            for (row in many.letters) for (p in row) for (i in p) for (d in -1..1) { on.add(i + d); on.add(i + d - w); on.add(i + d + w) }
+            var there = 0; for (row in few.letters) for (p in row) for (i in p) if (i in on) there++
+            val share = there.toDouble() / n; val off = stretch(said, heard)
+            return share >= 0.85 && off <= 0.34 || share >= 0.97 && off <= 0.5
+        }
+
+        /** How far the shorter of two readings is from a stretch of the longer one: edits for each of its letters. */
+        internal fun stretch(a: String, b: String): Double {
+            fun bare(s: String) = s.filter { it.isLetterOrDigit() }
+            val (x, y) = bare(a).let { p -> bare(b).let { q -> if (p.length <= q.length) p to q else q to p } }
+            if (x.length < 3) return if (x.isNotEmpty() && x in y) 0.5 else 1.0
+            var d = IntArray(y.length + 1)
+            for (i in 1..x.length) { val n = IntArray(y.length + 1); n[0] = i; for (j in 1..y.length) n[j] = minOf(d[j] + 1, n[j - 1] + 1, d[j - 1] + if (x[i - 1] == y[j - 1]) 0 else 1); d = n }
+            return d.min().toDouble() / x.length
+        }
 
         /** Whether two readings are of the same words: at least three of four of their letters. */
         internal fun alike(a: String, b: String): Boolean {

@@ -75,6 +75,10 @@ class MpvPlayer private constructor(private val ctx: Context) {
 
     /** Stop at this time (playing one line, Subtitle Edit's «play selected lines»). */
     private var stopAt: Double? = null
+    /** 3.0.64: where that began; asked as it comes to its end: true, and it is played again; told once it has stopped there. */
+    private var spanFrom = 0.0
+    private var again: (() -> Boolean)? = null
+    private var ends: (() -> Unit)? = null
     private var dw = 0L
     private var dh = 0L
     private var rotate = 0L
@@ -134,7 +138,11 @@ class MpvPlayer private constructor(private val ctx: Context) {
                         // on the way to a place asked for, mpv tells of others: the playhead stays where it was put
                         if (sent != null) return@post
                         if (paused) at(value) else plays(value, told)
-                        stopAt?.let { if (value >= it) { stopAt = null; call { m -> m.setPropertyBoolean("pause", true) } } }
+                        stopAt?.let { end ->
+                            if (value < end) return@let
+                            if (again?.invoke() == true) { seek(spanFrom); if (want != null) send() }
+                            else { stopAt = null; call { m -> m.setPropertyBoolean("pause", true) }; ends.also { ends = null }?.invoke() }
+                        }
                     }
                     "duration" -> duration = value
                     "speed" -> { speed = value; frames.breaks() }
@@ -504,13 +512,19 @@ class MpvPlayer private constructor(private val ctx: Context) {
 
     fun changeSpeed(s: Double) = call { it.setPropertyDouble("speed", s) }
 
-    /** From [fromMs] to [toMs], then a pause (Subtitle Edit's «play selected lines»). */
-    fun playSpan(fromMs: Long, toMs: Long) {
+    /** From [fromMs] to [toMs], then a pause (Subtitle Edit's «play selected lines»); [again]: as long as it says so, over and over; [ends]: once it has stopped there by itself. */
+    fun playSpan(fromMs: Long, toMs: Long, again: (() -> Boolean)? = null, ends: (() -> Unit)? = null) {
         if (released) return
         seek(fromMs / 1000.0)
         if (want != null) send()
         hold(false)
-        stopAt = toMs / 1000.0
+        stopAt = toMs / 1000.0; spanFrom = fromMs / 1000.0; this.again = again; this.ends = ends
+    }
+    /** What is left of a span that was stopped within it: from here to its end. */
+    fun goesOnTo(fromMs: Long, toMs: Long, again: (() -> Boolean)? = null, ends: (() -> Unit)? = null) {
+        if (released) return
+        hold(false)
+        stopAt = toMs / 1000.0; spanFrom = fromMs / 1000.0; this.again = again; this.ends = ends
     }
 
     /**

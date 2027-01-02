@@ -50,7 +50,7 @@ internal object HydraCases {
             if (part != null) Hydra.Place.SHARE else PLACES[pres] ?: if (at != null && '*' in at) Hydra.Place.MARK else Hydra.Place.START, at ?: "", part?.let { it.groupValues[1].toDouble() / it.groupValues[2].toDouble() } ?: 0.5,
             r.d("add"), r.d("trin"), r.d("trout"), r.on("tend"), r.d("accel", 1.0), when (r.s("tmode")) { "add2first" -> Hydra.Mode.FIRST; "add2all" -> Hydra.Mode.ALL; "all tag blocks" -> Hydra.Mode.BLOCKS; else -> Hydra.Mode.NORMAL }, r.d("int"), r.on("relative"),
             when (gt) { "vertical" -> Hydra.Gradient.VERTICAL; "horizontal" -> Hydra.Gradient.HORIZONTAL; "by line" -> Hydra.Gradient.LINES; else -> Hydra.Gradient.LETTERS }, r.d("stripe", 2.0), r.on("middle"), r.on("hsl"), r.on("short"), r.on("last"),
-            letters = if (gt == "by character") at?.toIntOrNull() ?: 1 else 1)
+            letters = if (gt == "by character") at?.toIntOrNull() ?: 1 else 1, fromRight = false)
     }
 
     class Case(val n: Int, val button: String, val ask: Hydra.Ask, val lines: List<SubEntry>, val got: List<SubEntry>, val picked: List<Int>, val told: String, val failed: Boolean, val special: String?)

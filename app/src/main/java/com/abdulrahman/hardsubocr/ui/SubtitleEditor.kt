@@ -907,6 +907,31 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
         else selected = open?.let { id -> cues.indexOfFirst { it.id == id } }?.takeIf { it >= 0 }
     }
 
+    // ------------------------------------------------------------------ a line that is in no file (3.0.64)
+
+    /** This one holds [lines] and nothing else, in the styles, the measures and the fonts of [of]: to try something on, apart from its file. */
+    fun exampleOf(of: SubtitleEditor, lines: List<SubEntry>) {
+        reset(lines)
+        name = of.name; format = SubFormat.ASSA
+        dressedAs(of)
+        frames = of.frames; told = of.told
+        for (k in cues.indices) cues[k] = cues[k].fit()
+        if (cues.size == 1) selected = 0 else if (cues.size > 1) { marked.addAll(cues.map { it.id }); marking = true }
+    }
+    /** What its lines look like is as [of] has it by now. */
+    fun dressedAs(of: SubtitleEditor) { if (head !== of.head) head = of.head; if (footer !== of.footer) footer = of.footer; film = of.film }
+
+    /** [lines] put among the others where their times are, as one step: they are the ones worked on then. */
+    fun takeIn(lines: List<SubEntry>) {
+        if (lines.isEmpty()) return
+        push(); typing = null; dirty = true
+        val at = cues.indexOfFirst { it.e.startMs > lines[0].startMs }.let { if (it < 0) cues.size else it }
+        val made = lines.map { Cue(nextId++, it).fit() }
+        cues.addAll(at, made)
+        marked.clear(); marking = made.size > 1
+        if (marking) { marked.addAll(made.map { it.id }); selected = null } else selected = at
+    }
+
     /** 3.0.60: [lines] put at [n] of the number pad (null: where their styles have them), as one step: the tag, and how far from the edge it is ([marginAt]). */
     fun align(lines: List<Int>, n: Int?) {
         val key = Any()

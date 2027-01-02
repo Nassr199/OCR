@@ -1,5 +1,6 @@
 package com.abdulrahman.hardsubocr.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -105,6 +106,13 @@ class EditorPlayerUi {
     /** The editor's box and the picture's place in it, in root coordinates. */
     var origin by mutableStateOf(Offset.Zero)
     var spot by mutableStateOf<Rect?>(null)
+    /** 3.0.64: the picture's place on HYDRA's page, in that page; whether the picture is laid out there; what of that page is the picture's own under it. */
+    internal var stage by mutableStateOf<Rect?>(null)
+    internal var onStage by mutableStateOf(false)
+    internal var stageDeck: androidx.compose.ui.layout.LayoutCoordinates? = null
+    /** Where what lies over both pages begins, in root coordinates; and where the picture is. */
+    internal var above by mutableStateOf(Offset.Zero)
+    internal val lies: Rect? get() = if (onStage) stage?.translate(above) else spot
     /** The time's place in the deck that is shown. */
     internal val place = TimePlace()
     /** What a touch on the picture did. */
@@ -299,14 +307,20 @@ internal fun Modifier.trackGlassPress(touch: GlassTouch, enabled: Boolean, small
  * lagging or overlapping the controls deck.
  */
 @Composable
-internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) {
-    val aspect = (slot.player?.aspect?.takeIf { it > 0f } ?: 16f / 9f).coerceIn(0.3f, 4f)
+internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) =
+    FilmSpot(slot, modifier, null, { ui.spot }) { ui.spot = it; EditorPlayerUi.placeForTest = it }
+
+/** A place for the picture as large as [modifier] has room for, in the film's own shape: [lies] is told where it is, in the window or, of a page that moves, in [page]. */
+@Composable
+internal fun FilmSpot(slot: PlayerSlot?, modifier: Modifier, page: (() -> androidx.compose.ui.layout.LayoutCoordinates?)?, was: () -> Rect?, lies: (Rect) -> Unit) {
+    val aspect = (slot?.player?.aspect?.takeIf { it > 0f } ?: 16f / 9f).coerceIn(0.3f, 4f)
     // 3.0.56: one and the same for both, and it asks for the shape as it is called. References to a function in here are equal to
     // Compose whatever shape they hold: one of the two went on with the shape taken before the film's own was known, each undid
     // what the other had written, and the whole window was laid out and drawn anew, frame after frame, shown or not, for as long
     // as a film of another shape than 16:9 was in the editor.
     val shape = rememberUpdatedState(aspect)
-    val publish: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = remember(ui) { put@{ c ->
+    val last by rememberUpdatedState(was); val tell by rememberUpdatedState(lies); val of by rememberUpdatedState(page)
+    val publish: (androidx.compose.ui.layout.LayoutCoordinates) -> Unit = remember { put@{ c ->
         if (!c.isAttached) return@put
         val mw = c.size.width.toFloat()
         val mh = c.size.height.toFloat()
@@ -320,12 +334,12 @@ internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier)
             w = mw
             h = (mw / shape.value).coerceAtMost(mh)
         }
-        val pos = c.positionInRoot()
+        val pos = of?.let { p -> p()?.takeIf { it.isAttached }?.localPositionOf(c, Offset.Zero) ?: return@put } ?: c.positionInRoot()
         val left = pos.x + (mw - w) / 2f
         val top = pos.y + (mh - h) / 2f
         val next = Rect(left, top, left + w, top + h)
-        val was = ui.spot
-        if (was == null || maxOf(abs(was.left - next.left), abs(was.top - next.top), abs(was.right - next.right), abs(was.bottom - next.bottom)) > 0.25f) { ui.spot = next; EditorPlayerUi.placeForTest = next }
+        val before = last()
+        if (before == null || maxOf(abs(before.left - next.left), abs(before.top - next.top), abs(before.right - next.right), abs(before.bottom - next.bottom)) > 0.25f) tell(next)
     } }
     Layout(
         content = {},
@@ -359,15 +373,20 @@ internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier)
  * 3.0.56: over the player's picture, the frame under the hand out of memory; a finger that stays on the picture goes over the
  * film frame by frame; a tap plays or stops it, and says so. On the whole screen a tap shows the controls or puts them away, two
  * at a side go five seconds back or on, and the subtitle stands above the controls while they are there.
+ *
+ * 3.0.64: it is one for the editor's page and for HYDRA's: on the [way] from the one to the other it glides from its place there to its place here,
+ * drawn as it is, and is laid out anew (the player's surface is as large as it) once it is there.
  */
 @Composable
 internal fun VideoLayer(
     vm: MainViewModel, slot: PlayerSlot, hand: TimeHand, look: SubtitleLook, ui: EditorPlayerUi, full: Boolean, parked: Boolean = false,
     /** 3.0.59: the lines of an ASS script, drawn as players draw them. */
-    ass: AssScreen? = null, /** What is done to the open line on the picture itself. */ hands: LineHands? = null
+    ass: AssScreen? = null, /** What is done to the open line on the picture itself. */ hands: LineHands? = null,
+    way: SlideWay? = null, /** On HYDRA's page: a touch on it plays the line that is worked on. */ onTap: (() -> Unit)? = null
 ) {
     val ed = vm.editor
     val player = slot.player
+    if (way != null) LaunchedEffect(way, ui) { androidx.compose.runtime.snapshotFlow { way.away }.collect { a -> if (a <= 0f) ui.onStage = ui.stage != null else if (a >= 1f) ui.onStage = false } }
     // (open to the few seconds, the strip stands over the deck by that much more)
     val more = with(LocalDensity.current) { 26.dp.toPx() }
     val lifted by animateFloatAsState(if (full && ui.controls) ui.covered + (if (hand.fine) more else 0f) else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "lifted")
@@ -381,7 +400,7 @@ internal fun VideoLayer(
                 val r = when {
                     full -> Rect(0f, 0f, c.maxWidth.toFloat(), c.maxHeight.toFloat())
                     else -> {
-                        val s = ui.spot?.translate(-ui.origin)
+                        val s = (if (ui.onStage) ui.stage else null) ?: ui.spot?.translate(-ui.origin)
                         if (s != null && s.width >= 1f && s.height >= 1f) s
                         else if (parked) Rect(0f, 0f, 16f, 9f)
                         else Rect.Zero
@@ -393,6 +412,22 @@ internal fun VideoLayer(
                 layout(c.maxWidth, c.maxHeight) { p.place(r.left.roundToInt(), r.top.roundToInt()) }
             }
             .onSizeChanged { high = it.height.toFloat() }
+            .then(if (way == null || full) Modifier else Modifier.graphicsLayer {
+                val a = ui.spot?.translate(-ui.origin); val b = ui.stage
+                val from = if (ui.onStage) b else a
+                if (a == null || b == null || from == null || from.width < 1f || from.height < 1f) return@graphicsLayer
+                val t = (1f - way.away).coerceIn(0f, 1f)
+                if (t <= 0f && !ui.onStage || t >= 1f && ui.onStage) return@graphicsLayer
+                val now = androidx.compose.ui.geometry.lerp(a, b, t)
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                scaleX = now.width / from.width; scaleY = now.height / from.height
+                translationX = now.left - from.left; translationY = now.top - from.top
+            }.drawWithContent {
+                drawContent()
+                // (as dark as the page it goes with, while another covers that)
+                val d = way.dims
+                if (d > 0f) drawRoundRect(Color.Black.copy(alpha = d), cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()))
+            })
     ) {
         VideoBox(slot, Modifier.fillMaxSize(), shape = if (full) RectangleShape else RoundedCornerShape(18.dp), onView = { ui.view = it }) {
             HandPicture(hand)
@@ -407,7 +442,8 @@ internal fun VideoLayer(
             }
             val tapped = {
                 if (!parked) {
-                    if (full) ui.controls = !ui.controls
+                    if (onTap != null) { if (player != null && player.loaded) { ui.sign = Sign(if (player.paused) AppIcons.Play else AppIcons.Pause, null, 0); onTap() } }
+                    else if (full) ui.controls = !ui.controls
                     else if (player != null && player.loaded) { ui.sign = Sign(if (player.paused) AppIcons.Play else AppIcons.Pause, null, 0); playOrStop(player, hand) }
                 }
             }
@@ -426,7 +462,7 @@ internal fun VideoLayer(
                 covered = { h -> if (lifted <= 0f) 0f else (lifted - (high - h) / 2f).coerceAtLeast(0f) },
                 own = !script
             )
-            if (script && ass != null && hands != null && !parked) HandsOnPicture(ass, hands, Modifier.matchParentSize(), tapped, { hands.first?.let { e -> ed.playheadMs?.let { (it - e.startMs).toInt() } } }) { ui.still() }
+            if (script && ass != null && hands != null && !parked) HandsOnPicture(ass, hands, Modifier.matchParentSize(), tapped, { hands.first?.let { e -> ed.playheadMs?.let { (it - e.startMs).toInt() } } }, plays = if (onTap == null) null else player?.paused == false) { ui.still() }
             if (player != null && !parked) {
                 OnItsWay(player, hand)
                 SignOnPicture { ui.sign }
@@ -437,7 +473,7 @@ internal fun VideoLayer(
                     // 3.0.57: the whole screen is the picture's own matter, not the time's: its button is at the picture's corner
                     // (where the way back is on the whole screen), and out of the way while a finger goes over the film
                     // (nor while a colour is taken from the picture: all of it is there to take one from)
-                    AnimatedVisibility(player.loaded && !hand.held && !hand.fine && hands?.on != OnPicture.PICK, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(player.loaded && !hand.held && !hand.fine && hands?.on != OnPicture.PICK && onTap == null, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
                         FilmButton(AppIcons.Fullscreen, "ملء الشاشة", Modifier.padding(5.dp), size = 34.dp, glyph = 19.dp) { ui.controls = true; ed.fullscreen = true }
                     }
                 }

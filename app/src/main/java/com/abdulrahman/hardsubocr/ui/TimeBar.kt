@@ -2,6 +2,8 @@ package com.abdulrahman.hardsubocr.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,8 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -46,6 +50,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
@@ -69,6 +74,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abdulrahman.hardsubocr.core.SubEntry
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // ============================================================================ the time in the editor's player
@@ -235,6 +241,62 @@ internal fun WholeBar(hand: TimeHand, entries: List<SubEntry>, playing: () -> In
             }
         })
     }
+}
+
+/**
+ * 3.0.64: the time of one line, [long] ms from its beginning to its end, as the film's whole time is in [WholeBar]. [parts]: what goes on in it, each
+ * from when until when, in the lane under it. A finger takes the film along it ([onPut]); [now]: where that is, read as it is drawn.
+ */
+@Composable
+internal fun LineBar(long: Int, now: () -> Int, parts: List<IntRange>, tight: Boolean, modifier: Modifier = Modifier, high: Dp = if (tight) 22.dp else 28.dp, onPut: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val dark = isDarkScheme()
+    val ink = scheme.onSurface
+    val track = ink.copy(alpha = if (dark) 0.16f else 0.13f)
+    val mark = scheme.tertiary.copy(alpha = 0.56f)
+    val played = scheme.primary
+    var held by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (held) 1f else 0f, Motion.quick(), label = "lineGrow")
+    val put by rememberUpdatedState(onPut); val at by rememberUpdatedState(now); val all by rememberUpdatedState(long.coerceAtLeast(1))
+    Spacer(
+        modifier.fillMaxWidth().height(high).semantics {
+            contentDescription = "وقت السطر"
+            progressBarRangeInfo = ProgressBarRangeInfo((at().toFloat() / all).coerceIn(0f, 1f), 0f..1f)
+            setProgress { v -> put((v.coerceIn(0f, 1f) * (all - 1)).roundToInt()); true }
+        }.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                val pad = EDGE.toPx(); val w = (size.width - 2 * pad).coerceAtLeast(1f)
+                // (on the knob it is taken from where it is; elsewhere it comes to the finger)
+                val knob = pad + (at().toFloat() / all).coerceIn(0f, 1f) * w
+                val off = if (abs(down.position.x - knob) <= 20.dp.toPx()) knob - down.position.x else 0f
+                fun to(x: Float) = put((((x + off - pad) / w).coerceIn(0f, 1f) * (all - 1)).roundToInt())
+                held = true
+                if (off == 0f) to(down.position.x)
+                try {
+                    while (true) {
+                        val e = awaitPointerEvent(); val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!c.pressed) { c.consume(); break }
+                        if (c.positionChanged()) { c.consume(); to(c.position.x) }
+                    }
+                } finally { held = false }
+            }
+        }.graphicsLayer().drawBehind {
+            val pad = EDGE.toPx(); val w = (size.width - 2 * pad).coerceAtLeast(1f)
+            val cy = lineAt(parts.isNotEmpty()); val th = ((if (tight) 3.6.dp else 4.2.dp) + 1.8.dp * grow).toPx()
+            val round = CornerRadius(th / 2f)
+            drawRoundRect(track, Offset(pad, cy - th / 2f), Size(w, th), round)
+            val lane = cy + laneBelow(tight); val h = laneHigh(tight)
+            for (p in parts) {
+                val a = pad + (p.first.toFloat() / all).coerceIn(0f, 1f) * w; val b = pad + (p.last.toFloat() / all).coerceIn(0f, 1f) * w
+                drawRoundRect(mark, Offset(a, lane - h / 2f), Size((b - a).coerceAtLeast(h), h), CornerRadius(h / 2f))
+            }
+            val kx = pad + (at().toFloat() / all).coerceIn(0f, 1f) * w
+            if (kx - pad > 0.5f) drawRoundRect(Brush.horizontalGradient(listOf(played.copy(alpha = 0.84f), played), pad, kx), Offset(pad, cy - th / 2f), Size(kx - pad, th), round)
+            knob(kx, cy, ((if (tight) 6.2.dp else 7.2.dp) + 3.dp * grow).toPx(), grow, played)
+        }
+    )
 }
 
 /** The bar's line: over the lane of the subtitle's lines, or in the middle where there are none. */
@@ -489,7 +551,10 @@ internal val DEPTHS = listOf("إطار", "\u20660.01\u2069 ث", "\u20660.001\u20
  * out its text for every frame was much of what a playing film cost the screen's thread).
  */
 @Composable
-internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier: Modifier = Modifier, fine: Color = color.copy(alpha = 0.6f), hours: Boolean = true) {
+internal fun RunningClock(
+    us: () -> Long, color: Color, size: TextUnit, modifier: Modifier = Modifier, fine: Color = color.copy(alpha = 0.6f), hours: Boolean = true,
+    /** 3.0.64: of a line, which is seconds long: no minutes, and no noughts before them. */ bare: Boolean = false
+) {
     val family = MaterialTheme.typography.labelLarge.fontFamily
     val measurer = rememberTextMeasurer(0)
     val faces = remember(size, family, measurer) {
@@ -500,7 +565,7 @@ internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier
     val time by rememberUpdatedState(us)
     val second by remember { derivedStateOf { time() / 1_000_000 } }
     val density = LocalDensity.current
-    val wide = with(density) { (big.width(if (hours) "00:00:00" else "00:00") + small.width(".000")).toDp() }
+    val wide = with(density) { (big.width(if (bare) "00" else if (hours) "00:00:00" else "00:00") + small.width(".000")).toDp() }
     val high = with(density) { big.high.toDp() }
     Spacer(
         modifier
@@ -513,8 +578,13 @@ internal fun RunningClock(us: () -> Long, color: Color, size: TextUnit, modifier
                 val s = ms / 1000; ms %= 1000
                 var x = 0f
                 fun two(f: ClockFace, v: Long, c: Color) { x = f.draw(this, (v / 10 % 10).toInt(), x, 0f, c); x = f.draw(this, (v % 10).toInt(), x, 0f, c) }
-                if (hours) { two(big, h, color); x = big.draw(this, 10, x, 0f, color) }
-                two(big, m, color); x = big.draw(this, 10, x, 0f, color); two(big, s, color)
+                if (bare) {
+                    val all = h * 3600 + m * 60 + s
+                    if (all >= 10) two(big, all % 100, color) else { x = big.width("0"); x = big.draw(this, all.toInt(), x, 0f, color) }
+                } else {
+                    if (hours) { two(big, h, color); x = big.draw(this, 10, x, 0f, color) }
+                    two(big, m, color); x = big.draw(this, 10, x, 0f, color); two(big, s, color)
+                }
                 val low = big.base - small.base
                 x = small.draw(this, 11, x, low, fine)
                 x = small.draw(this, (ms / 100).toInt(), x, low, fine); x = small.draw(this, (ms / 10 % 10).toInt(), x, low, fine); small.draw(this, (ms % 10).toInt(), x, low, fine)

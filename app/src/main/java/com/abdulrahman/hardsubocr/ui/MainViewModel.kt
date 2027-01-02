@@ -209,6 +209,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var stylePreview by androidx.compose.runtime.mutableIntStateOf(0)
     internal val hands = LineHands(editor)
     internal val tags = TagPanel(hands)
+    /** 3.0.64: HYDRA's page. */
+    internal val hydra = HydraWork(app, viewModelScope, s, tags)
     internal val stylePicker = StylePicker()
     /** What a subtitle is worked on as: with styles and tags, or without. */
     var editorAss by mutableStateOf(s.editorAss)

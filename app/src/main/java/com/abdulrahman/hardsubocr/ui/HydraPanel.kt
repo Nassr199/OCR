@@ -1,5 +1,15 @@
 package com.abdulrahman.hardsubocr.ui
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -73,6 +83,7 @@ import com.abdulrahman.hardsubocr.ui.theme.rememberLabels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 // ============================================================================ HYDRA (3.0.63)
 //
@@ -86,14 +97,69 @@ internal enum class HydraWay(val title: String) { TAGS("وسوم"), CHANGE("تح
 internal data class InTray(val page: TagPage)
 
 @Stable
-internal class HydraDesk(val hands: LineHands) {
+internal class HydraDesk(val hands: LineHands, /** 3.0.64: of a line that is in no file. */ val example: Boolean = false) {
     val ed get() = hands.ed
+    /** 3.0.64: which of the lines meant is on the page's film. */
+    var which by mutableIntStateOf(0)
+    val shown: Int? get() = hands.lines.let { it.getOrNull(which) ?: it.firstOrNull() }
     var way by mutableStateOf(HydraWay.TAGS)
     var special by mutableStateOf<Hydra.Special?>(null)
     /** All that is asked, but for the tags the tools have laid by ([LineHands.laid]). */
     var ask by mutableStateOf(Hydra.Ask())
     /** How long each way of a change there and back is, and the first and the last part of a line in three, ms. */
     var turn by mutableStateOf(500.0); var first by mutableStateOf(300.0); var last by mutableStateOf(300.0)
+
+    /** All that its tools are set to. */
+    private class Set(val way: HydraWay, val special: Hydra.Special?, val ask: Hydra.Ask, val laid: List<AssTag>, val turn: Double, val first: Double, val last: Double)
+    private val set: Set get() = Set(way, special, ask, hands.laid, turn, first, last)
+    private fun puts(s: Set) { way = s.way; special = s.special; ask = s.ask; hands.laid = s.laid; turn = s.turn; first = s.first; last = s.last }
+    /** As those of [d] are: what was tried on an example is there for the lines of the file, and the other way round. */
+    fun takes(d: HydraDesk) { puts(d.set); granted = d.granted }
+    fun fresh() = puts(Set(way, null, Hydra.Ask(), emptyList(), 500.0, 300.0, 300.0))
+    val isFresh: Boolean get() = special == null && ask == Hydra.Ask() && hands.laid.isEmpty() && turn == 500.0 && first == 300.0 && last == 300.0
+
+    /** What they were set to when it was put into lines last (HYDRA's «Repeat Last»). */
+    private var granted by mutableStateOf<Set?>(null)
+    val repeats: Boolean get() = granted != null
+    /** That again, in the lines meant now. What there is to say of it. */
+    suspend fun repeat(fonts: FontShelf?): String? {
+        puts(granted ?: return null)
+        val w = wish ?: return null
+        val m = withContext(Dispatchers.Default) { make(w, fonts) }
+        made = m
+        return grant() ?: m.why
+    }
+
+    /** Its settings as they are kept from one time to the next (HYDRA's «rem» and «Save Config»): all but which of the lines are meant. */
+    fun kept(): String = JSONObject().apply {
+        val a = ask; val t = a.tags
+        put("way", way.name); put("special", special?.name ?: ""); put("turn", turn); put("first", first); put("last", last); put("laid", hands.laid.joinToString(""))
+        put("flags", t.flags.joinToString("")); put("align", t.align ?: 0); t.fade?.let { put("in", it.first); put("out", it.second) }; put("fadeAll", t.fadeAll); put("oneRow", t.oneRow); put("more", t.more)
+        put("place", a.place.name); put("at", if (a.place == Hydra.Place.MARK) "" else a.at); put("share", a.share); put("add", a.add)
+        put("t1", a.t1); put("t2", a.t2); put("fromEnd", a.fromEnd); put("accel", a.accel); put("mode", a.mode.name); put("shift", a.shift); put("relative", a.relative)
+        put("gradient", a.gradient.name); put("stripe", a.stripe); put("centred", a.centred); put("hue", a.hue); put("shorter", a.shorter); put("lastLine", a.last); put("letters", a.letters); put("right", a.fromRight?.toString() ?: "")
+    }.toString()
+    fun restores(kept: String) {
+        if (kept.isEmpty()) return
+        runCatching {
+            val o = JSONObject(kept)
+            fun <E : Enum<E>> one(key: String, or: E, all: List<E>): E = all.firstOrNull { it.name == o.optString(key) } ?: or
+            val t = Hydra.Tags(
+                flags = o.optString("flags").toSet(), align = o.optInt("align").takeIf { it in 1..9 }, fade = if (o.has("in")) o.optDouble("in") to o.optDouble("out") else null,
+                fadeAll = o.optBoolean("fadeAll"), oneRow = o.optBoolean("oneRow"), more = o.optString("more")
+            )
+            // (a place in the words of one line is nothing to the next)
+            val place = one("place", Hydra.Place.START, Hydra.Place.entries).let { if (it == Hydra.Place.MARK) Hydra.Place.START else it }
+            val a = Hydra.Ask(
+                t, place = place, at = o.optString("at"), share = o.optDouble("share", 0.5), add = o.optDouble("add", 0.0),
+                t1 = o.optDouble("t1", 0.0), t2 = o.optDouble("t2", 0.0), fromEnd = o.optBoolean("fromEnd"), accel = o.optDouble("accel", 1.0), mode = one("mode", Hydra.Mode.NORMAL, Hydra.Mode.entries), shift = o.optDouble("shift", 0.0),
+                relative = o.optBoolean("relative"), gradient = one("gradient", Hydra.Gradient.LETTERS, Hydra.Gradient.entries), stripe = o.optDouble("stripe", 2.0), centred = o.optBoolean("centred"), hue = o.optBoolean("hue"),
+                shorter = o.optBoolean("shorter"), last = o.optBoolean("lastLine"), letters = o.optInt("letters", 1).coerceAtLeast(1), fromRight = o.optString("right").toBooleanStrictOrNull()
+            )
+            val laid = o.optString("laid").let { if (it.isEmpty()) emptyList() else TagLine.parse("{$it}x").groups(0).flatMap { g -> g.tags.orEmpty() }.filter { t -> t.name.isNotEmpty() } }
+            puts(Set(one("way", HydraWay.TAGS, HydraWay.entries), Hydra.Special.entries.firstOrNull { it.name == o.optString("special") }, a, laid, o.optDouble("turn", 500.0), o.optDouble("first", 300.0), o.optDouble("last", 300.0)))
+        }
+    }
 
     /** What is wished for: how, and of which lines. */
     data class Wish(val way: HydraWay, val special: Hydra.Special?, val ask: Hydra.Ask, val drawn: List<com.abdulrahman.hardsubocr.core.AssPoint>, val ids: List<Long>, val lines: List<SubEntry>) {
@@ -132,13 +198,23 @@ internal class HydraDesk(val hands: LineHands) {
         fun none(why: String?) = Made(w, emptyMap(), 0, 0, why)
         if (w.special != Hydra.Special.OVERLAPS && w.way != HydraWay.SPECIAL && !w.ask.tags.let { if (w.way == HydraWay.TAGS) it.any else it.written().isNotEmpty() }) return none(null)
         val h = Hydra(ed::styleOf, rx, ry); val stripes = w.way == HydraWay.GRADIENT && (w.ask.gradient == Hydra.Gradient.VERTICAL || w.ask.gradient == Hydra.Gradient.HORIZONTAL)
-        var lines = w.lines
+        // (3.0.64: a line whose syllables fill from the right is worked on as it is seen, and told to players in their way again)
+        val turned = w.lines.map { TagLine.parse(it.text).let { l -> l.takeIf { l.fillsFromRight } } }
+        var lines = if (turned.all { it == null }) w.lines else w.lines.mapIndexed { k, e -> turned[k]?.let { e.copy(text = it.filled(false).toString()) } ?: e }
+        val seen = lines
         if (stripes && head != null && fonts != null) {
             // stripes are cut out of a rectangle: where a line has none, out of the place its letters take
             fun bare(e: SubEntry) = AssLine.clip(TagLine.parse(e.text))?.let { it.drawing != null } ?: true
-            val need = lines.filter { bare(it) && (it.text to it.info) !in boxes }
+            // (3.0.64: and that they take as the gradient ends: a wider border, larger letters)
+            val ends = h.apply(lines, w.ask.copy(place = Hydra.Place.START, add = 0.0)).lines.map { it.e }
+            val both = lines.indices.filter { bare(lines[it]) }.flatMap { listOf(lines[it], ends[it]) }
+            val need = both.filter { (it.text to it.info) !in boxes }.distinctBy { it.text to it.info }
             if (need.isNotEmpty()) { if (boxes.size > 200) boxes.clear(); for ((e, b) in need.zip(boxesOf(fonts, head, ed.after, need))) boxes[e.text to e.info] = b }
-            lines = lines.map { e -> if (!bare(e)) e else boxes[e.text to e.info]?.let { b -> e.copy(text = AssLine.clipped(TagLine.parse(e.text), AssClip(b[0], b[1], b[2], b[3], false)).toString()) } ?: e }
+            fun place(k: Int): IntArray? {
+                val a = boxes[lines[k].text to lines[k].info]; val b = boxes[ends[k].text to ends[k].info]
+                return if (a == null || b == null) a ?: b else intArrayOf(minOf(a[0], b[0]), minOf(a[1], b[1]), maxOf(a[2], b[2]), maxOf(a[3], b[3]))
+            }
+            lines = lines.mapIndexed { k, e -> if (!bare(e)) e else place(k)?.let { b -> e.copy(text = AssLine.clipped(TagLine.parse(e.text), AssClip(b[0], b[1], b[2], b[3], false)).toString()) } ?: e }
         }
         val need = w.special?.strokes
         if (need != null) {
@@ -154,7 +230,7 @@ internal class HydraDesk(val hands: LineHands) {
         for ((k, out) in d.lines.groupBy { it.of }) {
             val e = w.lines[k]; val was = TagLine.parse(e.text); val style = ed.styleOf(e)
             // (letters of an Arabic line that have come apart by tags stay in their order)
-            val now = out.map { o -> if (o.e.text == e.text) o.e else o.e.copy(text = AssLine.inOrder(was, TagLine.parse(o.e.text), style).toString()) }
+            val now = out.map { o -> if (o.e.text == seen[k].text) o.e.copy(text = e.text) else o.e.copy(text = AssLine.inOrder(was, TagLine.parse(o.e.text), style).filled(turned[k] != null).toString()) }
             if (now.size != 1 || now[0] != e) by[w.ids[k]] = now
         }
         // (a line whose stripes come to nothing keeps no rectangle for them)
@@ -175,6 +251,7 @@ internal class HydraDesk(val hands: LineHands) {
     fun grant(): String? {
         val m = made ?: return null
         ed.trial = null
+        if (m.picked != null || m.by.isNotEmpty()) granted = set
         if (m.picked != null) { ed.markOnly(m.picked); done = wish; return "حُدّد ${Words.lines(m.picked.size)}" }
         if (m.by.isEmpty()) return null
         ed.remake(m.by)
@@ -191,11 +268,11 @@ internal val Hydra.Special.strokes: Int? get() = when (this) { Hydra.Special.SHA
 internal object HydraWords {
     class Said(val title: String, val note: String)
 
-    val SPECIAL: List<Pair<String, List<Hydra.Special>>> = listOf(
-        "الظل والحجم" to listOf(Hydra.Special.DEPTH, Hydra.Special.SHADOW_FROM_CLIP, Hydra.Special.SPLIT_SHADOW, Hydra.Special.SIZE_FROM_CLIP, Hydra.Special.X_TO_Y, Hydra.Special.Y_TO_X),
-        "الاقتصاص والرسم" to listOf(Hydra.Special.TURN_CLIP, Hydra.Special.CLIP_TO_DRAWING, Hydra.Special.DRAWING_TO_CLIP, Hydra.Special.CHECKERS),
-        "الحركة والتوقيت" to listOf(Hydra.Special.BACK_AND_FORTH, Hydra.Special.THREE, Hydra.Special.OVERLAPS),
-        "الوسوم" to listOf(Hydra.Special.CLEAN, Hydra.Special.SORT, Hydra.Special.COLOR_FIRST, Hydra.Special.STRIKEOUT)
+    val SPECIAL: List<Triple<ImageVector, String, List<Hydra.Special>>> = listOf(
+        Triple(AppIcons.Edges, "الظل والحجم", listOf(Hydra.Special.DEPTH, Hydra.Special.SHADOW_FROM_CLIP, Hydra.Special.SPLIT_SHADOW, Hydra.Special.SIZE_FROM_CLIP, Hydra.Special.X_TO_Y, Hydra.Special.Y_TO_X)),
+        Triple(AppIcons.Clip, "الاقتصاص والرسم", listOf(Hydra.Special.TURN_CLIP, Hydra.Special.CLIP_TO_DRAWING, Hydra.Special.DRAWING_TO_CLIP, Hydra.Special.CHECKERS)),
+        Triple(AppIcons.Change, "الحركة والتوقيت", listOf(Hydra.Special.BACK_AND_FORTH, Hydra.Special.THREE, Hydra.Special.OVERLAPS)),
+        Triple(AppIcons.Tags, "الوسوم", listOf(Hydra.Special.CLEAN, Hydra.Special.SORT, Hydra.Special.COLOR_FIRST, Hydra.Special.STRIKEOUT))
     )
     fun say(s: Hydra.Special): Said = when (s) {
         Hydra.Special.DEPTH -> Said("تجسيم الظل", "يملأ ما بين الحروف وظلها بلون الظل، طبقة فوق طبقة")
@@ -252,28 +329,47 @@ internal object HydraWords {
     }
 }
 
-// ---------------------------------------------------------------------------- its page
+// ---------------------------------------------------------------------------- the parts of its page
 
 /** The tools whose values it takes. */
 private val TRAY = listOf(Triple(AppIcons.Font, "الخط", TagPage.FONT), Triple(AppIcons.Palette, "الألوان", TagPage.COLORS), Triple(AppIcons.Edges, "الحد والظل", TagPage.EDGES), Triple(AppIcons.Turn, "الدوران", TagPage.TURN))
 
+/** What a button or a row of the page opens: what it is, out of where, and what lies there; [row]: a row, not a round button. */
+internal class HydraOpens(val page: TagPage, val tray: Boolean, val at: Rect?, val face: PopupFace, val row: Boolean)
+
+/** All that HYDRA's window has, in parts: what is chosen of the four buttons, the rest of it is there for. */
 @Composable
-internal fun HydraPage(desk: HydraDesk, film: ToolFilm?, onGo: (Any) -> Unit) {
+internal fun HydraParts(desk: HydraDesk, film: (() -> Int)?, onOpen: (HydraOpens) -> Unit) {
     val hands = desk.hands; val ask = desk.ask
-    Segmented(HydraWay.entries.map { it to it.title }, desk.way) { desk.way = it }
     when (desk.way) {
         HydraWay.TAGS -> {
-            Tray(desk, onGo)
-            Column(Modifier.fillMaxWidth()) {
-                PanelRow(EditorTool(AppIcons.Place, "موضع الوسوم", value = HydraWords.place(ask.place).title, opens = ToolOpens.PANEL, panel = TagPage.HYDRA_PLACE)) { onGo(TagPage.HYDRA_PLACE) }
+            PageCard(AppIcons.Tags, "الوسوم") { Tray(desk, onOpen) }
+            PageCard(AppIcons.Place, "موضعها في السطر") {
+                OpensRow(AppIcons.Place, HydraWords.place(ask.place).title, HydraWords.place(ask.place).note, TagPage.HYDRA_PLACE, onOpen)
                 More(desk)
             }
         }
-        HydraWay.CHANGE -> { Tray(desk, onGo); ChangePart(desk, film, onGo) }
-        HydraWay.GRADIENT -> { Tray(desk, onGo); GradientPart(desk) }
-        HydraWay.SPECIAL -> SpecialPart(desk, onGo)
+        HydraWay.CHANGE -> {
+            PageCard(AppIcons.Tags, "ما يصير إليه السطر") { Tray(desk, onOpen) }
+            PageCard(AppIcons.Change, "التحوّل") { ChangePart(desk, film, onOpen) }
+        }
+        HydraWay.GRADIENT -> {
+            PageCard(AppIcons.Tags, "ما ينتهي إليه التدرّج") { Tray(desk, onOpen) }
+            PageCard(AppIcons.Palette, "التدرّج") { GradientPart(desk) }
+        }
+        HydraWay.SPECIAL -> SpecialPart(desk, onOpen)
     }
-    if (hands.lines.size > 1) PanelRow(EditorTool(AppIcons.Layers, "الأسطر المقصودة", value = onlyWords(ask.only), opens = ToolOpens.PANEL, panel = TagPage.HYDRA_ONLY)) { onGo(TagPage.HYDRA_ONLY) }
+    if (hands.lines.size > 1) PageCard(AppIcons.SelectLines, "الأسطر المقصودة") { OpensRow(AppIcons.Layers, onlyWords(ask.only), null, TagPage.HYDRA_ONLY, onOpen) }
+}
+
+/** A row of the page that opens one of its tools. */
+@Composable
+private fun OpensRow(icon: ImageVector, title: String, value: String?, to: TagPage, onOpen: (HydraOpens) -> Unit) {
+    val at = remember { arrayOfNulls<Rect>(1) }
+    val painter = rememberVectorPainter(icon)
+    Box(Modifier.onGloballyPositioned { if (it.isAttached) at[0] = it.boundsInRoot() }) {
+        PanelRow(EditorTool(icon, title, value = value, opens = ToolOpens.PANEL)) { onOpen(HydraOpens(to, false, at[0], IconFace(painter, 20.dp, starts = 21.dp), row = true)) }
+    }
 }
 
 private fun onlyWords(o: Hydra.Only): String {
@@ -283,13 +379,16 @@ private fun onlyWords(o: Hydra.Only): String {
 
 /** The tools the tags are chosen with, and those chosen. */
 @Composable
-private fun Tray(desk: HydraDesk, onGo: (Any) -> Unit) {
+private fun Tray(desk: HydraDesk, onOpen: (HydraOpens) -> Unit) {
     val hands = desk.hands; val laid = hands.laid; val t = desk.ask.tags; val own = desk.way == HydraWay.TAGS
     val tools = if (own) TRAY + Triple(AppIcons.Layers, "السطر", TagPage.HYDRA_LINE) else TRAY
     val names = rememberLabels(remember { TRAY.map { it.second } + "السطر" }, 12.sp, FontWeight.Medium)
     val used = laid.map { TagPage.of(it.name) }.toSet() + (if (own && (t.flags.isNotEmpty() || t.align != null || t.fade != null || t.oneRow)) setOf(TagPage.HYDRA_LINE) else emptySet())
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for ((icon, name, to) in tools) { val at: Any = if (to == TagPage.HYDRA_LINE) to else InTray(to); TagTool(icon, name, names, on = null, marked = to in used, to = at) { onGo(at) } }
+        for ((icon, name, to) in tools) {
+            val at = remember { arrayOfNulls<Rect>(1) }; val painter = rememberVectorPainter(icon)
+            TagTool(icon, name, names, on = null, marked = to in used, onPlace = { at[0] = it }) { onOpen(HydraOpens(to, to != TagPage.HYDRA_LINE, at[0], IconFace(painter, 24.dp), row = false)) }
+        }
     }
     val chips = laid.map { x -> AssWords.say(x) to { hands.laid = hands.laid - x } } + (if (!own) emptyList() else listOfNotNull(
         t.flags.takeIf { it.isNotEmpty() }?.let { f -> AssWords.Said(AppIcons.Bold, listOf('b' to "عريض", 'i' to "مائل", 'u' to "تسطير", 's' to "يتوسطه خط").filter { it.first in f }.joinToString("، ") { it.second }) to { desk.ask = desk.ask.copy(tags = t.copy(flags = emptySet())) } },
@@ -320,7 +419,7 @@ private fun More(desk: HydraDesk) {
 }
 
 @Composable
-private fun ChangePart(desk: HydraDesk, film: ToolFilm?, onGo: (Any) -> Unit) {
+private fun ChangePart(desk: HydraDesk, film: (() -> Int)?, onOpen: (HydraOpens) -> Unit) {
     val hands = desk.hands; val ask = desk.ask; val e = hands.first ?: return
     val long = (e.endMs - e.startMs).toInt().coerceAtLeast(1)
     // (told from the line's end, they are drawn where they are in this line)
@@ -333,7 +432,7 @@ private fun ChangePart(desk: HydraDesk, film: ToolFilm?, onGo: (Any) -> Unit) {
             val x = from.coerceIn(0, long); val y = to.coerceIn(x, long)
             desk.ask = if (ask.fromEnd) ask.copy(t1 = (long - x).toDouble(), t2 = (long - y).toDouble()) else if (x <= 0 && y >= long) ask.copy(t1 = 0.0, t2 = 0.0) else ask.copy(t1 = x.toDouble(), t2 = y.toDouble())
         }
-        LineSpan(SpanShape.CHANGES, long, a, b, "البداية" to "النهاية", a to b, {}, ::put, ::put, film = { film?.let { ((hands.ed.playheadMs ?: 0L) - e.startMs).toInt() } }, accel = ask.accel)
+        LineSpan(SpanShape.CHANGES, long, a, b, "البداية" to "النهاية", a to b, {}, ::put, ::put, film = { film?.invoke() }, accel = ask.accel)
         Column(Modifier.fillMaxWidth()) {
             RulerRow("التسارع", null, ask.accel, 0.05, 0.05..20.0, {}, { v -> desk.ask = ask.copy(accel = v) }, rest = 1.0, major = 20, wide = 104.dp)
             if (many || ask.mode == Hydra.Mode.BLOCKS) RulerRow(if (ask.mode == Hydra.Mode.BLOCKS) "تأخير كل وسم (م.ث)" else "تأخير كل سطر (م.ث)", null, ask.shift, 10.0, -10_000.0..10_000.0, {}, { v -> desk.ask = ask.copy(shift = v) }, rest = 0.0, places = 0, wide = 104.dp)
@@ -344,7 +443,7 @@ private fun ChangePart(desk: HydraDesk, film: ToolFilm?, onGo: (Any) -> Unit) {
     Segmented(listOf(Hydra.Mode.NORMAL to "تحوّل جديد", Hydra.Mode.FIRST to "أول تحوّل", Hydra.Mode.ALL to "كل تحوّل", Hydra.Mode.BLOCKS to "كل الوسوم"), ask.mode, small = true) { desk.ask = ask.copy(mode = it) }
     SwitchRow("قيم نسبية", "تُضاف القيم إلى قيم السطر، ولا تحلّ محلها", ask.relative) { desk.ask = ask.copy(relative = it) }
     Column(Modifier.fillMaxWidth()) {
-        if (ask.mode == Hydra.Mode.NORMAL) PanelRow(EditorTool(AppIcons.Place, "موضع الوسوم", value = HydraWords.place(if (ask.place == Hydra.Place.MARK) ask.place else Hydra.Place.START).title, opens = ToolOpens.PANEL, panel = TagPage.HYDRA_PLACE)) { onGo(TagPage.HYDRA_PLACE) }
+        if (ask.mode == Hydra.Mode.NORMAL) HydraWords.place(if (ask.place == Hydra.Place.MARK) ask.place else Hydra.Place.START).let { OpensRow(AppIcons.Place, "موضع الوسوم", it.title, TagPage.HYDRA_PLACE, onOpen) }
         More(desk)
     }
 }
@@ -364,22 +463,23 @@ private fun GradientPart(desk: HydraDesk) {
     if (colors) SwitchRow("المرور بدرجات اللون (HSL)", "بين لونين متباعدين تمر الألوان التي بينهما", ask.hue) { desk.ask = ask.copy(hue = it) }
     if (turns || colors && ask.hue) SwitchRow("أقصر طريق", if (turns) "بين زاويتين أو لونين من الجهة الأقرب" else "بين لونين من الجهة الأقرب", ask.shorter) { desk.ask = ask.copy(shorter = it) }
     if (kind == Hydra.Gradient.LINES) SwitchRow("النهاية من السطر الأخير", "قيم آخر سطر محدد بدل القيم المختارة", ask.last) { desk.ask = ask.copy(last = it) }
+    // (3.0.64: HYDRA's own goes from the left; an Arabic line is read from the right, and its first colour is on its first letter)
+    if (kind == Hydra.Gradient.HORIZONTAL) Segmented(listOf(true to "من اليمين", false to "من اليسار"), ask.fromRight ?: remember(hands.line) { hands.line.fromRight }, small = true) { desk.ask = ask.copy(fromRight = it) }
     if (stripes) ToolNote(if (AssLine.clip(hands.line)?.drawing == null && AssLine.clip(hands.line) != null) "تُقسَّم مساحة اقتصاص السطر إلى شرائح، كل شريحة سطر." else "تُقسَّم مساحة النص إلى شرائح، كل شريحة سطر. ولمساحة غيرها اضبط الاقتصاص أولًا.")
 }
 private val COLORS = setOf("c", "1c", "2c", "3c", "4c"); private val TURNS = setOf("frz", "frx", "fry")
 
 @Composable
-private fun SpecialPart(desk: HydraDesk, onGo: (Any) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    for ((title, those) in HydraWords.SPECIAL) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Label(title, Modifier.padding(start = 6.dp, top = 2.dp, bottom = 1.dp), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = scheme.primary)
-        for (s in those) {
+private fun SpecialPart(desk: HydraDesk, onOpen: (HydraOpens) -> Unit) {
+    for ((icon, title, those) in HydraWords.SPECIAL) PageCard(icon, title) { Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // (an example is a line alone)
+        for (s in those) if (s != Hydra.Special.OVERLAPS || !desk.example) {
             val on = desk.special == s; val w = HydraWords.say(s)
             PanelChoice(w.title, w.note, on) { desk.special = if (on) null else s; desk.hands.drawn = emptyList() }
             if (on) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (s) {
-                    Hydra.Special.BACK_AND_FORTH -> { Tray(desk, onGo); RulerRow("مدة كل اتجاه (م.ث)", null, desk.turn, 10.0, 20.0..60_000.0, {}, { desk.turn = it }, rest = 500.0, places = 0, wide = 104.dp) }
-                    Hydra.Special.STRIKEOUT -> Tray(desk, onGo)
+                    Hydra.Special.BACK_AND_FORTH -> { Tray(desk, onOpen); RulerRow("مدة كل اتجاه (م.ث)", null, desk.turn, 10.0, 20.0..60_000.0, {}, { desk.turn = it }, rest = 500.0, places = 0, wide = 104.dp) }
+                    Hydra.Special.STRIKEOUT -> Tray(desk, onOpen)
                     Hydra.Special.THREE -> Column {
                         RulerRow("الجزء الأول (م.ث)", null, desk.first, 10.0, 0.0..600_000.0, {}, { desk.first = it }, rest = 300.0, places = 0, wide = 104.dp)
                         RulerRow("الجزء الأخير (م.ث)", null, desk.last, 10.0, 0.0..600_000.0, {}, { desk.last = it }, rest = 300.0, places = 0, wide = 104.dp)
@@ -388,30 +488,50 @@ private fun SpecialPart(desk: HydraDesk, onGo: (Any) -> Unit) {
                 }
             }
         }
-    }
+    } }
 }
 
 // ---------------------------------------------------------------------------- where in the line
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun HydraPlacePage(desk: HydraDesk) {
     val hands = desk.hands; val ask = desk.ask; val change = desk.way == HydraWay.CHANGE
-    val text = hands.lines.asSequence().mapNotNull { hands.ed.cues.getOrNull(it)?.e?.text }
-    val all = if (change) listOf(Hydra.Place.START, Hydra.Place.MARK) else Hydra.Place.entries.filter { p ->
-        // (marks that some scripts carry are spoken of only where there are any)
-        when (p) { Hydra.Place.BELL -> text.any { "{•}" in it }; Hydra.Place.WAVE -> text.any { "{~}" in it }; Hydra.Place.BREAK -> text.any { "\\N" in it }; else -> true }
-    }
+    val text = hands.lines.asSequence().mapNotNull { hands.ed.cues.getOrNull(it)?.e?.text }; val many = hands.lines.size > 1
+    val all = if (change) listOf(Hydra.Place.START, Hydra.Place.MARK) else Hydra.Place.entries.filter { p -> p != Hydra.Place.BREAK || text.any { "\\N" in it } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // (the one in use may be far down among them)
+        val seen = remember { BringIntoViewRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(420); runCatching { seen.bringIntoView() } }
         for (p in ORDER.filter { it in all }) {
             val on = if (change && ask.place != Hydra.Place.MARK) p == Hydra.Place.START else ask.place == p; val w = HydraWords.place(p)
             PanelChoice(w.title, w.note, on) { if (!on) desk.ask = ask.copy(place = p, at = if (p == Hydra.Place.POSITION) "1" else "") }
-            if (on) Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (on) Column(Modifier.fillMaxWidth().bringIntoViewRequester(seen).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (p) {
                     Hydra.Place.SHARE -> Segmented(PARTS, PARTS.minByOrNull { kotlin.math.abs(it.first - ask.share) }!!.first, small = true) { desk.ask = ask.copy(share = it) }
-                    Hydra.Place.POSITION -> RulerRow("عدد الحروف", null, ask.at.toDoubleOrNull() ?: 1.0, 1.0, -500.0..500.0, {}, { v -> desk.ask = ask.copy(at = v.toInt().toString()) }, rest = 1.0, places = 0, wide = 104.dp)
+                    Hydra.Place.POSITION -> {
+                        // (HYDRA writes it so: «3+2», two letters further in each line)
+                        val n = Regex("^-?\\d+").find(ask.at)?.value?.toIntOrNull() ?: 1; val by = Regex("(?<=.)[+-]\\d+$").find(ask.at)?.value?.toIntOrNull() ?: 0
+                        fun put(a: Int, b: Int) { desk.ask = ask.copy(at = "$a" + if (b == 0) "" else if (b > 0) "+$b" else "$b") }
+                        Column(Modifier.fillMaxWidth()) {
+                            RulerRow("عدد الحروف", null, n.toDouble(), 1.0, -500.0..500.0, {}, { v -> put(v.toInt(), by) }, rest = 1.0, places = 0, wide = 104.dp)
+                            if (many) RulerRow("الزيادة مع كل سطر", null, by.toDouble(), 1.0, -50.0..50.0, {}, { v -> put(n, v.toInt()) }, rest = 0.0, places = 0, wide = 104.dp)
+                        }
+                    }
                     Hydra.Place.SECTION -> HydraField(ask.at, "الكلمة أو العبارة") { desk.ask = ask.copy(at = it) }
                     Hydra.Place.PATTERN -> HydraField(ask.at.let { if (it.startsWith("*") && it.count { c -> c == '*' } == 1) it.drop(1) else it }, "الكلمة أو العبارة") { v -> desk.ask = ask.copy(at = if (v.isEmpty() || '*' in v) v else "*$v") }
-                    Hydra.Place.MARK -> PlaceInLine(hands, ask.at) { desk.ask = ask.copy(at = it) }
+                    Hydra.Place.MARK -> {
+                        val words = remember(hands.first?.text) { Hydra.nobrea(hands.first?.text ?: "") }
+                        PlaceInLine(words, ask.at.indexOf('*').takeIf { ask.at.replace("*", "") == words }) { k -> desk.ask = ask.copy(at = words.substring(0, k) + "*" + words.substring(k)) }
+                        ToolNote("المس المكان الذي توضع فيه الوسوم.")
+                    }
+                    // (3.0.64: HYDRA's Bell Shifter and Wave Shifter take the mark along the line; here it goes to where it is touched)
+                    Hydra.Place.BELL, Hydra.Place.WAVE -> {
+                        val mark = if (p == Hydra.Place.BELL) Hydra.BELL else Hydra.WAVE
+                        val i = desk.shown; val e = i?.let { hands.ed.cues.getOrNull(it)?.e }
+                        if (i != null && e != null) PlaceInLine(remember(e.text) { Hydra.nobrea(e.text) }, remember(e.text, mark) { Hydra.markAt(e.text, mark) }) { k -> hands.ed.setText(i, Hydra.marked(e.text, mark, k)) }
+                        ToolNote(if (many) "المس مكان العلامة في السطر المعروض، ثم انتقل إلى ما بعده: لكل سطر موضع يخصه." else "المس مكان العلامة في السطر.")
+                    }
                     else -> {}
                 }
             }
@@ -421,22 +541,24 @@ internal fun HydraPlacePage(desk: HydraDesk) {
 private val ORDER = listOf(Hydra.Place.START, Hydra.Place.EVERY_LETTER, Hydra.Place.EVERY_WORD, Hydra.Place.SECTION, Hydra.Place.PATTERN, Hydra.Place.MARK, Hydra.Place.SHARE, Hydra.Place.POSITION, Hydra.Place.BEFORE_LAST, Hydra.Place.BREAK, Hydra.Place.BELL, Hydra.Place.WAVE)
 private val PARTS = listOf(0.125 to "⅛", 0.25 to "¼", 0.375 to "⅜", 0.5 to "½", 0.625 to "⅝", 0.75 to "¾", 0.875 to "⅞")
 
-/** The first line's words, and the place among their letters that is touched. */
+/** A line's words ([Hydra.nobrea]), and the place among their letters that is touched: how many letters are before it. */
 @Composable
-private fun PlaceInLine(hands: LineHands, at: String, onPlace: (String) -> Unit) {
+private fun PlaceInLine(words: String, star: Int?, onPlace: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme; val ink = LocalContentColor.current
-    val words = remember(hands.first?.text) { Hydra.nobrea(hands.first?.text ?: "") }
     var laid by remember { mutableStateOf<TextLayoutResult?>(null) }
-    val star = at.indexOf('*').takeIf { at.replace("*", "") == words }
+    val put by rememberUpdatedState(onPlace)
+    // (a break of its rows is two letters in the line, and one here)
+    val said = remember(words) { words.replace("\\N", "\n") }
+    fun there(k: Int): Int { var a = 0; var b = 0; while (b < k && a < words.length) { a += if (words.startsWith("\\N", a)) 2 else 1; b++ }; return a }
+    fun here(k: Int): Int { var a = 0; var b = 0; while (a < k) { a += if (words.startsWith("\\N", a)) 2 else 1; b++ }; return b }
     Text(
-        words, Modifier.fillMaxWidth().drawBehind {
+        said, Modifier.fillMaxWidth().drawBehind {
             drawRoundRect(ink.copy(alpha = 0.055f), cornerRadius = CornerRadius(15.dp.toPx()))
         }.padding(horizontal = 13.dp, vertical = 12.dp).semantics { contentDescription = "موضع في نص السطر" }
-            .pointerInput(words) { detectTapGestures { p -> laid?.let { l -> val k = l.getOffsetForPosition(p).coerceIn(0, words.length); onPlace(words.substring(0, k) + "*" + words.substring(k)) } } }
-            .drawBehind { val l = laid; if (l != null && star != null) { val c = l.getCursorRect(star.coerceAtMost(l.layoutInput.text.length)); drawLine(scheme.primary, Offset(c.left, c.top + 1.dp.toPx()), Offset(c.left, c.bottom - 1.dp.toPx()), 2.4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round) } },
+            .pointerInput(words) { detectTapGestures { p -> laid?.let { l -> put(there(l.getOffsetForPosition(p).coerceIn(0, said.length))) } } }
+            .drawBehind { val l = laid; if (l != null && star != null) { val c = l.getCursorRect(here(star).coerceAtMost(l.layoutInput.text.length)); drawLine(scheme.primary, Offset(c.left, c.top + 1.dp.toPx()), Offset(c.left, c.bottom - 1.dp.toPx()), 2.4.dp.toPx(), StrokeCap.Round) } },
         onTextLayout = { laid = it }, fontSize = 17.sp, lineHeight = 26.sp, textAlign = TextAlign.Center, style = TextStyle(textDirection = TextDirection.Content)
     )
-    ToolNote("المس المكان الذي توضع فيه الوسوم.")
 }
 
 @Composable
@@ -513,8 +635,9 @@ private fun Pick(name: String, on: Boolean, onClick: () -> Unit) {
 
 // ---------------------------------------------------------------------------- the touch that does it
 
+/** What it will be put into, and the touch that does it. [i]: the line on the film. */
 @Composable
-internal fun HydraFoot(vm: MainViewModel, desk: HydraDesk) {
+internal fun HydraFoot(vm: MainViewModel, desk: HydraDesk, i: Int? = desk.shown) {
     val m = desk.made; val granted = desk.isDone; val scheme = MaterialTheme.colorScheme
     val n = desk.wish?.ids?.size ?: desk.hands.lines.size
     val said = when {
@@ -522,12 +645,12 @@ internal fun HydraFoot(vm: MainViewModel, desk: HydraDesk) {
         m?.why != null -> m.why
         m?.picked != null -> "المتداخلة: ${Words.lines(m.picked.size)}"
         m != null && m.count > m.changed -> "${Words.lines(m.changed)} ← ${Words.lines(m.count)}"
-        m != null && m.changed > 0 -> if (n == 1) "السطر المفتوح" else "${Words.ofLines(m.changed)} من المحددة"
+        m != null && m.changed > 0 -> if (n > 1) "على ${Words.ofLines(m.changed)} من المحددة" else if (desk.example) "على المثال" else "على السطر ${(i ?: 0) + 1}"
         else -> null
     }
-    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(said ?: "", Modifier.weight(1f), fontSize = 12.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (m?.why != null) Amber.ink else scheme.onSurfaceVariant)
-        LiquidButton(onClick = { desk.grant()?.let { vm.message = it } }, enabled = !granted && m != null && (m.by.isNotEmpty() || !m.picked.isNullOrEmpty()), material = GlassMaterial.Tinted, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 26.dp, vertical = 6.dp)) {
+        LiquidButton(onClick = { desk.grant()?.let { vm.message = it } }, enabled = !granted && m != null && (m.by.isNotEmpty() || !m.picked.isNullOrEmpty()), material = GlassMaterial.Tinted, minHeight = 42.dp, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 6.dp)) {
             Label(if (granted) "طُبّق" else if (m?.picked != null) "تحديد" else "تطبيق")
         }
     }

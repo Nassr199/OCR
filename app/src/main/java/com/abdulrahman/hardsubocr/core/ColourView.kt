@@ -52,7 +52,8 @@ class ColourView(letters: IntArray, outline: IntArray) {
 
     companion object {
         @JvmField var ASIDE = 60f; @JvmField var SLOPE = 2f     // so far off the way between the two is the coding's; what is farther loses twice that
-        private const val LIGHT = 235.0; private const val WHITE = 215.0
+        /** How light its letters are in its [picture]. */
+        const val LIGHT = 235.0; private const val WHITE = 215.0
         /** Whether an outline is lighter than its letters, plainly. */
         fun inLight(letters: IntArray, outline: IntArray) = light(outline) >= light(letters) + LIGHTER
         private fun light(c: IntArray) = (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000
