@@ -1,0 +1,99 @@
+10:47:21 the film in the phone's list after 1 looks
+10:47:39 a window in the way: text="Pixel Launcher isn't responding"
+10:48:26 01_new: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:48:30 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+10:48:39 touched =لاحقًا at 115 219
+10:48:47 02_first_page: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:49:40 touched اكتشاف تلقائي at 307 2055
+10:49:47 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+10:50:35 touched =اختيار فيديو at 739 1929
+10:50:45 touched clip_subs at 802 1060
+10:50:55 03_film: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:51:08 touched =منطقة الترجمة at 273 1905
+10:51:13 04_region_at_once: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:51:22 05_region: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:51:31 06_held: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:51:41 07_moved: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:51:44 touched =تم at 97 212
+10:52:07 touched =حفظ الصور فقط at 315 1558
+10:52:44 touched =اختيار مجلد at 503 235
+10:52:54 touched =Movies at 247 1365
+10:53:01 touched USE THIS FOLDER at 540 2274
+10:53:08 touched =ALLOW at 877 1390
+10:53:13 08_ready: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:53:18 touched =استخراج at 149 2221
+10:53:26 touched =Allow at 540 1306
+10:53:33 09_pictures: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:55:00 10_pictures_saved: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:55:00 10 pictures saved
+10:55:02 touched =الاستخراج at 839 2260
+10:55:54 touched =استخراج كامل at 766 1516
+10:56:21 touched =استخراج كامل at 766 1558
+10:56:48 touched =استخراج كامل at 766 1558
+10:57:14 touched =استخراج كامل at 766 1564
+10:57:29 11_offer: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:57:54 NOT THERE: قراءتها بـ
+10:58:01 NOT THERE: the pictures saved before
+10:58:03 touched =استخراج at 149 2221
+10:58:11 11_text: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+10:58:44 12_text_later: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:00:30 13_result: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:00:30 the subtitle: /sdcard/Movies/clip_subs (2)/clip_subs.srt
+11:00:34 touched =عرض وتعديل at 726 1124
+11:00:46 14_editor: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:00:48 touched صيغة الترجمة at 846 221
+11:00:54 14a_formats: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:00:57 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:01:04 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:01:12 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:01:20 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:01:27 touched Advanced Sub Station Alpha at 462 531
+11:01:36 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:01:44 touched هل رأيت at 540 2010
+11:01:53 14b_line: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:01:58 a line of a script open: Total frames rendered: 0 in five seconds in which nothing is touched
+11:02:01 touched الأدوات at 85 200
+11:02:08 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:16 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:25 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:33 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:40 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:50 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:02:57 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:03:05 touched =الأنماط at 686 1273
+11:03:16 14e_styles: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:03:19 touched Arial at 872 735
+11:03:28 14f_style: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:03:51 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:03:59 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:04:06 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:04:14 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:04:21 touched =حفظ at 149 2221
+11:04:30 14g_saved: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:04:30 the script: /sdcard/Movies/clip_subs (2)/clip_subs.ass
+11:04:32 touched =الوسوم at 120 1752
+11:04:51 14c_tags: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:05:03 its tags open: Total frames rendered: 7 in five seconds in which nothing is touched
+11:05:07 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:05:15 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:05:23 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:05:30 touched =الألوان at 636 1790
+11:05:44 14d_colors: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 5943
+11:06:24 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:06:32 nothing was read of the screen: ERROR: null root node returned by UiTestAutomationBridge.
+11:06:49 15_again: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:06:59 touched =المصدر at 790 2079
+11:07:50 touched =اختيار فيديو at 739 2051
+11:08:00 touched clip_old at 287 1335
+11:08:11 16_old_film: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:08:15 touched =منطقة الترجمة at 273 1607
+11:08:27 17_old_region: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:08:30 touched =تم at 97 212
+11:08:42 touched =استخراج at 149 2221
+11:08:49 18_old_under_way: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:10:01 NOT THERE: =استخراج
+11:10:06 18b_old_again: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:10:21 19_old_result: in front com.abdulrahman.hardsubocr/.ui.MainActivity, the app's process 13809
+11:10:21 the AVI's subtitle: /sdcard/Movies/clip_old/clip_old.srt
+11:10:21 what is in the folder now:
+11:10:21 times that differ from the MP4's: 0, lines in all 10

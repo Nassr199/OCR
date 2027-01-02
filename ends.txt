@@ -1,0 +1,3 @@
+timestamp=2027-01-02 11:05:56.457 pid=5943 realUid=10192 packageUid=10192 definingUid=10192 user=0
+process=com.abdulrahman.hardsubocr reason=10 (USER REQUESTED) subreason=21 (FORCE STOP) status=0
+importance=100 pss=195MB rss=307MB description=stop com.abdulrahman.hardsubocr due to from pid 13786 state=empty trace=null
