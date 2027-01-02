@@ -17,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.abdulrahman.hardsubocr.ui.FilmTexture
 import com.abdulrahman.hardsubocr.ui.MpvPlayer
 import dev.jdtech.mpv.MPVLib
+import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,7 +129,7 @@ class ClockOnDeviceTest {
                     p.load(Uri.fromFile(film))
                 }
                 check(wait(60_000) { p.loaded && p.begun }) { "did not open: ${p.error} ${p.failed}" }
-                Thread.sleep(1_200); val first = there(); val hand = Handler(android.os.Looper.getMainLooper()); val word = java.util.concurrent.atomic.AtomicInteger(-1)
+                Thread.sleep(1_200); val hand = Handler(android.os.Looper.getMainLooper()); val word = java.util.concurrent.atomic.AtomicInteger(-1)
                 main {
                     p.onPosition = { place = (it * fps).roundToInt() }
                     heard(p, fps, word, { n -> val t = now(); hand.post { if (runs) went += t to "w$n" } }) { n -> val t = now(); hand.post { if (runs) went += t to "left$n" } }
@@ -147,15 +148,24 @@ class ClockOnDeviceTest {
                 main {
                     // the pictures the view took, each with the turn it was drawn in
                     val seen = ArrayList<Pair<Int, Double>>(); for (k in 1 until took.size) if (took[k] != took[k - 1]) seen += k - 1 to took[k] / 1e6
-                    // which they are: on a line that goes on with them
-                    val gap = 1000 / fps; val n = IntArray(seen.size); var line = 0.0
-                    for (k in seen.indices) { if (k == 0) { n[0] = first; line = seen[0].second - first * gap; if (seen.size > 1) { n[0] = first + 1; line = seen[0].second - n[0] * gap } } else { n[k] = maxOf(n[k - 1] + 1, ((seen[k].second - line) / gap).roundToInt()); val off = seen[k].second - n[k] * gap - line; line += if (off < 0) off else minOf(off, 8.0) } }
-                    var same = 0; var before = 0; var after = 0; var row = 0; var most = 0; val off = StringBuilder(); val from = 24
-                    for (k in from until seen.size) { val by = drawn[seen[k].first] - n[k]; if (by == 0) { same++; row = 0 } else { if (by > 0) before++ else after++; row++; most = maxOf(most, row); off.append(" ${n[k]}(${drawn[seen[k].first]})") } }
+                    // which they are: from the last one, read off the view, back to the first, as far apart as they lie in the film. (A fast film slips in that
+                    // on a slow machine: there mpv's own order tells, which has shown by then no more than the last frame it told of, and the one before)
+                    val gap = 1000 / fps; val n = IntArray(seen.size); val told = went.filter { it.second[0] == 'w' }.map { it.first to it.second.drop(1).toInt() }.sortedBy { it.first }
+                    fun last(at: Double) = told.lastOrNull { it.first <= at }?.second ?: 0
+                    if (seen.isNotEmpty()) {
+                        val z = seen.size - 1; val near = last(seen[z].second); n[z] = near + ((end - near + 96) % 64).let { if (it > 32) it - 64 else it }; var line = seen[z].second - n[z] * gap
+                        for (k in z - 1 downTo 0) { n[k] = minOf(n[k + 1] - 1, ((seen[k].second - line) / gap).roundToInt()); val off = seen[k].second - n[k] * gap - line; line += if (off > 0) minOf(off, 1.0) else if (off > -gap / 2) off else 0.0 }
+                    }
+                    var same = 0; var before = 0; var after = 0; var row = 0; var most = 0; val off = StringBuilder(); val from = 24; var order = 0
+                    for (k in from until seen.size) {
+                        val at = drawn[seen[k].first]; val by = at - n[k]; if (last(seen[k].second) - at in 0..1) order++
+                        if (by == 0) { same++; row = 0 } else { if (by > 0) before++ else after++; row++; most = maxOf(most, row); off.append(" ${n[k]}($at)") }
+                    }
                     val all = maxOf(1, seen.size - from); val ms = turns.zipWithNext { a, b -> b - a }.sorted()
-                    say(String.format(Locale.US, "%-5s fps on a view%s: %d pictures seen, a turn of %d ms (%d at most): the line over them is the picture's own in %.1f%%, a frame before it %d, after it %d, at most %d together; the last of them %d, on the view %d", name,
-                        if (stops > 0) ", the phone standing still now and then" else "", all, ms[ms.size / 2], ms.last(), 100.0 * same / all, before, after, most, n.last() % 64, end))
+                    say(String.format(Locale.US, "%-5s fps on a view%s: %d pictures seen, a turn of %d ms (%d at most): the line over them is the picture's own in %.1f%%, a frame before it %d, after it %d, at most %d together; by mpv's own order it can be in %.1f%%; on the view %d", name,
+                        if (stops > 0) ", the phone standing still now and then" else "", all, ms[ms.size / 2], ms.last(), 100.0 * same / all, before, after, most, 100.0 * order / all, end))
                     if (off.isNotEmpty()) say("   not in their turn:" + off.take(600))
+                    if (fps < 31) { assertTrue("$name fps, $stops: $same of $all", same >= all * if (stops > 0) 0.85 else 0.95); assertTrue("$name fps, $stops: $most together", most <= 5) }
                     val t0 = went.firstOrNull()?.first ?: 0L
                     (went.map { (t, w) -> t to w } + seen.mapIndexed { k, (turn, ns) -> turns[turn] to "S${n[k]}(${drawn[turn]})@${ns.toLong() - t0}" }).sortedBy { it.first }.map { (t, w) -> "${t - t0}:$w" }.chunked(20).forEach { say("   " + it.joinToString(" ")) }
                 }
