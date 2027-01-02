@@ -53,12 +53,12 @@ class ClockOnDeviceTest {
             val went = java.util.Collections.synchronizedList(ArrayList<Pair<Long, String>>())
             main {
                 reader.setOnImageAvailableListener({ r ->
-                    while (true) {
-                        val i = try { r.acquireNextImage() } catch (t: Throwable) { trouble = "$t"; null } ?: break
+                    run {
+                        val i = try { r.acquireNextImage() } catch (t: Throwable) { trouble = "$t"; null } ?: return@run
                         val b = i.planes[0]; val line = b.rowStride * 90
                         val n = grey(b.buffer.get(line + 80 * b.pixelStride).toInt() and 255) + 8 * grey(b.buffer.get(line + 240 * b.pixelStride).toInt() and 255); val ns = i.timestamp; i.close()
                         p.pictured()
-                        if (!counts) continue
+                        if (!counts) return@run
                         if (before > 0) apart += (ns - before) / 1000; before = ns
                         all++; if (word.get() % 64 == n) byWord++
                         val by = (place % 64 - n + 96) % 64 - 32
@@ -109,11 +109,13 @@ class ClockOnDeviceTest {
                 val turns = ArrayList<Long>(); var place = -1; val drawn = ArrayList<Int>(); val shown = ArrayList<Int>(); var old = -1; val before = ArrayList<Int>(); var took = false; var runs = true
                 lateinit var p: MpvPlayer; lateinit var view: TextureView
                 val small = Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888)
+                // words (w), frames left out (left), what the view's texture tells (m), what is seen after a turn (s: the frame, the place it was drawn at, when mpv gave it)
+                val went = java.util.Collections.synchronizedList(ArrayList<Pair<Long, String>>())
                 InFront.put(TAG, auto) { a ->
                     p = MpvPlayer.create(a).first!!
                     view = TextureView(a)
                     view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { val f = FilmTexture(p::pictured).apply { setDefaultBufferSize(w, h) }; view.setSurfaceTexture(f); p.attach(android.view.Surface(f)); p.resize(w, h) }
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { val f = FilmTexture { p.pictured(); went += System.nanoTime() to "m${place % 64}" }.apply { setDefaultBufferSize(w, h) }; view.setSurfaceTexture(f); p.attach(android.view.Surface(f)); p.resize(w, h) }
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = p.resize(w, h)
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture) = true
                         override fun onSurfaceTextureUpdated(st: SurfaceTexture) { took = true; p.drawn() }
@@ -126,13 +128,13 @@ class ClockOnDeviceTest {
                 val word = java.util.concurrent.atomic.AtomicInteger(-1)
                 main {
                     p.onPosition = { if (!p.paused) place = (it * fps).roundToInt() }
-                    heard(p, fps, word)
+                    heard(p, fps, word, { went += System.nanoTime() to "w${it % 64}" }) { went += System.nanoTime() to "left$it" }
                     // a turn: what has come by its beginning is drawn in it
                     val each = object : Choreographer.FrameCallback {
                         override fun doFrame(t: Long) {
                             if (!runs) return
                             turns += t; drawn += place; before += word.get(); took = false
-                            view.post { shown += if (took) { view.getBitmap(small); grey(small.getPixel(4, 4) and 255) + 8 * grey(small.getPixel(12, 4) and 255) } else -1 }
+                            view.post { shown += if (took) { view.getBitmap(small); val n = grey(small.getPixel(4, 4) and 255) + 8 * grey(small.getPixel(12, 4) and 255); went += System.nanoTime() to "s$n(${(drawn.last() % 64)})@${(view.surfaceTexture?.timestamp ?: 0L) / 1_000_000}"; n } else -1 }
                             view.invalidate(); Choreographer.getInstance().postFrameCallback(this)
                         }
                     }
@@ -145,6 +147,8 @@ class ClockOnDeviceTest {
                     val ms = turns.zipWithNext { a, b -> (b - a) / 1e6 }.sorted().let { it[it.size / 2] }
                     say(String.format(Locale.US, "%s fps on a view: a turn of the screen every %.1f ms; turns from the picture to what is drawn over it: by mpv's word %s, by the player's place %s", name, ms, apart(before), apart(drawn)))
                 }
+                val l = went.toList(); val t0 = l.firstOrNull()?.first ?: 0L; say("   from ${t0 / 1_000_000}")
+                l.map { (t, w) -> "${(t - t0) / 1_000_000}:$w" }.chunked(18).forEach { say("   " + it.joinToString(" ")) }
                 main { p.release() }; Thread.sleep(500)
             }
         }

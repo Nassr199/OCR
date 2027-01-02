@@ -42,6 +42,7 @@ import com.abdulrahman.hardsubocr.ui.MainActivity
 import com.abdulrahman.hardsubocr.ui.MainViewModel
 import com.abdulrahman.hardsubocr.ui.theme.Appearance
 import com.abdulrahman.hardsubocr.ui.theme.ThemeMode
+import dev.jdtech.mpv.MPVLib
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -450,10 +451,22 @@ class ScriptOnDeviceTest {
             // played: from its beginning to its end, and the film comes back to where it stood; over and over, until it is stopped
             main { desk.fresh(); desk.way = HydraWay.CHANGE; desk.hands.laid = AssTag.list("\\fscx150\\fscy150\\c&H4DC9FF&") }; rests()
             val e = ed.cues[3].e
+            // (a busy machine shows few of the frames: how far the film went is mpv's own word)
+            val words = java.util.Collections.synchronizedList(ArrayList<Long>()); val hand = vm.editorHandForTest!!
+            val slot = hand.javaClass.getDeclaredField("slot").apply { isAccessible = true }.get(hand) as com.abdulrahman.hardsubocr.ui.PlayerSlot
+            (com.abdulrahman.hardsubocr.ui.MpvPlayer::class.java.getDeclaredField("mpv").apply { isAccessible = true }.get(slot.player) as MPVLib).addObserver(object : MPVLib.EventObserver {
+                override fun eventProperty(property: String) {}
+                override fun eventProperty(property: String, value: Long) {}
+                override fun eventProperty(property: String, value: Boolean) {}
+                override fun eventProperty(property: String, value: String) {}
+                override fun eventProperty(property: String, value: Double) { if (property == "time-pos") words += Math.round(value * 1000) }
+                override fun event(eventId: Int) {}
+            })
             fun watched(ms: Long): List<Long> { val out = ArrayList<Long>(); val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { main { ed.playheadMs?.let { p -> if (out.lastOrNull() != p) out += p } }; Thread.sleep(25) }; return out }
             val at = ed.playheadMs!!; tap("التشغيل من بداية السطر"); val once = watched(e.endMs - e.startMs + 9_000)
-            say("played once: ${once.size} places, from ${once.minOrNull()} to ${once.maxOrNull()} (the line ${e.startMs}–${e.endMs}); it stood at $at and is at ${ed.playheadMs}")
-            assertTrue("from its beginning", once.any { it in e.startMs - 60 until e.startMs + 400 }); assertTrue("to its end", once.max() in e.endMs - 300..e.endMs + 500); assertTrue("and back", kotlin.math.abs(ed.playheadMs!! - at) < 60)
+            val far = words.toList().max()
+            say("played once: ${once.size} places, from ${once.minOrNull()} to ${once.maxOrNull()}, mpv to $far (the line ${e.startMs}–${e.endMs}); it stood at $at and is at ${ed.playheadMs}")
+            assertTrue("from its beginning", once.any { it in e.startMs - 60 until e.startMs + 700 }); assertTrue("to its end", far in e.endMs - 60..e.endMs + 500); assertTrue("not beyond it", once.max() <= e.endMs + 500); assertTrue("and back", kotlin.math.abs(ed.playheadMs!! - at) < 60)
             tap("تكرار السطر"); still("إيقاف التكرار"); tap("التشغيل من بداية السطر"); val over = watched((e.endMs - e.startMs) * 3 + 12_000); val times = over.zipWithNext().count { (x, y) -> y < x - 500 }
             say("over and over: $times times from its end to its beginning, within ${over.minOrNull()}–${over.maxOrNull()}"); assertTrue("$times", times >= 2); assertTrue(over.max() <= e.endMs + 500)
             tap("إيقاف مؤقت"); assertTrue("stopped", still("تشغيل السطر")); tap("إيقاف التكرار"); still("تكرار السطر")
