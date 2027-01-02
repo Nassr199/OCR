@@ -148,6 +148,15 @@ fun PlayerWhileShown(slot: PlayerSlot, uri: Uri?, from: () -> Double) {
 }
 
 /**
+ * 3.0.64: the film's texture in a [TextureView], which says of each picture as it comes ([came]), on the screen's thread: the view draws it in the
+ * next turn of the screen, and what is changed at that word is drawn in the same turn.
+ */
+internal class FilmTexture(private val came: () -> Unit) : SurfaceTexture(false) {
+    override fun setOnFrameAvailableListener(listener: OnFrameAvailableListener?, handler: android.os.Handler?) =
+        super.setOnFrameAvailableListener(listener?.let { l -> OnFrameAvailableListener { came(); l.onFrameAvailable(it) } }, handler)
+}
+
+/**
  * The picture, as large as fits the space it is given at the video's own shape (16:9 until mpv knows
  * it), with [content] over it in the picture's own box: what is drawn there sits on the video itself.
  */
@@ -184,7 +193,10 @@ fun VideoBox(
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     var surface: Surface? = null
                                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, sw: Int, sh: Int) {
-                                        surface = Surface(st).also { player.attach(it) }
+                                        // (its own in place of the view's: that one is let go by the view)
+                                        val film = FilmTexture(player::pictured).apply { setDefaultBufferSize(sw, sh) }
+                                        setSurfaceTexture(film)
+                                        surface = Surface(film).also { player.attach(it) }
                                         player.resize(sw, sh)
                                     }
                                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, sw: Int, sh: Int) = player.resize(sw, sh)

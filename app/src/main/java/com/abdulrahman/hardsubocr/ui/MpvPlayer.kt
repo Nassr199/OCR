@@ -8,7 +8,7 @@ import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.abdulrahman.hardsubocr.core.PictureClock
+import com.abdulrahman.hardsubocr.core.FramesShown
 import dev.jdtech.mpv.MPVLib
 
 /**
@@ -137,7 +137,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
                         stopAt?.let { if (value >= it) { stopAt = null; call { m -> m.setPropertyBoolean("pause", true) } } }
                     }
                     "duration" -> duration = value
-                    "speed" -> { speed = value; clock.breaks() }
+                    "speed" -> { speed = value; frames.breaks() }
                 }
             }
         }
@@ -158,19 +158,19 @@ class MpvPlayer private constructor(private val ctx: Context) {
         }
     }
 
-    private fun at(seconds: Double) { main.removeCallbacksAndMessages(shows); clock.stands(seconds); shown(seconds) }
+    private fun at(seconds: Double) { main.removeCallbacks(rests); frames.breaks(); shown(seconds) }
     private fun shown(seconds: Double) { position = seconds; onPosition?.invoke(seconds) }
 
-    // 3.0.64: while it plays, mpv tells of a frame when it takes it up, a whole frame before it is on the screen: the film is at that
-    // place when it is shown, and the subtitle over it changes with it, not before it
-    private val clock = PictureClock()
-    /** What frames still to be shown wait under. */
-    private val shows = Any()
+    // 3.0.64: while it plays, mpv tells of a frame as it takes it up, a whole frame before it is on the screen: the film is at that place
+    // when its picture comes to the view, and the subtitle over it changes with the picture, not before it
+    private val frames = FramesShown()
+    private val rests = Runnable { frames.rest().let { if (!it.isNaN()) shown(it) } }
     private fun plays(seconds: Double, told: Long) {
-        val wait = (clock.shownAt(seconds, told / 1e9, speed) * 1e9 - System.nanoTime()) / 1e6
-        if (wait < 1.0) { main.removeCallbacksAndMessages(shows); shown(seconds) }
-        else main.postAtTime({ shown(seconds) }, shows, android.os.SystemClock.uptimeMillis() + wait.toLong())
+        frames.told(seconds, told, speed).let { if (!it.isNaN()) shown(it) }
+        main.removeCallbacks(rests); main.postDelayed(rests, 240)
     }
+    /** A new picture of mpv's has come to the view, and is drawn in the next turn of the screen. */
+    fun pictured() { frames.came(System.nanoTime()).let { if (!it.isNaN()) shown(it) } }
 
     // ------------------------------------------------------------------ its colours
 
@@ -323,7 +323,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
     /** The view of [s] went away: mpv stops drawing there, unless it already draws on another. */
     fun detach(s: Surface? = null) {
         if (released || (s != null && s !== surface)) return
-        surface = null
+        surface = null; frames.gone()
         call { m ->
             m.setPropertyString("vo", "null")
             m.setOptionString("force-window", "no")
@@ -461,7 +461,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
      */
     fun seek(seconds: Double, exact: Boolean = true, passing: Boolean = false) {
         if (released) return
-        at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE)); clock.breaks()
+        at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE))
         ended = false
         if (pretends) { settled = false; return }
         want = Want(position, exact || passing, passing)
@@ -521,7 +521,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         if (released) return
         released = true
         pending = null; want = null; sent = null
-        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom); main.removeCallbacks(sure); main.removeCallbacksAndMessages(shows)
+        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom); main.removeCallbacks(sure); main.removeCallbacks(rests)
         // what was still to be said is passed over (see call), the surfaces are let go, then mpv
         hand.post {
             val m = mpv
