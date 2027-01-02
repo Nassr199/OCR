@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.HydraTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:43:45" hostname="runnervmtxfie" time="1.445">
+  <properties/>
+  <testcase name="fades_flags_and_places" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.075"/>
+  <testcase name="a_gradient_across_the_rows_of_a_clip" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.014"/>
+  <testcase name="lines_that_lie_over_others" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.002"/>
+  <testcase name="nothing_is_lost_and_no_slip_fills_the_file" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.168"/>
+  <testcase name="a_relative_change_is_measured_from_each_line_by_itself" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.002"/>
+  <testcase name="only_the_lines_meant" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.002"/>
+  <testcase name="depth_is_made_of_the_shadow_layer_by_layer" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.001"/>
+  <testcase name="a_gradient_by_line_reaches_the_lines_without_tags" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.001"/>
+  <testcase name="a_line_in_three_parts_has_all_its_time_and_no_more" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.0"/>
+  <testcase name="it_makes_of_lines_what_the_original_makes_of_them" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="1.176"/>
+  <testcase name="a_letter_keeps_its_tashkeel_and_a_line_its_comment" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.002"/>
+  <testcase name="each_line_has_more_than_the_one_before_wherever_the_tags_go" classname="com.abdulrahman.hardsubocr.core.HydraTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

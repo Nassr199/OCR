@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.HfRepoTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:43:44" hostname="runnervmtxfie" time="0.089">
+  <properties/>
+  <testcase name="linksAndNamesGiveTheRepository" classname="com.abdulrahman.hardsubocr.core.HfRepoTest" time="0.055"/>
+  <testcase name="splitModelsAreLeftOut" classname="com.abdulrahman.hardsubocr.core.HfRepoTest" time="0.024"/>
+  <testcase name="aVisionRepositoryGivesItsModelsAndTheF16VisionFile" classname="com.abdulrahman.hardsubocr.core.HfRepoTest" time="0.007"/>
+  <testcase name="aTextModelIsExplained" classname="com.abdulrahman.hardsubocr.core.HfRepoTest" time="0.0"/>
+  <testcase name="aRepositoryWithoutGgufIsExplained" classname="com.abdulrahman.hardsubocr.core.HfRepoTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

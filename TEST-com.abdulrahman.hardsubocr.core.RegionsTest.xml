@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.RegionsTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:25" hostname="runnervmtxfie" time="0.185">
+  <properties/>
+  <testcase name="topIsAboveAnother" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.019"/>
+  <testcase name="a_logo_beside_a_line_is_filled_in" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.01"/>
+  <testcase name="linesOfTwoRegionsKeepTheirTimes" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.009"/>
+  <testcase name="aNewRegionGoesWhereThereIsRoom" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.0"/>
+  <testcase name="theTextsOfThePictureHaveAMarkOfTheirOwn" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.01"/>
+  <testcase name="a_region_twice_is_one_place_and_the_pictures_texts_are_not_at_the_top" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.0"/>
+  <testcase name="atTheSameTimeTheFirstRegionComesFirst" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.0"/>
+  <testcase name="a_further_region_is_followed_by_the_middle_of_the_picture" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.001"/>
+  <testcase name="marksOfTheTop" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.0"/>
+  <testcase name="placeOfAPictureByItsName" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.014"/>
+  <testcase name="a_logo_is_not_read_with_the_line" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.115"/>
+  <testcase name="the_place_of_a_picture_is_in_its_name" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.001"/>
+  <testcase name="aLineReadInTwoCrossingRegionsIsOne" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.0"/>
+  <testcase name="aPicturesPlaceIsItsRegions" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.001"/>
+  <testcase name="linesAtTwoPlacesDoNotOverlap" classname="com.abdulrahman.hardsubocr.core.RegionsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

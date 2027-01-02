@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ColourViewTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:51" hostname="runnervmtxfie" time="3.366">
+  <properties/>
+  <testcase name="neither a site's name in the corner, nor what stands in one place, nor foreign words" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.032"/>
+  <testcase name="a song in its own colours is followed to the frame, and comes with the film's picture" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="1.553"/>
+  <testcase name="while a song's colours are followed the area's lines wait, and only the dialogue's stay beside it" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.017"/>
+  <testcase name="a song's colours, for the time around it" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.002"/>
+  <testcase name="parts of one lyric are one line, and a picture of its coming is none" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.041"/>
+  <testcase name="a line found by its colours gives way to one that is there already, and takes the place of a part of it" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.0"/>
+  <testcase name="lines of one width do not stand in one place" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.001"/>
+  <testcase name="letters are white and their outline black, whatever they are drawn in" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.008"/>
+  <testcase name="the outline of a song's line gives way to the line" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.025"/>
+  <testcase name="a film whose lines are found is gone through as always" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.0"/>
+  <testcase name="a song in letters darker than their outline, whose outline the engine finds" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.004"/>
+  <testcase name="on rows the dialogue's colours show nothing of, the letters are the usual way's" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.006"/>
+  <testcase name="the dialogue's own colours, when some of its lines are found in part" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.001"/>
+  <testcase name="a line of the dialogue shown by a song's colours is no line of the song" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="0.021"/>
+  <testcase name="a song that fades is there as long as it is seen" classname="com.abdulrahman.hardsubocr.core.ColourViewTest" time="1.651"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

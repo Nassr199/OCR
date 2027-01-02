@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LetterCheckTest" tests="18" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:43:47" hostname="runnervmtxfie" time="0.167">
+  <properties/>
+  <testcase name="how_far_a_reading_is_from_a_text" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.014"/>
+  <testcase name="a_dot_the_shapes_have_is_kept_though_nobody_read_it" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.053"/>
+  <testcase name="figures_are_as_most_of_the_pages_and_the_picture_have_them" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.003"/>
+  <testcase name="figures_and_foreign_words_keep_their_places" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.017"/>
+  <testcase name="shapes_speak_for_the_letters_they_are" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.002"/>
+  <testcase name="the_reading_the_shapes_show_is_kept" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.006"/>
+  <testcase name="the_two_forms_of_ya_go_by_what_was_read" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.004"/>
+  <testcase name="letters_of_the_credits_do_not_speak_against_a_subtitle" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.028"/>
+  <testcase name="letters_are_taken_as_they_are_seen" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.0"/>
+  <testcase name="each_place_goes_by_its_own_letters" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.013"/>
+  <testcase name="a_right_reading_is_not_replaced_by_a_wrong_one" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.009"/>
+  <testcase name="lines_of_one_colour_are_learned_together" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.002"/>
+  <testcase name="no_figure_is_added_or_left_out" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.001"/>
+  <testcase name="looks_of_one_reader_are_one_witness" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.003"/>
+  <testcase name="where_two_readings_differ" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.001"/>
+  <testcase name="a_text_as_the_language_takes_it" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.001"/>
+  <testcase name="a_number_that_came_apart_is_whole_again" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.0"/>
+  <testcase name="the_reader_says_what_it_sees" classname="com.abdulrahman.hardsubocr.core.LetterCheckTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

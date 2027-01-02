@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SubtitlePageTest" tests="30" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:41" hostname="runnervmtxfie" time="4.41">
+  <properties/>
+  <testcase name="a_stop_comes_from_whichever_look_saw_it" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.039"/>
+  <testcase name="a_picture_is_enlarged_as_far_as_a_reader_takes_it" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.769"/>
+  <testcase name="small_letters_are_enlarged_until_their_dots_are_apart" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="1.56"/>
+  <testcase name="tashkeel_is_on_the_page_and_not_on_the_bare_one" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.175"/>
+  <testcase name="tiny_dots_are_as_dark_as_their_neighbours" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.519"/>
+  <testcase name="what_is_thicker_than_the_pen_is_cut_from_a_letter" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.045"/>
+  <testcase name="a_picture_alone_gives_its_ink" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.025"/>
+  <testcase name="a_page_lacks_what_the_other_has" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.009"/>
+  <testcase name="an_exclamation_mark_is_known_by_its_shape" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.008"/>
+  <testcase name="a_lines_two_ends_are_one_line" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.056"/>
+  <testcase name="two_rows_are_on_one_page" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.137"/>
+  <testcase name="a_small_line_is_cut_about_its_middle" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.003"/>
+  <testcase name="a_part_is_lost_where_the_picture_has_a_word_and_the_page_no_ink" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.002"/>
+  <testcase name="a_picture_with_no_letters_to_tell_has_no_page" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.079"/>
+  <testcase name="the_same_words_and_the_lines_that_are_the_subtitles" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.009"/>
+  <testcase name="a_row_nobody_read_is_asked_about_again" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.205"/>
+  <testcase name="a_faint_page_gets_its_lost_letters_from_the_picture" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.003"/>
+  <testcase name="looks_that_differ_are_followed_by_another" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.163"/>
+  <testcase name="two_looks_that_agree_are_enough" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.056"/>
+  <testcase name="strokes_of_the_scene_are_no_subtitle" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.003"/>
+  <testcase name="a_wide_mark_over_an_alef_is_a_madda_and_a_narrow_one_a_hamza" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.007"/>
+  <testcase name="a_vision_answer_reads_as_lens_does" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.003"/>
+  <testcase name="a_page_is_the_letters_and_nothing_of_the_scene" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.182"/>
+  <testcase name="tashkeel_comes_from_whichever_look_saw_it" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.002"/>
+  <testcase name="a_coloured_line_has_a_page_and_another_colour_is_left_out" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.162"/>
+  <testcase name="a_picture_made_to_fit_keeps_its_dots" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.105"/>
+  <testcase name="a_line_gets_the_dialogue_dash_its_page_has_drawn" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.005"/>
+  <testcase name="thin_letters_are_darker_than_their_line" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.066"/>
+  <testcase name="the_mark_a_line_ends_with" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.001"/>
+  <testcase name="a_row_with_a_word_and_nothing_read_there_was_left_out" classname="com.abdulrahman.hardsubocr.core.SubtitlePageTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

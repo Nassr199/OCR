@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:53:40" hostname="runnervmtxfie" time="3.016">
+  <properties/>
+  <testcase name="SRT stays SRT, and has neither styles nor tags" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="2.333"/>
+  <testcase name="with the film, the lines stay on their frames" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.12"/>
+  <testcase name="the times of a script are those of its file, and the thousandths are kept for SRT" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.051"/>
+  <testcase name="taken into a storage from a file, and given out as one" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.058"/>
+  <testcase name="a wheel turned is one step, whatever it passed" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.076"/>
+  <testcase name="what picture a storage of Aegisub's was measured on" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.029"/>
+  <testcase name="words are searched and replaced, tags are not" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.033"/>
+  <testcase name="several lines at once, each in its own style" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.027"/>
+  <testcase name="a change is written once it changes something, and its end is set with the same tools" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.044"/>
+  <testcase name="lines the player has high up, and the top is the top" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.034"/>
+  <testcase name="a storage keeps its styles, as large on another script's picture" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.05"/>
+  <testcase name="cut and joined with their looks" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.027"/>
+  <testcase name="changed into another format, it never goes over its file, and goes back with one step" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.027"/>
+  <testcase name="karaoke over a line, one step" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.025"/>
+  <testcase name="styles of other files" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.021"/>
+  <testcase name="a word made italic and back, its line's words in their order" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.033"/>
+  <testcase name="worked on as ASS, it takes the film's measure, and is a file of its own" classname="com.abdulrahman.hardsubocr.ui.ScriptWorkTest" time="0.025"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssDrawTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:25" hostname="runnervmtxfie" time="0.285">
+  <properties/>
+  <testcase name="the pieces of an Arabic line are laid out from the left, but for a line read by its own letters" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.078"/>
+  <testcase name="a line is there in its time, and is not drawn again while nothing changes" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.019"/>
+  <testcase name="a style is what the script says of it" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.007"/>
+  <testcase name="an Arabic word cut into syllables keeps its letters joined, in a line read by its own letters" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.012"/>
+  <testcase name="where a line is, alone and among others" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.006"/>
+  <testcase name="an Arabic line fills from the right, and nothing else of it changes" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.061"/>
+  <testcase name="a script of the old measure is read too" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.01"/>
+  <testcase name="tags move it, colour it and make it fade" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.006"/>
+  <testcase name="a line is on every frame it was on in the film, and on no other" classname="com.abdulrahman.hardsubocr.core.AssDrawTest" time="0.084"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssCutTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:22" hostname="runnervmtxfie" time="3.128">
+  <properties/>
+  <testcase name="drawn, the line stands where it stood" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.17"/>
+  <testcase name="without tags as any subtitle" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.002"/>
+  <testcase name="what is said of the whole line is said of both, and an open tag goes on" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.005"/>
+  <testcase name="broken in the words, never in a tag" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.004"/>
+  <testcase name="what goes on in it goes on as it did" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.004"/>
+  <testcase name="two made one" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.004"/>
+  <testcase name="cut anywhere and made one again, every letter looks as it did at every moment" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="2.934"/>
+  <testcase name="worded anew, the tags stay with their letters" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.0"/>
+  <testcase name="a sung line is cut where a syllable begins, in its letters and in its time" classname="com.abdulrahman.hardsubocr.core.AssCutTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.WordsTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:54:00" hostname="runnervmtxfie" time="0.024">
+  <properties/>
+  <testcase name="a_count_and_its_word" classname="com.abdulrahman.hardsubocr.ui.WordsTest" time="0.024"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

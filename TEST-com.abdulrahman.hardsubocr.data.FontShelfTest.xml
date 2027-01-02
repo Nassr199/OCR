@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.data.FontShelfTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:49" hostname="runnervmtxfie" time="9.616">
+  <properties/>
+  <testcase name="a font brought again while it is in use" classname="com.abdulrahman.hardsubocr.data.FontShelfTest" time="8.952"/>
+  <testcase name="one face of a script's font, whoever asks for it and however many at once" classname="com.abdulrahman.hardsubocr.data.FontShelfTest" time="0.664"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

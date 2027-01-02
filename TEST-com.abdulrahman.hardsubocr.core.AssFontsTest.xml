@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssFontsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:26" hostname="runnervmtxfie" time="0.18">
+  <properties/>
+  <testcase name="libass finds it there" classname="com.abdulrahman.hardsubocr.core.AssFontsTest" time="0.142"/>
+  <testcase name="what is put in is read again to the last byte" classname="com.abdulrahman.hardsubocr.core.AssFontsTest" time="0.02"/>
+  <testcase name="a script keeps them as it is saved and opened" classname="com.abdulrahman.hardsubocr.core.AssFontsTest" time="0.007"/>
+  <testcase name="one more, one anew, one less, and the rest as it is" classname="com.abdulrahman.hardsubocr.core.AssFontsTest" time="0.008"/>
+  <testcase name="a line of a font that looks like a section's name is a line of the font" classname="com.abdulrahman.hardsubocr.core.AssFontsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

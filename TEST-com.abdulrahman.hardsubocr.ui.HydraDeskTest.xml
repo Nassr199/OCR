@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.HydraDeskTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:45:10" hostname="runnervmtxfie" time="3.352">
+  <properties/>
+  <testcase name="depth, three parts, and lines that lie over others" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="2.615"/>
+  <testcase name="with no line open it takes the one the film is at" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.047"/>
+  <testcase name="a mark is put before a letter, after the tags there" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.048"/>
+  <testcase name="with nothing chosen there is nothing to do, and shut it leaves the film as it is" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.245"/>
+  <testcase name="letters of an Arabic line that change one by one stay in their order" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.054"/>
+  <testcase name="its settings are kept, and what was done last is done again" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.073"/>
+  <testcase name="it is seen first, done with a touch, and undone with one step" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.035"/>
+  <testcase name="a stroke on the film turns the shadow" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.047"/>
+  <testcase name="all of its functions are there" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.035"/>
+  <testcase name="an example is tried on apart from the file" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.047"/>
+  <testcase name="several lines, those of one style among them" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.036"/>
+  <testcase name="what the tools of the line set here goes into no line" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.035"/>
+  <testcase name="a line cut into stripes is many, all of them picked, and one again with one step" classname="com.abdulrahman.hardsubocr.ui.HydraDeskTest" time="0.032"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

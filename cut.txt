@@ -1,0 +1,1700 @@
+CUT	phone_17c_saved_images@411×1.5	⁨الحلقة 12_RGBImages⁩	681/681	16.0
+CUT	phone_157_tags_fade@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_157_tags_fade@own	تلقائي	78/78	12.5
+CUT	phone_157_tags_fade@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_157_tags_fade@320×1.0	تلقائي	78/78	12.5
+CUT	phone_157_tags_fade@360×1.0	تلقائي	89/89	12.5
+CUT	phone_157_tags_fade@384×1.0	تلقائي	84/84	12.5
+CUT	phone_157_tags_fade@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_157_tags_fade@405×1.0	تلقائي	80/80	12.5
+CUT	phone_157_tags_fade@405×1.15	تلقائي	90/90	12.5
+CUT	phone_157_tags_fade@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_157_tags_fade@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_157_tags_fade@393×1.3	تلقائي	90/90	12.5
+CUT	phone_157_tags_fade@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_157_tags_fade@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_157_tags_fade@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_157_tags_fade@411×1.5	تلقائي	119/119	12.5
+CUT	phone_157_tags_fade@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_157_tags_fade@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_157_tags_fade@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_157_tags_fade@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_157_tags_fade@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_157_tags_fade@411×1.5	SRT	114/114	15.0
+CUT	phone_157_tags_fade@411×1.5	ASS	114/114	15.0
+CUT	phone_157_tags_fade@411×1.5	VTT	114/114	15.0
+CUT	phone_157_tags_fade@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_157_tags_fade@477×1.0	تلقائي	67/67	12.5
+CUT	ways_of_a_line@411×1.5	SRT	114/114	15.0
+CUT	ways_of_a_line@411×1.5	ASS	114/114	15.0
+CUT	ways_of_a_line@411×1.5	VTT	114/114	15.0
+CUT	phone_165_tags_change@own	300–1500 م.ث	247/247	12.5
+CUT	phone_165_tags_change@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_165_tags_change@own	تلقائي	78/78	12.5
+CUT	phone_165_tags_change@320×1.0	300–1500 م.ث	247/247	12.5
+CUT	phone_165_tags_change@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_165_tags_change@320×1.0	تلقائي	78/78	12.5
+CUT	phone_165_tags_change@360×1.0	تلقائي	89/89	12.5
+CUT	phone_165_tags_change@384×1.0	تلقائي	84/84	12.5
+CUT	phone_165_tags_change@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_165_tags_change@405×1.0	تلقائي	80/80	12.5
+CUT	phone_165_tags_change@405×1.15	تلقائي	90/90	12.5
+CUT	phone_165_tags_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_165_tags_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_165_tags_change@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_165_tags_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_165_tags_change@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_165_tags_change@393×1.3	300–1500 م.ث	348/348	12.5
+CUT	phone_165_tags_change@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_165_tags_change@393×1.3	تلقائي	107/107	12.5
+CUT	phone_165_tags_change@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_165_tags_change@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_165_tags_change@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_165_tags_change@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_165_tags_change@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_165_tags_change@411×1.5	تلقائي	119/119	12.5
+CUT	phone_165_tags_change@411×1.5	1	28/28	14.0
+CUT	phone_165_tags_change@411×1.5	+	39/39	14.0
+CUT	phone_165_tags_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_165_tags_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_165_tags_change@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_165_tags_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_165_tags_change@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_165_tags_change@411×1.5	SRT	114/114	15.0
+CUT	phone_165_tags_change@411×1.5	ASS	114/114	15.0
+CUT	phone_165_tags_change@411×1.5	VTT	114/114	15.0
+CUT	phone_165_tags_change@477×1.0	300–1500 م.ث	215/215	12.5
+CUT	phone_165_tags_change@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_165_tags_change@477×1.0	تلقائي	67/67	12.5
+CUT	phone_134_tools_opening@411×1.5	SRT	114/114	15.0
+CUT	phone_134_tools_opening@411×1.5	ASS	114/114	15.0
+CUT	phone_134_tools_opening@411×1.5	VTT	114/114	15.0
+CUT	phone_59_editor_rtl_mode@411×1.5	SRT	114/114	15.0
+CUT	phone_59_editor_rtl_mode@411×1.5	ASS	114/114	15.0
+CUT	phone_59_editor_rtl_mode@411×1.5	VTT	114/114	15.0
+CUT	phone_136_line_to_line@411×1.5	SRT	114/114	15.0
+CUT	phone_136_line_to_line@411×1.5	ASS	114/114	15.0
+CUT	phone_136_line_to_line@411×1.5	VTT	114/114	15.0
+CUT	land_40_autosync_found@720×1.0	305 أسطر	108/108	12.0
+CUT	land_40_autosync_found@720×1.0	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	671/671	12.0
+CUT	land_40_autosync_found@800×1.0	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	739/739	12.0
+CUT	land_40_autosync_found@834×1.15	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	762/762	12.0
+CUT	land_40_autosync_found@891×1.3	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	800/800	12.0
+CUT	phone_164_tags_depth@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_164_tags_depth@own	تلقائي	78/78	12.5
+CUT	phone_164_tags_depth@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_164_tags_depth@320×1.0	تلقائي	78/78	12.5
+CUT	phone_164_tags_depth@360×1.0	تلقائي	89/89	12.5
+CUT	phone_164_tags_depth@384×1.0	تلقائي	84/84	12.5
+CUT	phone_164_tags_depth@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_164_tags_depth@405×1.0	تلقائي	80/80	12.5
+CUT	phone_164_tags_depth@405×1.15	تلقائي	90/90	12.5
+CUT	phone_164_tags_depth@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_164_tags_depth@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_164_tags_depth@393×1.3	تلقائي	90/90	12.5
+CUT	phone_164_tags_depth@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_164_tags_depth@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_164_tags_depth@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_164_tags_depth@411×1.5	تلقائي	119/119	12.5
+CUT	phone_164_tags_depth@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_164_tags_depth@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_164_tags_depth@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_164_tags_depth@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_164_tags_depth@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_164_tags_depth@411×1.5	SRT	114/114	15.0
+CUT	phone_164_tags_depth@411×1.5	ASS	114/114	15.0
+CUT	phone_164_tags_depth@411×1.5	VTT	114/114	15.0
+CUT	phone_164_tags_depth@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_164_tags_depth@477×1.0	تلقائي	67/67	12.5
+CUT	phone_30_editor_reverse_line@411×1.5	SRT	114/114	15.0
+CUT	phone_30_editor_reverse_line@411×1.5	ASS	114/114	15.0
+CUT	phone_30_editor_reverse_line@411×1.5	VTT	114/114	15.0
+CUT	phone_152_tags_place@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_152_tags_place@own	تلقائي	78/78	12.5
+CUT	phone_152_tags_place@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_152_tags_place@320×1.0	تلقائي	78/78	12.5
+CUT	phone_152_tags_place@360×1.0	تلقائي	89/89	12.5
+CUT	phone_152_tags_place@384×1.0	تلقائي	84/84	12.5
+CUT	phone_152_tags_place@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_152_tags_place@405×1.0	تلقائي	80/80	12.5
+CUT	phone_152_tags_place@405×1.15	تلقائي	90/90	12.5
+CUT	phone_152_tags_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_152_tags_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_152_tags_place@393×1.3	تلقائي	90/90	12.5
+CUT	phone_152_tags_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_152_tags_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_152_tags_place@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_152_tags_place@411×1.5	تلقائي	119/119	12.5
+CUT	phone_152_tags_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_152_tags_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_152_tags_place@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_152_tags_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_152_tags_place@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_152_tags_place@411×1.5	SRT	114/114	15.0
+CUT	phone_152_tags_place@411×1.5	ASS	114/114	15.0
+CUT	phone_152_tags_place@411×1.5	VTT	114/114	15.0
+CUT	phone_152_tags_place@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_152_tags_place@477×1.0	تلقائي	67/67	12.5
+CUT	phone_142_find_options@411×1.5	SRT	114/114	15.0
+CUT	phone_142_find_options@411×1.5	ASS	114/114	15.0
+CUT	phone_142_find_options@411×1.5	VTT	114/114	15.0
+CUT	land_60_tags@own	200 / 300 م.ث	247/247	12.5
+CUT	land_60_tags@own	تلقائي	78/78	12.5
+CUT	land_60_tags@720×1.0	تلقائي	96/96	12.5
+CUT	land_60_tags@720×1.0	940 سطرًا	57/57	12.0
+CUT	land_60_tags@800×1.0	تلقائي	85/85	12.5
+CUT	land_60_tags@834×1.15	تلقائي	96/96	12.5
+CUT	land_60_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_60_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_60_tags@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_60_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_60_tags@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_60_tags@891×1.3	200 / 300 م.ث	330/330	12.5
+CUT	land_60_tags@891×1.3	تلقائي	101/101	12.5
+CUT	land_60_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_60_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_60_tags@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_60_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_60_tags@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_60_tags@1040×1.0	200 / 300 م.ث	216/216	12.5
+CUT	land_60_tags@1040×1.0	تلقائي	67/67	12.5
+CUT	phone_107_autosync_small@320×1.0	305 أسطر	164/164	12.0
+CUT	land_7_editor@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_172_style_colors@411×1.5	#	42/42	13.5
+CUT	phone_172_style_colors@411×1.5	100%	162/162	14.0
+CUT	phone_172_style_colors@411×1.5	100%	162/162	14.0
+CUT	phone_151_tags@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_151_tags@own	تلقائي	78/78	12.5
+CUT	phone_151_tags@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_151_tags@320×1.0	200 / 300 م.ث	326/326	12.5
+CUT	phone_151_tags@320×1.0	تلقائي	101/101	12.5
+CUT	phone_151_tags@360×1.0	تلقائي	89/89	12.5
+CUT	phone_151_tags@384×1.0	تلقائي	84/84	12.5
+CUT	phone_151_tags@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_151_tags@405×1.0	تلقائي	80/80	12.5
+CUT	phone_151_tags@405×1.15	تلقائي	90/90	12.5
+CUT	phone_151_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_151_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_151_tags@393×1.3	تلقائي	90/90	12.5
+CUT	phone_151_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_151_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_151_tags@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_151_tags@411×1.5	تلقائي	119/119	12.5
+CUT	phone_151_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_151_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_151_tags@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_151_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_151_tags@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_151_tags@411×1.5	SRT	114/114	15.0
+CUT	phone_151_tags@411×1.5	ASS	114/114	15.0
+CUT	phone_151_tags@411×1.5	VTT	114/114	15.0
+CUT	phone_151_tags@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_151_tags@477×1.0	تلقائي	67/67	12.5
+CUT	phone_244_hydra_bell@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_244_hydra_bell@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_244_hydra_bell@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_244_hydra_bell@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_244_hydra_bell@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_244_hydra_bell@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_244_hydra_bell@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_244_hydra_bell@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_244_hydra_bell@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_244_hydra_bell@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_244_hydra_bell@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_141_find_light@411×1.5	SRT	114/114	15.0
+CUT	phone_141_find_light@411×1.5	ASS	114/114	15.0
+CUT	phone_141_find_light@411×1.5	VTT	114/114	15.0
+CUT	phone_245_hydra_menu@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_245_hydra_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_245_hydra_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_245_hydra_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_245_hydra_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_245_hydra_menu@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_245_hydra_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_245_hydra_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_245_hydra_menu@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_245_hydra_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_245_hydra_menu@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_104_autosync_listening@320×1.0	305 أسطر	189/189	12.0
+CUT	phone_155_tags_edges@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_155_tags_edges@own	تلقائي	78/78	12.5
+CUT	phone_155_tags_edges@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_155_tags_edges@320×1.0	تلقائي	78/78	12.5
+CUT	phone_155_tags_edges@360×1.0	تلقائي	89/89	12.5
+CUT	phone_155_tags_edges@384×1.0	تلقائي	84/84	12.5
+CUT	phone_155_tags_edges@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_155_tags_edges@405×1.0	تلقائي	80/80	12.5
+CUT	phone_155_tags_edges@405×1.15	تلقائي	90/90	12.5
+CUT	phone_155_tags_edges@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_155_tags_edges@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_155_tags_edges@393×1.3	تلقائي	90/90	12.5
+CUT	phone_155_tags_edges@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_155_tags_edges@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_155_tags_edges@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_155_tags_edges@411×1.5	تلقائي	119/119	12.5
+CUT	phone_155_tags_edges@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_155_tags_edges@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_155_tags_edges@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_155_tags_edges@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_155_tags_edges@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_155_tags_edges@411×1.5	SRT	114/114	15.0
+CUT	phone_155_tags_edges@411×1.5	ASS	114/114	15.0
+CUT	phone_155_tags_edges@411×1.5	VTT	114/114	15.0
+CUT	phone_155_tags_edges@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_155_tags_edges@477×1.0	تلقائي	67/67	12.5
+CUT	phone_129_speeds_opening@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_129_speeds_opening@411×1.5	SRT	114/114	15.0
+CUT	phone_129_speeds_opening@411×1.5	ASS	114/114	15.0
+CUT	phone_129_speeds_opening@411×1.5	VTT	114/114	15.0
+CUT	phone_129_speeds_opening@477×1.0	SRT	114/114	15.0
+CUT	phone_129_speeds_opening@477×1.0	ASS	114/114	15.0
+CUT	phone_129_speeds_opening@477×1.0	VTT	114/114	15.0
+CUT	phone_36_editor_marks@411×1.5	SRT	114/114	15.0
+CUT	phone_36_editor_marks@411×1.5	ASS	114/114	15.0
+CUT	phone_36_editor_marks@411×1.5	VTT	114/114	15.0
+CUT	phone_159_tags_line@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_159_tags_line@own	تلقائي	78/78	12.5
+CUT	phone_159_tags_line@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_159_tags_line@320×1.0	تلقائي	78/78	12.5
+CUT	phone_159_tags_line@360×1.0	تلقائي	89/89	12.5
+CUT	phone_159_tags_line@384×1.0	تلقائي	84/84	12.5
+CUT	phone_159_tags_line@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_159_tags_line@405×1.0	تلقائي	80/80	12.5
+CUT	phone_159_tags_line@405×1.15	تلقائي	90/90	12.5
+CUT	phone_159_tags_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_159_tags_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_159_tags_line@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_159_tags_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_159_tags_line@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_159_tags_line@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_159_tags_line@393×1.3	تلقائي	107/107	12.5
+CUT	phone_159_tags_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_159_tags_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_159_tags_line@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_159_tags_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_159_tags_line@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_159_tags_line@411×1.5	تلقائي	119/119	12.5
+CUT	phone_159_tags_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_159_tags_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_159_tags_line@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_159_tags_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_159_tags_line@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_159_tags_line@411×1.5	SRT	114/114	15.0
+CUT	phone_159_tags_line@411×1.5	ASS	114/114	15.0
+CUT	phone_159_tags_line@411×1.5	VTT	114/114	15.0
+CUT	phone_159_tags_line@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_159_tags_line@477×1.0	تلقائي	67/67	12.5
+CUT	land_82_hydra@own	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1024/1024	12.5
+CUT	land_82_hydra@720×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1024/1024	12.5
+CUT	land_82_hydra@800×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	990/990	12.5
+CUT	land_82_hydra@834×1.15	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1004/1004	12.5
+CUT	land_82_hydra@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_82_hydra@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_82_hydra@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_82_hydra@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_82_hydra@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_82_hydra@891×1.3	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1024/1024	12.5
+CUT	land_82_hydra@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_82_hydra@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_82_hydra@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_82_hydra@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_82_hydra@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_82_hydra@1040×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1070/1070	12.5
+CUT	phone_241_hydra_example@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_241_hydra_example@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_241_hydra_example@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_241_hydra_example@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_241_hydra_example@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_241_hydra_example@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_241_hydra_example@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_241_hydra_example@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_241_hydra_example@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_241_hydra_example@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	land_34_line_to_line@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_166_change_colors@own	300–1500 م.ث	247/247	12.5
+CUT	phone_166_change_colors@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_166_change_colors@own	تلقائي	78/78	12.5
+CUT	phone_166_change_colors@320×1.0	300–1500 م.ث	247/247	12.5
+CUT	phone_166_change_colors@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_166_change_colors@320×1.0	تلقائي	78/78	12.5
+CUT	phone_166_change_colors@360×1.0	تلقائي	89/89	12.5
+CUT	phone_166_change_colors@384×1.0	تلقائي	84/84	12.5
+CUT	phone_166_change_colors@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_166_change_colors@405×1.0	تلقائي	80/80	12.5
+CUT	phone_166_change_colors@405×1.15	تلقائي	90/90	12.5
+CUT	phone_166_change_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_166_change_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_166_change_colors@393×1.3	تلقائي	90/90	12.5
+CUT	phone_166_change_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_166_change_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_166_change_colors@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_166_change_colors@411×1.5	تلقائي	119/119	12.5
+CUT	phone_166_change_colors@411×1.5	1	28/28	14.0
+CUT	phone_166_change_colors@411×1.5	+	39/39	14.0
+CUT	phone_166_change_colors@411×1.5	#	42/42	13.5
+CUT	phone_166_change_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_166_change_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_166_change_colors@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_166_change_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_166_change_colors@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_166_change_colors@411×1.5	SRT	114/114	15.0
+CUT	phone_166_change_colors@411×1.5	ASS	114/114	15.0
+CUT	phone_166_change_colors@411×1.5	VTT	114/114	15.0
+CUT	phone_166_change_colors@477×1.0	300–1500 م.ث	215/215	12.5
+CUT	phone_166_change_colors@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_166_change_colors@477×1.0	تلقائي	67/67	12.5
+CUT	phone_102_autosync_none@320×1.0	305 أسطر	189/189	12.0
+CUT	phone_210_tags_from_film@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_210_tags_from_film@own	تلقائي	78/78	12.5
+CUT	phone_210_tags_from_film@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_210_tags_from_film@320×1.0	200 / 300 م.ث	326/326	12.5
+CUT	phone_210_tags_from_film@320×1.0	تلقائي	101/101	12.5
+CUT	phone_210_tags_from_film@360×1.0	تلقائي	89/89	12.5
+CUT	phone_210_tags_from_film@384×1.0	تلقائي	84/84	12.5
+CUT	phone_210_tags_from_film@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_210_tags_from_film@405×1.0	تلقائي	80/80	12.5
+CUT	phone_210_tags_from_film@405×1.15	تلقائي	90/90	12.5
+CUT	phone_210_tags_from_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_210_tags_from_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_210_tags_from_film@393×1.3	تلقائي	90/90	12.5
+CUT	phone_210_tags_from_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_210_tags_from_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_210_tags_from_film@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_210_tags_from_film@411×1.5	تلقائي	119/119	12.5
+CUT	phone_210_tags_from_film@411×1.5	#	42/42	13.5
+CUT	phone_210_tags_from_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_210_tags_from_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_210_tags_from_film@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_210_tags_from_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_210_tags_from_film@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_210_tags_from_film@411×1.5	SRT	114/114	15.0
+CUT	phone_210_tags_from_film@411×1.5	ASS	114/114	15.0
+CUT	phone_210_tags_from_film@411×1.5	VTT	114/114	15.0
+CUT	phone_210_tags_from_film@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_210_tags_from_film@477×1.0	تلقائي	67/67	12.5
+CUT	land_41_autosync_834@720×1.0	305 أسطر	103/103	12.0
+CUT	land_41_autosync_834@720×1.0	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	627/627	12.0
+CUT	land_41_autosync_834@800×1.0	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	692/692	12.0
+CUT	land_41_autosync_834@834×1.15	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	714/714	12.0
+CUT	land_41_autosync_834@891×1.3	⁦Advanced Sub Station Alpha⁩ • ⁦UTF-8 + BOM⁩	749/749	12.0
+CUT	phone_143_find_small@411×1.5	SRT	67/67	15.0
+CUT	phone_143_find_small@411×1.5	ASS	67/67	15.0
+CUT	phone_143_find_small@411×1.5	VTT	67/67	15.0
+CUT	phone_139_small_tool_far@411×1.5	SRT	114/114	15.0
+CUT	phone_139_small_tool_far@411×1.5	ASS	114/114	15.0
+CUT	phone_139_small_tool_far@411×1.5	VTT	114/114	15.0
+CUT	phone_154_tags_colors@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_154_tags_colors@own	تلقائي	78/78	12.5
+CUT	phone_154_tags_colors@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_154_tags_colors@320×1.0	تلقائي	78/78	12.5
+CUT	phone_154_tags_colors@360×1.0	تلقائي	89/89	12.5
+CUT	phone_154_tags_colors@384×1.0	تلقائي	84/84	12.5
+CUT	phone_154_tags_colors@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_154_tags_colors@405×1.0	تلقائي	80/80	12.5
+CUT	phone_154_tags_colors@405×1.15	تلقائي	90/90	12.5
+CUT	phone_154_tags_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_154_tags_colors@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_154_tags_colors@393×1.3	تلقائي	90/90	12.5
+CUT	phone_154_tags_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_154_tags_colors@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_154_tags_colors@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_154_tags_colors@411×1.5	تلقائي	119/119	12.5
+CUT	phone_154_tags_colors@411×1.5	#	42/42	13.5
+CUT	phone_154_tags_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_154_tags_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_154_tags_colors@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_154_tags_colors@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_154_tags_colors@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_154_tags_colors@411×1.5	SRT	114/114	15.0
+CUT	phone_154_tags_colors@411×1.5	ASS	114/114	15.0
+CUT	phone_154_tags_colors@411×1.5	VTT	114/114	15.0
+CUT	phone_154_tags_colors@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_154_tags_colors@477×1.0	تلقائي	67/67	12.5
+CUT	land_74_script_line_open@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_74_script_line_open@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_74_script_line_open@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@1040×1.0	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_74_script_line_open@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_74_script_line_open@1040×1.0	⁨Arial⁩ • 44	190/190	12.0
+CUT	phone_55_editor_find_replace@411×1.5	SRT	114/114	15.0
+CUT	phone_55_editor_find_replace@411×1.5	ASS	114/114	15.0
+CUT	phone_55_editor_find_replace@411×1.5	VTT	114/114	15.0
+CUT	phone_235_hydra_line@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_235_hydra_line@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_235_hydra_line@320×1.0	أعلى الوسط	221/221	12.5
+CUT	phone_235_hydra_line@320×1.0	200 / 300 م.ث	326/326	12.5
+CUT	phone_235_hydra_line@360×1.0	أعلى الوسط	192/192	12.5
+CUT	phone_235_hydra_line@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_235_hydra_line@405×1.15	أعلى الوسط	199/199	12.5
+CUT	phone_235_hydra_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_235_hydra_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_235_hydra_line@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_235_hydra_line@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_235_hydra_line@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_235_hydra_line@393×1.3	أعلى الوسط	235/235	12.5
+CUT	phone_235_hydra_line@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_235_hydra_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_235_hydra_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_235_hydra_line@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_235_hydra_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_235_hydra_line@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_235_hydra_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_235_hydra_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_235_hydra_line@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_235_hydra_line@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_235_hydra_line@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_235_hydra_line@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	land_21_film_time_open@720×1.0	940 سطرًا	105/105	12.0
+CUT	land_21_film_time_open@800×1.0	940 سطرًا	105/105	12.0
+CUT	phone_221_film_subs_menu@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_221_film_subs_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_221_film_subs_menu@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_221_film_subs_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_221_film_subs_menu@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_221_film_subs_menu@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_221_film_subs_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_221_film_subs_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_221_film_subs_menu@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_221_film_subs_menu@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_221_film_subs_menu@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_221_film_subs_menu@411×1.5	SRT	114/114	15.0
+CUT	phone_221_film_subs_menu@411×1.5	ASS	114/114	15.0
+CUT	phone_221_film_subs_menu@411×1.5	VTT	114/114	15.0
+CUT	phone_122_film_time_open@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_122_film_time_open@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_236_hydra_only@own	الكل	68/68	13.5
+BROKEN	phone_236_hydra_only@320×1.0	10 محدد	85/85	14.0
+CUT	phone_236_hydra_only@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_236_hydra_only@320×1.0	الكل	89/89	13.5
+CUT	phone_236_hydra_only@360×1.0	الكل	80/80	13.5
+CUT	phone_236_hydra_only@384×1.0	الكل	74/74	13.5
+CUT	phone_236_hydra_only@405×1.0	الكل	70/70	13.5
+CUT	phone_236_hydra_only@405×1.15	الكل	80/80	13.5
+CUT	phone_236_hydra_only@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_236_hydra_only@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_236_hydra_only@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_236_hydra_only@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_236_hydra_only@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_236_hydra_only@393×1.3	الكل	96/96	13.5
+CUT	phone_236_hydra_only@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_236_hydra_only@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_236_hydra_only@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_236_hydra_only@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_236_hydra_only@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_236_hydra_only@411×1.5	الكل	109/109	13.5
+CUT	phone_236_hydra_only@411×1.5	⁨لافتة⁩	125/125	13.5
+CUT	phone_236_hydra_only@411×1.5	⁨Default⁩	213/213	13.5
+CUT	phone_236_hydra_only@411×1.5	⁨أغنية⁩	132/132	13.5
+CUT	phone_236_hydra_only@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_236_hydra_only@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_236_hydra_only@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_236_hydra_only@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_236_hydra_only@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_168_karaoke_word@own	تلقائي	78/78	12.5
+CUT	phone_168_karaoke_word@own	0.60 ث	124/124	12.5
+CUT	phone_168_karaoke_word@320×1.0	تلقائي	78/78	12.5
+CUT	phone_168_karaoke_word@320×1.0	0.60 ث	124/124	12.5
+CUT	phone_168_karaoke_word@360×1.0	تلقائي	89/89	12.5
+CUT	phone_168_karaoke_word@384×1.0	تلقائي	84/84	12.5
+CUT	phone_168_karaoke_word@405×1.0	تلقائي	80/80	12.5
+CUT	phone_168_karaoke_word@405×1.15	تلقائي	90/90	12.5
+CUT	phone_168_karaoke_word@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_168_karaoke_word@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_168_karaoke_word@393×1.3	تلقائي	90/90	12.5
+CUT	phone_168_karaoke_word@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_168_karaoke_word@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_168_karaoke_word@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_168_karaoke_word@411×1.5	تلقائي	119/119	12.5
+CUT	phone_168_karaoke_word@411×1.5	0.60 ث	194/194	12.5
+CUT	phone_168_karaoke_word@411×1.5	2500	162/162	14.0
+CUT	phone_168_karaoke_word@411×1.5	3500	162/162	14.0
+CUT	phone_168_karaoke_word@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_168_karaoke_word@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_168_karaoke_word@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_168_karaoke_word@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_168_karaoke_word@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_168_karaoke_word@411×1.5	SRT	114/114	15.0
+CUT	phone_168_karaoke_word@411×1.5	ASS	114/114	15.0
+CUT	phone_168_karaoke_word@411×1.5	VTT	114/114	15.0
+CUT	phone_168_karaoke_word@477×1.0	تلقائي	67/67	12.5
+CUT	phone_168_karaoke_word@477×1.0	0.60 ث	108/108	12.5
+CUT	land_33_tools_encoding@720×1.0	8 أسطر	108/108	12.0
+CUT	land_20_film@720×1.0	940 سطرًا	105/105	12.0
+CUT	phone_115_editor_scrolled@411×1.5	SRT	114/114	15.0
+CUT	phone_115_editor_scrolled@411×1.5	ASS	114/114	15.0
+CUT	phone_115_editor_scrolled@411×1.5	VTT	114/114	15.0
+CUT	phone_120b_film_told@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_120b_film_told@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_120b_film_told@393×1.3	291	72/72	12.0
+CUT	phone_120b_film_told@393×1.3	1.8 ث	95/95	11.0
+CUT	phone_120b_film_told@393×1.3	هل رأيت إلى أين ذهب؟	1075/1075	16.0
+CUT	phone_120b_film_told@411×1.5	SRT	114/114	15.0
+CUT	phone_120b_film_told@411×1.5	ASS	114/114	15.0
+CUT	phone_120b_film_told@411×1.5	VTT	114/114	15.0
+CUT	phone_120b_film_told@477×1.0	SRT	114/114	15.0
+CUT	phone_120b_film_told@477×1.0	ASS	114/114	15.0
+CUT	phone_120b_film_told@477×1.0	VTT	114/114	15.0
+CUT	tablet_79_script_lines@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_79_script_lines@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_79_script_lines@1280×1.3	⁨Arial⁩ • 64	130/130	12.0
+CUT	tablet_79_script_lines@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_79_script_lines@1280×1.3	⁨Arial⁩ • 44	129/129	12.0
+CUT	land_65_karaoke@own	تلقائي	78/78	12.5
+CUT	land_65_karaoke@own	0.60 ث	124/124	12.5
+CUT	land_65_karaoke@720×1.0	تلقائي	78/78	12.5
+CUT	land_65_karaoke@720×1.0	0.60 ث	124/124	12.5
+CUT	land_65_karaoke@800×1.0	تلقائي	85/85	12.5
+CUT	land_65_karaoke@834×1.15	تلقائي	96/96	12.5
+CUT	land_65_karaoke@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_65_karaoke@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_65_karaoke@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_65_karaoke@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_65_karaoke@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_65_karaoke@891×1.3	تلقائي	101/101	12.5
+CUT	land_65_karaoke@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_65_karaoke@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_65_karaoke@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_65_karaoke@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_65_karaoke@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_65_karaoke@1040×1.0	تلقائي	67/67	12.5
+CUT	land_65_karaoke@1040×1.0	0.60 ث	108/108	12.5
+CUT	land_31_tools_shift@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_243_hydra_result@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_243_hydra_result@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_243_hydra_result@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_243_hydra_result@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_243_hydra_result@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_243_hydra_result@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_243_hydra_result@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_243_hydra_result@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_243_hydra_result@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_243_hydra_result@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_3b_done_long_log@320×1.0	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	581/581	16.0
+CUT	phone_3b_done_long_log@360×1.0	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	650/650	16.0
+CUT	phone_3b_done_long_log@384×1.0	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	691/691	16.0
+CUT	phone_3b_done_long_log@405×1.15	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	688/688	16.0
+CUT	phone_3b_done_long_log@393×1.3	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	651/651	16.0
+CUT	phone_3b_done_long_log@411×1.5	⁨مسلسل البئر المظلم الحلقة 1⁩	756/756	14.0
+CUT	phone_3b_done_long_log@411×1.5	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(SRT)⁩	637/637	16.0
+CUT	phone_105_autosync_sound@320×1.0	305 أسطر	189/189	12.0
+CUT	phone_150_ass_line@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_150_ass_line@own	تلقائي	78/78	12.5
+CUT	phone_150_ass_line@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_150_ass_line@320×1.0	تلقائي	78/78	12.5
+CUT	phone_150_ass_line@360×1.0	تلقائي	89/89	12.5
+CUT	phone_150_ass_line@384×1.0	تلقائي	89/89	12.5
+CUT	phone_150_ass_line@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_150_ass_line@405×1.0	تلقائي	80/80	12.5
+CUT	phone_150_ass_line@405×1.15	200 / 300 م.ث	254/254	12.5
+CUT	phone_150_ass_line@405×1.15	تلقائي	80/80	12.5
+CUT	phone_150_ass_line@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_150_ass_line@393×1.3	تلقائي	107/107	12.5
+CUT	phone_150_ass_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_150_ass_line@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_150_ass_line@411×1.5	200 / 300 م.ث	348/348	12.5
+CUT	phone_150_ass_line@411×1.5	تلقائي	107/107	12.5
+CUT	phone_150_ass_line@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@411×1.5	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_150_ass_line@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_150_ass_line@411×1.5	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_150_ass_line@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_150_ass_line@477×1.0	تلقائي	67/67	12.5
+CUT	land_73_script_lines@720×1.0	940 سطرًا	57/57	12.0
+CUT	land_73_script_lines@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_73_script_lines@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_73_script_lines@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@891×1.3	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_73_script_lines@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_73_script_lines@891×1.3	⁨Arial⁩ • 44	184/184	12.0
+CUT	phone_128_film_speeds@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_220_film_subs_tool@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_220_film_subs_tool@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_220_film_subs_tool@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_220_film_subs_tool@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_220_film_subs_tool@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_220_film_subs_tool@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_220_film_subs_tool@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_220_film_subs_tool@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_220_film_subs_tool@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_220_film_subs_tool@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_220_film_subs_tool@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_220_film_subs_tool@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_220_film_subs_tool@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_220_film_subs_tool@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_220_film_subs_tool@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_220_film_subs_tool@411×1.5	SRT	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	ASS	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	VTT	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	ASS	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	ASS	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	SRT	114/114	15.0
+CUT	phone_220_film_subs_tool@411×1.5	PGS	114/114	15.0
+CUT	phone_117_editor_dark_scrolled@411×1.5	SRT	114/114	15.0
+CUT	phone_117_editor_dark_scrolled@411×1.5	ASS	114/114	15.0
+CUT	phone_117_editor_dark_scrolled@411×1.5	VTT	114/114	15.0
+BROKEN	phone_205_marked_tags@320×1.0	2 محدد	85/85	14.0
+CUT	phone_205_marked_tags@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_205_marked_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_205_marked_tags@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_205_marked_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_205_marked_tags@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_205_marked_tags@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_205_marked_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_205_marked_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_205_marked_tags@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_205_marked_tags@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_205_marked_tags@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_205_marked_tags@411×1.5	SRT	114/114	15.0
+CUT	phone_205_marked_tags@411×1.5	ASS	114/114	15.0
+CUT	phone_205_marked_tags@411×1.5	VTT	114/114	15.0
+CUT	phone_173_style_place@411×1.5	#	42/42	13.5
+CUT	phone_173_style_place@411×1.5	100%	162/162	14.0
+CUT	phone_173_style_place@411×1.5	100%	162/162	14.0
+CUT	phone_212_script_line_open@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_212_script_line_open@360×1.0	940 سطرًا	139/139	12.0
+CUT	phone_212_script_line_open@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_212_script_line_open@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_212_script_line_open@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_212_script_line_open@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_212_script_line_open@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_212_script_line_open@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_212_script_line_open@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_212_script_line_open@411×1.5	SRT	114/114	15.0
+CUT	phone_212_script_line_open@411×1.5	ASS	114/114	15.0
+CUT	phone_212_script_line_open@411×1.5	VTT	114/114	15.0
+CUT	phone_212_script_line_open@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@477×1.0	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_212_script_line_open@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_212_script_line_open@477×1.0	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_212_script_line_open@477×1.0	SRT	114/114	15.0
+CUT	phone_212_script_line_open@477×1.0	ASS	114/114	15.0
+CUT	phone_212_script_line_open@477×1.0	VTT	114/114	15.0
+CUT	phone_176_style_preview@411×1.5	#	42/42	13.5
+CUT	phone_176_style_preview@411×1.5	100%	162/162	14.0
+CUT	phone_176_style_preview@411×1.5	100%	162/162	14.0
+CUT	phone_31_ready@320×1.0	⁨الحلقة 12_RGBImages⁩ • 612 صورة	593/593	12.0
+CUT	phone_31_ready@411×1.5	⁨الحلقة 12_RGBImages⁩ • 612 صورة	735/735	12.0
+CUT	phone_21_editor_light@411×1.5	SRT	114/114	15.0
+CUT	phone_21_editor_light@411×1.5	ASS	114/114	15.0
+CUT	phone_21_editor_light@411×1.5	VTT	114/114	15.0
+CUT	phone_208_fonts_shut@411×1.5	#	42/42	13.5
+CUT	phone_208_fonts_shut@411×1.5	100%	162/162	14.0
+CUT	phone_208_fonts_shut@411×1.5	100%	162/162	14.0
+CUT	land_68_script_tools@own	200 / 300 م.ث	247/247	12.5
+CUT	land_68_script_tools@own	تلقائي	78/78	12.5
+CUT	land_68_script_tools@720×1.0	تلقائي	96/96	12.5
+CUT	land_68_script_tools@720×1.0	940 سطرًا	57/57	12.0
+CUT	land_68_script_tools@800×1.0	تلقائي	85/85	12.5
+CUT	land_68_script_tools@834×1.15	تلقائي	96/96	12.5
+CUT	land_68_script_tools@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_68_script_tools@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_68_script_tools@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_68_script_tools@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_68_script_tools@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_68_script_tools@891×1.3	200 / 300 م.ث	330/330	12.5
+CUT	land_68_script_tools@891×1.3	تلقائي	101/101	12.5
+CUT	land_68_script_tools@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_68_script_tools@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_68_script_tools@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_68_script_tools@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_68_script_tools@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_68_script_tools@1040×1.0	200 / 300 م.ث	216/216	12.5
+CUT	land_68_script_tools@1040×1.0	تلقائي	67/67	12.5
+CUT	land_52_editor_scrolled@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_203_style_corner@411×1.5	#	42/42	13.5
+CUT	phone_203_style_corner@411×1.5	100%	162/162	14.0
+CUT	phone_203_style_corner@411×1.5	100%	162/162	14.0
+CUT	phone_20_editor_cue@411×1.5	SRT	114/114	15.0
+CUT	phone_20_editor_cue@411×1.5	ASS	114/114	15.0
+CUT	phone_20_editor_cue@411×1.5	VTT	114/114	15.0
+CUT	phone_156_tags_turn@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_156_tags_turn@own	تلقائي	78/78	12.5
+CUT	phone_156_tags_turn@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_156_tags_turn@320×1.0	تلقائي	78/78	12.5
+CUT	phone_156_tags_turn@360×1.0	تلقائي	89/89	12.5
+CUT	phone_156_tags_turn@384×1.0	تلقائي	84/84	12.5
+CUT	phone_156_tags_turn@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_156_tags_turn@405×1.0	تلقائي	80/80	12.5
+CUT	phone_156_tags_turn@405×1.15	تلقائي	90/90	12.5
+CUT	phone_156_tags_turn@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_156_tags_turn@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_156_tags_turn@393×1.3	تلقائي	90/90	12.5
+CUT	phone_156_tags_turn@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_156_tags_turn@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_156_tags_turn@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_156_tags_turn@411×1.5	تلقائي	119/119	12.5
+CUT	phone_156_tags_turn@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_156_tags_turn@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_156_tags_turn@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_156_tags_turn@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_156_tags_turn@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_156_tags_turn@411×1.5	SRT	114/114	15.0
+CUT	phone_156_tags_turn@411×1.5	ASS	114/114	15.0
+CUT	phone_156_tags_turn@411×1.5	VTT	114/114	15.0
+CUT	phone_156_tags_turn@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_156_tags_turn@477×1.0	تلقائي	67/67	12.5
+CUT	phone_126_list_grip@own	السطر 494	212/212	15.5
+CUT	phone_126_list_grip@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_126_list_grip@411×1.5	SRT	114/114	15.0
+CUT	phone_126_list_grip@411×1.5	ASS	114/114	15.0
+CUT	phone_126_list_grip@411×1.5	VTT	114/114	15.0
+CUT	phone_126_list_grip@477×1.0	SRT	114/114	15.0
+CUT	phone_126_list_grip@477×1.0	ASS	114/114	15.0
+CUT	phone_126_list_grip@477×1.0	VTT	114/114	15.0
+CUT	phone_125_film_small@320×1.0	940 سطرًا	109/109	12.0
+CUT	phone_193_held_thousandths@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_193_held_thousandths@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_193_held_thousandths@411×1.5	SRT	114/114	15.0
+CUT	phone_193_held_thousandths@411×1.5	ASS	114/114	15.0
+CUT	phone_193_held_thousandths@411×1.5	VTT	114/114	15.0
+CUT	phone_193_held_thousandths@477×1.0	SRT	114/114	15.0
+CUT	phone_193_held_thousandths@477×1.0	ASS	114/114	15.0
+CUT	phone_193_held_thousandths@477×1.0	VTT	114/114	15.0
+CUT	phone_209_fonts_back@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_209_fonts_back@own	تلقائي	78/78	12.5
+CUT	phone_209_fonts_back@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_209_fonts_back@320×1.0	200 / 300 م.ث	326/326	12.5
+CUT	phone_209_fonts_back@320×1.0	تلقائي	101/101	12.5
+CUT	phone_209_fonts_back@360×1.0	تلقائي	89/89	12.5
+CUT	phone_209_fonts_back@384×1.0	تلقائي	84/84	12.5
+CUT	phone_209_fonts_back@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_209_fonts_back@405×1.0	تلقائي	80/80	12.5
+CUT	phone_209_fonts_back@405×1.15	تلقائي	90/90	12.5
+CUT	phone_209_fonts_back@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_209_fonts_back@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_209_fonts_back@393×1.3	تلقائي	90/90	12.5
+CUT	phone_209_fonts_back@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_209_fonts_back@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_209_fonts_back@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_209_fonts_back@411×1.5	تلقائي	119/119	12.5
+CUT	phone_209_fonts_back@411×1.5	100%	162/162	14.0
+CUT	phone_209_fonts_back@411×1.5	100%	162/162	14.0
+CUT	phone_209_fonts_back@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_209_fonts_back@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_209_fonts_back@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_209_fonts_back@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_209_fonts_back@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_209_fonts_back@411×1.5	SRT	114/114	15.0
+CUT	phone_209_fonts_back@411×1.5	ASS	114/114	15.0
+CUT	phone_209_fonts_back@411×1.5	VTT	114/114	15.0
+CUT	phone_209_fonts_back@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_209_fonts_back@477×1.0	تلقائي	67/67	12.5
+CUT	phone_54_editor_menu@411×1.5	SRT	114/114	15.0
+CUT	phone_54_editor_menu@411×1.5	ASS	114/114	15.0
+CUT	phone_54_editor_menu@411×1.5	VTT	114/114	15.0
+CUT	land_24_list_grip@own	السطر 489	211/211	15.5
+CUT	land_24_list_grip@720×1.0	940 سطرًا	108/108	12.0
+CUT	phone_37_marks_reversed@411×1.5	SRT	114/114	15.0
+CUT	phone_37_marks_reversed@411×1.5	ASS	114/114	15.0
+CUT	phone_37_marks_reversed@411×1.5	VTT	114/114	15.0
+CUT	phone_56_editor_direction@411×1.5	SRT	114/114	15.0
+CUT	phone_56_editor_direction@411×1.5	ASS	114/114	15.0
+CUT	phone_56_editor_direction@411×1.5	VTT	114/114	15.0
+CUT	phone_211_script_lines@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_211_script_lines@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_211_script_lines@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_211_script_lines@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@411×1.5	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_211_script_lines@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_211_script_lines@411×1.5	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_137_line_to_line_midway@411×1.5	SRT	114/114	15.0
+CUT	phone_137_line_to_line_midway@411×1.5	ASS	114/114	15.0
+CUT	phone_137_line_to_line_midway@411×1.5	VTT	114/114	15.0
+CUT	phone_120_film@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_120_film@411×1.5	SRT	114/114	15.0
+CUT	phone_120_film@411×1.5	ASS	114/114	15.0
+CUT	phone_120_film@411×1.5	VTT	114/114	15.0
+CUT	phone_120_film@477×1.0	SRT	114/114	15.0
+CUT	phone_120_film@477×1.0	ASS	114/114	15.0
+CUT	phone_120_film@477×1.0	VTT	114/114	15.0
+CUT	phone_204_style_fonts@411×1.5	#	42/42	13.5
+CUT	phone_204_style_fonts@411×1.5	100%	162/162	14.0
+CUT	phone_204_style_fonts@411×1.5	100%	162/162	14.0
+CUT	land_75_script_no_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_75_script_no_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_75_script_no_film@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@1040×1.0	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_75_script_no_film@1040×1.0	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_75_script_no_film@1040×1.0	⁨Arial⁩ • 44	190/190	12.0
+CUT	tablet_82_hydra@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_82_hydra@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_82_hydra@1280×1.3	⁨Arial⁩ • 64	130/130	12.0
+CUT	tablet_82_hydra@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_82_hydra@1280×1.3	⁨Arial⁩ • 44	129/129	12.0
+CUT	tablet_76_script_tools_upright@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_76_script_tools_upright@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_76_script_tools_upright@834×1.15	⁨Arial⁩ • 64	108/108	12.0
+CUT	tablet_76_script_tools_upright@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_76_script_tools_upright@834×1.15	⁨Arial⁩ • 44	108/108	12.0
+CUT	tablet_76_script_tools_upright@891×1.3	200 / 300 م.ث	195/195	12.5
+CUT	tablet_76_script_tools_upright@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_76_script_tools_upright@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_76_script_tools_upright@891×1.3	⁨Arial⁩ • 64	117/117	12.0
+CUT	tablet_76_script_tools_upright@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_76_script_tools_upright@891×1.3	⁨Arial⁩ • 44	116/116	12.0
+CUT	phone_19_editor@411×1.5	SRT	114/114	15.0
+CUT	phone_19_editor@411×1.5	ASS	114/114	15.0
+CUT	phone_19_editor@411×1.5	VTT	114/114	15.0
+CUT	phone_169_tags_no_film@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_169_tags_no_film@own	تلقائي	78/78	12.5
+CUT	phone_169_tags_no_film@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_169_tags_no_film@320×1.0	تلقائي	78/78	12.5
+CUT	phone_169_tags_no_film@360×1.0	تلقائي	89/89	12.5
+CUT	phone_169_tags_no_film@384×1.0	تلقائي	84/84	12.5
+CUT	phone_169_tags_no_film@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_169_tags_no_film@405×1.0	تلقائي	80/80	12.5
+CUT	phone_169_tags_no_film@405×1.15	تلقائي	90/90	12.5
+CUT	phone_169_tags_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_169_tags_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_169_tags_no_film@393×1.3	تلقائي	90/90	12.5
+CUT	phone_169_tags_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_169_tags_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_169_tags_no_film@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_169_tags_no_film@411×1.5	تلقائي	119/119	12.5
+CUT	phone_169_tags_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_169_tags_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_169_tags_no_film@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_169_tags_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_169_tags_no_film@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_169_tags_no_film@411×1.5	SRT	114/114	15.0
+CUT	phone_169_tags_no_film@411×1.5	ASS	114/114	15.0
+CUT	phone_169_tags_no_film@411×1.5	VTT	114/114	15.0
+CUT	phone_169_tags_no_film@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_169_tags_no_film@477×1.0	تلقائي	67/67	12.5
+CUT	tablet_78_marked_tags@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_78_marked_tags@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_78_marked_tags@834×1.15	⁨Arial⁩ • 64	108/108	12.0
+CUT	tablet_78_marked_tags@834×1.15	⁨Arial⁩ • 78	107/107	12.0
+CUT	tablet_78_marked_tags@834×1.15	⁨Arial⁩ • 44	108/108	12.0
+CUT	tablet_78_marked_tags@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_78_marked_tags@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_78_marked_tags@891×1.3	⁨Arial⁩ • 64	117/117	12.0
+CUT	tablet_78_marked_tags@891×1.3	⁨Arial⁩ • 78	115/115	12.0
+CUT	tablet_78_marked_tags@891×1.3	⁨Arial⁩ • 44	116/116	12.0
+CUT	phone_218_film_subs@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_218_film_subs@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_237_hydra_vertical@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_237_hydra_vertical@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_237_hydra_vertical@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_237_hydra_vertical@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_237_hydra_vertical@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_237_hydra_vertical@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_237_hydra_vertical@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_237_hydra_vertical@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_237_hydra_vertical@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_237_hydra_vertical@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	land_39_find@720×1.0	8 أسطر	108/108	12.0
+CUT	land_37_small_tool@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_238_hydra_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_238_hydra_no_film@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_238_hydra_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_238_hydra_no_film@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_238_hydra_no_film@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_238_hydra_no_film@411×1.5	{\fs104\c&H332A23&\fe-1}ه{\c&H3E3125&}ل{\c&H483827&} {\c&H534029&}ر{\c&H5E472B&}أ{\c&H694E2C&}ي{\c&H73552E&}ت{\c&H7E5C30&} {\c&H896432&}إ{\c&H946B34&}ل{\c&H9E7236&}ى{\c&HA97938&} {\c&HB4813A&}أ{\c&HBF883C&}ي{\c&HC98F3E&}ن{\c&HD4963F&} {\c&HDF9D41&}ذ{\c&HEAA543&}ه{\c&HF4AC45&}ب{\c&HFFB347&}؟	1053/1053	12.5
+CUT	phone_238_hydra_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_238_hydra_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_238_hydra_no_film@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_238_hydra_no_film@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_238_hydra_no_film@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_22b_editor_unread@411×1.5	SRT	114/114	15.0
+CUT	phone_22b_editor_unread@411×1.5	ASS	114/114	15.0
+CUT	phone_22b_editor_unread@411×1.5	VTT	114/114	15.0
+CUT	phone_106_autosync_applied_light@320×1.0	330 سطرًا	139/139	12.0
+CUT	phone_158_tags_clip@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_158_tags_clip@own	تلقائي	78/78	12.5
+CUT	phone_158_tags_clip@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_158_tags_clip@320×1.0	تلقائي	78/78	12.5
+CUT	phone_158_tags_clip@360×1.0	تلقائي	89/89	12.5
+CUT	phone_158_tags_clip@384×1.0	تلقائي	84/84	12.5
+CUT	phone_158_tags_clip@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_158_tags_clip@405×1.0	تلقائي	80/80	12.5
+CUT	phone_158_tags_clip@405×1.15	تلقائي	90/90	12.5
+CUT	phone_158_tags_clip@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_158_tags_clip@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_158_tags_clip@393×1.3	تلقائي	90/90	12.5
+CUT	phone_158_tags_clip@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_158_tags_clip@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_158_tags_clip@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_158_tags_clip@411×1.5	تلقائي	119/119	12.5
+CUT	phone_158_tags_clip@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_158_tags_clip@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_158_tags_clip@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_158_tags_clip@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_158_tags_clip@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_158_tags_clip@411×1.5	SRT	114/114	15.0
+CUT	phone_158_tags_clip@411×1.5	ASS	114/114	15.0
+CUT	phone_158_tags_clip@411×1.5	VTT	114/114	15.0
+CUT	phone_158_tags_clip@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_158_tags_clip@477×1.0	تلقائي	67/67	12.5
+CUT	phone_123_film_time_open_light@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_123_film_time_open_light@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_138_small_tool@411×1.5	SRT	114/114	15.0
+CUT	phone_138_small_tool@411×1.5	ASS	114/114	15.0
+CUT	phone_138_small_tool@411×1.5	VTT	114/114	15.0
+CUT	phone_127_list_grip_rest@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_127_list_grip_rest@411×1.5	SRT	114/114	15.0
+CUT	phone_127_list_grip_rest@411×1.5	ASS	114/114	15.0
+CUT	phone_127_list_grip_rest@411×1.5	VTT	114/114	15.0
+CUT	phone_140_page_over_the_tools@411×1.5	SRT	114/114	15.0
+CUT	phone_140_page_over_the_tools@411×1.5	ASS	114/114	15.0
+CUT	phone_140_page_over_the_tools@411×1.5	VTT	114/114	15.0
+CUT	phone_167_karaoke@own	تلقائي	78/78	12.5
+CUT	phone_167_karaoke@own	0.60 ث	124/124	12.5
+CUT	phone_167_karaoke@320×1.0	تلقائي	78/78	12.5
+CUT	phone_167_karaoke@320×1.0	0.60 ث	124/124	12.5
+CUT	phone_167_karaoke@360×1.0	تلقائي	89/89	12.5
+CUT	phone_167_karaoke@384×1.0	تلقائي	84/84	12.5
+CUT	phone_167_karaoke@405×1.0	تلقائي	80/80	12.5
+CUT	phone_167_karaoke@405×1.15	تلقائي	90/90	12.5
+CUT	phone_167_karaoke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_167_karaoke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_167_karaoke@393×1.3	تلقائي	90/90	12.5
+CUT	phone_167_karaoke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_167_karaoke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_167_karaoke@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_167_karaoke@411×1.5	تلقائي	119/119	12.5
+CUT	phone_167_karaoke@411×1.5	0.60 ث	194/194	12.5
+CUT	phone_167_karaoke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_167_karaoke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_167_karaoke@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_167_karaoke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_167_karaoke@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_167_karaoke@411×1.5	SRT	114/114	15.0
+CUT	phone_167_karaoke@411×1.5	ASS	114/114	15.0
+CUT	phone_167_karaoke@411×1.5	VTT	114/114	15.0
+CUT	phone_167_karaoke@477×1.0	تلقائي	67/67	12.5
+CUT	phone_167_karaoke@477×1.0	0.60 ث	108/108	12.5
+CUT	phone_191_held_frames@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_191_held_frames@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_239_hydra_color@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_239_hydra_color@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_239_hydra_color@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_239_hydra_color@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_239_hydra_color@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_239_hydra_color@411×1.5	{\c&H332A23&\fe-1}ه{\c&H332D2F&}ل{\c&H342F3A&} {\c&H343246&}ر{\c&H343551&}أ{\c&H35375D&}ي{\c&H353A68&}ت{\c&H363C74&} {\c&H363F80&}إ{\c&H36428B&}ل{\c&H374497&}ى{\c&H3747A2&} {\c&H374AAE&}أ{\c&H384CBA&}ي{\c&H384FC5&}ن{\c&H3951D1&} {\c&H3954DC&}ذ{\c&H3957E8&}ه{\c&H3A59F3&}ب{\c&H3A5CFF&}؟	1053/1053	12.5
+CUT	phone_239_hydra_color@411×1.5	#	42/42	13.5
+CUT	phone_239_hydra_color@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_239_hydra_color@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_239_hydra_color@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_239_hydra_color@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_239_hydra_color@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	land_83_hydra_example@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_83_hydra_example@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_83_hydra_example@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_83_hydra_example@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_83_hydra_example@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_83_hydra_example@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_83_hydra_example@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_83_hydra_example@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_83_hydra_example@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_83_hydra_example@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	phone_40_multiple_replace_preview@own	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	957/957	12.0
+CUT	phone_40_multiple_replace_preview@320×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	879/879	12.0
+CUT	phone_40_multiple_replace_preview@320×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم	879/879	12.0
+CUT	phone_40_multiple_replace_preview@320×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم	879/879	12.0
+CUT	phone_40_multiple_replace_preview@360×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	918/918	12.0
+CUT	phone_40_multiple_replace_preview@384×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	937/937	12.0
+CUT	phone_40_multiple_replace_preview@405×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	951/951	12.0
+CUT	phone_40_multiple_replace_preview@405×1.15	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	951/951	12.0
+CUT	phone_40_multiple_replace_preview@393×1.3	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	944/944	12.0
+CUT	phone_40_multiple_replace_preview@411×1.5	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	957/957	12.0
+CUT	phone_40_multiple_replace_preview@411×1.5	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم	957/957	12.0
+CUT	phone_40_multiple_replace_preview@411×1.5	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم	957/957	12.0
+CUT	phone_40_multiple_replace_preview@477×1.0	ترقيم عربي • القاعدة 1. المسافة قبل علامة الترقيم + ترقيم عربي • القاعدة 2. نقطتان	996/996	12.0
+BROKEN	phone_183_marked@320×1.0	3 محدد	85/85	14.0
+CUT	phone_183_marked@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_183_marked@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_183_marked@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_183_marked@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@411×1.5	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_183_marked@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_183_marked@411×1.5	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_240_hydra_stroke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_240_hydra_stroke@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_240_hydra_stroke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_240_hydra_stroke@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_240_hydra_stroke@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+BROKEN	phone_240_hydra_stroke@411×1.5	{\fs104\4c&H7A3A20&\xshad-14.7\yshad8.6}هل رأيت إلى أين ذهب؟	1053/1053	12.5
+CUT	phone_240_hydra_stroke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_240_hydra_stroke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_240_hydra_stroke@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_240_hydra_stroke@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_240_hydra_stroke@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_31b_ready_light@320×1.0	⁨الحلقة 12_RGBImages⁩ • 612 صورة	593/593	12.0
+CUT	phone_31b_ready_light@411×1.5	⁨الحلقة 12_RGBImages⁩ • 612 صورة	735/735	12.0
+CUT	phone_153_tags_font@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_153_tags_font@own	تلقائي	78/78	12.5
+CUT	phone_153_tags_font@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_153_tags_font@320×1.0	تلقائي	78/78	12.5
+CUT	phone_153_tags_font@360×1.0	تلقائي	89/89	12.5
+CUT	phone_153_tags_font@384×1.0	تلقائي	84/84	12.5
+CUT	phone_153_tags_font@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_153_tags_font@405×1.0	تلقائي	80/80	12.5
+CUT	phone_153_tags_font@405×1.15	تلقائي	90/90	12.5
+CUT	phone_153_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_153_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_153_tags_font@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_153_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_153_tags_font@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_153_tags_font@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_153_tags_font@393×1.3	تلقائي	107/107	12.5
+CUT	phone_153_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_153_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_153_tags_font@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_153_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_153_tags_font@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_153_tags_font@411×1.5	تلقائي	119/119	12.5
+CUT	phone_153_tags_font@411×1.5	100%	162/162	14.0
+CUT	phone_153_tags_font@411×1.5	100%	162/162	14.0
+CUT	phone_153_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_153_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_153_tags_font@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_153_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_153_tags_font@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_153_tags_font@411×1.5	SRT	114/114	15.0
+CUT	phone_153_tags_font@411×1.5	ASS	114/114	15.0
+CUT	phone_153_tags_font@411×1.5	VTT	114/114	15.0
+CUT	phone_153_tags_font@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_153_tags_font@477×1.0	تلقائي	67/67	12.5
+CUT	phone_202_style_top@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_202_style_top@411×1.5	#	42/42	13.5
+CUT	phone_202_style_top@411×1.5	100%	162/162	14.0
+CUT	phone_202_style_top@411×1.5	100%	162/162	14.0
+CUT	phone_162_line_styles@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_162_line_styles@own	تلقائي	78/78	12.5
+CUT	phone_162_line_styles@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_162_line_styles@320×1.0	200 / 300 م.ث	326/326	12.5
+CUT	phone_162_line_styles@320×1.0	تلقائي	101/101	12.5
+CUT	phone_162_line_styles@360×1.0	تلقائي	89/89	12.5
+CUT	phone_162_line_styles@384×1.0	تلقائي	84/84	12.5
+CUT	phone_162_line_styles@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_162_line_styles@405×1.0	تلقائي	80/80	12.5
+CUT	phone_162_line_styles@405×1.15	تلقائي	90/90	12.5
+CUT	phone_162_line_styles@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_162_line_styles@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_162_line_styles@393×1.3	تلقائي	90/90	12.5
+CUT	phone_162_line_styles@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_162_line_styles@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_162_line_styles@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_162_line_styles@411×1.5	تلقائي	119/119	12.5
+CUT	phone_162_line_styles@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_162_line_styles@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_162_line_styles@411×1.5	SRT	114/114	15.0
+CUT	phone_162_line_styles@411×1.5	ASS	114/114	15.0
+CUT	phone_162_line_styles@411×1.5	VTT	114/114	15.0
+CUT	phone_162_line_styles@477×1.0	تلقائي	119/119	12.5
+CUT	phone_162_line_styles@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@477×1.0	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_162_line_styles@477×1.0	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_162_line_styles@477×1.0	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_162_line_styles@477×1.0	SRT	114/114	15.0
+CUT	phone_162_line_styles@477×1.0	ASS	114/114	15.0
+CUT	phone_162_line_styles@477×1.0	VTT	114/114	15.0
+CUT	land_38_page_over_the_tools@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_61_editor_encoding@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_61_editor_encoding@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_61_editor_encoding@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_61_editor_encoding@411×1.5	SRT	114/114	15.0
+CUT	phone_61_editor_encoding@411×1.5	ASS	114/114	15.0
+CUT	phone_61_editor_encoding@411×1.5	VTT	114/114	15.0
+CUT	phone_163_tags_move@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_163_tags_move@own	تلقائي	78/78	12.5
+CUT	phone_163_tags_move@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_163_tags_move@320×1.0	تلقائي	78/78	12.5
+CUT	phone_163_tags_move@360×1.0	تلقائي	89/89	12.5
+CUT	phone_163_tags_move@384×1.0	تلقائي	84/84	12.5
+CUT	phone_163_tags_move@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_163_tags_move@405×1.0	تلقائي	80/80	12.5
+CUT	phone_163_tags_move@405×1.15	تلقائي	90/90	12.5
+CUT	phone_163_tags_move@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_163_tags_move@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_163_tags_move@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_163_tags_move@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_163_tags_move@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_163_tags_move@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_163_tags_move@393×1.3	تلقائي	107/107	12.5
+CUT	phone_163_tags_move@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_163_tags_move@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_163_tags_move@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_163_tags_move@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_163_tags_move@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_163_tags_move@411×1.5	تلقائي	119/119	12.5
+CUT	phone_163_tags_move@411×1.5	2030	162/162	14.0
+CUT	phone_163_tags_move@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_163_tags_move@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_163_tags_move@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_163_tags_move@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_163_tags_move@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_163_tags_move@411×1.5	SRT	114/114	15.0
+CUT	phone_163_tags_move@411×1.5	ASS	114/114	15.0
+CUT	phone_163_tags_move@411×1.5	VTT	114/114	15.0
+CUT	phone_163_tags_move@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_163_tags_move@477×1.0	تلقائي	67/67	12.5
+CUT	tablet_71_tags_colors@1280×1.3	200 / 300 م.ث	216/216	12.5
+CUT	tablet_71_tags_colors@1280×1.3	تلقائي	67/67	12.5
+CUT	tablet_71_tags_colors@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_71_tags_colors@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_71_tags_colors@1280×1.3	⁨Arial⁩ • 64	130/130	12.0
+CUT	tablet_71_tags_colors@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_71_tags_colors@1280×1.3	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_184_font_attached@411×1.5	#	42/42	13.5
+CUT	phone_184_font_attached@411×1.5	100%	162/162	14.0
+CUT	phone_184_font_attached@411×1.5	100%	162/162	14.0
+CUT	phone_184_font_attached@411×1.5	⁨Noto Naskh Arabic⁩	558/558	16.0
+CUT	phone_124_film_on_its_way@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_124_film_on_its_way@411×1.5	SRT	114/114	15.0
+CUT	phone_124_film_on_its_way@411×1.5	ASS	114/114	15.0
+CUT	phone_124_film_on_its_way@411×1.5	VTT	114/114	15.0
+CUT	phone_231_hydra_gradient@own	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1053/1053	12.5
+CUT	phone_231_hydra_gradient@320×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1053/1053	12.5
+CUT	phone_231_hydra_gradient@360×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1027/1027	12.5
+CUT	phone_231_hydra_gradient@384×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1039/1039	12.5
+CUT	phone_231_hydra_gradient@405×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1049/1049	12.5
+CUT	phone_231_hydra_gradient@405×1.15	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1049/1049	12.5
+CUT	phone_231_hydra_gradient@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_231_hydra_gradient@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_231_hydra_gradient@393×1.3	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1049/1049	12.5
+CUT	phone_231_hydra_gradient@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_231_hydra_gradient@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_231_hydra_gradient@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_231_hydra_gradient@411×1.5	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1053/1053	12.5
+CUT	phone_231_hydra_gradient@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_231_hydra_gradient@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_231_hydra_gradient@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_231_hydra_gradient@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_231_hydra_gradient@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_231_hydra_gradient@477×1.0	{\fs104\bord5\c&H332A23&\fe-1}ه{\bord5.11\c&H332D2F&}ل{\bord5.21\c&H342F3A&} {\bord5.32\c&H343246&}ر{\bord5.42\c&H343551&}أ{\bord5.53\c&H35375D&}ي{\bord5.63\c&H353A68&}ت{\bord5.74\c&H363C74&} {\bord5.84\c&H363F80&}إ{\bord5.95\c&H36428B&}ل{\bord6.05\c&H374497&}ى{\bord6.16\c&H3747A2&} {\bord6.26\c&H374AAE&}أ{\bord6.37\c&H384CBA&}ي{\bord6.47\c&H384FC5&}ن{\bord6.58\c&H3951D1&} {\bord6.68\c&H3954DC&}ذ{\bord6.79\c&H3957E8&}ه{\bord6.89\c&H3A59F3&}ب{\bord7\c&H3A5CFF&}؟	1079/1079	12.5
+CUT	land_30_tools@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_213_storage_menu@320×1.0	940 سطرًا	139/139	12.0
+CUT	tablet_75_script_tools@1280×1.3	200 / 300 م.ث	216/216	12.5
+CUT	tablet_75_script_tools@1280×1.3	تلقائي	67/67	12.5
+CUT	tablet_75_script_tools@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_75_script_tools@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_75_script_tools@1280×1.3	⁨Arial⁩ • 64	130/130	12.0
+CUT	tablet_75_script_tools@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_75_script_tools@1280×1.3	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_161_fonts@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_161_fonts@own	تلقائي	78/78	12.5
+CUT	phone_161_fonts@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_161_fonts@320×1.0	تلقائي	78/78	12.5
+CUT	phone_161_fonts@360×1.0	تلقائي	89/89	12.5
+CUT	phone_161_fonts@384×1.0	تلقائي	84/84	12.5
+CUT	phone_161_fonts@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_161_fonts@405×1.0	تلقائي	80/80	12.5
+CUT	phone_161_fonts@405×1.15	تلقائي	90/90	12.5
+CUT	phone_161_fonts@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_161_fonts@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_161_fonts@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_161_fonts@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_161_fonts@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_161_fonts@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_161_fonts@393×1.3	تلقائي	107/107	12.5
+CUT	phone_161_fonts@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_161_fonts@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_161_fonts@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_161_fonts@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_161_fonts@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_161_fonts@411×1.5	تلقائي	119/119	12.5
+CUT	phone_161_fonts@411×1.5	100%	162/162	14.0
+CUT	phone_161_fonts@411×1.5	100%	162/162	14.0
+CUT	phone_161_fonts@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_161_fonts@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_161_fonts@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_161_fonts@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_161_fonts@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_161_fonts@411×1.5	SRT	114/114	15.0
+CUT	phone_161_fonts@411×1.5	ASS	114/114	15.0
+CUT	phone_161_fonts@411×1.5	VTT	114/114	15.0
+CUT	phone_161_fonts@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_161_fonts@477×1.0	تلقائي	67/67	12.5
+CUT	land_64_marked_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_64_marked_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_64_marked_tags@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_64_marked_tags@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_64_marked_tags@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_64_marked_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_64_marked_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_64_marked_tags@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_64_marked_tags@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_64_marked_tags@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	phone_133_tools_small@411×1.5	SRT	67/67	15.0
+CUT	phone_133_tools_small@411×1.5	ASS	67/67	15.0
+CUT	phone_133_tools_small@411×1.5	VTT	67/67	15.0
+CUT	phone_145_find_narrow@411×1.5	SRT	59/59	15.0
+CUT	phone_145_find_narrow@411×1.5	ASS	59/59	15.0
+CUT	phone_145_find_narrow@411×1.5	VTT	59/59	15.0
+CUT	phone_192_held_hundredths@320×1.0	940 سطرًا	189/189	12.0
+CUT	phone_192_held_hundredths@360×1.0	940 سطرًا	189/189	12.0
+CUT	phone_192_held_hundredths@411×1.5	SRT	114/114	15.0
+CUT	phone_192_held_hundredths@411×1.5	ASS	114/114	15.0
+CUT	phone_192_held_hundredths@411×1.5	VTT	114/114	15.0
+CUT	phone_192_held_hundredths@477×1.0	SRT	114/114	15.0
+CUT	phone_192_held_hundredths@477×1.0	ASS	114/114	15.0
+CUT	phone_192_held_hundredths@477×1.0	VTT	114/114	15.0
+CUT	tablet_70_tags@1024×1.0	200 / 300 م.ث	208/208	12.5
+CUT	tablet_70_tags@1024×1.0	تلقائي	65/65	12.5
+CUT	tablet_70_tags@1280×1.3	200 / 300 م.ث	216/216	12.5
+CUT	tablet_70_tags@1280×1.3	تلقائي	67/67	12.5
+CUT	tablet_70_tags@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_70_tags@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_70_tags@1280×1.3	⁨Arial⁩ • 64	130/130	12.0
+CUT	tablet_70_tags@1280×1.3	⁨Arial⁩ • 78	127/127	12.0
+CUT	tablet_70_tags@1280×1.3	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_132_tools_encodings@411×1.5	SRT	114/114	15.0
+CUT	phone_132_tools_encodings@411×1.5	ASS	114/114	15.0
+CUT	phone_132_tools_encodings@411×1.5	VTT	114/114	15.0
+CUT	phone_181_format@411×1.5	SRT	114/114	15.0
+CUT	phone_181_format@411×1.5	ASS	114/114	15.0
+CUT	phone_181_format@411×1.5	VTT	114/114	15.0
+CUT	phone_101_autosync_found@320×1.0	305 أسطر	189/189	12.0
+CUT	phone_2d_log_folded@320×1.0	⁦2:06:52.0⁩  سأنتقل إلى منزل أمي أسماء	524/524	12.0
+CUT	phone_2d_log_folded@360×1.0	⁦2:06:52.0⁩  سأنتقل إلى منزل أمي أسماء	603/603	12.0
+CUT	phone_2d_log_folded@393×1.3	⁦2:06:52.0⁩  سأنتقل إلى منزل أمي أسماء	655/655	12.0
+CUT	phone_2d_log_folded@411×1.5	⁦2:06:52.0⁩  سأنتقل إلى منزل أمي أسماء	681/681	12.0
+BROKEN	phone_207_marked_tags_small@320×1.0	2 محدد	47/47	14.0
+CUT	phone_207_marked_tags_small@320×1.0	940 سطرًا	79/79	12.0
+CUT	phone_207_marked_tags_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@405×1.15	⁨Arial⁩ • 64	100/100	12.0
+CUT	phone_207_marked_tags_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@405×1.15	⁨Arial⁩ • 44	100/100	12.0
+CUT	phone_207_marked_tags_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@393×1.3	⁨Arial⁩ • 64	100/100	12.0
+CUT	phone_207_marked_tags_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_207_marked_tags_small@393×1.3	⁨Arial⁩ • 44	100/100	12.0
+CUT	phone_207_marked_tags_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@411×1.5	⁨Arial⁩ • 64	130/130	12.0
+CUT	phone_207_marked_tags_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@411×1.5	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_207_marked_tags_small@411×1.5	SRT	67/67	15.0
+CUT	phone_207_marked_tags_small@411×1.5	ASS	67/67	15.0
+CUT	phone_207_marked_tags_small@411×1.5	VTT	67/67	15.0
+CUT	phone_207_marked_tags_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@477×1.0	⁨Arial⁩ • 64	130/130	12.0
+CUT	phone_207_marked_tags_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_207_marked_tags_small@477×1.0	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_207_marked_tags_small@477×1.0	SRT	67/67	15.0
+CUT	phone_207_marked_tags_small@477×1.0	ASS	67/67	15.0
+CUT	phone_207_marked_tags_small@477×1.0	VTT	67/67	15.0
+CUT	phone_190_words_on_their_way@411×1.5	SRT	114/114	15.0
+CUT	phone_190_words_on_their_way@411×1.5	ASS	114/114	15.0
+CUT	phone_190_words_on_their_way@411×1.5	VTT	114/114	15.0
+CUT	phone_160_tags_raw@own	200 / 300 م.ث	247/247	12.5
+CUT	phone_160_tags_raw@own	تلقائي	78/78	12.5
+CUT	phone_160_tags_raw@320×1.0	200 / 300 م.ث	247/247	12.5
+CUT	phone_160_tags_raw@320×1.0	تلقائي	78/78	12.5
+CUT	phone_160_tags_raw@360×1.0	تلقائي	89/89	12.5
+CUT	phone_160_tags_raw@384×1.0	تلقائي	84/84	12.5
+CUT	phone_160_tags_raw@405×1.0	200 / 300 م.ث	254/254	12.5
+CUT	phone_160_tags_raw@405×1.0	تلقائي	80/80	12.5
+CUT	phone_160_tags_raw@405×1.15	تلقائي	90/90	12.5
+CUT	phone_160_tags_raw@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_160_tags_raw@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_160_tags_raw@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_160_tags_raw@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_160_tags_raw@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_160_tags_raw@393×1.3	200 / 300 م.ث	348/348	12.5
+CUT	phone_160_tags_raw@393×1.3	تلقائي	107/107	12.5
+CUT	phone_160_tags_raw@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_160_tags_raw@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_160_tags_raw@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_160_tags_raw@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_160_tags_raw@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_160_tags_raw@411×1.5	تلقائي	119/119	12.5
+CUT	phone_160_tags_raw@411×1.5	{\}	86/86	14.0
+CUT	phone_160_tags_raw@411×1.5	\	32/32	14.0
+CUT	phone_160_tags_raw@411×1.5	()	38/38	14.0
+CUT	phone_160_tags_raw@411×1.5	,	18/18	14.0
+CUT	phone_160_tags_raw@411×1.5	&H&	137/137	14.0
+CUT	phone_160_tags_raw@411×1.5	\N	81/81	14.0
+CUT	phone_160_tags_raw@411×1.5	\h	72/72	14.0
+CUT	phone_160_tags_raw@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_160_tags_raw@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_160_tags_raw@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_160_tags_raw@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_160_tags_raw@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_160_tags_raw@411×1.5	SRT	114/114	15.0
+CUT	phone_160_tags_raw@411×1.5	ASS	114/114	15.0
+CUT	phone_160_tags_raw@411×1.5	VTT	114/114	15.0
+CUT	phone_160_tags_raw@477×1.0	200 / 300 م.ث	216/216	12.5
+CUT	phone_160_tags_raw@477×1.0	تلقائي	67/67	12.5
+BROKEN	phone_233_hydra_special@384×1.0	{\fs104\xshad2\yshad2\4c&H7A3A20&\3a&HFF&\1a&HFE&}هل رأيت إلى أين ذهب؟	1039/1039	12.5
+BROKEN	phone_233_hydra_special@384×1.0	{\fs104\xshad3\yshad3\4c&H7A3A20&\3a&HFF&\1a&HFE&}هل رأيت إلى أين ذهب؟	1039/1039	12.5
+CUT	phone_233_hydra_special@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_233_hydra_special@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_233_hydra_special@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_233_hydra_special@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_233_hydra_special@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_233_hydra_special@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_233_hydra_special@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_233_hydra_special@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_233_hydra_special@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_233_hydra_special@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_34b_film_chosen@320×1.0	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(MP4)⁩	593/593	12.0
+CUT	phone_34b_film_chosen@411×1.5	⁨مسلسل البئر المظلم الحلقة 1⁩ ⁦(MP4)⁩	735/735	12.0
+CUT	phone_171_style_font@411×1.5	#	42/42	13.5
+CUT	phone_171_style_font@411×1.5	100%	162/162	14.0
+CUT	phone_171_style_font@411×1.5	100%	162/162	14.0
+CUT	phone_22_editor_small_review@411×1.5	SRT	100/100	15.0
+CUT	phone_22_editor_small_review@411×1.5	ASS	100/100	15.0
+CUT	phone_22_editor_small_review@411×1.5	VTT	100/100	15.0
+CUT	phone_131_tools_light@411×1.5	SRT	114/114	15.0
+CUT	phone_131_tools_light@411×1.5	ASS	114/114	15.0
+CUT	phone_131_tools_light@411×1.5	VTT	114/114	15.0
+CUT	phone_58_editor_save_as@411×1.5	SRT	114/114	15.0
+CUT	phone_58_editor_save_as@411×1.5	ASS	114/114	15.0
+CUT	phone_58_editor_save_as@411×1.5	VTT	114/114	15.0
+CUT	phone_230_hydra@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_230_hydra@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_230_hydra@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_230_hydra@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_230_hydra@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_230_hydra@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_230_hydra@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_230_hydra@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_230_hydra@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_230_hydra@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_230_hydra@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	land_35_tools_opening@720×1.0	8 أسطر	108/108	12.0
+CUT	phone_38_find_replace@411×1.5	SRT	114/114	15.0
+CUT	phone_38_find_replace@411×1.5	ASS	114/114	15.0
+CUT	phone_38_find_replace@411×1.5	VTT	114/114	15.0
+CUT	phone_100_autosync_start@320×1.0	305 أسطر	189/189	12.0
+CUT	phone_206_marked_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_206_marked_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_206_marked_tags_font@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_206_marked_tags_font@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_206_marked_tags_font@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_206_marked_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_206_marked_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_206_marked_tags_font@393×1.3	⁨Arial⁩ • 64	202/202	12.0
+CUT	phone_206_marked_tags_font@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_206_marked_tags_font@393×1.3	⁨Arial⁩ • 44	201/201	12.0
+CUT	phone_206_marked_tags_font@411×1.5	100%	162/162	14.0
+CUT	phone_206_marked_tags_font@411×1.5	100%	162/162	14.0
+CUT	phone_206_marked_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_206_marked_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_206_marked_tags_font@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_206_marked_tags_font@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_206_marked_tags_font@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_206_marked_tags_font@411×1.5	SRT	114/114	15.0
+CUT	phone_206_marked_tags_font@411×1.5	ASS	114/114	15.0
+CUT	phone_206_marked_tags_font@411×1.5	VTT	114/114	15.0
+CUT	phone_121_film_line_open@320×1.0	940 سطرًا	189/189	12.0
+CUT	land_72_tags_from_film@own	200 / 300 م.ث	247/247	12.5
+CUT	land_72_tags_from_film@own	تلقائي	78/78	12.5
+CUT	land_72_tags_from_film@720×1.0	تلقائي	96/96	12.5
+CUT	land_72_tags_from_film@720×1.0	940 سطرًا	57/57	12.0
+CUT	land_72_tags_from_film@800×1.0	تلقائي	85/85	12.5
+CUT	land_72_tags_from_film@834×1.15	تلقائي	96/96	12.5
+CUT	land_72_tags_from_film@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_72_tags_from_film@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_72_tags_from_film@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_72_tags_from_film@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_72_tags_from_film@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_72_tags_from_film@891×1.3	200 / 300 م.ث	330/330	12.5
+CUT	land_72_tags_from_film@891×1.3	تلقائي	101/101	12.5
+CUT	land_72_tags_from_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_72_tags_from_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_72_tags_from_film@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_72_tags_from_film@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_72_tags_from_film@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_72_tags_from_film@1040×1.0	200 / 300 م.ث	216/216	12.5
+CUT	land_72_tags_from_film@1040×1.0	تلقائي	67/67	12.5
+CUT	phone_174_style_edge@411×1.5	#	42/42	13.5
+CUT	phone_174_style_edge@411×1.5	100%	162/162	14.0
+CUT	phone_174_style_edge@411×1.5	100%	162/162	14.0
+CUT	phone_103_autosync_tracks@320×1.0	305 أسطر	189/189	12.0
+CUT	land_61_tags_place@own	200 / 300 م.ث	247/247	12.5
+CUT	land_61_tags_place@own	تلقائي	78/78	12.5
+CUT	land_61_tags_place@720×1.0	200 / 300 م.ث	247/247	12.5
+CUT	land_61_tags_place@720×1.0	تلقائي	78/78	12.5
+CUT	land_61_tags_place@800×1.0	تلقائي	85/85	12.5
+CUT	land_61_tags_place@834×1.15	تلقائي	96/96	12.5
+CUT	land_61_tags_place@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_61_tags_place@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_61_tags_place@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_61_tags_place@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_61_tags_place@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_61_tags_place@891×1.3	200 / 300 م.ث	330/330	12.5
+CUT	land_61_tags_place@891×1.3	تلقائي	101/101	12.5
+CUT	land_61_tags_place@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_61_tags_place@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_61_tags_place@891×1.3	⁨Arial⁩ • 64	191/191	12.0
+CUT	land_61_tags_place@891×1.3	⁨Arial⁩ • 78	187/187	12.0
+CUT	land_61_tags_place@891×1.3	⁨Arial⁩ • 44	190/190	12.0
+CUT	land_61_tags_place@1040×1.0	200 / 300 م.ث	216/216	12.5
+CUT	land_61_tags_place@1040×1.0	تلقائي	67/67	12.5
+CUT	phone_234_hydra_place@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_234_hydra_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_234_hydra_place@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_234_hydra_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_234_hydra_place@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_234_hydra_place@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_234_hydra_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_234_hydra_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_234_hydra_place@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_234_hydra_place@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_234_hydra_place@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_232_hydra_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_232_hydra_change@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_232_hydra_change@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_232_hydra_change@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_232_hydra_change@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_232_hydra_change@411×1.5	1900	162/162	14.0
+CUT	phone_232_hydra_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_232_hydra_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_232_hydra_change@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_232_hydra_change@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_232_hydra_change@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	land_78_film_subs@720×1.0	لا أسطر	105/105	12.0
+CUT	land_78_film_subs@800×1.0	لا أسطر	105/105	12.0
+CUT	land_78_film_subs@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_78_film_subs@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@834×1.15	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_79_film_subs_tool@834×1.15	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@834×1.15	⁨Arial⁩ • 44	184/184	12.0
+CUT	land_79_film_subs_tool@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@891×1.3	⁨Arial⁩ • 64	185/185	12.0
+CUT	land_79_film_subs_tool@891×1.3	⁨Arial⁩ • 78	181/181	12.0
+CUT	land_79_film_subs_tool@891×1.3	⁨Arial⁩ • 44	184/184	12.0
+CUT	phone_175_style_more@411×1.5	#	42/42	13.5
+CUT	phone_175_style_more@411×1.5	100%	162/162	14.0
+CUT	phone_175_style_more@411×1.5	100%	162/162	14.0
+CUT	phone_130_tools_shift@411×1.5	SRT	114/114	15.0
+CUT	phone_130_tools_shift@411×1.5	ASS	114/114	15.0
+CUT	phone_130_tools_shift@411×1.5	VTT	114/114	15.0
+CUT	phone_219_film_subs_read@393×1.3	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_219_film_subs_read@411×1.5	⁨Arial⁩ • 78	199/199	12.0
+CUT	phone_242_hydra_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@405×1.15	⁨Arial⁩ • 64	100/100	12.0
+CUT	phone_242_hydra_small@405×1.15	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@405×1.15	⁨Arial⁩ • 44	100/100	12.0
+CUT	phone_242_hydra_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@393×1.3	⁨Arial⁩ • 64	100/100	12.0
+CUT	phone_242_hydra_small@393×1.3	⁨Arial⁩ • 78	98/98	12.0
+CUT	phone_242_hydra_small@393×1.3	⁨Arial⁩ • 44	100/100	12.0
+CUT	phone_242_hydra_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@411×1.5	⁨Arial⁩ • 64	130/130	12.0
+CUT	phone_242_hydra_small@411×1.5	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@411×1.5	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_242_hydra_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@477×1.0	⁨Arial⁩ • 64	130/130	12.0
+CUT	phone_242_hydra_small@477×1.0	⁨Arial⁩ • 78	127/127	12.0
+CUT	phone_242_hydra_small@477×1.0	⁨Arial⁩ • 44	129/129	12.0
+CUT	phone_182_ass_list@320×1.0	940 سطرًا	139/139	12.0
+CUT	phone_182_ass_list@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@405×1.15	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_182_ass_list@405×1.15	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@405×1.15	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_182_ass_list@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@393×1.3	⁨Arial⁩ • 64	176/176	12.0
+CUT	phone_182_ass_list@393×1.3	⁨Arial⁩ • 78	173/173	12.0
+CUT	phone_182_ass_list@393×1.3	⁨Arial⁩ • 44	176/176	12.0
+CUT	phone_182_ass_list@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_182_ass_list@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_182_ass_list@411×1.5	⁨Arial⁩ • 64	225/225	12.0
+CUT	phone_182_ass_list@411×1.5	⁨Arial⁩ • 78	221/221	12.0
+CUT	phone_182_ass_list@411×1.5	⁨Arial⁩ • 44	224/224	12.0
+CUT	phone_182_ass_list@411×1.5	SRT	114/114	15.0
+CUT	phone_182_ass_list@411×1.5	ASS	114/114	15.0
+CUT	phone_182_ass_list@411×1.5	VTT	114/114	15.0

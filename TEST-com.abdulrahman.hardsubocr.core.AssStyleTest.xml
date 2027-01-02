@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssStyleTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:27" hostname="runnervmtxfie" time="0.026">
+  <properties/>
+  <testcase name="margins_of_any_other_style_are_its_own" classname="com.abdulrahman.hardsubocr.core.AssStyleTest" time="0.023"/>
+  <testcase name="a_script_s_first_style_stands_the_usual_margin_from_every_edge" classname="com.abdulrahman.hardsubocr.core.AssStyleTest" time="0.001"/>
+  <testcase name="a_line_a_tag_puts_up_stands_there_too_and_goes_back" classname="com.abdulrahman.hardsubocr.core.AssStyleTest" time="0.0"/>
+  <testcase name="lines_the_player_has_high_up_stand_at_the_top_when_put_there" classname="com.abdulrahman.hardsubocr.core.AssStyleTest" time="0.0"/>
+  <testcase name="back_on_its_row_a_style_stands_where_it_did" classname="com.abdulrahman.hardsubocr.core.AssStyleTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

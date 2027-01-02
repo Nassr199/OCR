@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:43:40" hostname="runnervmtxfie" time="0.077">
+  <properties/>
+  <testcase name="a_few_lines_whose_look_is_not_known_are_told_by_their_letters" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.038"/>
+  <testcase name="credits_and_shapes_are_no_dialogue" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.0"/>
+  <testcase name="a_film_in_another_language_keeps_them_all" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.001"/>
+  <testcase name="a_short_word_where_the_lines_stand_stays" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.0"/>
+  <testcase name="arabic_in_another_hand_stays_and_so_does_what_is_not_sure" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.0"/>
+  <testcase name="those_that_wait_come_back_as_they_were" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.028"/>
+  <testcase name="only_a_few_pictures_are_read" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.005"/>
+  <testcase name="a_foreign_sign_at_one_side_is_no_line" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.001"/>
+  <testcase name="the_dialogue_waits_for_no_reader" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.001"/>
+  <testcase name="what_is_no_text" classname="com.abdulrahman.hardsubocr.core.DialogueOnlyTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

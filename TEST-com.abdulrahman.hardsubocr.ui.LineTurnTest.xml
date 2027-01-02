@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.LineTurnTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:45:14" hostname="runnervmtxfie" time="17.11">
+  <properties/>
+  <testcase name="in_the_list_each_line_has_its_own_picture" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="8.519"/>
+  <testcase name="among_the_lines_to_review_the_open_one_stays_till_it_is_left" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.689"/>
+  <testcase name="no_frame_on_the_way_is_without_writing" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="3.924"/>
+  <testcase name="beside_the_list_each_line_has_its_own_picture" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.828"/>
+  <testcase name="a_line_shut_as_the_list_is_made_is_nothing_to_go_to" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.134"/>
+  <testcase name="lines_made_and_unmade_leave_the_open_one_in_its_place" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="1.001"/>
+  <testcase name="a_line_opens_out_of_its_card_and_shuts_into_it_without_a_jump" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.32"/>
+  <testcase name="a_finger_held_on_the_arrow_goes_through_the_lines" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.426"/>
+  <testcase name="the_open_line_stays_where_it_is_while_lines_go_through_it" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.47"/>
+  <testcase name="the_list_beside_moves_only_as_far_as_it_must" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.383"/>
+  <testcase name="writing_goes_on_in_the_next_line" classname="com.abdulrahman.hardsubocr.ui.LineTurnTest" time="0.415"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

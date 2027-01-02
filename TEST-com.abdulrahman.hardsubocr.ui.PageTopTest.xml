@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.PageTopTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:45:58" hostname="runnervmtxfie" time="6.609">
+  <properties/>
+  <testcase name="what_is_written_in_is_brought_out_from_behind_the_head" classname="com.abdulrahman.hardsubocr.ui.PageTopTest" time="5.922"/>
+  <testcase name="a_touch_on_the_head_stays_on_it" classname="com.abdulrahman.hardsubocr.ui.PageTopTest" time="0.238"/>
+  <testcase name="a_page_is_seen_to_the_top_of_the_screen" classname="com.abdulrahman.hardsubocr.ui.PageTopTest" time="0.304"/>
+  <testcase name="the_rows_begin_under_the_head_and_go_on_under_it_to_the_top" classname="com.abdulrahman.hardsubocr.ui.PageTopTest" time="0.144"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

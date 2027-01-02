@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssTagsTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:28" hostname="runnervmtxfie" time="6.273">
+  <properties/>
+  <testcase name="a style line and back" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.034"/>
+  <testcase name="what comes to be" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.022"/>
+  <testcase name="a colour, a font and a size of a word" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.01"/>
+  <testcase name="the head of a script keeps what is not touched" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.014"/>
+  <testcase name="a line is what it was made of" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.001"/>
+  <testcase name="how high the largest letters come to be" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.002"/>
+  <testcase name="what is set is set, and nothing else" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="5.297"/>
+  <testcase name="italic on a word, and what comes after stays as it was" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.0"/>
+  <testcase name="what a line begins with is set before what it is on its way to" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.003"/>
+  <testcase name="names, the longer before the shorter" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.001"/>
+  <testcase name="a change is of its letters, and what is after them goes its way" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.872"/>
+  <testcase name="a style of another name is taken by its tag" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.001"/>
+  <testcase name="tags that come among the words of an Arabic line leave them in their order" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.002"/>
+  <testcase name="the place of a line" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.005"/>
+  <testcase name="italic on the whole line and off again leaves nothing behind" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.001"/>
+  <testcase name="a wider tag stays, and is answered" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.0"/>
+  <testcase name="what the letters look like" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.0"/>
+  <testcase name="a change of the whole line, made, changed and taken out" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.001"/>
+  <testcase name="alignment, fading, clip" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.003"/>
+  <testcase name="a change of some letters ends after them" classname="com.abdulrahman.hardsubocr.core.AssTagsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

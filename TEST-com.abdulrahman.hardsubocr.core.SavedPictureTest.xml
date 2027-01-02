@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SavedPictureTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:27" hostname="runnervmtxfie" time="0.048">
+  <properties/>
+  <testcase name="carries_the_logos_beside_it" classname="com.abdulrahman.hardsubocr.core.SavedPictureTest" time="0.029"/>
+  <testcase name="carries_what_its_line_is_read_from" classname="com.abdulrahman.hardsubocr.core.SavedPictureTest" time="0.009"/>
+  <testcase name="a_picture_changed_since_is_read_as_it_is_now" classname="com.abdulrahman.hardsubocr.core.SavedPictureTest" time="0.002"/>
+  <testcase name="carries_what_its_video_said_of_it" classname="com.abdulrahman.hardsubocr.core.SavedPictureTest" time="0.007"/>
+  <testcase name="a_picture_without_it_is_as_it_is" classname="com.abdulrahman.hardsubocr.core.SavedPictureTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

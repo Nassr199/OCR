@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LineFramesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:01" hostname="runnervmtxfie" time="4.795">
+  <properties/>
+  <testcase name="some_lines_set_by_hand_change_nothing_for_the_others" classname="com.abdulrahman.hardsubocr.core.LineFramesTest" time="0.377"/>
+  <testcase name="a_film_of_any_rate" classname="com.abdulrahman.hardsubocr.core.LineFramesTest" time="1.851"/>
+  <testcase name="other_times_tell_none" classname="com.abdulrahman.hardsubocr.core.LineFramesTest" time="2.084"/>
+  <testcase name="the_films_people_have" classname="com.abdulrahman.hardsubocr.core.LineFramesTest" time="0.481"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

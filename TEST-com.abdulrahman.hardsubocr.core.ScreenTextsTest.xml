@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ScreenTextsTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:28" hostname="runnervmtxfie" time="8.56">
+  <properties/>
+  <testcase name="a_card_of_two_rows_is_one_and_another_colour_is_another" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.463"/>
+  <testcase name="a_line_of_the_dialogue_is_not_given_twice" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.022"/>
+  <testcase name="one_text_seen_as_light_and_as_dark_is_one" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.0"/>
+  <testcase name="a_word_on_another_writing_is_a_line_of_its_own" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.006"/>
+  <testcase name="the_lean_of_a_title_is_told" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.033"/>
+  <testcase name="a_card_that_fades_over_a_moving_scene_is_followed_through_a_cut" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="4.407"/>
+  <testcase name="a_logo_is_none_and_its_place_is_known" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="1.34"/>
+  <testcase name="what_is_arabic_and_what_is_not" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.003"/>
+  <testcase name="neither_a_ticker_nor_a_flash_is_a_text" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.509"/>
+  <testcase name="the_dialogues_own_lines_are_left_to_its_engine" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.263"/>
+  <testcase name="a_text_found_again_is_the_same_one" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.001"/>
+  <testcase name="a_card_is_there_from_its_first_frame_to_its_last" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.308"/>
+  <testcase name="the_texts_of_a_card_are_one_line_of_the_subtitle" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.006"/>
+  <testcase name="a_text_that_fades_in_is_kept_whole" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.169"/>
+  <testcase name="a_name_that_comes_back_all_through_the_film_is_a_logo" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.001"/>
+  <testcase name="a_card_that_fades_is_there_from_its_first_trace" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.774"/>
+  <testcase name="letters_without_an_outline_light_or_dark_are_seen" classname="com.abdulrahman.hardsubocr.core.ScreenTextsTest" time="0.251"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AssTimeTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:35" hostname="runnervmtxfie" time="0.236">
+  <properties/>
+  <testcase name="the_order_of_times_stays" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.043"/>
+  <testcase name="half_way_between_frames_it_is_the_nearest" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.015"/>
+  <testcase name="the_frames_a_subtitle_tells" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.025"/>
+  <testcase name="any_time_keeps_its_frame" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.03"/>
+  <testcase name="on_a_frame_it_stays_on_that_frame" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.116"/>
+  <testcase name="the_nearest_hundredth_a_half_up" classname="com.abdulrahman.hardsubocr.core.AssTimeTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

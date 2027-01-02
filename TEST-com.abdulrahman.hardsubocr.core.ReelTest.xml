@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ReelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:24" hostname="runnervmtxfie" time="0.526">
+  <properties/>
+  <testcase name="no_more_frames_than_there_is_room_for_and_the_nearest_stay" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.052"/>
+  <testcase name="a_finger_going_anywhere_never_finds_a_wrong_frame" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.455"/>
+  <testcase name="moving_on_goes_on_from_where_the_decoder_stands" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.006"/>
+  <testcase name="a_new_wish_is_taken_up_between_two_frames" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.002"/>
+  <testcase name="a_window_larger_than_the_room_ends" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.001"/>
+  <testcase name="the_beginning_and_the_end_of_the_video" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.002"/>
+  <testcase name="nearest_when_the_very_one_is_not_here" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.001"/>
+  <testcase name="every_frame_around_a_moment_the_moment_first" classname="com.abdulrahman.hardsubocr.core.ReelTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

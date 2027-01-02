@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SheafTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:38" hostname="runnervmtxfie" time="0.794">
+  <properties/>
+  <testcase name="a_line_alone_is_read_at_once" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.073"/>
+  <testcase name="a_request_is_no_higher_than_a_reader_takes_it" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.107"/>
+  <testcase name="two_pages_of_a_line_are_never_in_one_request" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.065"/>
+  <testcase name="a_line_that_stops_leaves_the_rest_to_go_on" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.437"/>
+  <testcase name="lines_share_requests_and_each_gets_its_own" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.056"/>
+  <testcase name="a_request_that_fails_is_its_lines_own" classname="com.abdulrahman.hardsubocr.core.SheafTest" time="0.053"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

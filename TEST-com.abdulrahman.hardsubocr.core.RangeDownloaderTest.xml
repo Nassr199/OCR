@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:23" hostname="runnervmtxfie" time="0.428">
+  <properties/>
+  <testcase name="progressIsReadFromThePartsFile" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.052"/>
+  <testcase name="droppedConnectionsContinueFromTheLastByte" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.112"/>
+  <testcase name="connectionsGrowWhileTheyHelp" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.134"/>
+  <testcase name="contentRangeIsRead" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.01"/>
+  <testcase name="aMissingFileFailsWithItsReason" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.01"/>
+  <testcase name="rangesGiveTheWholeFile" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.025"/>
+  <testcase name="aServerWithoutRangesGetsOneDownload" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.014"/>
+  <testcase name="aStoppedDownloadContinuesWithThePiecesItHas" classname="com.abdulrahman.hardsubocr.core.RangeDownloaderTest" time="0.068"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

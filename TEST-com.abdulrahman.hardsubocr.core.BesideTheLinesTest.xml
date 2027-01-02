@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:36" hostname="runnervmtxfie" time="13.28">
+  <properties/>
+  <testcase name="a_logo_that_comes_later_cuts_no_line" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="3.475"/>
+  <testcase name="a_logo_on_the_lines_rows_neither_hides_nor_joins_them" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="2.193"/>
+  <testcase name="dark_lines_are_followed_as_light_ones_are" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="1.771"/>
+  <testcase name="looking_for_dark_lines_changes_no_light_one" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="2.41"/>
+  <testcase name="the_look_of_the_lines_is_told_as_it_is_on_the_picture" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="1.637"/>
+  <testcase name="a_long_line_is_no_logo" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="1.781"/>
+  <testcase name="a_negative_of_the_planes_is_a_negative_of_the_picture" classname="com.abdulrahman.hardsubocr.core.BesideTheLinesTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

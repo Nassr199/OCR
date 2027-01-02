@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.RestTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:46:05" hostname="runnervmtxfie" time="12.432">
+  <properties/>
+  <testcase name="nothing_goes_on_by_itself" classname="com.abdulrahman.hardsubocr.ui.RestTest" time="11.154"/>
+  <testcase name="nor_with_the_region_screen_open" classname="com.abdulrahman.hardsubocr.ui.RestTest" time="1.278"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

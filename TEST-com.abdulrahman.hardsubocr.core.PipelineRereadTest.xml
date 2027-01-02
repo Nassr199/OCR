@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.PipelineRereadTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:23" hostname="runnervmtxfie" time="0.135">
+  <properties/>
+  <testcase name="lensFailureIsAlsoReadAgain" classname="com.abdulrahman.hardsubocr.core.PipelineRereadTest" time="0.107"/>
+  <testcase name="emptyAiAnswerIsReadAgain" classname="com.abdulrahman.hardsubocr.core.PipelineRereadTest" time="0.012"/>
+  <testcase name="failedPictureIsReadAgainAtTheEnd" classname="com.abdulrahman.hardsubocr.core.PipelineRereadTest" time="0.003"/>
+  <testcase name="classicEnginesAreNotReadTwice" classname="com.abdulrahman.hardsubocr.core.PipelineRereadTest" time="0.004"/>
+  <testcase name="secondPassStopsWhenTheServiceStillRefuses" classname="com.abdulrahman.hardsubocr.core.PipelineRereadTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

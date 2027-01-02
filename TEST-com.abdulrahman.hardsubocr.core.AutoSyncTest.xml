@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AutoSyncTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:35" hostname="runnervmtxfie" time="0.267">
+  <properties/>
+  <testcase name="a_films_tracks" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.026"/>
+  <testcase name="puts_a_subtitle_in_step" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.186"/>
+  <testcase name="names_the_frame_rates" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.001"/>
+  <testcase name="lines_go_as_bytes_and_comments_without_their_text" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.004"/>
+  <testcase name="reads_what_the_engine_says" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.003"/>
+  <testcase name="puts_a_subtitle_in_step_with_speech" classname="com.abdulrahman.hardsubocr.core.AutoSyncTest" time="0.045"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

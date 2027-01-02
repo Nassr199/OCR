@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.PartOfALineTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:22" hostname="runnervmtxfie" time="0.049">
+  <properties/>
+  <testcase name="a line that goes is there with fewer and fewer of its letters" classname="com.abdulrahman.hardsubocr.core.PartOfALineTest" time="0.034"/>
+  <testcase name="another line in its place is another line" classname="com.abdulrahman.hardsubocr.core.PartOfALineTest" time="0.005"/>
+  <testcase name="a stretch of a line's words" classname="com.abdulrahman.hardsubocr.core.PartOfALineTest" time="0.008"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

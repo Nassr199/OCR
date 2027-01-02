@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.WritingEndsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:54:01" hostname="runnervmtxfie" time="9.177">
+  <properties/>
+  <testcase name="another_tab_too" classname="com.abdulrahman.hardsubocr.ui.WritingEndsTest" time="8.391"/>
+  <testcase name="a_page_left_takes_its_cursor_with_it" classname="com.abdulrahman.hardsubocr.ui.WritingEndsTest" time="0.786"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

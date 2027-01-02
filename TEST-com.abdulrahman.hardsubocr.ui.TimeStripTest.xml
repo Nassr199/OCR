@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.TimeStripTest" tests="20" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:53:51" hostname="runnervmtxfie" time="8.587">
+  <properties/>
+  <testcase name="taken_where_it_is_the_playhead_does_not_jump" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="5.753"/>
+  <testcase name="held_still_the_strip_opens_and_goes_frame_by_frame" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.347"/>
+  <testcase name="a_finger_goes_over_the_whole_video" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.181"/>
+  <testcase name="setting_off_it_does_not_jump" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.127"/>
+  <testcase name="at_hundredths_the_edge_of_a_line_is_a_step_too" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.306"/>
+  <testcase name="a_finger_that_rises_goes_deeper_and_comes_back" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.179"/>
+  <testcase name="pictures_that_come_close_together_are_all_seen" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.2"/>
+  <testcase name="a_way_told_late_is_a_way" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.084"/>
+  <testcase name="where_nothing_is_deeper_a_finger_may_rise" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.089"/>
+  <testcase name="let_go_it_stands_on_a_frame_and_closes_by_itself" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.109"/>
+  <testcase name="a_finger_that_trembles_stays" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.085"/>
+  <testcase name="a_finger_that_sets_off_just_in_time_does_not_open_it" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.099"/>
+  <testcase name="near_the_beginning_and_the_end_of_the_video" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.27"/>
+  <testcase name="a_finger_on_its_way_may_stop_and_go_on" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.118"/>
+  <testcase name="let_go_between_two_frames_it_stays_there" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.189"/>
+  <testcase name="a_lifting_finger_does_not_push_the_frame_away" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.08"/>
+  <testcase name="a_short_video_opens_to_half_of_it" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.073"/>
+  <testcase name="steps_of_one_frame_come_out_of_memory" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.061"/>
+  <testcase name="without_frames_the_player_goes_along" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.089"/>
+  <testcase name="at_its_end_the_open_strip_goes_on" classname="com.abdulrahman.hardsubocr.ui.TimeStripTest" time="0.142"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

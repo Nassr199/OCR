@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.MatroskaTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:14" hostname="runnervmtxfie" time="6.276">
+  <properties/>
+  <testcase name="streamed, broken, or cut short" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="2.338"/>
+  <testcase name="given up on the way" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.372"/>
+  <testcase name="WebVTT with the places of its cues" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.022"/>
+  <testcase name="an ASS track is its script again" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.013"/>
+  <testcase name="its fonts, and what is no text" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.01"/>
+  <testcase name="SubRip, packed or not, and lines without a length" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.002"/>
+  <testcase name="what begins late counts from where the player does, and subtitles alone as they are" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.002"/>
+  <testcase name="an older script comes as a new one" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.005"/>
+  <testcase name="by the index a long film is read in a moment, and only where it can be trusted" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="3.439"/>
+  <testcase name="of many languages each is trusted by itself, at one look for all" classname="com.abdulrahman.hardsubocr.core.MatroskaTest" time="0.071"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

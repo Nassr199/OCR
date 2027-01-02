@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.SubEditTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:40" hostname="runnervmtxfie" time="0.062">
+  <properties/>
+  <testcase name="a_subtitle_of_another_language_is_no_mistake" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.047"/>
+  <testcase name="se_autobreak_unbreak_and_cps_metrics" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.011"/>
+  <testcase name="merge_split_insert_delete" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.0"/>
+  <testcase name="flags_and_pictures" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.001"/>
+  <testcase name="se_timing_and_offset_rest" classname="com.abdulrahman.hardsubocr.core.SubEditTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

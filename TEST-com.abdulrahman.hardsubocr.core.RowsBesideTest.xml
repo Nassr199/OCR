@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.RowsBesideTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:26" hostname="runnervmtxfie" time="0.041">
+  <properties/>
+  <testcase name="a_row_drawn_by_itself_comes_onto_the_page" classname="com.abdulrahman.hardsubocr.core.RowsBesideTest" time="0.022"/>
+  <testcase name="nor_is_what_stands_on_its_own_rows_or_far_from_it" classname="com.abdulrahman.hardsubocr.core.RowsBesideTest" time="0.009"/>
+  <testcase name="a_page_at_another_size_has_its_letters_there" classname="com.abdulrahman.hardsubocr.core.RowsBesideTest" time="0.006"/>
+  <testcase name="a_line_over_or_under_it_in_the_middle_is_one_of_the_subtitle" classname="com.abdulrahman.hardsubocr.core.RowsBesideTest" time="0.0"/>
+  <testcase name="a_sites_name_in_the_corner_is_not" classname="com.abdulrahman.hardsubocr.core.RowsBesideTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

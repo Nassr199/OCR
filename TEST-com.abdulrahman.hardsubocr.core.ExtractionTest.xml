@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.ExtractionTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:43:41" hostname="runnervmtxfie" time="0.078">
+  <properties/>
+  <testcase name="a_name_fits_any_card" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.036"/>
+  <testcase name="another_engines_subtitle_is_put_beside_the_first" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.007"/>
+  <testcase name="the_recipe_holds_whatever_changes_the_pictures" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.002"/>
+  <testcase name="the_choice_of_processing_is_kept_from_the_versions_before" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.001"/>
+  <testcase name="a_second_of_a_name_has_the_next_number" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.001"/>
+  <testcase name="what_is_remembered_comes_back_as_it_was" classname="com.abdulrahman.hardsubocr.core.ExtractionTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.AreaSizeTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:41:45" hostname="runnervmtxfie" time="36.425">
+  <properties/>
+  <testcase name="the_middle_columns_of_the_lower_half" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="3.336"/>
+  <testcase name="the_two_stages_are_the_one" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="1.097"/>
+  <testcase name="two_thirds_of_it" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="3.284"/>
+  <testcase name="a_usual_area_is_as_it_was" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="0.001"/>
+  <testcase name="the_middle_columns" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="1.181"/>
+  <testcase name="its_own_rows" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="1.698"/>
+  <testcase name="the_lower_half" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="1.986"/>
+  <testcase name="the_whole_picture" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="3.703"/>
+  <testcase name="the_first_lines_are_whole_whatever_goes_on_over_them" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="10.607"/>
+  <testcase name="an_area_that_does_not_know_the_picture_loses_some" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="3.436"/>
+  <testcase name="words_at_the_top_cut_no_line_at_the_bottom" classname="com.abdulrahman.hardsubocr.core.AreaSizeTest" time="6.093"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

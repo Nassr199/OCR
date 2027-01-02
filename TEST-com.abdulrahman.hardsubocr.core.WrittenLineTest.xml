@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.WrittenLineTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:48" hostname="runnervmtxfie" time="0.123">
+  <properties/>
+  <testcase name="every line comes back as it was" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.035"/>
+  <testcase name="thousands of tags in one line's writing" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.078"/>
+  <testcase name="places there and back" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.005"/>
+  <testcase name="a sign that is deleted takes its tag with it" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.001"/>
+  <testcase name="signs of the text's own are left alone" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.0"/>
+  <testcase name="what is before the first letter is apart, and the rest one sign each" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.0"/>
+  <testcase name="a brace that is open is not shut by a sign after it" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.001"/>
+  <testcase name="one sign for all the braces of a place" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.0"/>
+  <testcase name="typed braces become a sign as they are shut, and not before" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.001"/>
+  <testcase name="a format without tags keeps its text" classname="com.abdulrahman.hardsubocr.core.WrittenLineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

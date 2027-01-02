@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.UnreadTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:48" hostname="runnervmtxfie" time="0.047">
+  <properties/>
+  <testcase name="a_text_of_a_card_keeps_its_place" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.029"/>
+  <testcase name="they_are_not_merged_with_one_another" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.001"/>
+  <testcase name="where_a_line_was_read_there_is_none" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.001"/>
+  <testcase name="the_editor_knows_it" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.013"/>
+  <testcase name="another_text_there_at_the_same_time_is_told_of" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.0"/>
+  <testcase name="a_picture_nothing_was_read_in_is_a_dash_at_its_own_times" classname="com.abdulrahman.hardsubocr.core.UnreadTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

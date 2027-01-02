@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.FilmSubsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:45:00" hostname="runnervmtxfie" time="2.977">
+  <properties/>
+  <testcase name="what is a film" classname="com.abdulrahman.hardsubocr.ui.FilmSubsTest" time="2.44"/>
+  <testcase name="a film chosen where a subtitle's file is asked for" classname="com.abdulrahman.hardsubocr.ui.FilmSubsTest" time="0.312"/>
+  <testcase name="chosen, it is there with its styles and its film, and is saved to a file of its own" classname="com.abdulrahman.hardsubocr.ui.FilmSubsTest" time="0.224"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[System.logW: A resource was acquired at attached stack trace but never released. See java.io.Closeable for information on avoiding resource leaks.
+java.lang.Throwable: Explicit termination method 'close' not called
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$openWithCallSite(CloseGuard.java:288)
+	at dalvik.system.CloseGuard.openWithCallSite(CloseGuard.java)
+	at dalvik.system.CloseGuard.$$robo$$dalvik_system_CloseGuard$open(CloseGuard.java:257)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.robolectric.shadows.ShadowCloseGuard$CloseGuardReflector$$Reflector39.open(Unknown Source)
+	at org.robolectric.shadows.ShadowCloseGuard.open(ShadowCloseGuard.java:38)
+	at dalvik.system.CloseGuard.open(CloseGuard.java)
+	at android.os.ParcelFileDescriptor.$$robo$$android_os_ParcelFileDescriptor$__constructor__(ParcelFileDescriptor.java:207)
+	at android.os.ParcelFileDescriptor.<init>(ParcelFileDescriptor.java:194)
+	at android.os.ParcelFileDescriptor.<init>(ParcelFileDescriptor.java:190)
+	at org.robolectric.shadows.ShadowParcelFileDescriptor.newParcelFileDescriptor(ShadowParcelFileDescriptor.java:116)
+	at org.robolectric.shadows.ShadowParcelFileDescriptor.open(ShadowParcelFileDescriptor.java:121)
+	at android.os.ParcelFileDescriptor.open(ParcelFileDescriptor.java)
+	at android.content.ContentResolver.$$robo$$android_content_ContentResolver$openAssetFileDescriptor(ContentResolver.java:1853)
+	at android.content.ContentResolver.openAssetFileDescriptor(ContentResolver.java)
+	at android.content.ContentResolver.$$robo$$android_content_ContentResolver$openFileDescriptor(ContentResolver.java:1689)
+	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java)
+	at android.content.ContentResolver.$$robo$$android_content_ContentResolver$openFileDescriptor(ContentResolver.java:1635)
+	at android.content.ContentResolver.openFileDescriptor(ContentResolver.java)
+	at com.abdulrahman.hardsubocr.ui.FilmSubs.held(FilmSubs.kt:87)
+	at com.abdulrahman.hardsubocr.ui.FilmSubs.list(FilmSubs.kt:114)
+	at com.abdulrahman.hardsubocr.ui.FilmSubs.access$list(FilmSubs.kt:48)
+	at com.abdulrahman.hardsubocr.ui.FilmSubs$look$2$got$1.invokeSuspend(FilmSubs.kt:100)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)
+	at kotlinx.coroutines.DispatchedTask.run(DispatchedTask.kt:101)
+	at kotlinx.coroutines.internal.LimitedDispatcher$Worker.run(LimitedDispatcher.kt:113)
+	at kotlinx.coroutines.scheduling.TaskImpl.run(Tasks.kt:89)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler.runSafely(CoroutineScheduler.kt:589)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.executeTask(CoroutineScheduler.kt:823)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.runWorker(CoroutineScheduler.kt:720)
+	at kotlinx.coroutines.scheduling.CoroutineScheduler$Worker.run(CoroutineScheduler.kt:707)
+
+]]></system-err>
+</testsuite>

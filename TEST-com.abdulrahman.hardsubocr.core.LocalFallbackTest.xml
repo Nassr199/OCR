@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.LocalFallbackTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:44:07" hostname="runnervmtxfie" time="0.079">
+  <properties/>
+  <testcase name="aDeviceErrorGoesOnOnTheCpu" classname="com.abdulrahman.hardsubocr.core.LocalFallbackTest" time="0.077"/>
+  <testcase name="aDeviceThatReadsStaysOnTheDevice" classname="com.abdulrahman.hardsubocr.core.LocalFallbackTest" time="0.001"/>
+  <testcase name="aModelErrorIsNotADeviceError" classname="com.abdulrahman.hardsubocr.core.LocalFallbackTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

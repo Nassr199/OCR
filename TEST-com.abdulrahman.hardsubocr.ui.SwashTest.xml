@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.ui.SwashTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:53:44" hostname="runnervmtxfie" time="6.306">
+  <properties/>
+  <testcase name="one_word_per_title" classname="com.abdulrahman.hardsubocr.ui.SwashTest" time="5.396"/>
+  <testcase name="no_swash_where_the_font_has_none" classname="com.abdulrahman.hardsubocr.ui.SwashTest" time="0.089"/>
+  <testcase name="the_font_draws_the_swash" classname="com.abdulrahman.hardsubocr.ui.SwashTest" time="0.821"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

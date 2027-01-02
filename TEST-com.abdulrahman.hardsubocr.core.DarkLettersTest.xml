@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.abdulrahman.hardsubocr.core.DarkLettersTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-02T10:42:55" hostname="runnervmtxfie" time="44.578">
+  <properties/>
+  <testcase name="dark_letters_in_a_light_outline" classname="com.abdulrahman.hardsubocr.core.DarkLettersTest" time="10.943"/>
+  <testcase name="one_kind_long_after_the_other" classname="com.abdulrahman.hardsubocr.core.DarkLettersTest" time="9.985"/>
+  <testcase name="a_film_with_both" classname="com.abdulrahman.hardsubocr.core.DarkLettersTest" time="14.918"/>
+  <testcase name="light_letters_in_a_dark_outline" classname="com.abdulrahman.hardsubocr.core.DarkLettersTest" time="8.73"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
