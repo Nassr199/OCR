@@ -410,7 +410,9 @@ class ScriptOnDeviceTest {
             main { ed.selected = 3 }; still("الوسوم"); Thread.sleep(4_000); main { vm.editorHandForTest?.goTo(9_300_000) }; Thread.sleep(5_000)
             fun view(): android.view.TextureView { var v: android.view.TextureView? = null; main { v = films(a.window.decorView).single() }; return v!! }
             val one = view(); val texture = one.surfaceTexture; val opened = com.abdulrahman.hardsubocr.ui.MpvPlayer.opened; val stood = EditorPlayerUi.placeForTest!!
-            tap("الأدوات"); still("HYDRA"); rests()
+            // (a window of the emulator's own may lie over the app: its launcher «isn't responding»)
+            for (k in 0 until 3) { if (place("HYDRA") != null) break; auto.executeShellCommand("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS").close(); Thread.sleep(2_000); tap("الأدوات"); still("HYDRA") }
+            rests()
             strip("hydra_way", 24, 0.3f, 12) { tap("HYDRA") }
             still("التشغيل من بداية السطر"); val there = EditorPlayerUi.placeForTest!!
             say("HYDRA's page: the film ${stood.top.toInt()}–${stood.bottom.toInt()} → ${there.top.toInt()}–${there.bottom.toInt()}, ${there.width.toInt()} by ${there.height.toInt()}; the same view ${one === view()}, its texture ${texture === view().surfaceTexture}, films opened ${com.abdulrahman.hardsubocr.ui.MpvPlayer.opened - opened}")
