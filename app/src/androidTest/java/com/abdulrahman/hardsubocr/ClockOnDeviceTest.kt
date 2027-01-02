@@ -49,6 +49,8 @@ class ClockOnDeviceTest {
             val reader = ImageReader.newInstance(320, 180, PixelFormat.RGBX_8888, 6)
             lateinit var p: MpvPlayer; var place = -1; val word = java.util.concurrent.atomic.AtomicInteger(-1)
             var all = 0; var right = 0; var early = 0; var late = 0; var byWord = 0; var row = 0; var most = 0; var counts = false; val apart = ArrayList<Long>(); var before = 0L; var trouble = ""
+            // what came, in its order: a word of mpv's, a picture with the place the player was at
+            val went = java.util.Collections.synchronizedList(ArrayList<Pair<Long, String>>())
             main {
                 reader.setOnImageAvailableListener({ r ->
                     while (true) {
@@ -60,34 +62,37 @@ class ClockOnDeviceTest {
                         if (before > 0) apart += (ns - before) / 1000; before = ns
                         all++; if (word.get() % 64 == n) byWord++
                         val by = (place % 64 - n + 96) % 64 - 32
+                        went += System.nanoTime() to "p$n" + (if (by == 0) "" else "(${place % 64})")
                         if (by == 0) { right++; row = 0 } else { if (by > 0) early++ else late++; row++; most = maxOf(most, row) }
                     }
                 }, Handler(android.os.Looper.getMainLooper()))
                 p = MpvPlayer.create(inst.targetContext).first!!; p.attach(reader.surface); p.resize(320, 180); p.load(Uri.fromFile(film))
             }
             check(wait(60_000) { p.loaded && p.begun }) { "did not open: ${p.error} ${p.failed}" }
-            Thread.sleep(800); heard(p, fps, word); main { p.onPosition = { place = (it * fps).roundToInt() } }
+            Thread.sleep(800); heard(p, fps, word) { if (counts) went += System.nanoTime() to "w${it % 64}" }; main { p.onPosition = { place = (it * fps).roundToInt() } }
             fun played(what: String, ms: Long, before_: () -> Unit) {
                 main { before_() }; Thread.sleep(600)
-                main { all = 0; right = 0; early = 0; late = 0; byWord = 0; row = 0; most = 0; apart.clear(); before = 0; counts = true; if (p.paused) p.togglePause() }; Thread.sleep(ms)
+                main { all = 0; right = 0; early = 0; late = 0; byWord = 0; row = 0; most = 0; apart.clear(); before = 0; went.clear(); counts = true; if (p.paused) p.togglePause() }; Thread.sleep(ms)
                 main { counts = false; p.pause() }; Thread.sleep(400)
                 val a = apart.sorted()
                 say(String.format(Locale.US, "%-5s fps, %-20s %3d pictures, %.1f ms apart (%.1f to %.1f): the player's place is the picture's own %d times (%.1f%%), a frame before it %d, after it %d, at most %d together | mpv's word was %d times %s", name, what, all,
                     a.getOrElse(a.size / 2) { 0 } / 1000.0, a.getOrElse(a.size / 20) { 0 } / 1000.0, a.getOrElse(a.size - 1 - a.size / 20) { 0 } / 1000.0, right, 100.0 * right / maxOf(1, all), early, late, most, byWord, trouble))
             }
-            played("from a stop", 5_000) {}
-            played("after a place", 2_500) { p.seek(3.0) }
-            played("half as fast again", 3_000) { p.seek(1.0); p.changeSpeed(1.5) }
+            /** All of it, where the two did not go together for a while. */
+            fun told() { if (most > 2) { val l = went.toList(); val t0 = l.firstOrNull()?.first ?: 0L; l.map { (t, w) -> "${(t - t0) / 1_000_000}:$w" }.chunked(24).forEach { say("   " + it.joinToString(" ")) } } }
+            played("from a stop", 5_000) {}; told()
+            played("after a place", 2_500) { p.seek(3.0) }; told()
+            played("half as fast again", 3_000) { p.seek(1.0); p.changeSpeed(1.5) }; told()
             main { p.changeSpeed(1.0); p.release() }; Thread.sleep(600); reader.close()
         }
     }
 
-    private fun heard(p: MpvPlayer, fps: Double, word: java.util.concurrent.atomic.AtomicInteger) = lib(p)!!.addObserver(object : MPVLib.EventObserver {
+    private fun heard(p: MpvPlayer, fps: Double, word: java.util.concurrent.atomic.AtomicInteger, then: (Int) -> Unit = {}) = lib(p)!!.addObserver(object : MPVLib.EventObserver {
         override fun eventProperty(property: String) {}
         override fun eventProperty(property: String, value: Long) {}
         override fun eventProperty(property: String, value: Boolean) {}
         override fun eventProperty(property: String, value: String) {}
-        override fun eventProperty(property: String, value: Double) { if (property == "time-pos") word.set((value * fps).roundToInt()) }
+        override fun eventProperty(property: String, value: Double) { if (property == "time-pos") { val n = (value * fps).roundToInt(); word.set(n); then(n) } }
         override fun event(eventId: Int) {}
     })
 

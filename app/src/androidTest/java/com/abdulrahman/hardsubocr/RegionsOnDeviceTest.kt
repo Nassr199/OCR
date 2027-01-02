@@ -75,8 +75,9 @@ class RegionsOnDeviceTest {
         val top = Regions.place(listOf(bottom.span())).let { RoiRect(bottom.left, it.top, bottom.right, it.bottom) }
         assertTrue("the second region is not at the top", Regions.atTop(listOf(bottom.span(), top.span()), 1))
         val s = (ctx.applicationContext as App).settings
-        // a time in the file is half-way between a line's first frame and the one before it: no further than half a frame from the real one
-        val near = info.frameUs / 2000 + 2
+        // (3.0.64) a time in the file is that of the first frame with the line, or without it: the first one not before the script's own time, less what a whole thousandth cuts off
+        val frame = info.frameUs / 1000 + 2
+        fun on(written: Long, real: Long) = written - real in -1..frame
 
         // 1) the scanner
         class Seg(val startMs: Long, val endMs: Long, val image: SubImage, val top: Boolean)
@@ -101,8 +102,8 @@ class RegionsOnDeviceTest {
         assertEquals("number of lines", real.size, segs.size)
         for ((g, r) in segs.zip(real)) {
             assertEquals("region of «${one(r.text)}»", r.top, g.top)
-            assertTrue("start of «${one(r.text)}»: ${g.startMs}, not ${r.startMs}", Math.abs(g.startMs - r.startMs) <= near)
-            assertTrue("end of «${one(r.text)}»: ${g.endMs}, not ${r.endMs}", Math.abs(g.endMs - r.endMs) <= near)
+            assertTrue("start of «${one(r.text)}»: ${g.startMs}, not ${r.startMs}", on(g.startMs, r.startMs))
+            assertTrue("end of «${one(r.text)}»: ${g.endMs}, not ${r.endMs}", on(g.endMs, r.endMs))
         }
 
         // 2) the whole job with Google Lens
@@ -120,7 +121,7 @@ class RegionsOnDeviceTest {
         assertEquals("number of lines in the file", real.size, out.size)
         for ((x, r) in out.zip(real)) {
             assertEquals("{\\an8} of «${one(r.text)}»", r.top, x.text.startsWith(Regions.TOP))
-            assertTrue("start of «${one(x.text)}»", Math.abs(x.startMs - r.startMs) <= near)
+            assertTrue("start of «${one(x.text)}»", on(x.startMs, r.startMs))
             assertTrue("the channel's name in «${one(x.text)}»", "قناتي" !in x.text)
         }
         note("✓ done")
@@ -220,10 +221,10 @@ class RegionsOnDeviceTest {
             onLog = { note("  $it") }, onProgress = { _, _, _ -> }, onLine = { a, b, _, _ -> synchronized(starts) { starts.add(longArrayOf(a / 1000, b / 1000)) } }
         ).run { true }
         starts.sortBy { it[0] }
-        val near = info.frameUs / 2000 + 2
+        val frame = info.frameUs / 1000 + 2
         for (g in starts) note("${g[0]}–${g[1]}  (start %+d ms)".format(g[0] - 700 - (real.minByOrNull { Math.abs(it.startMs + 700 - g[0]) }?.startMs ?: 0)))
         assertTrue("${starts.size} lines of ${real.size}", starts.size >= real.size)
-        for (r in real) assertTrue("start of «${one(r.text)}»", starts.any { Math.abs(it[0] - 700 - r.startMs) <= near })
+        for (r in real) assertTrue("start of «${one(r.text)}»", starts.any { it[0] - 700 - r.startMs in -1..frame })
         note("✓ done")
     }
 }
