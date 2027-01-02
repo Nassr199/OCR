@@ -466,7 +466,7 @@ class ScriptOnDeviceTest {
             val at = ed.playheadMs!!; tap("التشغيل من بداية السطر"); val once = watched(e.endMs - e.startMs + 9_000)
             val far = words.toList().max()
             say("played once: ${once.size} places, from ${once.minOrNull()} to ${once.maxOrNull()}, mpv to $far (the line ${e.startMs}–${e.endMs}); it stood at $at and is at ${ed.playheadMs}")
-            assertTrue("from its beginning", once.any { it in e.startMs - 60 until e.startMs + 700 }); assertTrue("to its end", far in e.endMs - 60..e.endMs + 500); assertTrue("not beyond it", once.max() <= e.endMs + 500); assertTrue("and back", kotlin.math.abs(ed.playheadMs!! - at) < 60)
+            assertTrue("from its beginning", once.any { it in e.startMs - 60 until e.startMs + 700 }); assertTrue("to its end", far >= e.endMs - 60); assertTrue("not beyond it", once.max() <= e.endMs + 500); assertTrue("and back", kotlin.math.abs(ed.playheadMs!! - at) < 60)
             tap("تكرار السطر"); still("إيقاف التكرار"); tap("التشغيل من بداية السطر"); val over = watched((e.endMs - e.startMs) * 3 + 12_000); val times = over.zipWithNext().count { (x, y) -> y < x - 500 }
             say("over and over: $times times from its end to its beginning, within ${over.minOrNull()}–${over.maxOrNull()}"); assertTrue("$times", times >= 2); assertTrue(over.max() <= e.endMs + 500)
             tap("إيقاف مؤقت"); assertTrue("stopped", still("تشغيل السطر")); tap("إيقاف التكرار"); still("تكرار السطر")

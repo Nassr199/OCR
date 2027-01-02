@@ -266,6 +266,7 @@ class LetterTrack(
         var still: IntArray? = null
         var stillN = 0
         var stillLum: IntArray? = null
+        var stillCame: IntArray? = null   // ...and as the film itself has them, where another view is followed
         var row: IntArray? = null  // 3.0.35: the line it began in ([lineOf]), for [subtitleLike]
         // 3.0.51: what is kept of it once its frames are let go: its box, its ink and its letters' traits ([traitsOf])
         var box = anchor.box
@@ -677,6 +678,12 @@ class LetterTrack(
     /** The last frames' luminance, for how a line came in ([rampOf]). */
     private val lumUs = ArrayDeque<Long>()
     private val lumRing = ArrayDeque<ByteArray>()
+    /**
+     * 3.0.64: where another view of the film is followed ([ColourView]), the luminance of the same frames as they came. Letters that fade
+     * are no longer of their own colours while there is a good part of them on the screen: that view lost them a third of a second early,
+     * and found them as late.
+     */
+    private val cameRing = ArrayDeque<ByteArray>()
     private val ringN = maxOf(8, Math.round((CONFIRM_US + RAMP_US + 100_000L).toDouble() / frameUs.coerceAtLeast(1)).toInt())
 
     private val pending = ArrayDeque<Rec>()
@@ -713,10 +720,10 @@ class LetterTrack(
 
     /**
      * One frame: [mask] from [ClassicViews.letters] (null when it found none); [prep]: [prepare] of the same
-     * frame (null: made here). [came]: the frame as it came, where [argb] is what another view shows of it. Returns the subtitles
-     * finished so far.
+     * frame (null: made here). [came]: the frame as it came, where [argb] is what another view shows of it; [cameLum]: its luminance, where
+     * it is there already. Returns the subtitles finished so far.
      */
-    fun push(us: Long, argb: IntArray, mask: IntArray?, prep: Prep? = null, came: IntArray? = null): List<Line> {
+    fun push(us: Long, argb: IntArray, mask: IntArray?, prep: Prep? = null, came: IntArray? = null, cameLum: ByteArray? = null): List<Line> {
         pushes++
         if (timesN == times.size) times = times.copyOf(timesN * 2)
         times[timesN++] = us
@@ -730,6 +737,7 @@ class LetterTrack(
             lumOf(argb, w, h, lum)
         }
         lumUs.addLast(us); lumRing.addLast(lum)
+        if (came != null) { if (cameRing.size >= ringN) cameRing.removeFirst(); cameRing.addLast(cameLum ?: lumOf(came, w, h, ByteArray(w * h))) }
         var score = 0; var scoreAll = 0
         val f = if (mask != null) Frame(us, argb, mask, prep?.bits) else null
         traitsNow.clear()
@@ -1102,7 +1110,7 @@ class LetterTrack(
         if (t.toTeach && t.state != PART && t.state != STANDS) teach(t)
         t.toTeach = false
         if (looksOn && t.cells == null) t.cells = t.anchor.patches
-        t.anchor = noGroup; t.last = noFrame; t.still = null; t.stillLum = null
+        t.anchor = noGroup; t.last = noFrame; t.still = null; t.stillLum = null; t.stillCame = null
     }
     private val noFrame = Frame(0, IntArray(0), IntArray(0))
     private val noGroup = Group(noFrame, emptyList())
@@ -1287,7 +1295,11 @@ class LetterTrack(
         val prev = outbox.lastOrNull()
         // 3.0.51: its letters' own pixels were there before they were seen as letters ([shownFrom])
         val from = s.set.maxOf { it.fromUs }
-        if (s.set[0] !== fadedMark && from < s.startUs && s.set.maxOf { it.startUs } == s.startUs) s.startUs = maxOf(from, prev?.endUs ?: 0L)
+        if (s.set[0] !== fadedMark && from < s.startUs && s.set.maxOf { it.startUs } == s.startUs) {
+            // 3.0.64: what was there before it and goes on beside it was there without it till then only
+            if (prev != null && prev.endUs == s.startUs && from > prev.startUs && prev.set.all { it === fadedMark || it.endUs > s.startUs }) prev.endUs = from
+            s.startUs = maxOf(from, prev?.endUs ?: 0L)
+        }
         if (prev != null && sameSet(prev.set, s.set) && s.startUs - prev.endUs <= bridgeUs) {
             prev.endUs = s.endUs
             prev.join(s)
@@ -1458,17 +1470,25 @@ class LetterTrack(
         }
         for (p in a.patches) for (i in p) scratch[i] = false
         for (i in at) ringAt[i] = false
-        val ref = lumRing.last()
+        if (cameRing.size != lumRing.size) return shownIn(lumRing, at, k, start)
+        // (each of its rows for itself, and the last to come: letters of another line that stand over it all along say nothing of when it came)
+        val rows = a.bands.filter { it[2] * 4 >= a.ink }.map { b -> at.filter { it / w in b[0] - 2..b[1] + 2 } }.ifEmpty { listOf(at) }
+        return listOf(lumRing, cameRing).minOf { ring -> rows.maxOf { shownIn(ring, it, k, start) } }
+    }
+    /** ...in [ring]: the frames followed, or the same as they came; [at]: the letters' pixels and their outline's; [k]: where [start] is in it. */
+    private fun shownIn(ring: ArrayDeque<ByteArray>, at: List<Int>, k: Int, start: Long): Long {
+        val ref = ring.last()
         val n = at.size
         var mr = 0.0; for (i in at) mr += ref[i].toInt() and 255; mr /= n
         var vr = 0.0; for (i in at) { val d = (ref[i].toInt() and 255) - mr; vr += d * d }
         if (vr < 1.0) return start
         var from = start
         for (j in k - 1 downTo 0) {
-            val l = lumRing.elementAt(j)
+            val l = ring.elementAt(j)
             var m = 0.0; for (i in at) m += l[i].toInt() and 255; m /= n
             var v = 0.0; var c = 0.0
             for (i in at) { val d = (l[i].toInt() and 255) - m; v += d * d; c += d * ((ref[i].toInt() and 255) - mr) }
+            debug?.invoke("shown ${lumUs[j]} alike %.2f share %.2f${if (ring === cameRing) " as it came" else ""}".format(c / Math.sqrt(maxOf(1.0, v * vr)), c / vr))
             if (v < 1.0 || c < 0.8 * Math.sqrt(v * vr) || c < vr / 6) break
             from = lumUs[j]
         }
@@ -1641,6 +1661,7 @@ class LetterTrack(
         for ((n, j) in edge.withIndex()) idx[core.size + n] = j
         t.still = idx; t.stillN = core.size
         t.stillLum = IntArray(idx.size) { base[idx[it]].toInt() and 255 }
+        if (cameRing.size == lumRing.size) cameRing.elementAt(k).let { l -> t.stillCame = IntArray(idx.size) { l[idx[it]].toInt() and 255 } }
         return true
     }
 
@@ -1650,12 +1671,18 @@ class LetterTrack(
      */
     private fun fadingOut(t: Track, lum: ByteArray): Boolean {
         if (!seenLast(t)) return false
-        val idx = t.still!!; val ref = t.stillLum!!; val n = t.stillN; val m = idx.size
+        val idx = t.still!!
+        return fades(idx, t.stillN, t.stillLum!!, lum, false) || t.stillCame?.let { fades(idx, t.stillN, it, cameRing.last(), true) } == true
+    }
+    /** Whether [l] has, at the first [n] of [idx] and around them, less of the pattern [ref] had. [dark]: letters darker than what is around them, too. */
+    private fun fades(idx: IntArray, n: Int, ref: IntArray, l: ByteArray, dark: Boolean): Boolean {
+        val m = idx.size
         var a = 0.0; var b = 0.0
-        for (q in 0 until m) { a += lum[idx[q]].toInt() and 255; b += ref[q] }
+        for (q in 0 until m) { a += l[idx[q]].toInt() and 255; b += ref[q] }
         a /= m; b /= m
         var va = 0.0; var vb = 0.0; var c = 0.0; var core = 0.0; var core0 = 0.0
-        for (q in 0 until m) { val x = (lum[idx[q]].toInt() and 255) - a; val y = ref[q] - b; va += x * x; vb += y * y; c += x * y; if (q < n) { core += x; core0 += y } }
+        for (q in 0 until m) { val x = (l[idx[q]].toInt() and 255) - a; val y = ref[q] - b; va += x * x; vb += y * y; c += x * y; if (q < n) { core += x; core0 += y } }
+        if (dark && core0 < 0) { core = -core; core0 = -core0 }
         if (va < 1.0 || vb < 1.0 || core0 <= 0.0) return false
         // the letters' pixels above the mean of both, as a share of what they were
         return c >= 0.8 * Math.sqrt(va * vb) && core <= core0 && core * 6 >= core0

@@ -40,10 +40,10 @@ class OtherLines(
     }
     private val found = ArrayList<Kept>(); private val waiting = ArrayList<Kept>()
 
-    /** The next frame: [seen], what [lane] shows of it and what the engine finds there, or null: it does not look then; [came]: the frame as it came. */
-    fun push(lane: Lane, us: Long, seen: IntArray?, mask: IntArray?, prep: LetterTrack.Prep?, came: IntArray?) {
+    /** The next frame: [seen], what [lane] shows of it and what the engine finds there, or null: it does not look then; [came]: the frame as it came; [cameLum]: its luminance. */
+    fun push(lane: Lane, us: Long, seen: IntArray?, mask: IntArray?, prep: LetterTrack.Prep?, came: IntArray?, cameLum: ByteArray? = null) {
         if (seen == null) { lane.track?.let { t -> lane.track = null; take(lane, t.finish(us)) }; return }
-        take(lane, (lane.track ?: tracker().also { it.light = ColourView.LIGHT.toInt(); lane.track = it }).push(us, seen, mask, prep, came))
+        take(lane, (lane.track ?: tracker().also { it.light = ColourView.LIGHT.toInt(); lane.track = it }).push(us, seen, mask, prep, came, cameLum))
     }
     private fun take(lane: Lane, lines: List<LetterTrack.Line>) { for (l in lines) if (l.inks.isNotEmpty()) found.add(Kept(l, ask(l), strange(l, lane))) }
 

@@ -302,7 +302,7 @@ class VideoScanner(
                                     val (l, d, o) = done[k]
                                     for (x in a.light.push(t, l.argb, l.mask, l.prep)) give(a, x, false)
                                     if (d != null) for (x in a.negative!!.push(t, d.argb, d.mask, d.prep)) give(a, x, true)
-                                    a.others?.let { s -> for ((q, y) in s.lanes.zip(o)) s.push(q, t, y?.argb, y?.mask, y?.prep, l.argb) }
+                                    a.others?.let { s -> for ((q, y) in s.lanes.zip(o)) s.push(q, t, y?.argb, y?.mask, y?.prep, l.argb, l.prep.lum) }
                                 }
                                 if (taken != null) watch!!.push(taken)
                                 val at = System.currentTimeMillis()

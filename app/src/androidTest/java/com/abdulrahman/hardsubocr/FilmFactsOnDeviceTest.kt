@@ -45,11 +45,14 @@ class FilmFactsOnDeviceTest {
         val says = File(ctx.filesDir, "says120.mp4"); val plain = File(ctx.filesDir, "says25.mp4"); val ass = File(ctx.filesDir, "short.ass")
         Assume.assumeTrue(says.exists() && ass.exists())
         fun ms(t: String) = t.split(':').let { (h, m, s) -> h.toLong() * 3_600_000 + m.toLong() * 60_000 + Math.round(s.toDouble() * 1000) }
-        val real = ass.readLines().filter { it.startsWith("Dialogue:") }.map { it.split(',', limit = 10) }.map { Found(ms(it[1].trim()), ms(it[2].trim())) }
+        val asked = ass.readLines().filter { it.startsWith("Dialogue:") }.map { it.split(',', limit = 10) }.map { Found(ms(it[1].trim()), ms(it[2].trim())) }
         for (f in listOf(plain, says)) {
             val uri = Uri.fromFile(f)
             val ex = MediaExtractor().apply { setDataSource(ctx, uri, null) }
-            val told = VideoProbe.frameRate(ex.getTrackFormat(VideoProbe.findVideoTrack(ex)!!)); ex.release()
+            val track = VideoProbe.findVideoTrack(ex)!!; val told = VideoProbe.frameRate(ex.getTrackFormat(track))
+            // (the file, made in pieces, begins with its first frame two frames late, and says so: every player shows its lines so much later too)
+            ex.selectTrack(track); var begins = Long.MAX_VALUE; for (k in 0 until 12) { begins = minOf(begins, ex.sampleTime / 1000); if (!ex.advance()) break }; ex.release()
+            val real = asked.map { Found(it.from + begins, it.to + begins) }; say("${f.name}: its first frame is at $begins ms")
             val t = System.nanoTime()
             val info = VideoProbe.probe(ctx, uri)
             say(String.format(Locale.US, "%s: the phone's reader says %.3f; the app shows «%s», counts by %.3f (known in %d ms)", f.name, told, info.label, info.frameRate, (System.nanoTime() - t) / 1_000_000))
@@ -65,7 +68,7 @@ class FilmFactsOnDeviceTest {
                 if (far.isNotEmpty()) say("        further than half a frame: " + far.joinToString("; "))
                 say("    $name: ${found.size} lines of ${real.size}; missed ${missed.size}" + (if (missed.isEmpty()) "" else ", as long as " + missed.map { it.to - it.from }.sorted().joinToString(" ") + " ms") + "; a time is ${off.maxOrNull() ?: 0} ms off at most")
             }
-            assertTrue("every line of a quarter of a second or more", real.filter { it.to - it.from >= 320 }.all { r -> now.any { abs(it.from - r.from) < 65 } })
+            assertTrue("every line of a quarter of a second or more", real.filter { it.to - it.from >= 320 }.all { r -> now.any { abs(it.from - r.from) < 45 } })
         }
     }
 }
