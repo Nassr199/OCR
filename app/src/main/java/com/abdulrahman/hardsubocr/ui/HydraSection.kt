@@ -244,7 +244,7 @@ internal fun HydraSection(vm: MainViewModel, work: HydraWork, slot: PlayerSlot?,
         }
     }
     val stage: @Composable (Modifier) -> Unit = { mod ->
-        if (film != null) FilmSpot(slot, mod, { root[0] }, { ui.stage }) { ui.stage = it; EditorPlayerUi.placeForTest = it.translate(ui.above) }
+        if (film != null) FilmSpot(slot, mod, { root[0] }, { ui.stage }) { ui.stage = it }
         else GreyStage(vm, work, play, { root[0] }, ui, mod)
     }
     val deck: @Composable (Boolean) -> Unit = { compact ->
@@ -274,7 +274,12 @@ internal fun HydraSection(vm: MainViewModel, work: HydraWork, slot: PlayerSlot?,
             tabs()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize().softTop(10.dp) { scroll.value / 40f }.verticalScroll(scroll).padding(top = 10.dp, bottom = 12.dp + if (footed) bottom + FOOT + 6.dp else 0.dp)) { parts() }
-                if (footed) foot(Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 2.dp))
+                // (there as soon as there is something to put into the lines, or to say of why there is not)
+                val m = desk.made
+                androidx.compose.animation.AnimatedVisibility(
+                    footed && (desk.isDone || m != null && (m.by.isNotEmpty() || m.why != null || !m.picked.isNullOrEmpty())), Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 2.dp),
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 }, exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }
+                ) { foot(Modifier) }
             }
         }
     }

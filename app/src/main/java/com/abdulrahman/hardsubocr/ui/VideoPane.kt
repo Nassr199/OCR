@@ -308,7 +308,7 @@ internal fun Modifier.trackGlassPress(touch: GlassTouch, enabled: Boolean, small
  */
 @Composable
 internal fun VideoSpot(slot: PlayerSlot, ui: EditorPlayerUi, modifier: Modifier) =
-    FilmSpot(slot, modifier, null, { ui.spot }) { ui.spot = it; EditorPlayerUi.placeForTest = it }
+    FilmSpot(slot, modifier, null, { ui.spot }) { ui.spot = it }
 
 /** A place for the picture as large as [modifier] has room for, in the film's own shape: [lies] is told where it is, in the window or, of a page that moves, in [page]. */
 @Composable
@@ -386,6 +386,7 @@ internal fun VideoLayer(
 ) {
     val ed = vm.editor
     val player = slot.player
+    LaunchedEffect(ui) { androidx.compose.runtime.snapshotFlow { ui.lies }.collect { EditorPlayerUi.placeForTest = it } }
     if (way != null) LaunchedEffect(way, ui) { androidx.compose.runtime.snapshotFlow { way.away }.collect { a -> if (a <= 0f) ui.onStage = ui.stage != null else if (a >= 1f) ui.onStage = false } }
     // (open to the few seconds, the strip stands over the deck by that much more)
     val more = with(LocalDensity.current) { 26.dp.toPx() }
