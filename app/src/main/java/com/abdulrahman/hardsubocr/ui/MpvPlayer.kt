@@ -465,7 +465,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
     private val settle = Runnable { if (!tinted) { reached = false; if (sent == null) { settled = true; begun = true } } }
 
     /** The view shows a new picture of mpv's. */
-    fun drawn() { if (reached) { main.removeCallbacks(settle); settle.run() } }
+    fun drawn() { frames.drawn(System.nanoTime()); if (reached) { main.removeCallbacks(settle); settle.run() } }
 
     /**
      * To [seconds]: exactly, to the frame (Subtitle Edit), or — while a finger drags the seek bar — to the

@@ -99,56 +99,66 @@ class ClockOnDeviceTest {
         override fun event(eventId: Int) {}
     })
 
-    /** On a view, beside something the app draws: how many of the screen's turns are between the two. */
+    /**
+     * On a view, as the eye has it: in each turn of the screen that shows a new picture, whether the player's place, as that turn found it, is the
+     * picture's. What the view took is told by its texture: when mpv gave the picture, so which of the film's it is (they come as far apart as they
+     * lie in the film; the first and the last are read off the view itself). Then the same with the phone standing still now and then.
+     */
     @Test fun what_is_drawn_over_it_changes_in_the_same_turn() {
         Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("player") == "1")
-        for ((name, fps) in listOf("18" to 18.0, "24000" to 24_000 / 1001.0, "30" to 30.0)) {
+        for ((name, fps) in listOf("18" to 18.0, "24000" to 24_000 / 1001.0, "25" to 25.0, "30" to 30.0, "60" to 60.0)) for (stops in listOf(0, 75)) {
             val film = File(inst.targetContext.filesDir, "beat_$name.mp4"); if (!film.exists()) continue
             ActivityScenario.launch(ComponentActivity::class.java).use {
-                // the screen's turns; the place each was drawn at; the picture each took
-                val turns = ArrayList<Long>(); var place = -1; val drawn = ArrayList<Int>(); val shown = ArrayList<Int>(); var old = -1; val before = ArrayList<Int>(); var took = false; var runs = true
+                var place = -1; var runs = false; val turns = ArrayList<Long>(); val drawn = ArrayList<Int>(); val took = ArrayList<Long>()
+                // what the app's one thread was told, in its order: words (w), frames left out (left), pictures (m), turns with a new picture (t)
+                val went = ArrayList<Pair<Long, String>>(); fun now() = System.nanoTime() / 1_000_000
                 lateinit var p: MpvPlayer; lateinit var view: TextureView
                 val small = Bitmap.createBitmap(16, 9, Bitmap.Config.ARGB_8888)
-                // words (w), frames left out (left), what the view's texture tells (m), what is seen after a turn (s: the frame, the place it was drawn at, when mpv gave it)
-                val went = java.util.Collections.synchronizedList(ArrayList<Pair<Long, String>>())
+                fun there(): Int { var n = -1; main { view.getBitmap(small); n = grey(small.getPixel(4, 4) and 255) + 8 * grey(small.getPixel(12, 4) and 255) }; return n }
                 InFront.put(TAG, auto) { a ->
                     p = MpvPlayer.create(a).first!!
                     view = TextureView(a)
                     view.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { val f = FilmTexture { p.pictured(); went += System.nanoTime() to "m${place % 64}" }.apply { setDefaultBufferSize(w, h) }; view.setSurfaceTexture(f); p.attach(android.view.Surface(f)); p.resize(w, h) }
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) { val f = FilmTexture { p.pictured(); if (runs) went += now() to "m$place" }.apply { setDefaultBufferSize(w, h) }; view.setSurfaceTexture(f); p.attach(android.view.Surface(f)); p.resize(w, h) }
                         override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) = p.resize(w, h)
                         override fun onSurfaceTextureDestroyed(st: SurfaceTexture) = true
-                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) { took = true; p.drawn() }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) { p.drawn(); if (runs) went += now() to "t" }
                     }
                     a.setContentView(android.widget.FrameLayout(a).apply { addView(view, android.widget.FrameLayout.LayoutParams(320, 180)) })
                     p.load(Uri.fromFile(film))
                 }
                 check(wait(60_000) { p.loaded && p.begun }) { "did not open: ${p.error} ${p.failed}" }
-                Thread.sleep(800)
-                val word = java.util.concurrent.atomic.AtomicInteger(-1)
+                Thread.sleep(1_200); val first = there(); val hand = Handler(android.os.Looper.getMainLooper()); val word = java.util.concurrent.atomic.AtomicInteger(-1)
                 main {
-                    p.onPosition = { if (!p.paused) place = (it * fps).roundToInt() }
-                    heard(p, fps, word, { went += System.nanoTime() to "w${it % 64}" }) { went += System.nanoTime() to "left$it" }
-                    // a turn: what has come by its beginning is drawn in it
-                    val each = object : Choreographer.FrameCallback {
+                    p.onPosition = { place = (it * fps).roundToInt() }
+                    heard(p, fps, word, { n -> val t = now(); hand.post { if (runs) went += t to "w$n" } }) { n -> val t = now(); hand.post { if (runs) went += t to "left$n" } }
+                    runs = true
+                    Choreographer.getInstance().postFrameCallback(object : Choreographer.FrameCallback {
                         override fun doFrame(t: Long) {
                             if (!runs) return
-                            turns += t; drawn += place; before += word.get(); took = false
-                            view.post { shown += if (took) { view.getBitmap(small); val n = grey(small.getPixel(4, 4) and 255) + 8 * grey(small.getPixel(12, 4) and 255); went += System.nanoTime() to "s$n(${(drawn.last() % 64)})@${(view.surfaceTexture?.timestamp ?: 0L) / 1_000_000}"; n } else -1 }
-                            view.invalidate(); Choreographer.getInstance().postFrameCallback(this)
+                            turns += t / 1_000_000; drawn += place; took += view.surfaceTexture?.timestamp ?: 0L
+                            if (stops > 0 && turns.size % stops == 0) Thread.sleep(60L + turns.size % 7 * 20)
+                            Choreographer.getInstance().postFrameCallback(this)
                         }
-                    }
-                    Choreographer.getInstance().postFrameCallback(each); p.togglePause()
+                    })
+                    p.togglePause()
                 }
-                Thread.sleep(6_000); main { runs = false; p.pause() }; Thread.sleep(300)
+                Thread.sleep(7_000); main { p.pause() }; Thread.sleep(500); main { runs = false }; val end = there()
                 main {
-                    // of every picture: the turn it came in, and the turn the place came in
-                    fun apart(l: List<Int>): Map<Int, Int> { val out = ArrayList<Int>(); for (k in 1 until minOf(l.size, shown.size)) { val n = shown[k]; if (n < 0) continue; val at = (maxOf(0, k - 12)..minOf(l.size - 1, k + 12)).filter { l[it] >= 0 && l[it] % 64 == n && (it == 0 || l[it - 1] != l[it]) }.minByOrNull { abs(it - k) } ?: continue; out += at - k }; return out.groupingBy { it }.eachCount().toSortedMap() }
-                    val ms = turns.zipWithNext { a, b -> (b - a) / 1e6 }.sorted().let { it[it.size / 2] }
-                    say(String.format(Locale.US, "%s fps on a view: a turn of the screen every %.1f ms; turns from the picture to what is drawn over it: by mpv's word %s, by the player's place %s", name, ms, apart(before), apart(drawn)))
+                    // the pictures the view took, each with the turn it was drawn in
+                    val seen = ArrayList<Pair<Int, Double>>(); for (k in 1 until took.size) if (took[k] != took[k - 1]) seen += k - 1 to took[k] / 1e6
+                    // which they are: on a line that goes on with them
+                    val gap = 1000 / fps; val n = IntArray(seen.size); var line = 0.0
+                    for (k in seen.indices) { if (k == 0) { n[0] = first; line = seen[0].second - first * gap; if (seen.size > 1) { n[0] = first + 1; line = seen[0].second - n[0] * gap } } else { n[k] = maxOf(n[k - 1] + 1, ((seen[k].second - line) / gap).roundToInt()); val off = seen[k].second - n[k] * gap - line; line += if (off < 0) off else minOf(off, 8.0) } }
+                    var same = 0; var before = 0; var after = 0; var row = 0; var most = 0; val off = StringBuilder(); val from = 24
+                    for (k in from until seen.size) { val by = drawn[seen[k].first] - n[k]; if (by == 0) { same++; row = 0 } else { if (by > 0) before++ else after++; row++; most = maxOf(most, row); off.append(" ${n[k]}(${drawn[seen[k].first]})") } }
+                    val all = maxOf(1, seen.size - from); val ms = turns.zipWithNext { a, b -> b - a }.sorted()
+                    say(String.format(Locale.US, "%-5s fps on a view%s: %d pictures seen, a turn of %d ms (%d at most): the line over them is the picture's own in %.1f%%, a frame before it %d, after it %d, at most %d together; the last of them %d, on the view %d", name,
+                        if (stops > 0) ", the phone standing still now and then" else "", all, ms[ms.size / 2], ms.last(), 100.0 * same / all, before, after, most, n.last() % 64, end))
+                    if (off.isNotEmpty()) say("   not in their turn:" + off.take(600))
+                    val t0 = went.firstOrNull()?.first ?: 0L
+                    (went.map { (t, w) -> t to w } + seen.mapIndexed { k, (turn, ns) -> turns[turn] to "S${n[k]}(${drawn[turn]})@${ns.toLong() - t0}" }).sortedBy { it.first }.map { (t, w) -> "${t - t0}:$w" }.chunked(20).forEach { say("   " + it.joinToString(" ")) }
                 }
-                val l = went.toList(); val t0 = l.firstOrNull()?.first ?: 0L; say("   from ${t0 / 1_000_000}")
-                l.map { (t, w) -> "${(t - t0) / 1_000_000}:$w" }.chunked(18).forEach { say("   " + it.joinToString(" ")) }
                 main { p.release() }; Thread.sleep(500)
             }
         }
