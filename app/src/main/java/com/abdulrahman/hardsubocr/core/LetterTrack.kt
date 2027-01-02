@@ -1296,8 +1296,9 @@ class LetterTrack(
         // 3.0.51: its letters' own pixels were there before they were seen as letters ([shownFrom])
         val from = s.set.maxOf { it.fromUs }
         if (s.set[0] !== fadedMark && from < s.startUs && s.set.maxOf { it.startUs } == s.startUs) {
-            // 3.0.64: what was there before it and goes on beside it was there without it till then only
-            if (prev != null && prev.endUs == s.startUs && from > prev.startUs && prev.set.all { it === fadedMark || it.endUs > s.startUs }) prev.endUs = from
+            // 3.0.64: what was there before it, in another place, and goes on beside it was there without it till then only
+            if (prev != null && prev.endUs == s.startUs && from > prev.startUs && prev.set.all { x -> x === fadedMark || x.endUs > s.startUs &&
+                    s.set.none { n -> n.startUs == s.startUs && n.box[0] <= x.box[2] && x.box[0] <= n.box[2] && n.box[1] <= x.box[3] && x.box[1] <= n.box[3] } }) prev.endUs = from
             s.startUs = maxOf(from, prev?.endUs ?: 0L)
         }
         if (prev != null && sameSet(prev.set, s.set) && s.startUs - prev.endUs <= bridgeUs) {
@@ -1473,7 +1474,9 @@ class LetterTrack(
         if (cameRing.size != lumRing.size) return shownIn(lumRing, at, k, start)
         // (each of its rows for itself, and the last to come: letters of another line that stand over it all along say nothing of when it came)
         val rows = a.bands.filter { it[2] * 4 >= a.ink }.map { b -> at.filter { it / w in b[0] - 2..b[1] + 2 } }.ifEmpty { listOf(at) }
-        return listOf(lumRing, cameRing).minOf { ring -> rows.maxOf { shownIn(ring, it, k, start) } }
+        val seen = rows.maxOf { shownIn(lumRing, it, k, start) }; val came = rows.maxOf { shownIn(cameRing, it, k, start) }
+        // (what was there all the while did not come)
+        return if (came > lumUs.first()) minOf(seen, came) else seen
     }
     /** ...in [ring]: the frames followed, or the same as they came; [at]: the letters' pixels and their outline's; [k]: where [start] is in it. */
     private fun shownIn(ring: ArrayDeque<ByteArray>, at: List<Int>, k: Int, start: Long): Long {
@@ -1674,18 +1677,19 @@ class LetterTrack(
         val idx = t.still!!
         return fades(idx, t.stillN, t.stillLum!!, lum, false) || t.stillCame?.let { fades(idx, t.stillN, it, cameRing.last(), true) } == true
     }
-    /** Whether [l] has, at the first [n] of [idx] and around them, less of the pattern [ref] had. [dark]: letters darker than what is around them, too. */
-    private fun fades(idx: IntArray, n: Int, ref: IntArray, l: ByteArray, dark: Boolean): Boolean {
+    /** Whether [l] has, at the first [n] of [idx] and around them, less of the pattern [ref] had. [came]: in the film as it came, where the letters may be darker than what is around them. */
+    private fun fades(idx: IntArray, n: Int, ref: IntArray, l: ByteArray, came: Boolean): Boolean {
         val m = idx.size
         var a = 0.0; var b = 0.0
         for (q in 0 until m) { a += l[idx[q]].toInt() and 255; b += ref[q] }
         a /= m; b /= m
         var va = 0.0; var vb = 0.0; var c = 0.0; var core = 0.0; var core0 = 0.0
         for (q in 0 until m) { val x = (l[idx[q]].toInt() and 255) - a; val y = ref[q] - b; va += x * x; vb += y * y; c += x * y; if (q < n) { core += x; core0 += y } }
-        if (dark && core0 < 0) { core = -core; core0 = -core0 }
+        if (came && core0 < 0) { core = -core; core0 = -core0 }
         if (va < 1.0 || vb < 1.0 || core0 <= 0.0) return false
-        // the letters' pixels above the mean of both, as a share of what they were
-        return c >= 0.8 * Math.sqrt(va * vb) && core <= core0 && core * 6 >= core0
+        // the letters' pixels above the mean of both, as a share of what they were. (In the film as it came: plainly less than that. What is there
+        // as it was, and is no longer seen by its colours, is another text, white on black, that stands beside the line)
+        return c >= 0.8 * Math.sqrt(va * vb) && (if (came) core * 10 <= core0 * 9 else core <= core0) && core * 6 >= core0
     }
 
     /** Box [a] within box [b] (2 px of slack). */

@@ -70,6 +70,35 @@ class ColourViewTest {
         for (l in found) { val shown = frames[(l.shotUs / f).toInt()]; assertArrayEquals(shown, l.came); assertTrue(l.inks.all { it[0] > 200 }) }
     }
 
+    /**
+     * 3.0.64: a line that comes and goes slowly is no longer of its own colours while a good part of it is still to be seen: it begins with the first
+     * frame that shows it and ends with the first that does not, and not when its colours do. So too beside a text that stands there all along.
+     */
+    @Test fun `a song that fades is there as long as it is seen`() {
+        val blue = 0xFF20BCE0.toInt(); val deep = 0xFF1864A0.toInt(); val view = ColourView(three(blue), three(deep)); val rise = listOf(0.08, 0.28, 0.46, 0.64, 0.82)
+        fun mixed(a: IntArray, b: IntArray, q: Double) = IntArray(a.size) { i -> var c = 0xFF; for (d in listOf(16, 8, 0)) c = (c shl 8) or (((a[i] shr d) and 255) * (1 - q) + ((b[i] shr d) and 255) * q).toInt(); c }
+        for (stands in listOf(false, true)) {
+            fun ground(n: Int) = IntArray(w * h) { i -> if ((i % w + n) / 90 % 2 == 0) 0xFFF6F2EE.toInt() else 0xFFEFE6EA.toInt() }.also { if (stands && n in 20 until 150) write(it, 60, 40, strokes(9, 4), blue, deep) }
+            val frames = ArrayList<IntArray>(); val at = ArrayList<Pair<Long, Long>>()
+            fun next(k: Int?, q: Double) { val g = ground(frames.size); frames += if (k == null) g else mixed(g, g.clone().also { say(it, k, blue, deep) }, q) }
+            repeat(40) { next(null, 0.0) }
+            for (k in 1..3) { for (q in rise) next(k, q); val s = frames.size - 4; repeat(22) { next(k, 1.0) }; for (q in rise.reversed()) next(k, q); at += s * f to (frames.size - 1) * f; repeat(12) { next(null, 0.0) } }
+            // (each line has words of its own, and so has what stands there)
+            val words = listOf("فصل أول", "سأصبح كالريح", "أريدك أن تلمس قلبي", "متهور قليلا جدا")
+            val others = OtherLines(listOf(FilmColours.Other(view, listOf(longArrayOf(0, Long.MAX_VALUE)))), null, w, { LetterTrack(w, h, 440_000L, f) }) { l ->
+                val k = if (l.letters.none { r -> r.any { p -> p.any { it / w > 60 } } }) 0 else 1 + at.indexOfFirst { l.shotUs in it.first until it.second }; val t = words[k]
+                CompletableFuture.completedFuture(ScreenCheck.Said(t, t.length, 0, -0.01, 0, false))
+            }
+            for ((n, px) in frames.withIndex()) {
+                val p = planes(px); val light = ByteArray(w * h); view.light(p.y, p.u, p.v, w, h, light); val grey = YuvArgb.argb(light, ByteArray(p.u.size) { -128 }, ByteArray(p.v.size) { -128 }, w, h, 1)
+                others.push(others.lanes[0], n * f, view.picture(light, w, h), ClassicViews.engineLetters(grey, w, h), null, px)
+            }
+            // (the stretches in which the line itself is there: in the middle, under what stands at the side)
+            val found = others.finish(frames.size * f).filter { l -> l.letters.any { r -> r.any { p -> p.any { it / w > 60 } } } }
+            assertEquals("$stands", at, found.map { it.startUs to it.endUs })
+        }
+    }
+
     private fun row(s: Int, c: Int, o: Int, x0: Int, x1: Int, found: Double, seen: Double, text: String?, y0: Int = 90) = FilmColours.Row(s * 1_000_000L, three(c), three(o), 20, intArrayOf(x0, y0, x1, y0 + 24), found.toFloat(), seen.toFloat(), text)
     private val white = 0xFFFAFAFA.toInt(); private val black = 0xFF101010.toInt(); private val pink = 0xFFEEC8DC.toInt(); private val brown = 0xFF6C4C48.toInt()
 
