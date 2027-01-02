@@ -1,0 +1,32 @@
+diff --git a/tools/mtmd/mtmd-subcontext.cpp b/tools/mtmd/mtmd-subcontext.cpp
+index 5f98b402b..cbb38a498 100644
+--- a/tools/mtmd/mtmd-subcontext.cpp
++++ b/tools/mtmd/mtmd-subcontext.cpp
+@@ -24,6 +24,16 @@
+ #include <utility>
+ #include <vector>
+ 
++// HardSub OCR: the app's stop button reaches the vision encoder too (its CPU backend's abort callback, set before
++// every encode with the thread count)
++static ggml_abort_callback g_hsocr_mtmd_abort = nullptr;
++static void * g_hsocr_mtmd_abort_data = nullptr;
++
++extern "C" __attribute__((visibility("default"))) void hsocr_clip_set_abort_callback(ggml_abort_callback cb, void * data) {
++    g_hsocr_mtmd_abort = cb;
++    g_hsocr_mtmd_abort_data = data;
++}
++
+ // ggml_backend_cpu_set_n_threads(backend_cpu, n_threads);
+ static void mtmd_backend_cpu_set_n_threads(ggml_backend_t backend_cpu, int n_threads) {
+     ggml_backend_dev_t dev = ggml_backend_get_device(backend_cpu);
+@@ -33,6 +43,10 @@ static void mtmd_backend_cpu_set_n_threads(ggml_backend_t backend_cpu, int n_thr
+         if (ggml_backend_set_n_threads_fn) {
+             ggml_backend_set_n_threads_fn(backend_cpu, n_threads);
+         }
++        auto ggml_backend_set_abort_callback_fn = (ggml_backend_set_abort_callback_t) ggml_backend_reg_get_proc_address(reg, "ggml_backend_set_abort_callback");
++        if (ggml_backend_set_abort_callback_fn) {
++            ggml_backend_set_abort_callback_fn(backend_cpu, g_hsocr_mtmd_abort, g_hsocr_mtmd_abort_data);
++        }
+     }
+ }
+ 

@@ -1,0 +1,15 @@
+diff --git a/tools/mtmd/mtmd-model.cpp b/tools/mtmd/mtmd-model.cpp
+index b719306..c73292e 100644
+--- a/tools/mtmd/mtmd-model.cpp
++++ b/tools/mtmd/mtmd-model.cpp
+@@ -685,7 +685,9 @@ struct mtmd_model_loader {
+                     {
+                         hparams.n_merge = 2; // default value for Qwen 2 and 2.5
+                         hparams.image_resize_algo = RESIZE_ALGO_BICUBIC;
+-                        hparams.image_resize_pad  = PAD_NONE; // the HF processor resizes to the smart_resize size, no padding
++                        // HardSub OCR: the picture keeps its proportions inside the smart_resize size, the rest filled (as llama.cpp did
++                        // before #30736): on 24 subtitle pictures Nuqta-Arabic-OCR (Qwen3.5) misread 7 when stretched, none when filled
++                        hparams.image_resize_pad  = PAD_CEIL;
+                         hparams.image_round_half_even = true; // smart_resize uses Python round()
+                         get_u32(KEY_SPATIAL_MERGE_SIZE, hparams.n_merge, false);
+                         if (hparams.n_merge != 2) {

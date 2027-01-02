@@ -1,0 +1,32 @@
+[package]
+name = "hsocr_letters"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "HardSub OCR: the letters engine's per-frame stage (picture + letters), bit for bit the app's Kotlin code"
+publish = false
+
+# No dependencies on purpose: raw JNI, core::arch NEON, nothing downloaded at build time but the toolchain.
+[dependencies]
+
+[lib]
+name = "hsocr_letters"
+# cdylib: libhsocr_letters.so for the app (and for the JVM check in CI); rlib: the crate's own tests
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+# unwind, not abort: a Rust panic is caught at the JNI boundary and the scan goes on in Kotlin,
+# where abort would close the app. It costs nothing in the loops (no panic is ever taken there).
+panic = "unwind"
+debug = false
+strip = true
+overflow-checks = false
+
+# the tests run optimised too (the reference port is slow unoptimised)
+[profile.test]
+opt-level = 3
+debug-assertions = true
+overflow-checks = true

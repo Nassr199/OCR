@@ -1,0 +1,29 @@
+diff --git a/ggml/src/ggml-cpu/vec.cpp b/ggml/src/ggml-cpu/vec.cpp
+index 8bd7067..b817cf1 100644
+--- a/ggml/src/ggml-cpu/vec.cpp
++++ b/ggml/src/ggml-cpu/vec.cpp
+@@ -234,6 +234,24 @@ void ggml_vec_dot_bf16(int n, float * GGML_RESTRICT s, size_t bs, ggml_bf16_t *
+     vfloat32m1_t redsum = __riscv_vfredusum_vs_f32m4_f32m1(vsum0, __riscv_vfmv_v_f_f32m1(0.0f, 1), vl);
+     sumf += __riscv_vfmv_f_s_f32m1_f32(redsum);
+ 
++#elif defined(__ARM_NEON) && defined(__aarch64__)
++    // HardSub OCR: as the AVX2 path, each BF16 value widened to F32 (16-bit shift) and multiplied-added in F32
++    float32x4_t c1 = vdupq_n_f32(0.0f);
++    float32x4_t c2 = vdupq_n_f32(0.0f);
++    float32x4_t c3 = vdupq_n_f32(0.0f);
++    float32x4_t c4 = vdupq_n_f32(0.0f);
++    for (; i + 16 <= n; i += 16) {
++        const uint16x8_t ax0 = vld1q_u16((const uint16_t *) (x + i));
++        const uint16x8_t ay0 = vld1q_u16((const uint16_t *) (y + i));
++        const uint16x8_t ax1 = vld1q_u16((const uint16_t *) (x + i + 8));
++        const uint16x8_t ay1 = vld1q_u16((const uint16_t *) (y + i + 8));
++        c1 = vfmaq_f32(c1, vreinterpretq_f32_u32(vshll_n_u16(vget_low_u16(ax0), 16)), vreinterpretq_f32_u32(vshll_n_u16(vget_low_u16(ay0), 16)));
++        c2 = vfmaq_f32(c2, vreinterpretq_f32_u32(vshll_high_n_u16(ax0, 16)), vreinterpretq_f32_u32(vshll_high_n_u16(ay0, 16)));
++        c3 = vfmaq_f32(c3, vreinterpretq_f32_u32(vshll_n_u16(vget_low_u16(ax1), 16)), vreinterpretq_f32_u32(vshll_n_u16(vget_low_u16(ay1), 16)));
++        c4 = vfmaq_f32(c4, vreinterpretq_f32_u32(vshll_high_n_u16(ax1, 16)), vreinterpretq_f32_u32(vshll_high_n_u16(ay1, 16)));
++    }
++    sumf += (ggml_float) vaddvq_f32(vaddq_f32(vaddq_f32(c1, c3), vaddq_f32(c2, c4)));
++
+ #elif defined(__POWER9_VECTOR__) || defined(__VXE__) || defined(__VXE2__)
+     const int np = (n & ~(GGML_BF16_STEP - 1));
+     if (np > 0) {
