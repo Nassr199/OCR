@@ -135,11 +135,14 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
 
     /** When the film's frames are shown, where they come evenly: a line stays on its own as its times become hundredths ([AssTime.fit]). */
     private var frames: AssTime.Frames? = null
-    /** Those the lines' own times tell, as long as no film does. */
+    /**
+     * Those the lines' own times tell ([AssTime.Frames.of]). 3.0.64: they go before the film's: what is known of a film's is its rate, and one
+     * of 23.98 taken for 23.976 is a whole frame out after four minutes.
+     */
     private var told: AssTime.Frames? = null
     private fun Cue.fit(): Cue {
         if (format != SubFormat.ASSA) return this
-        val by = frames ?: told
+        val by = told ?: frames
         val a = AssTime.fit(e.startMs, by)
         // (however short, it is there)
         val b = AssTime.fit(e.endMs, by).let { if (it <= a && e.endMs > e.startMs) a + 10 else it }
@@ -149,7 +152,7 @@ class SubtitleEditor(private val ctx: Context, private val scope: CoroutineScope
     }
     private fun fitAll() {
         if (format != SubFormat.ASSA) return
-        told = if (frames == null) AssTime.Frames.of(cues.flatMap { val e = it.precise; listOf(e.startMs, e.endMs) }) else null
+        told = AssTime.Frames.of(cues.map { it.precise.startMs }, cues.map { it.precise.endMs })
         for (k in cues.indices) cues[k].let { c -> val f = c.fit(); if (f !== c) cues[k] = f }
     }
     /** The film's frames are known by now. A script that is in its file already stays as it is there. */

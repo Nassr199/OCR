@@ -364,7 +364,7 @@ internal fun BoxScope.FewSeconds(hand: TimeHand, place: TimePlace, tight: Boolea
 }
 
 /** A time as the rulers have it: the seconds of its minute, to the thousandth. */
-private fun toMs(us: Long): String { val ms = (us + 500) / 1000; return "%02d.%03d".format(java.util.Locale.US, ms / 1000 % 60, ms % 1000) }
+private fun toMs(us: Long): String { val ms = us / 1000; return "%02d.%03d".format(java.util.Locale.US, ms / 1000 % 60, ms % 1000) }
 
 /**
  * Deeper than the frames: each of them as wide as it is long, from the time it comes on, which is told at its beginning; under them a

@@ -8,6 +8,7 @@ import android.view.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.abdulrahman.hardsubocr.core.PictureClock
 import dev.jdtech.mpv.MPVLib
 
 /**
@@ -126,16 +127,17 @@ class MpvPlayer private constructor(private val ctx: Context) {
             }
         }
         override fun eventProperty(property: String, value: Double) {
+            val told = System.nanoTime()
             main.post {
                 when (property) {
                     "time-pos" -> {
                         // on the way to a place asked for, mpv tells of others: the playhead stays where it was put
                         if (sent != null) return@post
-                        at(value)
+                        if (paused) at(value) else plays(value, told)
                         stopAt?.let { if (value >= it) { stopAt = null; call { m -> m.setPropertyBoolean("pause", true) } } }
                     }
                     "duration" -> duration = value
-                    "speed" -> speed = value
+                    "speed" -> { speed = value; clock.breaks() }
                 }
             }
         }
@@ -156,7 +158,19 @@ class MpvPlayer private constructor(private val ctx: Context) {
         }
     }
 
-    private fun at(seconds: Double) { position = seconds; onPosition?.invoke(seconds) }
+    private fun at(seconds: Double) { main.removeCallbacksAndMessages(shows); clock.stands(seconds); shown(seconds) }
+    private fun shown(seconds: Double) { position = seconds; onPosition?.invoke(seconds) }
+
+    // 3.0.64: while it plays, mpv tells of a frame when it takes it up, a whole frame before it is on the screen: the film is at that
+    // place when it is shown, and the subtitle over it changes with it, not before it
+    private val clock = PictureClock()
+    /** What frames still to be shown wait under. */
+    private val shows = Any()
+    private fun plays(seconds: Double, told: Long) {
+        val wait = (clock.shownAt(seconds, told / 1e9, speed) * 1e9 - System.nanoTime()) / 1e6
+        if (wait < 1.0) { main.removeCallbacksAndMessages(shows); shown(seconds) }
+        else main.postAtTime({ shown(seconds) }, shows, android.os.SystemClock.uptimeMillis() + wait.toLong())
+    }
 
     // ------------------------------------------------------------------ its colours
 
@@ -447,7 +461,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
      */
     fun seek(seconds: Double, exact: Boolean = true, passing: Boolean = false) {
         if (released) return
-        at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE))
+        at(seconds.coerceIn(0.0, if (duration > 0) duration else Double.MAX_VALUE)); clock.breaks()
         ended = false
         if (pretends) { settled = false; return }
         want = Want(position, exact || passing, passing)
@@ -507,7 +521,7 @@ class MpvPlayer private constructor(private val ctx: Context) {
         if (released) return
         released = true
         pending = null; want = null; sent = null
-        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom); main.removeCallbacks(sure)
+        main.removeCallbacks(late); main.removeCallbacks(settle); main.removeCallbacks(redraw); main.removeCallbacks(unzoom); main.removeCallbacks(sure); main.removeCallbacksAndMessages(shows)
         // what was still to be said is passed over (see call), the surfaces are let go, then mpv
         hand.post {
             val m = mpv

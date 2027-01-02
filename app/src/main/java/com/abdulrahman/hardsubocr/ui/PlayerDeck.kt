@@ -193,8 +193,8 @@ internal fun PlayerDeck(
     }
 }
 
-/** Where the film is (ms): the frame under the hand, or the player's place. */
-internal fun hereMs(player: MpvPlayer, hand: TimeHand): Long = if (hand.busy) hand.shown / 1000 else (player.position * 1000).toLong()
+/** Where the film is (ms): the frame under the hand, or the player's place; the thousandth a frame is in, never the next: a line that begins on it is seen on it. */
+internal fun hereMs(player: MpvPlayer, hand: TimeHand): Long = if (hand.busy) hand.shown / 1000 else (player.position * 1000 + 1e-5).toLong()
 
 /** The film's length, quiet. */
 @Composable

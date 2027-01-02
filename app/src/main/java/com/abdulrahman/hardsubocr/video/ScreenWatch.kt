@@ -151,9 +151,8 @@ internal class ScreenWatch(
         give(texts.finish(endUs)); reader.shutdown()
         while (!reader.awaitTermination(200, TimeUnit.MILLISECONDS)) { if (!isActive()) { reader.shutdownNow(); return emptyList() }; onWait(waiting.get()) }
         return ScreenList.settled(items.toList(), spoken, texts.stood).map { i -> val t = i.of as ScreenText
-            // half-way to the frames beside them, as a line's times are
-            val from = if (i.beforeUs < i.startUs) (i.beforeUs + i.startUs + 1) / 2 else i.startUs
-            ScreenText(from, (i.lastUs + i.endUs + 1) / 2, t.picture, t.x, t.y, t.frameW, t.frameH, t.read, t.inks) }
+            // its frames' own times, as a line's are
+            ScreenText(i.startUs, i.endUs, t.picture, t.x, t.y, t.frameW, t.frameH, t.read, t.inks) }
     }
 
     /** A line's rows ([com.abdulrahman.hardsubocr.core.LetterTrack.Line.inks]) of an area that is [by] times smaller than its part [r] of the picture, in the pixels of a look. */

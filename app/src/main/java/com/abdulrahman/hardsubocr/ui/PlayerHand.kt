@@ -116,7 +116,8 @@ internal fun rememberEditorHand(vm: MainViewModel, slot: PlayerSlot): TimeHand {
     return remember(slot, frames) {
         TimeHand(
             scope, slot, frames,
-            stands = { slot.player?.let { (it.position * 1e6).roundToLong() } ?: 0L },
+            // (cut down, as the file's reader has it, and the engine)
+            stands = { slot.player?.let { (it.position * 1e6 + 0.01).toLong() } ?: 0L },
             still = {}, felt = { view.feel(it) }
         ).also { vm.editorHandForTest = it }
     }
@@ -148,7 +149,9 @@ internal fun EditorHandEffects(vm: MainViewModel, slot: PlayerSlot, hand: TimeHa
         val film = withContext(Dispatchers.IO) { runCatching { VideoProbe.probe(ctx, uri) }.getOrNull() } ?: return@LaunchedEffect
         if (film.frameUs > 0) hand.frame = film.frameUs
         // 3.0.62: and when they are shown, where they come evenly: the place of one the film stands on, once it stands there
-        val every = film.rate?.takeIf { it.steady }?.us ?: return@LaunchedEffect
+        val rate = film.rate ?: return@LaunchedEffect
+        if (!rate.steady) { ed.framesAre(AssTime.Frames.UNEVEN); return@LaunchedEffect }
+        val every = rate.us
         val at = snapshotFlow { if (player.loaded && player.paused && player.settled && !hand.busy) player.position else -1.0 }.mapLatest { if (it >= 0) delay(300); it }.first { it >= 0 }
         ed.framesAre(AssTime.Frames(at * 1000, every / 1000))
     }

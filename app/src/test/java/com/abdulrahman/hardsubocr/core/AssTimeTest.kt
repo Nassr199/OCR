@@ -25,7 +25,7 @@ class AssTimeTest {
     /** The first frame a player has a line on from the time [ms] on: those that cut their own time down, and those that round it. */
     private fun first(ms: Long, step: Double, rounds: Boolean): Int { var n = floor(ms / step).toInt() - 2; while (at(n, step).let { if (rounds) it.roundToLong() else it.toLong() } < ms) n++; return n }
 
-    /** The engine's own times, half way between two frames: the nearest hundredth is on the same frames, whatever is known of the film. */
+    /** The times of a line taken half way between two frames, as Aegisub does (and the engine did from 3.0.51 to 3.0.63): the nearest hundredth is on the same frames, whatever is known of the film. */
     @Test fun half_way_between_frames_it_is_the_nearest() {
         for (r in rates) { val step = 1000 / r; for (n in 1..4_000) { val t = ((n - 0.5) * step).roundToLong(); val c = AssTime.fit(t, AssTime.Frames(0.0, step)); assertEquals(AssTime.near(t), c); for (w in listOf(true, false)) assertEquals(n, first(c, step, w)) } }
     }
@@ -66,15 +66,15 @@ class AssTimeTest {
         val dice = java.util.Random(7)
         for (r in rates) {
             val step = 1000 / r; val at = List(60) { 30L + dice.nextInt(90_000) }
-            for (whole in listOf<(Double) -> Long>({ it.toLong() }, { it.roundToLong() })) assertEquals("$r", step, AssTime.Frames.of(at.map { whole(at(it.toInt(), step)) })!!.step, 1e-9)
-            // half way between two, as Aegisub and the extraction write them
-            assertEquals("$r", null, AssTime.Frames.of(at.map { ((it - 0.5) * step).roundToLong() }))
+            for (whole in listOf<(Double) -> Long>({ it.toLong() }, { it.roundToLong() })) assertEquals("$r", step, AssTime.Frames.of(at.take(30).map { whole(at(it.toInt(), step)) }, at.drop(30).map { whole(at(it.toInt(), step)) })!!.step, 1e-4)
+            // half way between two, and an end a thousandth less, as the extraction wrote them from 3.0.51 to 3.0.63
+            assertEquals("$r", null, AssTime.Frames.of(at.take(30).map { ((it - 0.5) * step).roundToLong() }, at.drop(30).map { ((it - 0.5) * step).roundToLong() - 1 }))
         }
-        assertEquals(null, AssTime.Frames.of(List(60) { dice.nextInt(5_000_000).toLong() })); assertEquals(null, AssTime.Frames.of(List(5) { it * 1_000L }))
+        assertEquals(null, AssTime.Frames.of(List(30) { dice.nextInt(5_000_000).toLong() }, List(30) { dice.nextInt(5_000_000).toLong() })); assertEquals(null, AssTime.Frames.of(List(5) { it * 1_000L }, emptyList()))
     }
 
     /** Lines that follow one another still do, and none overlaps another. */
     @Test fun the_order_of_times_stays() {
-        for (f in listOf(null, AssTime.Frames(12.4, 1001 / 24.0), AssTime.Frames(0.0, 1000 / 60.0))) { var was = 0L; for (t in 0L..80_000L) { val c = AssTime.fit(t, f); assertTrue("$t", c >= was); was = c } }
+        for (f in listOf(null, AssTime.Frames(12.4, 1001 / 24.0), AssTime.Frames(0.0, 1000 / 60.0), AssTime.Frames(12.4, 1001 / 24.0, true), AssTime.Frames.UNEVEN)) { var was = 0L; for (t in 0L..80_000L) { val c = AssTime.fit(t, f); assertTrue("$t", c >= was); was = c } }
     }
 }

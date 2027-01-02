@@ -193,8 +193,9 @@ class VideoScanner(
             pool.submit<ScreenCheck.Said?> { val t = System.nanoTime(); try { r.said(l, a.w, a.h) } finally { readNs.addAndGet(System.nanoTime() - t) } } } }
 
         /**
-         * A line: 3.0.51: its times are half-way between its first and last frames and the ones beside them, as Aegisub writes
-         * them: on a frame's own time a rounded clock may already be past it or not there yet.
+         * A line. 3.0.64: its times are its frames' own: that of the first one it is on, and that of the first one without it. From 3.0.51
+         * they lay half-way between each of these and the frame before it, as Aegisub writes a time taken from a frame: no frame is missed
+         * by it, but a clock that runs between the frames had every line half a frame before the film's own.
          */
         fun save(a: Area, l: LetterTrack.Line, isDark: Boolean, late: Boolean = false) {
             val r = a.rect
@@ -202,11 +203,10 @@ class VideoScanner(
             if (dialogue || l.own) watch?.let { spoken.add(ScreenList.Spoken(l.startUs, l.endUs, it.rowsOf(l.inks, r, a.step))) }
             lines++; if (isDark) a.darkLines++ else a.lines++
             if (!dialogue) return
-            val from = if (l.beforeUs < l.startUs) (l.beforeUs + l.startUs + 1) / 2 else l.startUs
             // two places can hold lines of the same time (a sign and a subtitle): each its own picture, so each its own name
             // (the name is the time) — the second a millisecond longer
-            var to = (l.lastUs + l.endUs + 1) / 2
-            while (!a.names.add((from / 1000) * 100_000_000L + to / 1000)) to += 1000
+            var to = l.endUs
+            while (!a.names.add((l.startUs / 1000) * 100_000_000L + to / 1000)) to += 1000
             for (v in longArrayOf(l.startUs, l.endUs)) for (b in 0 until 8) print.update((v shr (8 * b)).toInt() and 255)
             val s0 = System.nanoTime()
             // it is read without what stands beside it: the logos the engine found, and those at the sides of a further region
@@ -215,7 +215,7 @@ class VideoScanner(
             val fills = Regions.fills(a.w, a.h, l.marks, l.inks) + Regions.beyond(a.w, a.h, l.rows)
             var read = Regions.filled(l.blend ?: l.argb, a.w, fills)
             a.middle?.let { m -> read = if (l.blend == null) Regions.cleared(read, a.w, keep) else Regions.cleared(read, a.w, l.inks, m) }
-            onLine(from, to, SubImage(
+            onLine(l.startUs, to, SubImage(
                 l.came ?: if (isDark) Negative.of(l.argb) else l.argb, a.w, a.h, r.left, r.top, r.width(), r.height(), frameW, frameH,
                 read.takeIf { isDark || l.came != null || it !== l.argb }, l.inks, keep, isDark, fills, l.away, if (l.came != null) l.argb else null, late
             ), if (isDark) rois.size + a.n else a.n)

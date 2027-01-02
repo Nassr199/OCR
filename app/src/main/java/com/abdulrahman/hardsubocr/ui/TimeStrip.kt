@@ -185,8 +185,8 @@ class TimeHand(
     /** The hand is on the time, or its last word is still on its way to the player. */
     val busy: Boolean get() = put >= 0
 
-    // a frame's time as the player tells it and as the file does may differ in the last digit
-    private fun shot(us: Long) = frames?.at(us + 1_000)
+    // a frame is there from the thousandth it is in (its own time is seldom a whole one), and as a subtitle's line begins on it is written
+    private fun shot(us: Long) = frames?.at(us + 999)
 
     /** The time of the frame shown: what a clock shows of [now]. */
     val shown: Long get() = now.let { t -> if (put < 0) t else if (sharp) exactly(t) else shot(t)?.us ?: t }

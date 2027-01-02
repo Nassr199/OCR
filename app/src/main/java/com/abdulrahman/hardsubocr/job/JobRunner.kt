@@ -843,7 +843,7 @@ class JobRunner(
             results.clear()
             results.addAll(rest)
             val sMs = order[l.from][0] / 1000
-            results.add(SubEntry(sMs, maxOf(sMs, order[l.to][1] / 1000 - 1), l.text))
+            results.add(SubEntry(sMs, maxOf(sMs, order[l.to][1] / 1000), l.text))
         }
         val pieceCount = lines.sumOf { it.to - it.from + 1 }
         addLog("🔗 جُمع ${Words.lines(lines.size)} من ${Words.count(pieceCount, "قطعة واحدة", "قطعتين", "قطع", "قطعة", "قطعة")}: بقيت حروف كل سطر على الشاشة بين قطعه، وقراءته هي التي اتفق عليها أغلب وقته")
@@ -1008,7 +1008,7 @@ class JobRunner(
                         }
                     })
                     sent.incrementAndGet()
-                    ch.trySend(OcrItem(key, name, startMs, maxOf(startMs, endMs - 1), tag, shown) { ready?.get(); file.readBytes() })
+                    ch.trySend(OcrItem(key, name, startMs, maxOf(startMs, endMs), tag, shown) { ready?.get(); file.readBytes() })
                 }
             }
 

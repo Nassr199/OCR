@@ -101,11 +101,13 @@ class AssDrawTest {
     @Test fun `a line is on every frame it was on in the film, and on no other`() = drawn {
         // the frames of a film of 23.976, told to the millisecond
         fun ms(n: Long) = Math.round(n * 1001.0 / 24)
+        fun cut(n: Long) = n * 1001 / 24
         fun half(n: Long) = Math.round((n - 0.5) * 1001.0 / 24)
-        // the lines' times half way between two of them, as the engine tells them; and on the frames themselves, as other programs do
-        for (at in listOf(::half, ::ms)) {
-            val lines = (0L..47L).map { n -> SubEntry(at(17_800 + n), at(17_831 + n), "نص") }
-            val own = AssTime.Frames.of(lines.flatMap { listOf(it.startMs, it.endMs) }); assertEquals(at == ::ms, own != null)
+        // the lines' times on the frames themselves, as the engine tells them and as other programs do; and half way between two of them,
+        // an end a thousandth less, as the engine did from 3.0.51 to 3.0.63
+        for (at in listOf(::cut, ::ms, ::half)) {
+            val lines = (0L..47L).map { n -> SubEntry(at(17_800 + n), at(17_831 + n) - if (at == ::half) 1 else 0, "نص") }
+            val own = AssTime.Frames.of(lines.map { it.startMs }, lines.map { it.endMs }); assertEquals(at != ::half, own != null)
             for ((n, e) in lines.withIndex()) {
                 val a = 17_800L + n; val b = a + 31
                 assertTrue(script(SubFormats.toText(SubDoc(SubFormat.ASSA, AssHead.fresh("x", 1280, 720, AssStyle()).toString(), null, listOf(e.copy(startMs = AssTime.fit(e.startMs, own), endMs = AssTime.fit(e.endMs, own)))), "")))
